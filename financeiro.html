@@ -146,7 +146,7 @@
 .cf .ok{color:var(--good);font-weight:600}.cf .bad{color:var(--bad);font-weight:600}
 @media(max-width:600px){.cf table{font-size:13px}.cf th,.cf td{padding:6px 4px}.cf .stack thead{display:none}.cf .stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--grid)}.cf .stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.cf .stack td::before{content:attr(data-l);color:var(--muted);font-size:12px}.cf .mnav b{min-width:7.5em}.cf form.cform{grid-template-columns:minmax(0,1fr)}.cf .balrow{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.cf .acct.stack tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 12px;padding:12px 4px}.cf .acct.stack td{display:block;text-align:left;padding:0;border:0;background:none}.cf .acct.stack td:first-child{grid-column:1/-1}.cf .acct.stack td::before{display:block;font-size:12px;color:var(--muted);margin-bottom:2px}.cf .acct.stack td:empty{display:none}.cf .acct.stack tr.tot{background:var(--accent-soft);border-radius:10px;padding:12px 10px;border:0}.cf .acct.stack td b{font-size:18px}.cf .acct.stack tr.tot td{border:0;background:none}}
-#health{display:none}#app.health> :not(#financeNav):not(#health){display:none}#app.health #health{display:block}.cf:has(#app.health) .mnav,.cf:has(#app.health) #btnImp{display:none}#health td,#health th{white-space:nowrap}#health .irow label{min-width:135px}#financeNav{margin-bottom:14px}#fixedView{display:none}#app.fixed> :not(#financeNav):not(#fixedView){display:none}#app.fixed #fixedView{display:grid;gap:16px}#app.fixed .cmp{flex-wrap:wrap}</style></head><body>
+#health{display:none}#app.health> :not(#financeNav):not(#health){display:none}#app.health #health{display:block}.cf:has(#app.health) .mnav,.cf:has(#app.health) #btnImp{display:none}#health td,#health th{white-space:nowrap}#health .irow label{min-width:135px}#financeNav{margin-bottom:14px}#fixedView{display:none}#app.fixed> :not(#financeNav):not(#fixedView){display:none}#app.fixed #fixedView{display:grid;gap:16px}#app.fixed .cmp{flex-wrap:wrap}#fixedView summary{cursor:pointer;font-weight:700}#fixedView details[open]>summary{margin-bottom:1rem}.fixed-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin:14px 0}.fixed-kpis div{background:var(--accent-soft,#eff6f4);border-radius:12px;padding:12px}.fixed-kpis strong{display:block;font-size:1.35rem}#cmpList button{margin:2px}</style></head><body>
 <div class="cf"><div class="wrap">
   <div class="top">
     <div>
@@ -164,9 +164,12 @@
 <nav class="actions" id="financeNav"><button class="btn pri" aria-pressed="true" id="overviewBtn">Visão geral</button><button class="btn" aria-pressed="false" id="healthBtn">Saúde financeira</button><button class="btn" aria-pressed="false" id="fixedBtn">Despesas fixas</button></nav>
 <section id="fixedView"><section class="panel">
       <div class="ph"><h3>Despesas fixas e compromissos</h3><span class="hint" id="cmpTot"></span></div>
-      <div class="cmplist" id="cmpList"></div>
+      <div class="fixed-kpis" id="fixedTotals"></div><div class="scroll"><table class="stack"><thead><tr><th>Nome do pagamento</th><th>Classificação</th><th class="r">Valor</th><th>Cobrança</th><th>Reclassificar</th></tr></thead><tbody id="cmpList"></tbody></table></div><p class="msg" id="fixedActionMsg" role="status"></p>
       <form id="dueForm" hidden><h4 id="dueName"></h4><label class="f">Mês original da cobrança<input id="dueOrigin" type="month" required></label><label class="f">Novo vencimento desta cobrança<input id="dueNew" type="date" required></label><p class="hint">A alteração vale somente para a cobrança escolhida. As próximas seguem o dia habitual.</p><button class="btn pri">Salvar data</button> <button type="button" class="btn" id="dueCancel">Cancelar</button><p id="dueMsg" role="status"></p></form>
-      <form class="cform" id="cmpForm">
+      
+    </section>
+<details class="panel" id="reviewBox"><summary>Revisar lançamentos do mês</summary><div class="ph"><label class="f">Mostrar<select id="reviewFilter"><option value="fixed">Despesas fixas</option><option value="all">Todas as despesas</option><option value="installment">Parceladas</option></select></label></div>
+<p class="hint" id="reviewMonth"></p><div id="reviewRows"></div><p class="msg" id="reviewMsg" role="status"></p></details><details class="panel" id="chargeBox"><summary>Cadastrar ou editar cobrança</summary><form class="cform" id="cmpForm">
         <div class="full chips" id="chips"></div>
         <label class="f full">Nome<input id="cNome" required maxlength="120" placeholder="Ex.: Pagamento de sócios"></label>
         <label class="f">Valor (R$)<input id="cValor" required inputmode="decimal" placeholder="0,00"></label>
@@ -177,10 +180,7 @@
         <label class="f">Categoria<select id="cCat"></select></label>
         <label class="f">Sai de qual conta<select id="cAcc"></select></label>
         <div class="full"><button class="btn pri" id="cBtn">Adicionar compromisso</button><button type="button" class="btn" id="cancelCommit" hidden>Cancelar edição</button><p class="msg" id="cMsg" role="status"></p></div>
-      </form>
-    </section>
-<section class="panel"><div class="ph"><h3>Revisar lançamentos do mês</h3><label class="f">Mostrar<select id="reviewFilter"><option value="fixed">Despesas fixas</option><option value="all">Todas as despesas</option><option value="installment">Parceladas</option></select></label></div>
-<p class="hint" id="reviewMonth"></p><div id="reviewRows"></div><p class="msg" id="reviewMsg" role="status"></p></section></section>
+      </form></details></section>
 <section id="health">
     <section class="panel shero">
       <div>
@@ -202,7 +202,7 @@
       </div>
     </div>
     <section class="panel txp"><div class="ph"><h3>Despesas fixas: estimado × realizado</h3><div class="seg" id="fxMonths"></div></div>
-      <p class="hint" style="margin-bottom:10px">O estimado vem das despesas fixas cadastradas e, quando o valor varia (como os professores), da média dos últimos meses. O realizado é o que saiu nos extratos importados.</p>
+      <p class="hint" style="margin-bottom:10px">O previsto soma as cobranças fixas cadastradas para o mês. O realizado soma os lançamentos importados classificados como fixos.</p>
       <div class="scroll"><table class="stack" id="fxTable"><thead><tr><th>Despesa fixa</th><th class="r">Estimado</th><th class="r">Realizado</th><th class="r">Diferença</th><th>Situação</th></tr></thead><tbody></tbody></table></div>
     </section>
     <section class="panel txp"><div class="ph"><h3>Empréstimo para quitar as parcelas</h3><label class="chk"><input type="checkbox" id="lOn">Usar no cenário</label></div>
@@ -385,26 +385,17 @@ function fixedDates(b,kind,m){
   if(applies(m)&&!changes.some(x=>x.month===m))dates.push(originalDue(b,m));
   return dates.sort();
 }
-/* Despesa marcada como fixa que não tem recorrência (ex.: vários PIX de professores que mudam todo mês) entra pela média da
-   categoria nos últimos meses, descontando o que já está em recorrência ou compromisso da mesma categoria. */
-function avgFixed(past){
-  if(!past.length)return[];const finite=new Set(FINITE_FIXED.map(f=>f.cat)),tot={},acc={};
-  for(const e of items()){if(!past.includes(e.comp)||e.type!=='fixed'||e.v>=0||e.out||TRANSFER_CATS.has(e.category)||finite.has(e.category))continue;tot[e.category]=(tot[e.category]||0)-e.v;const a=itemAccount(e.id);if(a)acc[e.category]=(acc[e.category]||{}),acc[e.category][a]=(acc[e.category][a]||0)-e.v}
-  const covered={};for(const r of recurrences())covered[r.category]=(covered[r.category]||0)+Math.abs(cents(r.amount));for(const c of (D.commitments||[]).filter(c=>c.kind==='monthly'&&inUnit(c)))covered[c.category]=(covered[c.category]||0)+cents(c.amount);
-  return Object.entries(tot).map(([cat,v])=>{const avg=Math.round(v/past.length),rest=avg-(covered[cat]||0),a=Object.entries(acc[cat]||{}).sort((x,y)=>y[1]-x[1])[0]?.[0]||'';return{cat,avg,valor:rest,acc:a,months:past}}).filter(x=>x.valor>=1000).sort((a,b)=>b.valor-a.valor);
-}
 function commitFor(m,acc){
   const ok=a=>acc===undefined||(a||'')===acc;let fix=0,uni=0,pc=0;
   for(const r of recurrences())if(ok(itemAccount(r.sourceId)))fix+=fixedDates(r,'r',m).length*Math.abs(cents(r.amount));
   for(const c of (D.commitments||[]).filter(inUnit)){if(!ok(c.accountId))continue;const v=cents(c.amount);if(c.kind==='monthly')fix+=v*fixedDates(c,'m',m).length;else if(c.kind==='once')uni+=v*fixedDates(c,'m',m).length}
   for(const p of M.PARC){if(!ok(p.acc))continue;if(installmentDue(p,m))pc+=p.valor}
-  for(const a of (M.AVGFIX||[]))if(ok(a.acc))fix+=a.valor;
   return{fix,uni,pc,committed:fix+uni+pc}
 }
 function model(){
   M={PARC:installments()};
   const past=[...new Set(items().map(e=>e.comp))].filter(m=>m<CUR&&stats(m).n>5).sort().reverse().slice(0,3);
-  M.AVGFIX=avgFixed(past);
+
   let ENT=0,VAR=0;
   if(past.length){for(const m of past){const s=stats(m),c=commitFor(m);ENT+=s.ent;VAR+=Math.max(0,s.sai-c.committed)}ENT=Math.round(ENT/past.length);VAR=Math.round(VAR/past.length)}
   Object.assign(M,{ENT,VAR,past});
@@ -485,7 +476,7 @@ function renderSaudeOut(){
   const A=[];
   const ending=M.PARC.map(p=>({p,fim:addM(p.m0,p.n-p.k0)})).filter(x=>x.fim>=CUR&&x.fim<addM(CUR,H)).sort((a,b)=>a.fim.localeCompare(b.fim));
   if(ending.length){const byM={};for(const x of ending)byM[x.fim]=(byM[x.fim]||0)+x.p.valor;A.push('Parcelas que terminam: '+Object.entries(byM).map(([m,v])=>'a partir de '+mShort(addM(m,1))+' sobram '+R0(v)+'/mês').join('; ')+'.')}
-  const fixL=[];for(const rr of recurrences())fixL.push([rr.description,Math.abs(cents(rr.amount))]);for(const x of (M.AVGFIX||[]))fixL.push([x.cat,x.valor]);for(const c of (D.commitments||[]).filter(c=>c.kind==='monthly'&&inUnit(c)))fixL.push([c.description,cents(c.amount)]);fixL.sort((a,b)=>b[1]-a[1]);
+  const fixL=[];for(const rr of recurrences())fixL.push([rr.description,Math.abs(cents(rr.amount))]);for(const c of (D.commitments||[]).filter(c=>c.kind==='monthly'&&inUnit(c)))fixL.push([c.description,cents(c.amount)]);fixL.sort((a,b)=>b[1]-a[1]);
   if(fixL.length)A.push('Maiores despesas fixas: '+fixL.slice(0,3).map(([n,v])=>n.slice(0,26)+' '+R0(v)).join(', ')+'.');
   const pcNext=commitFor(addM(CUR,1)).pc;
   if(pcNext&&!LC.on){const W=sproj(true),lastW=W.rows[W.rows.length-1].end,lastN=rows[rows.length-1].end;A.push('Trocar as parcelas ('+R0(pcNext)+'/mês) pelo empréstimo simulado abaixo ('+R0(LC.p)+'/mês)'+(lastW!=null&&lastN!=null?' deixaria o saldo de '+mShort(rows[rows.length-1].m)+' em '+R0(lastW)+' em vez de '+R0(lastN):'')+'.')}
@@ -534,8 +525,7 @@ function fixedEstimate(m){
   const est={},finite=new Set(FINITE_FIXED.map(f=>f.cat));
   for(const r of recurrences()){const n=fixedDates(r,'r',m).length;if(n)est[r.category||r.description]=(est[r.category||r.description]||0)+n*Math.abs(cents(r.amount))}
   for(const c of (D.commitments||[]).filter(c=>c.kind==='monthly'&&inUnit(c))){const n=fixedDates(c,'m',m).length;if(n)est[c.category||c.description]=(est[c.category||c.description]||0)+n*cents(c.amount)}
-  for(const a of (M.AVGFIX||[]))est[a.cat]=(est[a.cat]||0)+a.valor;
-  const real={};for(const e of items()){if(e.comp!==m||e.v>=0||e.out||finite.has(e.category))continue;if(est[e.category]!=null||e.type==='fixed')real[e.category]=(real[e.category]||0)-e.v}
+  const real={};for(const e of items()){if(e.comp!==m||e.v>=0||e.out||finite.has(e.category))continue;if(e.type==='fixed')real[e.category]=(real[e.category]||0)-e.v}
   return Object.keys({...est,...real}).map(cat=>({cat,est:est[cat]||0,real:real[cat]||0})).sort((a,b)=>b.est-a.est||b.real-a.real);
 }
 function renderFixed(){
@@ -673,15 +663,30 @@ function renderReview(){
 $('#reviewRows').onclick=e=>{const b=e.target.closest('[data-review]');if(b){reviewId=b.dataset.review;renderReview()}};
 $('#reviewFilter').onchange=()=>{reviewId='';renderReview()};
 function renderCmp(){
-  $('#dueForm').hidden=true;
-  const L=[],accName=id=>(D.accounts||[]).find(a=>a.id===id)?.name||'';
-  for(const c of (D.commitments||[]).filter(inUnit)){const an=accName(c.accountId);L.push({id:c.id,src:'m',nome:c.description,v:cents(c.amount),desc:(c.kind==='monthly'?'Fixa · todo mês, dia '+c.day+(c.startMonth>CUR?' · a partir de '+mShort(c.startMonth):''):c.kind==='installment'?'Parcelado · '+c.totalParts+' parcelas desde '+mShort(c.startMonth):'Uma vez · '+pad(c.day)+'/'+c.startMonth.slice(5)+'/'+c.startMonth.slice(0,4))+(an?' · sai do '+an:' · conta não definida'),cat:c.category})}
-  for(const r of recurrences()){if(r.endMonth&&r.endMonth<CUR)continue;const an=accName(itemAccount(r.sourceId));L.push({id:r.id,src:'r',nome:r.description,v:Math.abs(cents(r.amount)),desc:'Fixa · todo mês, dia '+r.day+(r.endMonth?' · até '+mShort(r.endMonth):'')+(an?' · sai do '+an:'')+' · veio do extrato',cat:r.category})}
-  for(const a of (M.AVGFIX||[])){const an=accName(a.acc);L.push({id:'avg_'+a.cat,src:'a',nome:a.cat,v:a.valor,desc:'Fixa · pela média de '+a.months.map(mShort).reverse().join(', ')+' ('+R0(a.avg)+'/mês'+(a.avg!==a.valor?', descontado o que já está cadastrado':'')+') · vários pagamentos no mês'+(an?' · sai do '+an:''),cat:''})}
-  L.sort((a,b)=>b.v-a.v);
-  const fix=commitFor(addM(CUR,1)).fix;
-  $('#cmpTot').textContent=fix?R0(fix)+' em despesas fixas por mês':'';
-  $('#cmpList').innerHTML=L.length?L.map(c=>`<div class="cmp"><div><b>${esc(c.nome)}</b><small>${esc(c.desc)}${(D.dueChanges||[]).filter(x=>x.kind===c.src&&x.id===c.id&&(x.month===VIEW||ymOf(x.date)===VIEW)).map(x=>' · cobrança de '+esc(mShort(x.month))+' em '+esc(fmtD(x.date))).join('')}${c.cat?' · '+esc(c.cat):''}</small></div><span class="num">${esc(R(c.v))}</span>${c.src==='a'?'':`<button class="btn sm" data-due-id="${esc(c.id)}" data-kind="${c.src}">Editar data</button>`}${c.src==='a'?'<span class="tag m">média</span>':c.src==='m'?`<button class="btn sm" data-editcommit="${esc(c.id)}">Editar</button> <button class="btn sm" data-delc="${esc(c.id)}">Excluir</button>`:`<button class="btn sm" data-pause="${esc(c.id)}">Pausar</button>`}</div>`).join(''):'<p class="empty">Nenhuma despesa fixa ainda.</p>';
+ $('#dueForm').hidden=true;
+ const recurring=recurrences(),entries=items().filter(e=>e.comp===VIEW&&e.type==='fixed'&&e.v<0&&!e.out);
+ const covered=new Set(recurring.map(r=>r.sourceId));
+ const rows=[];
+ const button=(attribute,id,label)=>`<button class="btn sm" ${attribute}="${esc(id)}">${label}</button>`;
+ function add(b,origin){
+  const manual=origin==='m',kind=manual?b.kind:'monthly';
+  const dates=kind==='installment'?[]:fixedDates(b,origin,VIEW);
+  const title=kind==='monthly'?'Fixa mensal':kind==='once'?'Compromisso pontual':'Compromisso parcelado';
+  const date=dates.length?dates.map(fmtD).join(', '):'Dia '+b.day+' · início '+mShort(b.startMonth);
+  const due=kind==='installment'?'':`<button class="btn sm" data-kind="${origin}" data-due-id="${esc(b.id)}">Editar data</button>`;
+  const action=manual?button('data-editcommit',b.id,'Editar / reclassificar')+button('data-delc',b.id,'Excluir compromisso'):
+   button('data-variable',b.sourceId,'Tornar variável');
+  rows.push({name:b.description,category:b.category,title,value:Math.abs(cents(b.amount)),date,due,action});
+ }
+ (D.commitments||[]).filter(inUnit).forEach(b=>add(b,'m'));
+ recurring.forEach(b=>add(b,'r'));
+ for(const e of entries.filter(e=>!covered.has(e.id))){
+  rows.push({name:e.description,category:e.category,title:'Fixa · lançamento',value:-e.v,date:fmtD(e.date),due:'',action:button('data-variable',e.id,'Tornar variável')+button('data-review-entry',e.id,'Reclassificar')});
+ }
+ const kpi=(title,v)=>`<div>${title}<strong>${esc(R(v))}</strong></div>`;
+ $('#cmpTot').textContent=cap(mLong(VIEW));
+ $('#fixedTotals').innerHTML=kpi('Fixas previstas no mês',commitFor(VIEW).fix)+kpi('Fixas lançadas no mês',entries.reduce((v,e)=>v-e.v,0));
+ $('#cmpList').innerHTML=rows.sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(x=>`<tr><td data-l="Pagamento"><b>${esc(x.name)}</b><small>${esc(x.category||'')}</small></td><td data-l="Classificação">${esc(x.title)}</td><td data-l="Valor" class="r num">${esc(R(x.value))}</td><td data-l="Cobrança">${esc(x.date)} ${x.due}</td><td data-l="Reclassificar">${x.action}</td></tr>`).join('')||'<tr><td colspan="5">Nenhuma despesa fixa ou compromisso nesta unidade.</td></tr>';
 }
 let PICK='';
 function invoices(){
@@ -804,7 +809,7 @@ $('#txTable').addEventListener('change',e=>{if(e.target.id==='trfSel'){PICKT_ACC
   const unit=it.unit||(UNIT==='all'?'bike':UNIT),type=it.type||(it.v>0?'income':'variable');
   act($('#txMsg'),()=>call('classify',{id:it.id,unit,type,category:s.value,recurring:!!it.recurring}),'Categoria salva. Lançamentos iguais também foram atualizados.')});
 $('#txTable').addEventListener('click',e=>{
-  const review=e.target.closest('[data-review-tx]');if(review){reviewId=review.dataset.reviewTx;$('#reviewFilter').value='all';showFinanceTab('fixedBtn');$('#expenseReview')?.scrollIntoView({block:'center'});return}
+  const review=e.target.closest('[data-review-tx]');if(review){$('#reviewBox').open=true;reviewId=review.dataset.reviewTx;$('#reviewFilter').value='all';showFinanceTab('fixedBtn');$('#expenseReview')?.scrollIntoView({block:'center'});return}
   const open=e.target.closest('[data-receipt]');
   if(open){receiptPicker=open.dataset.receipt;PICK=PICKT='';renderTx();return}
   if(e.target.closest('[data-receipt-cancel]')){receiptPicker='';renderTx();return}
@@ -851,7 +856,13 @@ $('#cmpList').addEventListener('click',e=>{const edit=e.target.closest('[data-du
     editingDue={bill,kind};const origin=$('#dueOrigin');origin.min=bill.startMonth||'';origin.max=bill.kind==='once'?bill.startMonth:bill.endMonth||'';
     origin.value=origin.max&&origin.max<VIEW?origin.max:origin.min>VIEW?origin.min:VIEW;
     $('#dueName').textContent=bill.description;$('#dueMsg').textContent='';fillDue();$('#dueForm').hidden=false;$('#dueNew').focus();return}
-const d=e.target.closest('[data-delc]');if(d){arm(d,()=>act($('#cMsg'),()=>call('commitmentDelete',{id:d.dataset.delc}),'Compromisso excluído.'));return}
+const rv=e.target.closest('[data-review-entry]');if(rv){reviewId=rv.dataset.reviewEntry;$('#reviewBox').open=true;$('#reviewFilter').value='all';renderReview();$('#expenseReview')?.scrollIntoView({block:'center'});return}
+const vb=e.target.closest('[data-variable]');if(vb){
+ const id=vb.dataset.variable,b=ITEM_BY_ID.get(id),rec=(D.recurrences||[]).find(r=>r.sourceId===id);
+ if(!b&&!rec)return;
+ const category=b?.category||rec.category,unit=b?.unit||rec?.unit||(UNIT==='all'?'bike':UNIT);
+ arm(vb,()=>act($('#fixedActionMsg'),()=>call('reviewExpense',{id,category,unit,kind:'variable',month:VIEW}),'Lançamento reclassificado como variável.'));return}
+const d=e.target.closest('[data-delc]');if(d){arm(d,()=>act($('#fixedActionMsg'),()=>call('commitmentDelete',{id:d.dataset.delc}),'Compromisso excluído.'));return}
   const p=e.target.closest('[data-pause]');if(p)arm(p,()=>act($('#cMsg'),()=>call('recurrenceStatus',{id:p.dataset.pause,active:false}),'Despesa pausada. Dá para reativar em Controle de Gastos › Fluxo de caixa.'))});
 
 /* saldo */
@@ -874,7 +885,7 @@ $('#cancelCommit').onclick=resetCommit;
 $('#cmpList').addEventListener('click',e=>{
  const b=e.target.closest('[data-editcommit]');if(!b)return;
  const c=(D.commitments||[]).find(x=>x.id===b.dataset.editcommit);if(!c)return;
- editingCommit=c;$('#cNome').value=c.description;$('#cValor').value=Number(c.amount).toFixed(2).replace('.',',');$('#cTipo').value=c.kind;
+ $('#chargeBox').open=true;editingCommit=c;$('#cNome').value=c.description;$('#cValor').value=Number(c.amount).toFixed(2).replace('.',',');$('#cTipo').value=c.kind;
  $('#cIni').value=c.startMonth;$('#cDia').value=c.day;$('#cN').value=c.totalParts||2;$('#cAcc').value=c.accountId||'';
  if(c.category&&![...$('#cCat').options].some(o=>o.value===c.category))$('#cCat').add(new Option(c.category,c.category));
  $('#cCat').value=c.category;syncTipo();$('#cBtn').textContent='Salvar alterações';$('#cancelCommit').hidden=false;$('#cNome').focus();
