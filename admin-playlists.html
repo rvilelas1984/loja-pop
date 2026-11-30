@@ -40,7 +40,7 @@
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="pm-btn sm" id="copyLink" style="background:#fff;color:#3b136a">🔗 Copiar link da pesquisa</button><a class="pm-btn sm" id="waLink" target="_blank" rel="noopener" style="background:#25d366;color:#fff;text-decoration:none">Enviar no WhatsApp</a></div>
   <div class="pm-kpis"><div class="pm-kpi"><span>Participação</span><b id="kPct">—</b></div><div class="pm-kpi"><span>Responderam</span><b id="kPart">—</b></div><div class="pm-kpi"><span>Elegíveis</span><b id="kElig">—</b></div></div>
  </section>
- <nav class="pm-tabs" id="tabs"><button data-tab="results" class="on">📊 Resultados</button><button data-tab="themed">🎉 Aulas temáticas</button><button data-tab="guests">👤 Identificar votos<i id="guestBadge" hidden></i></button><button data-tab="sugg">💡 Sugestões<i id="suggBadge" hidden></i></button><button data-tab="catalog">🎵 Catálogo</button><button data-tab="settings">⚙️ Configuração</button></nav>
+ <nav class="pm-tabs" id="tabs"><button data-tab="results" class="on">📊 Resultados</button><button data-tab="themed">🎉 Aulas temáticas</button><button data-tab="teachers">Professores</button><button data-tab="guests">👤 Identificar votos<i id="guestBadge" hidden></i></button><button data-tab="sugg">💡 Sugestões<i id="suggBadge" hidden></i></button><button data-tab="catalog">🎵 Catálogo</button><button data-tab="settings">⚙️ Configuração</button></nav>
 
  <section id="tab-results"><div id="filterBar"></div><div id="results"><div class="pm-empty">Carregando resultados…</div></div></section>
 
@@ -54,6 +54,7 @@
   <div id="themedCompare"></div><div id="themedList"></div>
  </section>
 
+ <section id="tab-teachers" hidden><div class="pm-card"><h2>Pedidos por professor</h2><p class="sub">Escolha o mês da pesquisa no topo e selecione o professor.</p><label for="teacherPick">Professor</label><select id="teacherPick"><option value="">Escolha</option></select><p id="teacherStatus" aria-live="polite"></p><div id="teacherImages"></div></div></section>
  <section id="tab-guests" hidden>
   <div class="pm-card"><h2>Votos pelo link para identificar</h2><div class="sub">Quem respondeu pelo link sem ser encontrado (CPF + nascimento). Busque o aluno e associe: se ele já tiver votado no mês, fica só a primeira resposta.</div>
    <div class="pm-chips" id="guestFilter"><button class="pm-chip on" data-g="pending">Para identificar</button><button class="pm-chip" data-g="identified">Identificados</button></div><div id="guestList" style="margin-top:10px"></div></div>
@@ -85,14 +86,14 @@ function toast(t,bad){const el=document.createElement('div');el.className='pm-to
 let OV=null,CAT=null,RANK=null,month='',onlyIdentified=false,F={rhythm:'',artist:'',teacher:''},tab='results',suggStatus='pending',catRhythm=0;
 // ---------- shell ----------
 $('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
- for(const t of ['results','themed','guests','sugg','catalog','settings'])$('tab-'+t).hidden=t!==tab;if(tab==='guests')loadGuests();
- if(tab==='themed')loadThemed();if(tab==='sugg')paintSugg();if(tab==='catalog')paintCatalog();};
+ for(const t of ['results','themed','teachers','guests','sugg','catalog','settings'])$('tab-'+t).hidden=t!==tab;if(tab==='guests')loadGuests();
+ if(tab==='teachers')teacherReport();if(tab==='themed')loadThemed();if(tab==='sugg')paintSugg();if(tab==='catalog')paintCatalog();};
 function paintMonths(){const list=[...new Set([OV.current_month,...OV.months])].sort().reverse();$('months').innerHTML=list.map(m=>'<button role="tab" data-m="'+m+'" class="'+(m===month?'on':'')+'">'+mName(m)+(m===OV.current_month?' · atual':'')+'</button>').join('')}
-$('months').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;month=b.dataset.m;F={rhythm:'',artist:'',teacher:''};paintMonths();loadResults();$('tRef').value=month===OV.current_month?todaySP():month+'-01';if(tab==='themed')loadThemed()};
+$('months').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;month=b.dataset.m;F={rhythm:'',artist:'',teacher:''};paintMonths();loadResults();$('tRef').value=month===OV.current_month?todaySP():month+'-01';if(tab==='themed')loadThemed();if(tab==='teachers')teacherReport()};
 const LINK_URL=location.origin+'/musica';
 $('copyLink').onclick=async()=>{try{await navigator.clipboard.writeText(LINK_URL);toast('Link copiado: '+LINK_URL)}catch{prompt('Copie o link da pesquisa:',LINK_URL)}};
 $('waLink').href='https://wa.me/?text='+encodeURIComponent('🎶 Pop Music Experience — você escolhe a música, a gente pedala! Escolha os ritmos, artistas e professores das aulas temáticas deste mês: '+LINK_URL);
-async function init(){try{OV=await api('action=overview');loadGuests(true);month=OV.current_month;paintMonths();$('firstMonth').value=OV.first_month;
+async function init(){try{OV=await api('action=overview');loadGuests(true);month=OV.current_month;paintMonths();if(tab==='teachers')teacherReport();$('firstMonth').value=OV.first_month;
  CAT=await api('action=catalog');paintBadge();await loadResults()}catch(e){$('results').innerHTML='<div class="pm-card pm-empty">Não foi possível carregar: '+esc(why(e))+'</div>'}}
 // ---------- results ----------
 const bar=(key,id,label,votes,max,total,on)=>{const pct=total?Math.round(votes*100/total):0;key=id===''?'':key;return '<div role="'+(key?'button':'listitem')+'" tabindex="'+(key?0:-1)+'" class="pm-bar'+(on?' on':'')+'" data-f="'+key+'" data-id="'+esc(id)+'" title="'+esc(label)+': '+votes+' voto(s) · '+pct+'% de quem respondeu'+(key?' — toque para filtrar':'')+'"><span class="l">'+esc(label)+'</span><span class="t"><span class="f" data-w="'+Math.max(3,Math.round(votes*100/(max||1)))+'"></span></span><span class="v">'+votes+'<small>'+pct+'%</small></span></div>'};
@@ -308,5 +309,65 @@ $('storyBtn').onclick=async()=>{if(!TH)await loadThemed();if(!(TH?.list||[]).len
  try{await storyRender()}catch(e){toast('Não foi possível gerar a imagem.',true)}};
 // ---------- settings ----------
 $('saveSettings').onclick=async()=>{try{await post({op:'settings',first_month:$('firstMonth').value});toast('Configuração salva.')}catch(e){toast('Não foi possível: '+why(e),true)}};
+let teacherRequest=0;
+$('teacherPick').onchange=teacherReport;
+async function teacherReport(){
+ const pick=$('teacherPick'),status=$('teacherStatus'),images=$('teacherImages');
+ const request=++teacherRequest;
+ images.replaceChildren();
+ if(!OV){status.textContent='Carregando pesquisa…';return}
+ if(pick.options.length===1)for(const name of OV.teachers)pick.add(new Option(name,name));
+ const teacher=pick.value,period=month;
+ status.textContent=teacher?'Buscando pedidos…':'';
+ if(!teacher)return;
+ try{
+  const data=await api(new URLSearchParams({action:'rankings',month:period,teacher}).toString());
+  if(request!==teacherRequest)return;
+  const rhythms=data.teachers_by_rhythm.filter(r=>r.teacher===teacher).sort((a,b)=>b.votes-a.votes);
+  if(!rhythms.length){status.textContent='Nenhum pedido para esse professor no mês selecionado.';return}
+  status.textContent='Confira a prévia e baixe a imagem para enviar pelo WhatsApp.';
+  const lines=[];
+  for(const r of rhythms){
+   lines.push({title:true,text:r.rhythm+' · '+r.votes+(r.votes===1?' voto':' votos')});
+   const artists=data.artists_by_teacher.filter(a=>a.teacher===teacher&&a.rhythm===r.rhythm);
+   for(const a of artists)lines.push({text:a.name+' · '+a.votes+(a.votes===1?' voto':' votos')});
+   if(!artists.length)lines.push({text:'Sem artista indicado'});
+  }
+  renderTeacherImages(images,teacher,period,data.participants,lines);
+ }catch(e){if(request===teacherRequest)status.textContent='Falha ao carregar os pedidos. '+why(e)}
+}
+function renderTeacherImages(container,teacher,period,count,lines){
+ let canvas,ctx,y,page=0;
+ function fitted(value,x,base,size,bold,color){
+  ctx.fillStyle=color;
+  ctx.font=(bold?'bold ':'')+size+'px sans-serif';
+  ctx.fillText(value,x,base,960-x);
+ }
+ function start(){
+  canvas=document.createElement('canvas');canvas.width=1024;canvas.height=1440;
+  canvas.style.cssText='display:block;width:100%;max-width:440px;height:auto;border-radius:16px;margin:16px 0';
+  ctx=canvas.getContext('2d');ctx.fillStyle='#faf7ff';ctx.fillRect(0,0,1024,1440);
+  ctx.fillStyle='#472078';ctx.fillRect(0,0,1024,300);
+  fitted('BIKE POP   /   POP MUSIC EXPERIENCE',64,70,30,true,'#e6d3ff');
+  fitted('Pedidos para '+teacher,64,166,62,true,'#fff');
+  fitted(mName(period)+'  ·  '+count+(count===1?' participante':' participantes'),64,242,38,false,'#fff');
+  y=365;page++;
+ }
+ function finish(){
+  fitted('Studio Bike Pop   ·   '+page,64,1390,26,true,'#654286');
+  const link=document.createElement('a');link.className='pm-btn';link.textContent='Baixar imagem '+page;
+  link.download='Bike-Pop-'+teacher+'-'+period+'-'+page+'.png';link.href=canvas.toDataURL('image/png');
+  container.append(canvas,link);
+ }
+ start();
+ let rhythm='';
+ for(const line of lines){
+  if(y+(line.title?110:0)>1320){finish();start();if(!line.title){fitted(rhythm+' (continuação)',64,y,40,true,'#542680');y+=64}}
+  if(line.title)rhythm=line.text;
+  fitted(line.text,line.title?64:92,y,line.title?44:36,!!line.title,line.title?'#542680':'#342a40');
+  y+=line.title?70:56;
+ }
+ finish();
+}
 init();
 </script></body></html>
