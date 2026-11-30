@@ -28,10 +28,13 @@ const palettes=[
 ['Pink Pop','#200c24','#ff69b8','#ef368c'],
 ['Dourado','#18171c','#f0c970','#aa8542'],
 ['Roxo Pop','#160c29','#c69aff','#8743d0'],
-['Azul Elétrico','#07152c','#55caff','#3979f2']
+['Azul Elétrico','#07152c','#55caff','#3979f2'],
+["Marinho, Marfim e Ouro","#172d4b","#b58a45","#f4f1e8"],
+["Menta, Azul Meia-Noite e Coral","#052a40","#fd6e6e","#cfe9e2"],
+["Creme, Oliva e Tijolo","#40532c","#d8492e","#f4e8d8"]
 ];
 let mi=0,ci=0;
-try{const x=JSON.parse(localStorage.getItem('popfit_weight_story_style')||'{}');mi=Math.max(0,Math.min(4,Number(x.model)||0));ci=Math.max(0,Math.min(4,Number(x.color)||0))}catch(e){}
+try{const x=JSON.parse(localStorage.getItem('popfit_weight_story_style')||'{}');mi=Math.max(0,Math.min(4,Number(x.model)||0));ci=Math.max(0,Math.min(palettes.length-1,Number(x.color)||0))}catch(e){}
 const svg=document.getElementById('poster');
 const paint=[...svg.querySelectorAll('[fill],[stroke],[stop-color]')].map(el=>[el,el.getAttribute('fill'),el.getAttribute('stroke'),el.getAttribute('stop-color')]);
 function fit(id,value,width,size){const el=document.getElementById(id);el.textContent=value;el.setAttribute('font-size',size);while(size>19&&el.getComputedTextLength()>width)el.setAttribute('font-size',--size)}
@@ -42,7 +45,7 @@ function styleStory(){
  m[2].forEach((v,i)=>fit('footer'+(i+1),v,430,43));
  const accents=new Set(['#00d9bd','#08caa8','#04d9b1','#18c9c0','#13f0c9','#2de9d0','#27f0d5','#25dcca','#25e7c8','#23d9c4','#28e5a5','#18f6d3','#55f2e4','#66e8f7','#61f0df','#58e7d7','#30f0db']);
  const secondary=new Set(['#6134ac','#7435bc','#4034a2']);
- for(const [el,...attrs] of paint){['fill','stroke','stop-color'].forEach((attr,i)=>{const v=attrs[i];if(accents.has(v))el.setAttribute(attr,p[2]);else if(secondary.has(v))el.setAttribute(attr,p[3]);else if(v==='#07111d')el.setAttribute(attr,p[1]);else if(v==='#061725')el.setAttribute(attr,p[1]);else if(v==='#073c42')el.setAttribute(attr,p[1])})}
+ for(const [el,...attrs] of paint){['fill','stroke','stop-color'].forEach((attr,i)=>{const v=attrs[i];if(accents.has(v))el.setAttribute(attr,p[2]);else if(secondary.has(v))el.setAttribute(attr,p[3]);else if(v==='#16465c'||v==='#0b2032')el.setAttribute(attr,ci>=5?p[1]:v);else if(v==='#07111d')el.setAttribute(attr,p[1]);else if(v==='#061725')el.setAttribute(attr,p[1]);else if(v==='#073c42')el.setAttribute(attr,p[1])})}
  document.querySelectorAll('#models button').forEach((b,i)=>b.classList.toggle('active',i===mi));document.getElementById('modelSelected').textContent='Modelo '+(mi+1);
  document.querySelectorAll('#palettes button[data-palette]').forEach((b,i)=>b.classList.toggle('active',i===ci));document.getElementById('colorSelectedName').textContent=p[0];document.getElementById('colorSelectedDot').style.background=p[2];
  try{localStorage.setItem('popfit_weight_story_style',JSON.stringify({model:mi,color:ci}))}catch(e){}

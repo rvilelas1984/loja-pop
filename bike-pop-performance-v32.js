@@ -145,6 +145,17 @@ themedIcons.textContent=`
 .sheet .second .metric .emoji .vector{fill:currentColor!important;stroke:currentColor!important}
 .sheet .second .metric .bike-position-icon{display:block;width:7.1cqw;height:7.1cqw;max-width:100%;background-color:var(--accent);-webkit-mask:url('/bike-pop-spinning-approved.svg') center/contain no-repeat;mask:url('/bike-pop-spinning-approved.svg') center/contain no-repeat;filter:drop-shadow(0 0 3px var(--accent))}
 `;
+const bikeColorSelect=document.getElementById('bike-color-select');
+bikeColorSelect.add(new Option('Marinho, Marfim e Ouro','trio-0'));
+bikeColorSelect.add(new Option('Menta, Azul Meia-Noite e Coral','trio-1'));
+bikeColorSelect.add(new Option('Creme, Oliva e Tijolo','trio-2'));
+themedIcons.textContent+=`
+.sheet[data-color="trio-0"]{--accent:#b58a45;--accent-light:#f4f1e8;--story-bg:#172d4b}
+.sheet[data-color="trio-1"]{--accent:#fd6e6e;--accent-light:#cfe9e2;--story-bg:#052a40}
+.sheet[data-color="trio-2"]{--accent:#d8492e;--accent-light:#f4e8d8;--story-bg:#40532c}
+.sheet[data-color^="trio-"]{background:var(--story-bg);color:var(--accent-light)}
+.sheet[data-color^="trio-"] :is(.box,.metric){background:var(--story-bg);border-color:var(--accent)}
+`;
 document.head.appendChild(themedIcons);
 const editor=document.createElement('div');
 editor.id='bike-v32-editor';
