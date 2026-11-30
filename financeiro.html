@@ -664,11 +664,12 @@ $('#reviewRows').onclick=e=>{const b=e.target.closest('[data-review]');if(b){rev
 $('#reviewFilter').onchange=()=>{reviewId='';renderReview()};
 function renderCmp(){
  $('#dueForm').hidden=true;
- const recurring=recurrences(),entries=items().filter(e=>e.comp===VIEW&&e.type==='fixed'&&e.v<0&&!e.out),historical=items().filter(e=>e.type==='fixed'&&e.v<0&&!e.out).sort((a,b)=>b.date.localeCompare(a.date));
+ const recurring=recurrences(),entries=items().filter(e=>e.comp===VIEW&&e.type==='fixed'&&e.v<0&&!e.out),allExpenses=items().filter(e=>e.v<0&&!e.out).sort((a,b)=>b.date.localeCompare(a.date)),historical=allExpenses.filter(e=>e.type==='fixed'&&e.classified);
  const rows=[],used=new Set(),shown=new Set();
  const button=(attribute,id,label)=>`<button class="btn sm" ${attribute}="${esc(id)}">${label}</button>`;
  // Vincula o pagamento à previsão apenas para exibição: não modifica lançamentos nem cálculos.
  const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+ const latestByName=new Map();for(const e of allExpenses){const key=norm(e.description)+'|'+(e.unit||'');if(!latestByName.has(key))latestByName.set(key,e)}
  const findPayment=b=>{
    const candidates=entries.filter(e=>!used.has(e.id)&&(!b.unit||!e.unit||b.unit===e.unit));
    const bySource=candidates.find(e=>e.id===b.sourceId);
@@ -691,8 +692,10 @@ function renderCmp(){
    rows.push({name:b.description,category:b.category,title,value:Math.abs(cents(b.amount)),paid:payment?-payment.v:null,date,actions:edit+review+dueAction});shown.add(norm(b.description)+'|'+norm(b.category)+'|'+(b.unit||''));
  }
  (D.commitments||[]).filter(inUnit).forEach(b=>add(b,'m'));
- recurring.forEach(b=>add(b,'r'));
+ recurring.filter(b=>{const latest=latestByName.get(norm(b.description)+'|'+(b.unit||''));return !latest||latest.type==='fixed'}).forEach(b=>add(b,'r'));
  for(const e of historical){
+   const latest=latestByName.get(norm(e.description)+'|'+(e.unit||''));
+   if(latest&&latest.type!=='fixed')continue;
    const key=norm(e.description)+'|'+norm(e.category)+'|'+(e.unit||'');
    if(shown.has(key))continue;
    shown.add(key);
