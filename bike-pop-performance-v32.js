@@ -150,11 +150,26 @@ bikeColorSelect.add(new Option('Marinho, Marfim e Ouro','trio-0'));
 bikeColorSelect.add(new Option('Menta, Azul Meia-Noite e Coral','trio-1'));
 bikeColorSelect.add(new Option('Creme, Oliva e Tijolo','trio-2'));
 themedIcons.textContent+=`
-.sheet[data-color="trio-0"]{--accent:#b58a45;--accent-light:#f4f1e8;--story-bg:#172d4b}
-.sheet[data-color="trio-1"]{--accent:#fd6e6e;--accent-light:#cfe9e2;--story-bg:#052a40}
-.sheet[data-color="trio-2"]{--accent:#d8492e;--accent-light:#f4e8d8;--story-bg:#40532c}
-.sheet[data-color^="trio-"]{background:var(--story-bg);color:var(--accent-light)}
-.sheet[data-color^="trio-"] :is(.box,.metric){background:var(--story-bg);border-color:var(--accent)}
+.sheet[data-color="trio-0"]{--accent:#b58a45;--accent-light:#f3f0e7;--story-bg:#152d49}
+.sheet[data-color="trio-1"]{--accent:#fd6e6e;--accent-light:#082d40;--story-bg:#c8e3db}
+.sheet[data-color="trio-2"]{--accent:#d8492e;--accent-light:#40552d;--story-bg:#f1e5d4}
+.sheet[data-color^="trio-"]{background:var(--story-bg)!important;color:var(--accent-light)!important}
+.sheet[data-color^="trio-"]:before,.sheet[data-color^="trio-"] .route:after{background:none!important;box-shadow:none!important}
+.sheet[data-color^="trio-"] :is(.box,.metric,.segment,.portrait,.pill){background:var(--story-bg)!important;border-color:var(--accent-light)!important;box-shadow:none!important;color:var(--accent-light)!important}
+.sheet[data-color^="trio-"] :is(.hero-title,.vector,.chart,.logo){filter:none!important;text-shadow:none!important}
+.sheet[data-color^="trio-"] :is(.gauge,.emoji,.summary-icon,.route-title-icon,.flag,.symbol,.segment-icon){color:var(--accent-light)!important}
+.sheet[data-color^="trio-"] .second .metric .emoji .vector{color:var(--accent-light)!important}
+.sheet[data-color^="trio-"] .second .metric .bike-position-icon{background-color:var(--accent-light)!important;filter:none!important}
+.sheet[data-color^="trio-"] :is(.topline,.underline,.divider,.summary .line){background:var(--accent-light)!important}
+.sheet[data-color^="trio-"] :is(.slogan,.motto,.route-head span){border-color:var(--accent-light)!important}
+.sheet[data-color^="trio-"] :is(.hero-title .pink,.hero-metric .big){background:none!important;color:var(--accent)!important;-webkit-text-fill-color:var(--accent)!important;filter:none!important}
+.sheet[data-color^="trio-"] .share{background:var(--accent)!important;color:var(--story-bg)!important}
+.sheet[data-color^="trio-"] .cyclist{filter:grayscale(1)!important;mix-blend-mode:luminosity!important;opacity:.18!important}
+.sheet[data-color^="trio-"] .chart stop{stop-color:var(--accent)!important}
+.sheet[data-color^="trio-"] .chart circle{fill:var(--story-bg)!important;stroke:var(--accent)!important}
+.sheet[data-color^="trio-"] .route .segment{--c:var(--accent-light)!important}
+.sheet[data-color^="trio-"] .medal{box-shadow:none!important}
+.sheet[data-color^="trio-"] .medal:after{background:var(--accent)!important}
 `;
 document.head.appendChild(themedIcons);
 const editor=document.createElement('div');
@@ -252,7 +267,7 @@ async function png(){
  try{
   await Promise.all(Array.from(clone.querySelectorAll('img')).map(img=>img.decode?.().catch(()=>{})||Promise.resolve()));
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-  const options={width:exportWidth,height:exportHeight,pixelRatio:2,cacheBust:false,backgroundColor:'#180d26',skipFonts:false};
+  const options={width:exportWidth,height:exportHeight,pixelRatio:2,cacheBust:false,backgroundColor:getComputedStyle(sheet).getPropertyValue('--story-bg').trim()||'#180d26',skipFonts:false};
   const errors=[];
   try{
    const lib=await loadLibrary('htmlToImage','https://cdnjs.cloudflare.com/ajax/libs/html-to-image/1.11.13/html-to-image.min.js');
@@ -262,7 +277,7 @@ async function png(){
   }catch(e){errors.push('Método 1: '+describeError(e));console.warn('Bike Pop exportação método 1',e)}
   try{
    const lib=await loadLibrary('domtoimage','https://cdnjs.cloudflare.com/ajax/libs/dom-to-image-more/3.3.0/dom-to-image-more.min.js');
-   const blob=await lib.toBlob(clone,{width:exportWidth,height:exportHeight,bgcolor:'#180d26',cacheBust:false,scale:2});
+   const blob=await lib.toBlob(clone,{width:exportWidth,height:exportHeight,bgcolor:getComputedStyle(sheet).getPropertyValue('--story-bg').trim()||'#180d26',cacheBust:false,scale:2});
    if(blob&&blob.size>10000)return blob;
    throw new Error('PNG gerado vazio');
   }catch(e){errors.push('Método 2: '+describeError(e));console.warn('Bike Pop exportação método 2',e)}

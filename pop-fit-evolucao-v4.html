@@ -29,9 +29,9 @@ const palettes=[
 ['Dourado','#18171c','#f0c970','#aa8542'],
 ['Roxo Pop','#160c29','#c69aff','#8743d0'],
 ['Azul Elétrico','#07152c','#55caff','#3979f2'],
-["Marinho, Marfim e Ouro","#172d4b","#b58a45","#f4f1e8"],
-["Menta, Azul Meia-Noite e Coral","#052a40","#fd6e6e","#cfe9e2"],
-["Creme, Oliva e Tijolo","#40532c","#d8492e","#f4e8d8"]
+["Marinho, Marfim e Ouro","#152d49","#b58a45","#f3f0e7"],
+["Menta, Azul Meia-Noite e Coral","#c8e3db","#fd6e6e","#082d40"],
+["Creme, Oliva e Tijolo","#f1e5d4","#d8492e","#40552d"]
 ];
 let mi=0,ci=0;
 try{const x=JSON.parse(localStorage.getItem('popfit_weight_story_style')||'{}');mi=Math.max(0,Math.min(4,Number(x.model)||0));ci=Math.max(0,Math.min(palettes.length-1,Number(x.color)||0))}catch(e){}
@@ -45,7 +45,7 @@ function styleStory(){
  m[2].forEach((v,i)=>fit('footer'+(i+1),v,430,43));
  const accents=new Set(['#00d9bd','#08caa8','#04d9b1','#18c9c0','#13f0c9','#2de9d0','#27f0d5','#25dcca','#25e7c8','#23d9c4','#28e5a5','#18f6d3','#55f2e4','#66e8f7','#61f0df','#58e7d7','#30f0db']);
  const secondary=new Set(['#6134ac','#7435bc','#4034a2']);
- for(const [el,...attrs] of paint){['fill','stroke','stop-color'].forEach((attr,i)=>{const v=attrs[i];if(accents.has(v))el.setAttribute(attr,p[2]);else if(secondary.has(v))el.setAttribute(attr,p[3]);else if(v==='#16465c'||v==='#0b2032')el.setAttribute(attr,ci>=5?p[1]:v);else if(v==='#07111d')el.setAttribute(attr,p[1]);else if(v==='#061725')el.setAttribute(attr,p[1]);else if(v==='#073c42')el.setAttribute(attr,p[1])})}
+ for(const [el,...attrs] of paint){['fill','stroke','stop-color'].forEach((attr,i)=>{const v=attrs[i];if(ci>=5&&v&&/^#[0-9a-f]{6}$/i.test(v)){const backgrounds=new Set(['#07111d','#061725','#073c42','#16465c','#0b2032','#082b37','#071a28']);el.setAttribute(attr,backgrounds.has(v)?p[1]:accents.has(v)||v==='#f5c957'?p[2]:p[3]);}else if(accents.has(v))el.setAttribute(attr,p[2]);else if(secondary.has(v))el.setAttribute(attr,p[3]);else if(v==='#16465c'||v==='#0b2032')el.setAttribute(attr,ci>=5?p[1]:v);else if(v==='#07111d')el.setAttribute(attr,p[1]);else if(v==='#061725')el.setAttribute(attr,p[1]);else if(v==='#073c42')el.setAttribute(attr,p[1])})}
  document.querySelectorAll('#models button').forEach((b,i)=>b.classList.toggle('active',i===mi));document.getElementById('modelSelected').textContent='Modelo '+(mi+1);
  document.querySelectorAll('#palettes button[data-palette]').forEach((b,i)=>b.classList.toggle('active',i===ci));document.getElementById('colorSelectedName').textContent=p[0];document.getElementById('colorSelectedDot').style.background=p[2];
  try{localStorage.setItem('popfit_weight_story_style',JSON.stringify({model:mi,color:ci}))}catch(e){}
@@ -82,8 +82,8 @@ function draw(){
   const pts=xs.map((x,i)=>x+','+ys[i]).join(' ');
   node('polygon',{points:pts+' '+xs.at(-1)+',815 '+xs[0]+',815',fill:'url(#area)'},undefined,chart);
   node('polyline',{points:pts,fill:'none',stroke:palettes[ci][2],'stroke-width':7,'stroke-linecap':'round','stroke-linejoin':'round',filter:'url(#glow)'},undefined,chart);
-  chartRows.forEach((p,i)=>{const x=xs[i],y=ys[i];node('circle',{cx:x,cy:y,r:10,fill:'#fff',stroke:palettes[ci][2],'stroke-width':5},undefined,chart);node('text',{x,y:y-23,'text-anchor':'middle','font-size':20,'font-weight':800,fill:'#fff'},fmt(p.weight)+' kg',chart);node('text',{x,y:843,'text-anchor':'middle','font-size':18,fill:'#b7c9d3'},(p.isBaseline?'Início':dateBR(p.date).slice(0,5)),chart)});
- }else node('text',{x:430,y:700,'text-anchor':'middle','font-size':27,fill:'#fff'},'Sem pesagens neste período',chart);
+  chartRows.forEach((p,i)=>{const x=xs[i],y=ys[i];node('circle',{cx:x,cy:y,r:10,fill:ci>=5?palettes[ci][3]:'#fff',stroke:palettes[ci][2],'stroke-width':5},undefined,chart);node('text',{x,y:y-23,'text-anchor':'middle','font-size':20,'font-weight':800,fill:ci>=5?palettes[ci][3]:'#fff'},fmt(p.weight)+' kg',chart);node('text',{x,y:843,'text-anchor':'middle','font-size':18,fill:ci>=5?palettes[ci][3]:'#b7c9d3'},(p.isBaseline?'Início':dateBR(p.date).slice(0,5)),chart)});
+ }else node('text',{x:430,y:700,'text-anchor':'middle','font-size':27,fill:ci>=5?palettes[ci][3]:'#fff'},'Sem pesagens neste período',chart);
  const first=initial||source[0];
  const last=source.at(-1);
  document.getElementById('statInitial').textContent=first?fmt(first.weight)+' kg':'—';
