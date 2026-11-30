@@ -231,6 +231,23 @@ if(action==="confirmTransferMatch"&&req.method==="POST"){
 }
 if(action==="removeTransactionLink"&&req.method==="POST"){const id=String(req.body?.itemId||"");if(!/^[a-f0-9]{64}$/.test(id))return respond(res,400,{error:"Lançamento inválido"});const current=(await q("SELECT contraparte_id FROM financeiro_vinculos WHERE lancamento_id=?",[id]))[0];if(current?.contraparte_id){await q("UPDATE financeiro_vinculos SET contraparte_id='' WHERE lancamento_id=? AND contraparte_id=?",[current.contraparte_id,id]);}await q("DELETE FROM financeiro_vinculos WHERE lancamento_id=?",[id]);return respond(res,200,{ok:true})}
 if(action==="ignoreTransaction"&&req.method==="POST"){const id=String(req.body?.id||"");if(!/^[a-f0-9]{64}$/.test(id))return respond(res,400,{error:"Lançamento inválido"});const existing=(await q("SELECT id FROM financeiro_lancamentos WHERE id=?",[id]))[0];if(!existing)return respond(res,404,{error:"Lançamento não encontrado"});await q("INSERT OR IGNORE INTO financeiro_lancamentos_ignorados(lancamento_id) VALUES(?)",[id]);await q("UPDATE financeiro_recorrencias SET ativo=0 WHERE origem_id=?",[id]);await q("UPDATE financeiro_parcelamentos SET ativo=0 WHERE origem_id=?",[id]);return respond(res,200,{ok:true})}
+if(action==="reviewExpense"&&req.method==="POST"){
+ const {id,unit,kind,current,total,month}=req.body||{},category=String(req.body?.category||"").trim();
+ if(!/^[a-f0-9]{64}$/.test(id)||!validUnit(unit)||!["fixed","variable","installment"].includes(kind)||!category||category.length>100||["Cartões","Contas próprias","Aporte Gym Pop","Reembolso GymPop"].includes(category)||!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))return respond(res,400,{error:"Confira os dados da despesa."});
+ if(kind==="installment"&&(!Number.isInteger(current)||!Number.isInteger(total)||current<1||current>total||total<2||total>120))return respond(res,400,{error:"Informe a parcela atual e o total (até 120)."});
+ await q("CREATE VIEW IF NOT EXISTS financeiro_revisao_despesa AS SELECT id,unidade,tipo,categoria,0 AS atual,0 AS total,'' AS mes FROM financeiro_lancamentos WHERE 0");
+ await q(`CREATE TRIGGER IF NOT EXISTS financeiro_revisar_despesa INSTEAD OF INSERT ON financeiro_revisao_despesa BEGIN
+ SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM financeiro_lancamentos WHERE id=NEW.id AND valor_centavos<0 AND tipo NOT IN ('transfer','cardpayment') AND categoria NOT IN ('Cartões','Contas próprias','Aporte Gym Pop','Reembolso GymPop')) OR EXISTS (SELECT 1 FROM financeiro_vinculos WHERE lancamento_id=NEW.id) OR EXISTS (SELECT 1 FROM financeiro_lancamentos_ignorados WHERE lancamento_id=NEW.id) THEN RAISE(ABORT,'Despesa indisponível') END;
+ UPDATE financeiro_lancamentos SET tipo=CASE WHEN NEW.tipo='fixed' THEN 'fixed' ELSE 'variable' END,unidade=NEW.unidade,categoria=NEW.categoria,classificado=1,atualizado_em=CURRENT_TIMESTAMP WHERE id=NEW.id;
+ UPDATE financeiro_recorrencias SET ativo=0 WHERE origem_id=NEW.id AND NEW.tipo<>'fixed';
+ INSERT INTO financeiro_recorrencias(id,origem_id,unidade,descricao,categoria,valor_centavos,dia,inicio,fim,ativo) SELECT id,id,unidade,descricao,categoria,valor_centavos,CAST(substr(data,9,2) AS INTEGER),NEW.mes,'',1 FROM financeiro_lancamentos WHERE id=NEW.id AND NEW.tipo='fixed' ON CONFLICT(origem_id) DO UPDATE SET unidade=excluded.unidade,categoria=excluded.categoria,ativo=1;
+ UPDATE financeiro_parcelamentos SET ativo=0 WHERE origem_id=NEW.id AND NEW.tipo<>'installment';
+ DELETE FROM financeiro_parcelamentos_ignorados WHERE origem_id=NEW.id AND NEW.tipo='installment';
+ INSERT INTO financeiro_parcelamentos(origem_id,unidade,descricao,valor_centavos,parcela_atual,total_parcelas,primeiro_mes,ativo) SELECT id,unidade,descricao,valor_centavos,NEW.atual,NEW.total,NEW.mes,1 FROM financeiro_lancamentos WHERE id=NEW.id AND NEW.tipo='installment' ON CONFLICT(origem_id) DO UPDATE SET parcela_atual=excluded.parcela_atual,total_parcelas=excluded.total_parcelas,primeiro_mes=excluded.primeiro_mes,ativo=1;
+END`);
+ await q("INSERT INTO financeiro_revisao_despesa(id,unidade,tipo,categoria,atual,total,mes) VALUES(?,?,?,?,?,?,?)",[id,unit,kind,category,kind==="installment"?current:0,kind==="installment"?total:0,month]);
+ return respond(res,200,{ok:true});
+}
 if(action==="confirmReceipt"&&req.method==="POST"){
  const {id,unit}=req.body||{},category=String(req.body?.category||"").trim();
  if(!/^[a-f0-9]{64}$/.test(id)||!validUnit(unit)||!category||category.length>100||["Cartões","Contas próprias","Aporte Gym Pop","Reembolso GymPop"].includes(category))return respond(res,400,{error:"Escolha uma categoria de receita válida."});

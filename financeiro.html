@@ -146,7 +146,7 @@
 .cf .ok{color:var(--good);font-weight:600}.cf .bad{color:var(--bad);font-weight:600}
 @media(max-width:600px){.cf table{font-size:13px}.cf th,.cf td{padding:6px 4px}.cf .stack thead{display:none}.cf .stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--grid)}.cf .stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.cf .stack td::before{content:attr(data-l);color:var(--muted);font-size:12px}.cf .mnav b{min-width:7.5em}.cf form.cform{grid-template-columns:minmax(0,1fr)}.cf .balrow{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.cf .acct.stack tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 12px;padding:12px 4px}.cf .acct.stack td{display:block;text-align:left;padding:0;border:0;background:none}.cf .acct.stack td:first-child{grid-column:1/-1}.cf .acct.stack td::before{display:block;font-size:12px;color:var(--muted);margin-bottom:2px}.cf .acct.stack td:empty{display:none}.cf .acct.stack tr.tot{background:var(--accent-soft);border-radius:10px;padding:12px 10px;border:0}.cf .acct.stack td b{font-size:18px}.cf .acct.stack tr.tot td{border:0;background:none}}
-#health{display:none}#app.health> :not(#financeNav):not(#health){display:none}#app.health #health{display:block}.cf:has(#app.health) .mnav,.cf:has(#app.health) #btnImp{display:none}#health td,#health th{white-space:nowrap}#health .irow label{min-width:135px}#financeNav{margin-bottom:14px}</style></head><body>
+#health{display:none}#app.health> :not(#financeNav):not(#health){display:none}#app.health #health{display:block}.cf:has(#app.health) .mnav,.cf:has(#app.health) #btnImp{display:none}#health td,#health th{white-space:nowrap}#health .irow label{min-width:135px}#financeNav{margin-bottom:14px}#fixedView{display:none}#app.fixed> :not(#financeNav):not(#fixedView){display:none}#app.fixed #fixedView{display:grid;gap:16px}#app.fixed .cmp{flex-wrap:wrap}</style></head><body>
 <div class="cf"><div class="wrap">
   <div class="top">
     <div>
@@ -161,7 +161,26 @@
   </div>
   <div id="loading" class="state">Carregando dados financeiros…</div>
   <div id="app" hidden>
-<nav class="actions" id="financeNav"><button class="btn pri" aria-pressed="true" id="overviewBtn">Visão geral</button><button class="btn" aria-pressed="false" id="healthBtn">Saúde financeira</button></nav>
+<nav class="actions" id="financeNav"><button class="btn pri" aria-pressed="true" id="overviewBtn">Visão geral</button><button class="btn" aria-pressed="false" id="healthBtn">Saúde financeira</button><button class="btn" aria-pressed="false" id="fixedBtn">Despesas fixas</button></nav>
+<section id="fixedView"><section class="panel">
+      <div class="ph"><h3>Despesas fixas e compromissos</h3><span class="hint" id="cmpTot"></span></div>
+      <div class="cmplist" id="cmpList"></div>
+      <form id="dueForm" hidden><h4 id="dueName"></h4><label class="f">Mês original da cobrança<input id="dueOrigin" type="month" required></label><label class="f">Novo vencimento desta cobrança<input id="dueNew" type="date" required></label><p class="hint">A alteração vale somente para a cobrança escolhida. As próximas seguem o dia habitual.</p><button class="btn pri">Salvar data</button> <button type="button" class="btn" id="dueCancel">Cancelar</button><p id="dueMsg" role="status"></p></form>
+      <form class="cform" id="cmpForm">
+        <div class="full chips" id="chips"></div>
+        <label class="f full">Nome<input id="cNome" required maxlength="120" placeholder="Ex.: Pagamento de sócios"></label>
+        <label class="f">Valor (R$)<input id="cValor" required inputmode="decimal" placeholder="0,00"></label>
+        <label class="f">Tipo<select id="cTipo"><option value="monthly">Todo mês</option><option value="installment">Parcelado</option><option value="once">Uma vez</option></select></label>
+        <label class="f"><span id="cIniL">A partir de</span><input id="cIni" type="month" required></label>
+        <label class="f">Dia do pagamento<input id="cDia" type="number" min="1" max="31" value="10"></label>
+        <label class="f" id="cNL" hidden>Nº de parcelas<input id="cN" type="number" min="2" max="120" value="10"></label>
+        <label class="f">Categoria<select id="cCat"></select></label>
+        <label class="f">Sai de qual conta<select id="cAcc"></select></label>
+        <div class="full"><button class="btn pri" id="cBtn">Adicionar compromisso</button><button type="button" class="btn" id="cancelCommit" hidden>Cancelar edição</button><p class="msg" id="cMsg" role="status"></p></div>
+      </form>
+    </section>
+<section class="panel"><div class="ph"><h3>Revisar lançamentos do mês</h3><label class="f">Mostrar<select id="reviewFilter"><option value="fixed">Despesas fixas</option><option value="all">Todas as despesas</option><option value="installment">Parceladas</option></select></label></div>
+<p class="hint" id="reviewMonth"></p><div id="reviewRows"></div><p class="msg" id="reviewMsg" role="status"></p></section></section>
 <section id="health">
     <section class="panel shero">
       <div>
@@ -241,24 +260,7 @@
     </div>
   </section>
 
-  <div class="g2">
-    <section class="panel">
-      <div class="ph"><h3>Despesas fixas e compromissos</h3><span class="hint" id="cmpTot"></span></div>
-      <div class="cmplist" id="cmpList"></div>
-      <form id="dueForm" hidden><h4 id="dueName"></h4><label class="f">Mês original da cobrança<input id="dueOrigin" type="month" required></label><label class="f">Novo vencimento desta cobrança<input id="dueNew" type="date" required></label><p class="hint">A alteração vale somente para a cobrança escolhida. As próximas seguem o dia habitual.</p><button class="btn pri">Salvar data</button> <button type="button" class="btn" id="dueCancel">Cancelar</button><p id="dueMsg" role="status"></p></form>
-      <form class="cform" id="cmpForm">
-        <div class="full chips" id="chips"></div>
-        <label class="f full">Nome<input id="cNome" required maxlength="120" placeholder="Ex.: Pagamento de sócios"></label>
-        <label class="f">Valor (R$)<input id="cValor" required inputmode="decimal" placeholder="0,00"></label>
-        <label class="f">Tipo<select id="cTipo"><option value="monthly">Todo mês</option><option value="installment">Parcelado</option><option value="once">Uma vez</option></select></label>
-        <label class="f"><span id="cIniL">A partir de</span><input id="cIni" type="month" required></label>
-        <label class="f">Dia do pagamento<input id="cDia" type="number" min="1" max="31" value="10"></label>
-        <label class="f" id="cNL" hidden>Nº de parcelas<input id="cN" type="number" min="2" max="120" value="10"></label>
-        <label class="f">Categoria<select id="cCat"></select></label>
-        <label class="f">Sai de qual conta<select id="cAcc"></select></label>
-        <div class="full"><button class="btn pri" id="cBtn">Adicionar compromisso</button><p class="msg" id="cMsg" role="status"></p></div>
-      </form>
-    </section>
+  <div>
     <div class="stackcol">
       <section class="panel"><div class="ph"><h3>Faturas dos cartões</h3><span class="hint" id="invSub"></span></div><div class="scroll"><table class="stack" id="invTable"><thead><tr><th>Fatura</th><th>Vence</th><th class="r">Total</th><th class="r">Pago</th><th>Situação</th></tr></thead><tbody></tbody></table></div><p class="hint" style="margin-top:8px">Para pagar, escolha “Pagamento de fatura…” na categoria do lançamento do extrato.</p></section>
       <section class="panel"><div class="ph"><h3>Para onde foi o dinheiro</h3><span class="hint" id="catSub"></span></div><div class="cats" id="cats"></div></section>
@@ -427,7 +429,7 @@ function render(){
   model();
   $('#mLabel').textContent=cap(mLong(VIEW));
   renderAccounts();renderHealth();renderUpcoming();
-  alerts();headline();drawChart();renderCmp();renderTx();renderCats();renderParc();renderInv();
+  alerts();headline();drawChart();renderCmp();renderReview();renderTx();renderCats();renderParc();renderInv();
 }
 
 /* ---------- aba Saúde financeira: o real de base, com as entradas e o empréstimo simulados por cima ---------- */
@@ -518,11 +520,13 @@ $('#sPct').addEventListener('click',e=>{const b=e.target.closest('[data-pct]');i
 $('#sReset').onclick=()=>{delete SIM.src;delete SIM.extra;saveSim();fillSrc();renderSaudeOut()};
 ['lVal','lRate','lN','lGrace','lOn'].forEach(id=>$('#'+id).addEventListener('input',()=>{const v=parseMoney($('#lVal').value),r=parseFloat(String($('#lRate').value).replace(',','.'));SIM.loan={on:$('#lOn').checked,val:isNaN(v)?undefined:v,rate:isNaN(r)?undefined:r,n:Math.max(1,+$('#lN').value||36),grace:Math.max(0,+$('#lGrace').value||0)};saveSim();renderSaudeOut()}));
 
-for(const [id,on] of [['healthBtn',true],['overviewBtn',false]])$('#'+id).onclick=()=>{
-  $('#app').classList.toggle('health',on);
-  for(const [btn,active] of [['healthBtn',on],['overviewBtn',!on]]){$('#'+btn).setAttribute('aria-pressed',String(active));$('#'+btn).classList.toggle('pri',active)}
-  if(on)renderHealth();else drawChart();
-};
+function showFinanceTab(id){
+ const fixed=id==='fixedBtn',health=id==='healthBtn';
+ $('#app').classList.toggle('fixed',fixed);$('#app').classList.toggle('health',health);
+ for(const tab of ['overviewBtn','healthBtn','fixedBtn']){const active=tab===id;$('#'+tab).setAttribute('aria-pressed',String(active));$('#'+tab).classList.toggle('pri',active)}
+ if(health)renderHealth();else if(fixed)renderReview();else drawChart();
+}
+for(const id of ['overviewBtn','healthBtn','fixedBtn'])$('#'+id).onclick=()=>showFinanceTab(id);
 function renderHealth(){renderSaude();renderFixed();drawS()}
 /* Despesas fixas: estimado (recorrências, compromissos mensais e média da categoria) x realizado (extratos do mês) */
 let FXM=CUR;
@@ -645,16 +649,39 @@ function renderUpcoming(){
   $('#upcomingMonth').textContent=cap(mLong(VIEW));
   $('#upcomingBody').innerHTML='<p>Previsto de hoje ao fim do mês selecionado: <strong>'+esc(total(upcoming))+'</strong></p>'+(rows(upcoming)||'<p class="empty">Nenhuma despesa fixa prevista nesse período.</p>')+(past.length?'<details><summary>Datas anteriores sem pagamento identificado · '+esc(total(past))+'</summary>'+rows(past)+'</details>':'');
 }
+let reviewId='';
+function renderReview(){
+ const parts=new Map((D.installments||[]).filter(p=>p.active).map(p=>[p.sourceId,p]));
+ const filter=$('#reviewFilter').value;
+ const rows=items().filter(e=>e.comp===VIEW&&e.v<0&&!e.out&&(filter==='all'||(filter==='fixed'?e.type==='fixed':parts.has(e.id))));
+ $('#reviewMonth').textContent=cap(mLong(VIEW))+' · '+rows.length+' lançamento(s)';
+ $('#reviewRows').innerHTML=rows.map(e=>{
+  const p=parts.get(e.id),kind=p?'installment':e.type==='fixed'?'fixed':'variable';
+  const labels={fixed:'Fixa',installment:'Parcelada',variable:e.classified?'Variável':'Sem classificação'};
+  let html=`<div class="cmp"><div><b>${esc(e.description)}</b><small>${fmtD(e.date)} · ${esc(e.category)} · ${labels[kind]}</small></div><span>${esc(R(-e.v))}</span><button class="btn sm" data-review="${esc(e.id)}">Reclassificar</button></div>`;
+  if(reviewId!==e.id)return html;
+  const income=new Set((D.categoryKinds||[]).filter(k=>k.nature==='income').map(k=>k.name));
+  const cats=[...new Set([e.category,...D.categories||[]])].filter(c=>c&&!income.has(c)&&!TRANSFER_CATS.has(c));
+  return html+`<form class="cform" id="expenseReview"><label class="f">Classificação<select name="kind">${[['fixed','Fixa mensal'],['variable','Variável'],['installment','Parcelada']].map(([v,n])=>'<option value="'+v+'" '+(kind===v?'selected':'')+'>'+n+'</option>').join('')}</select></label><label class="f">Categoria<select name="category" required>${cats.map(c=>'<option>'+esc(c)+'</option>').join('')}</select></label><label class="f" data-part>Parcela deste lançamento<input name="current" type="number" min="1" max="120" value="${Number(p?.currentPart)||1}" required></label><label class="f" data-part>Total de parcelas<input name="total" type="number" min="2" max="120" value="${Number(p?.totalParts)||2}" required></label><div><button class="btn pri">Salvar classificação</button> <button type="button" class="btn" data-review="">Cancelar</button></div></form>`;
+ }).join('')||'<p class="empty">Nenhuma despesa neste filtro.</p>';
+ const form=$('#expenseReview');if(!form)return;
+ const toggle=()=>form.querySelectorAll('[data-part]').forEach(l=>{l.hidden=form.elements.kind.value!=='installment';l.querySelector('input').disabled=l.hidden});toggle();form.elements.kind.onchange=toggle;
+ form.onsubmit=event=>{event.preventDefault();const e=ITEM_BY_ID.get(reviewId);if(!e)return;const f=form.elements;
+ const body={id:e.id,unit:e.unit||(UNIT==='all'?'bike':UNIT),kind:f.kind.value,category:f.category.value,month:e.comp,current:Number(f.current.value),total:Number(f.total.value)};
+ const btn=form.querySelector('button');btn.disabled=true;act($('#reviewMsg'),async()=>{try{await call('reviewExpense',body);reviewId=''}finally{btn.disabled=false}},'Classificação salva para este lançamento.')};
+}
+$('#reviewRows').onclick=e=>{const b=e.target.closest('[data-review]');if(b){reviewId=b.dataset.review;renderReview()}};
+$('#reviewFilter').onchange=()=>{reviewId='';renderReview()};
 function renderCmp(){
   $('#dueForm').hidden=true;
   const L=[],accName=id=>(D.accounts||[]).find(a=>a.id===id)?.name||'';
-  for(const c of (D.commitments||[]).filter(inUnit)){if(c.kind==='installment')continue;const an=accName(c.accountId);L.push({id:c.id,src:'m',nome:c.description,v:cents(c.amount),desc:(c.kind==='monthly'?'Fixa · todo mês, dia '+c.day+(c.startMonth>CUR?' · a partir de '+mShort(c.startMonth):''):'Uma vez · '+pad(c.day)+'/'+c.startMonth.slice(5)+'/'+c.startMonth.slice(0,4))+(an?' · sai do '+an:' · conta não definida'),cat:c.category})}
+  for(const c of (D.commitments||[]).filter(inUnit)){const an=accName(c.accountId);L.push({id:c.id,src:'m',nome:c.description,v:cents(c.amount),desc:(c.kind==='monthly'?'Fixa · todo mês, dia '+c.day+(c.startMonth>CUR?' · a partir de '+mShort(c.startMonth):''):c.kind==='installment'?'Parcelado · '+c.totalParts+' parcelas desde '+mShort(c.startMonth):'Uma vez · '+pad(c.day)+'/'+c.startMonth.slice(5)+'/'+c.startMonth.slice(0,4))+(an?' · sai do '+an:' · conta não definida'),cat:c.category})}
   for(const r of recurrences()){if(r.endMonth&&r.endMonth<CUR)continue;const an=accName(itemAccount(r.sourceId));L.push({id:r.id,src:'r',nome:r.description,v:Math.abs(cents(r.amount)),desc:'Fixa · todo mês, dia '+r.day+(r.endMonth?' · até '+mShort(r.endMonth):'')+(an?' · sai do '+an:'')+' · veio do extrato',cat:r.category})}
   for(const a of (M.AVGFIX||[])){const an=accName(a.acc);L.push({id:'avg_'+a.cat,src:'a',nome:a.cat,v:a.valor,desc:'Fixa · pela média de '+a.months.map(mShort).reverse().join(', ')+' ('+R0(a.avg)+'/mês'+(a.avg!==a.valor?', descontado o que já está cadastrado':'')+') · vários pagamentos no mês'+(an?' · sai do '+an:''),cat:''})}
   L.sort((a,b)=>b.v-a.v);
   const fix=commitFor(addM(CUR,1)).fix;
   $('#cmpTot').textContent=fix?R0(fix)+' em despesas fixas por mês':'';
-  $('#cmpList').innerHTML=L.length?L.map(c=>`<div class="cmp"><div><b>${esc(c.nome)}</b><small>${esc(c.desc)}${(D.dueChanges||[]).filter(x=>x.kind===c.src&&x.id===c.id&&(x.month===VIEW||ymOf(x.date)===VIEW)).map(x=>' · cobrança de '+esc(mShort(x.month))+' em '+esc(fmtD(x.date))).join('')}${c.cat?' · '+esc(c.cat):''}</small></div><span class="num">${esc(R(c.v))}</span>${c.src==='a'?'':`<button class="btn sm" data-due-id="${esc(c.id)}" data-kind="${c.src}">Editar data</button>`}${c.src==='a'?'<span class="tag m">média</span>':c.src==='m'?`<button class="btn sm" data-delc="${esc(c.id)}">Excluir</button>`:`<button class="btn sm" data-pause="${esc(c.id)}">Pausar</button>`}</div>`).join(''):'<p class="empty">Nenhuma despesa fixa ainda.</p>';
+  $('#cmpList').innerHTML=L.length?L.map(c=>`<div class="cmp"><div><b>${esc(c.nome)}</b><small>${esc(c.desc)}${(D.dueChanges||[]).filter(x=>x.kind===c.src&&x.id===c.id&&(x.month===VIEW||ymOf(x.date)===VIEW)).map(x=>' · cobrança de '+esc(mShort(x.month))+' em '+esc(fmtD(x.date))).join('')}${c.cat?' · '+esc(c.cat):''}</small></div><span class="num">${esc(R(c.v))}</span>${c.src==='a'?'':`<button class="btn sm" data-due-id="${esc(c.id)}" data-kind="${c.src}">Editar data</button>`}${c.src==='a'?'<span class="tag m">média</span>':c.src==='m'?`<button class="btn sm" data-editcommit="${esc(c.id)}">Editar</button> <button class="btn sm" data-delc="${esc(c.id)}">Excluir</button>`:`<button class="btn sm" data-pause="${esc(c.id)}">Pausar</button>`}</div>`).join(''):'<p class="empty">Nenhuma despesa fixa ainda.</p>';
 }
 let PICK='';
 function invoices(){
@@ -725,6 +752,7 @@ function renderTx(){
       +(tl?`<span class="paid">Transferência ${e.v<0?'para':'de'} ${esc(accNameById(e.v<0?tl.destinationId:tl.sourceId))} · ${tc?'ligada ao lançamento de '+fmtD(tc.date)+' no '+esc(tc.account):'aguardando o extrato da outra conta'} · <button class="btn link" data-untrf="${esc(e.id)}" style="padding:0">Desfazer</button></span>`:'')+tsug
       +(e.v>0&&e.doc?.kind==='bank'&&!linked&&!tl&&(!confirmedIncome(e)||e.out==='transferência')?`<button class="btn sm" data-receipt="${esc(e.id)}">Classificar como recebimento</button>`:'')
       +(sug?`<button class="btn sm" style="margin-top:4px" data-sug="${esc(e.id)}" data-doc="${esc(sug.id)}">Pagar fatura ${esc(invName(sug))}?</button>`:'')
+      +(e.v<0&&!e.out?`<button class="btn sm" data-review-tx="${esc(e.id)}">Revisar despesa</button>`:'')
       +`</td><td data-l="Categoria"><select data-cat="${esc(e.id)}" aria-label="Categoria"${linked||tl?' disabled':''}>${opts(e)}</select></td><td data-l="Valor" class="r num ${e.v>0?'pos':''}">${esc(R(e.v))}</td><td data-l="" class="r"><button class="btn link" data-ign="${esc(e.id)}" style="color:var(--bad)" title="Só para lançamento duplicado ou errado: o saldo da conta muda">Remover</button></td></tr>`;
     if(receiptPicker===e.id){
       const choices=cats.filter(c=>!TRANSFER_CATS.has(c)&&(!kinds.has(c)||kinds.get(c)==='income'));
@@ -776,6 +804,7 @@ $('#txTable').addEventListener('change',e=>{if(e.target.id==='trfSel'){PICKT_ACC
   const unit=it.unit||(UNIT==='all'?'bike':UNIT),type=it.type||(it.v>0?'income':'variable');
   act($('#txMsg'),()=>call('classify',{id:it.id,unit,type,category:s.value,recurring:!!it.recurring}),'Categoria salva. Lançamentos iguais também foram atualizados.')});
 $('#txTable').addEventListener('click',e=>{
+  const review=e.target.closest('[data-review-tx]');if(review){reviewId=review.dataset.reviewTx;$('#reviewFilter').value='all';showFinanceTab('fixedBtn');$('#expenseReview')?.scrollIntoView({block:'center'});return}
   const open=e.target.closest('[data-receipt]');
   if(open){receiptPicker=open.dataset.receipt;PICK=PICKT='';renderTx();return}
   if(e.target.closest('[data-receipt-cancel]')){receiptPicker='';renderTx();return}
@@ -839,9 +868,20 @@ $('#cTipo').onchange=syncTipo;
 $('#chips').innerHTML=PRESETS.map((p,i)=>`<button type="button" class="chip" data-pre="${i}">+ ${esc(p[0])}</button>`).join('');
 $('#chips').onclick=e=>{const b=e.target.closest('[data-pre]');if(!b)return;const p=PRESETS[+b.dataset.pre];$('#cNome').value=p[0];$('#cTipo').value=p[1];if([...$('#cCat').options].some(o=>o.value===p[2]))$('#cCat').value=p[2];syncTipo();$('#cValor').focus()};
 $('#cIni').value=addM(CUR,1);
+let editingCommit=null;
+function resetCommit(){editingCommit=null;$('#cmpForm').reset();$('#cIni').value=CUR;syncTipo();$('#cBtn').textContent='Adicionar compromisso';$('#cancelCommit').hidden=true}
+$('#cancelCommit').onclick=resetCommit;
+$('#cmpList').addEventListener('click',e=>{
+ const b=e.target.closest('[data-editcommit]');if(!b)return;
+ const c=(D.commitments||[]).find(x=>x.id===b.dataset.editcommit);if(!c)return;
+ editingCommit=c;$('#cNome').value=c.description;$('#cValor').value=Number(c.amount).toFixed(2).replace('.',',');$('#cTipo').value=c.kind;
+ $('#cIni').value=c.startMonth;$('#cDia').value=c.day;$('#cN').value=c.totalParts||2;$('#cAcc').value=c.accountId||'';
+ if(c.category&&![...$('#cCat').options].some(o=>o.value===c.category))$('#cCat').add(new Option(c.category,c.category));
+ $('#cCat').value=c.category;syncTipo();$('#cBtn').textContent='Salvar alterações';$('#cancelCommit').hidden=false;$('#cNome').focus();
+});
 $('#cmpForm').onsubmit=e=>{e.preventDefault();const v=parseMoney($('#cValor').value);if(!(v>0)){$('#cValor').focus();return}
-  const body={id:'cmt_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),unit:UNIT==='all'?'bike':UNIT,description:$('#cNome').value.trim(),category:$('#cCat').value,amount:v/100,kind:$('#cTipo').value,day:Math.min(31,Math.max(1,+$('#cDia').value||1)),startMonth:$('#cIni').value||CUR,totalParts:+$('#cN').value||0,accountId:$('#cAcc').value};
-  $('#cBtn').disabled=true;act($('#cMsg'),()=>call('commitment',body),'Compromisso adicionado.').then(()=>{$('#cBtn').disabled=false;if(!$('#cMsg').classList.contains('err')){$('#cNome').value='';$('#cValor').value=''}})};
+  const body={id:editingCommit?.id||'cmt_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),unit:editingCommit?.unit||(UNIT==='all'?'bike':UNIT),description:$('#cNome').value.trim(),category:$('#cCat').value,amount:v/100,kind:$('#cTipo').value,day:Math.min(31,Math.max(1,+$('#cDia').value||1)),startMonth:$('#cIni').value||CUR,totalParts:+$('#cN').value||0,accountId:$('#cAcc').value};
+  $('#cBtn').disabled=true;act($('#cMsg'),()=>call('commitment',body),'Compromisso salvo.').then(()=>{$('#cBtn').disabled=false;if(!$('#cMsg').classList.contains('err')){resetCommit()}})};
 
 /* ---------- importação (leitura compartilhada com o Controle de Gastos: /finance-import.js) ---------- */
 const FI=()=>window.FinanceImport;
