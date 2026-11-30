@@ -164,7 +164,7 @@
 <nav class="actions" id="financeNav"><button class="btn pri" aria-pressed="true" id="overviewBtn">Visão geral</button><button class="btn" aria-pressed="false" id="healthBtn">Saúde financeira</button><button class="btn" aria-pressed="false" id="fixedBtn">Despesas fixas</button></nav>
 <section id="fixedView"><section class="panel">
       <div class="ph"><h3>Despesas fixas e compromissos</h3><span class="hint" id="cmpTot"></span></div>
-      <div class="fixed-kpis" id="fixedTotals"></div><div class="scroll"><table class="stack"><thead><tr><th>Nome do pagamento</th><th>Classificação</th><th class="r">Valor</th><th>Cobrança</th><th>Reclassificar</th></tr></thead><tbody id="cmpList"></tbody></table></div><p class="msg" id="fixedActionMsg" role="status"></p>
+      <div class="fixed-kpis" id="fixedTotals"></div><div class="scroll"><table class="stack"><thead><tr><th>Nome do pagamento</th><th>Classificação</th><th class="r">Valor base</th><th class="r">Pago no mês</th><th>Cobrança</th><th>Ações</th></tr></thead><tbody id="cmpList"></tbody></table></div><p class="msg" id="fixedActionMsg" role="status"></p>
       <form id="dueForm" hidden><h4 id="dueName"></h4><label class="f">Mês original da cobrança<input id="dueOrigin" type="month" required></label><label class="f">Novo vencimento desta cobrança<input id="dueNew" type="date" required></label><p class="hint">A alteração vale somente para a cobrança escolhida. As próximas seguem o dia habitual.</p><button class="btn pri">Salvar data</button> <button type="button" class="btn" id="dueCancel">Cancelar</button><p id="dueMsg" role="status"></p></form>
       
     </section>
@@ -665,28 +665,40 @@ $('#reviewFilter').onchange=()=>{reviewId='';renderReview()};
 function renderCmp(){
  $('#dueForm').hidden=true;
  const recurring=recurrences(),entries=items().filter(e=>e.comp===VIEW&&e.type==='fixed'&&e.v<0&&!e.out);
- const covered=new Set(recurring.map(r=>r.sourceId));
- const rows=[];
+ const rows=[],used=new Set();
  const button=(attribute,id,label)=>`<button class="btn sm" ${attribute}="${esc(id)}">${label}</button>`;
+ // Vincula o pagamento à previsão apenas para exibição: não modifica lançamentos nem cálculos.
+ const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+ const findPayment=b=>{
+   const candidates=entries.filter(e=>!used.has(e.id)&&(!b.unit||!e.unit||b.unit===e.unit));
+   const bySource=candidates.find(e=>e.id===b.sourceId);
+   const byName=candidates.filter(e=>norm(e.description)===norm(b.description)&&norm(e.category)===norm(b.category));
+   const match=bySource||(byName.length===1?byName[0]:null);
+   if(match)used.add(match.id);
+   return match;
+ };
  function add(b,origin){
-  const manual=origin==='m',kind=manual?b.kind:'monthly';
-  const dates=kind==='installment'?[]:fixedDates(b,origin,VIEW);
-  const title=kind==='monthly'?'Fixa mensal':kind==='once'?'Compromisso pontual':'Compromisso parcelado';
-  const date=dates.length?dates.map(fmtD).join(', '):'Dia '+b.day+' · início '+mShort(b.startMonth);
-  const due=kind==='installment'?'':`<button class="btn sm" data-kind="${origin}" data-due-id="${esc(b.id)}">Editar data</button>`;
-  const action=manual?button('data-editcommit',b.id,'Editar / reclassificar')+button('data-delc',b.id,'Excluir compromisso'):
-   button('data-variable',b.sourceId,'Tornar variável');
-  rows.push({name:b.description,category:b.category,title,value:Math.abs(cents(b.amount)),date,due,action});
+   const manual=origin==='m',kind=manual?b.kind:'monthly';
+   const dates=kind==='installment'?[]:fixedDates(b,origin,VIEW);
+   const title=kind==='monthly'?'Fixa mensal':kind==='once'?'Compromisso pontual':'Compromisso parcelado';
+   const date=dates.length?dates.map(fmtD).join(', '):'Dia '+b.day+' · início '+mShort(b.startMonth);
+   const due=kind==='installment'?'':button('data-kind',origin,''); // data de cobrança editada pelo fluxo existente abaixo
+   const dueAction=kind==='installment'?'':`<button class="btn sm" data-kind="${origin}" data-due-id="${esc(b.id)}">Editar data</button>`;
+   const payment=findPayment(b);
+   const edit=manual?button('data-editcommit',b.id,'Editar'): '';
+   const reviewId=payment?.id||(!manual&&ITEM_BY_ID.has(b.sourceId)?b.sourceId:null);
+   const review=reviewId?button('data-review-entry',reviewId,'Reclassificar'):(manual?button('data-editcommit',b.id,'Reclassificar'):'');
+   rows.push({name:b.description,category:b.category,title,value:Math.abs(cents(b.amount)),paid:payment?-payment.v:null,date,actions:edit+review+dueAction});
  }
  (D.commitments||[]).filter(inUnit).forEach(b=>add(b,'m'));
  recurring.forEach(b=>add(b,'r'));
- for(const e of entries.filter(e=>!covered.has(e.id))){
-  rows.push({name:e.description,category:e.category,title:'Fixa · lançamento',value:-e.v,date:fmtD(e.date),due:'',action:button('data-variable',e.id,'Tornar variável')+button('data-review-entry',e.id,'Reclassificar')});
+ for(const e of entries.filter(e=>!used.has(e.id))){
+   rows.push({name:e.description,category:e.category,title:'Fixa · lançamento',value:null,paid:-e.v,date:fmtD(e.date),actions:button('data-review-entry',e.id,'Reclassificar')});
  }
  const kpi=(title,v)=>`<div>${title}<strong>${esc(R(v))}</strong></div>`;
  $('#cmpTot').textContent=cap(mLong(VIEW));
  $('#fixedTotals').innerHTML=kpi('Fixas previstas no mês',commitFor(VIEW).fix)+kpi('Fixas lançadas no mês',entries.reduce((v,e)=>v-e.v,0));
- $('#cmpList').innerHTML=rows.sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(x=>`<tr><td data-l="Pagamento"><b>${esc(x.name)}</b><small>${esc(x.category||'')}</small></td><td data-l="Classificação">${esc(x.title)}</td><td data-l="Valor" class="r num">${esc(R(x.value))}</td><td data-l="Cobrança">${esc(x.date)} ${x.due}</td><td data-l="Reclassificar">${x.action}</td></tr>`).join('')||'<tr><td colspan="5">Nenhuma despesa fixa ou compromisso nesta unidade.</td></tr>';
+ $('#cmpList').innerHTML=rows.sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(x=>`<tr><td data-l="Pagamento"><b>${esc(x.name)}</b><small>${esc(x.category||'')}</small></td><td data-l="Classificação">${esc(x.title)}</td><td data-l="Valor base" class="r num">${x.value===null?'—':esc(R(x.value))}</td><td data-l="Pago no mês" class="r num">${x.paid===null?'—':esc(R(x.paid))}</td><td data-l="Cobrança">${esc(x.date)}</td><td data-l="Ações">${x.actions}</td></tr>`).join('')||'<tr><td colspan="6">Nenhuma despesa fixa ou compromisso nesta unidade.</td></tr>';
 }
 let PICK='';
 function invoices(){
