@@ -572,7 +572,7 @@ function alerts(){
   if(stale!=null&&stale>7)A.push(['warn','Extrato desatualizado','O último lançamento de extrato é de '+fmtD(lastBank)+' ('+stale+' dias). Importe o extrato mais recente para a previsão ficar certa.']);
   const pend=items().filter(e=>!e.classified&&!e.out).length;
   if(pend)A.push(['warn',pend+' lançamento'+(pend>1?'s':'')+' sem classificação','Entradas sem classificação ficam fora das receitas. Use o filtro “Sem classificação” abaixo.']);
-  const ownIn=items().filter(e=>e.doc?.kind==='bank'&&e.v>0&&!e.out&&OWN_COMPANY.test(e.description)&&e.comp===VIEW);
+  const ownIn=items().filter(e=>e.doc?.kind==='bank'&&e.v>0&&!e.out&&!confirmedIncome(e)&&OWN_COMPANY.test(e.description)&&e.comp===VIEW);
   if(ownIn.length)A.push(['warn',ownIn.length+(ownIn.length>1?' entradas vindas':' entrada vinda')+' da própria empresa contando como receita',ownIn.slice(0,3).map(e=>fmtD(e.date)+' · '+e.account+' · '+R(e.v)).join('; ')+'. Se é dinheiro que veio de outra conta sua, marque como transferência no filtro “Transferências”.']);
   const pendT=pendingTrf();if(pendT.length)A.push(['warn',pendT.length+(pendT.length>1?' transferências':' transferência')+' com o lançamento da outra conta já importado','Dá para ligar as duas pontas automaticamente.','autotrf']);
   const toLink=items().filter(unlinkedPay).sort((a,b)=>b.date.localeCompare(a.date));
@@ -686,8 +686,10 @@ const trfLink=e=>{const l=(D.transactionLinks||[]).find(x=>x.itemId===e.id);retu
 const accNameById=id=>(D.accounts||[]).find(a=>a.id===id)?.name||'';
 function trfCands(e,accId){
   const busy=new Set((D.transactionLinks||[]).filter(l=>l.kind!=='transfer'||l.counterpartId).map(l=>l.itemId));
-  return ITEMS.filter(x=>x.id!==e.id&&x.doc?.kind==='bank'&&x.account!==e.account&&(!accId||accIdByName(x.account)===accId)&&x.v===-e.v&&Math.abs(daysBetween(x.date,e.date))<=3&&!busy.has(x.id)).sort((a,b)=>Math.abs(daysBetween(a.date,e.date))-Math.abs(daysBetween(b.date,e.date)));
+  return ITEMS.filter(x=>x.id!==e.id&&!confirmedIncome(x)&&x.doc?.kind==='bank'&&x.account!==e.account&&(!accId||accIdByName(x.account)===accId)&&x.v===-e.v&&Math.abs(daysBetween(x.date,e.date))<=3&&!busy.has(x.id)).sort((a,b)=>Math.abs(daysBetween(a.date,e.date))-Math.abs(daysBetween(b.date,e.date)));
 }
+let receiptPicker='';
+const confirmedIncome=e=>e.v>0&&e.classified&&e.type==='income'&&!e.out;
 const canTrf=e=>e.doc?.kind==='bank'&&!linkOf.has(e.id)&&!!accIdByName(e.account)&&(D.accounts||[]).length>1;
 const asTransfer=x=>x.type==='transfer'&&x.category==='Contas próprias'?null:call('classify',{id:x.id,unit:x.unit||(UNIT==='all'?'bike':UNIT),type:'transfer',category:'Contas próprias',recurring:false});
 async function saveTransfer(it,other){
@@ -716,13 +718,18 @@ function renderTx(){
   const row=e=>{
     const linked=linkOf.get(e.id)==='invoice',inv=invOf.get(e.id);const sug=!linked&&canPay(e)&&PICK!==e.id?suggestion(e):null;
     const tl=trfLink(e),tc=tl&&tl.counterpartId?ITEM_BY_ID.get(tl.counterpartId):null;
-    let tsug='';if(!tl&&!sug&&canTrf(e)&&PICKT!==e.id&&e.out!=='pagamento de fatura'){const c=trfCands(e);if(c.length===1)tsug=`<button class="btn sm" style="margin-top:4px" data-trfsug="${esc(e.id)}" data-acc="${esc(accIdByName(c[0].account))}">Transferência ${e.v<0?'para':'de'} ${esc(c[0].account)}? (${fmtD(c[0].date)})</button>`;else if(OWN_COMPANY.test(e.description))tsug=`<button class="btn sm" style="margin-top:4px" data-trfopen="${esc(e.id)}">É transferência entre contas</button>`}
+    let tsug='';if(!confirmedIncome(e)&&!tl&&!sug&&canTrf(e)&&PICKT!==e.id&&e.out!=='pagamento de fatura'){const c=trfCands(e);if(c.length===1)tsug=`<button class="btn sm" style="margin-top:4px" data-trfsug="${esc(e.id)}" data-acc="${esc(accIdByName(c[0].account))}">Transferência ${e.v<0?'para':'de'} ${esc(c[0].account)}? (${fmtD(c[0].date)})</button>`;else if(OWN_COMPANY.test(e.description))tsug=`<button class="btn sm" style="margin-top:4px" data-trfopen="${esc(e.id)}">É transferência entre contas</button>`}
     let h=`<tr class="${e.out?'off':''}"><td data-l="Data" class="num">${fmtD(e.date)}</td><td data-l="Descrição">${esc(e.description)}${e.classified?'':' <span class="tag w">sem classificação</span>'}<small>${esc(src(e))}${e.out?' · fora da conta ('+esc(e.out)+')':''}</small>`
       +(linked?`<span class="paid">Pagou a fatura ${esc(inv?invName(inv):'')} · <button class="btn link" data-unlink="${esc(e.id)}" style="padding:0">Desfazer</button></span>`:'')
       +(!linked&&canPay(e)&&!sug&&PICK!==e.id&&e.out==='pagamento de fatura'?`<button class="btn sm" style="margin-top:4px" data-pickopen="${esc(e.id)}">Ligar à fatura</button>`:'')
       +(tl?`<span class="paid">Transferência ${e.v<0?'para':'de'} ${esc(accNameById(e.v<0?tl.destinationId:tl.sourceId))} · ${tc?'ligada ao lançamento de '+fmtD(tc.date)+' no '+esc(tc.account):'aguardando o extrato da outra conta'} · <button class="btn link" data-untrf="${esc(e.id)}" style="padding:0">Desfazer</button></span>`:'')+tsug
+      +(e.v>0&&e.doc?.kind==='bank'&&!linked&&!tl&&(!confirmedIncome(e)||e.out==='transferência')?`<button class="btn sm" data-receipt="${esc(e.id)}">Classificar como recebimento</button>`:'')
       +(sug?`<button class="btn sm" style="margin-top:4px" data-sug="${esc(e.id)}" data-doc="${esc(sug.id)}">Pagar fatura ${esc(invName(sug))}?</button>`:'')
       +`</td><td data-l="Categoria"><select data-cat="${esc(e.id)}" aria-label="Categoria"${linked||tl?' disabled':''}>${opts(e)}</select></td><td data-l="Valor" class="r num ${e.v>0?'pos':''}">${esc(R(e.v))}</td><td data-l="" class="r"><button class="btn link" data-ign="${esc(e.id)}" style="color:var(--bad)" title="Só para lançamento duplicado ou errado: o saldo da conta muda">Remover</button></td></tr>`;
+    if(receiptPicker===e.id){
+      const choices=cats.filter(c=>!TRANSFER_CATS.has(c)&&(!kinds.has(c)||kinds.get(c)==='income'));
+      h+=`<tr class="pick"><td colspan="5"><div class="pickbox"><label class="f">Categoria do recebimento<select id="receiptCategory"><option value="">Escolha a categoria</option>${choices.map(c=>`<option value="${esc(c)}"${c===e.category?' selected':''}>${esc(c)}</option>`).join('')}</select></label><button class="btn sm pri" data-receipt-save="${esc(e.id)}">Confirmar recebimento</button><button class="btn sm" data-receipt-cancel>Cancelar</button></div></td></tr>`;
+    }
     if(PICK===e.id){const c=payCandidates(e);h+=`<tr class="pick"><td colspan="5"><div class="pickbox"><label class="f">Qual fatura este pagamento quitou?<select id="pickSel">${c.map(x=>`<option value="${esc(x.i.id)}">${esc(invName(x.i))} · total ${esc(R(x.i.total))}${x.i.pg?' · falta '+esc(R(x.i.falta)):''}${x.exact<2?' · valor confere':''}</option>`).join('')}<option value="">Fatura ainda não importada</option></select></label><button class="btn sm pri" data-pick-save="${esc(e.id)}">Salvar</button><button class="btn sm" data-pick-cancel="1">Cancelar</button></div></td></tr>`}
     if(PICKT===e.id){const others=(D.accounts||[]).filter(a=>a.active!==0&&a.name!==e.account);const first=trfCands(e)[0];const sel=PICKT_ACC||(first?accIdByName(first.account):others[0]?.id)||'';const c=trfCands(e,sel)[0];
       h+=`<tr class="pick"><td colspan="5"><div class="pickbox"><label class="f">${e.v<0?'Para qual conta foi':'De qual conta veio'}?<select id="trfSel">${others.map(a=>`<option value="${esc(a.id)}"${a.id===sel?' selected':''}>${esc(a.name)}</option>`).join('')}</select></label><button class="btn sm pri" data-trf-save="${esc(e.id)}">Salvar</button><button class="btn sm" data-trf-cancel="1">Cancelar</button></div><p class="hint" style="margin-top:6px">${c?'Achei no extrato do '+esc(c.account)+': '+fmtD(c.date)+' · '+esc(c.description.slice(0,50))+' · '+esc(R(c.v))+'. Os dois ficam ligados.':'A outra conta ainda não tem esse lançamento. Quando o extrato dela for importado, a Central liga os dois sozinha.'}</p></td></tr>`}
@@ -769,6 +776,16 @@ $('#txTable').addEventListener('change',e=>{if(e.target.id==='trfSel'){PICKT_ACC
   const unit=it.unit||(UNIT==='all'?'bike':UNIT),type=it.type||(it.v>0?'income':'variable');
   act($('#txMsg'),()=>call('classify',{id:it.id,unit,type,category:s.value,recurring:!!it.recurring}),'Categoria salva. Lançamentos iguais também foram atualizados.')});
 $('#txTable').addEventListener('click',e=>{
+  const open=e.target.closest('[data-receipt]');
+  if(open){receiptPicker=open.dataset.receipt;PICK=PICKT='';renderTx();return}
+  if(e.target.closest('[data-receipt-cancel]')){receiptPicker='';renderTx();return}
+  const save=e.target.closest('[data-receipt-save]');
+  if(save){
+    const it=ITEM_BY_ID.get(save.dataset.receiptSave),category=$('#receiptCategory').value;
+    if(!category){$('#txMsg').textContent='Escolha a categoria do recebimento.';return}
+    save.disabled=true;
+    act($('#txMsg'),async()=>{try{await call('confirmReceipt',{id:it.id,unit:it.unit||(UNIT==='all'?'bike':UNIT),category});receiptPicker=''}finally{save.disabled=false}},'Recebimento confirmado em '+category+'.');return
+  }
   const ps=e.target.closest('[data-pick-save]');if(ps){const it=ITEMS.find(x=>x.id===ps.dataset.pickSave);const doc=$('#pickSel').value;PICK='';act($('#txMsg'),()=>linkPayment(it,doc),doc?'Pagamento ligado à fatura.':'Marcado como pagamento de fatura. Ligue à fatura quando ela for importada.');return}
   if(e.target.closest('[data-pick-cancel]')){PICK='';renderTx();return}
   const tsv=e.target.closest('[data-trf-save]');if(tsv){const it=ITEM_BY_ID.get(tsv.dataset.trfSave),acc=$('#trfSel').value;PICKT='';PICKT_ACC='';doTrf(it,acc);return}
