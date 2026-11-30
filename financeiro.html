@@ -662,10 +662,11 @@ function renderReview(){
 }
 $('#reviewRows').onclick=e=>{const b=e.target.closest('[data-review]');if(b){reviewId=b.dataset.review;renderReview()}};
 $('#reviewFilter').onchange=()=>{reviewId='';renderReview()};
+let fixedReclassId='';
 function renderCmp(){
  $('#dueForm').hidden=true;
  const recurring=recurrences(),entries=items().filter(e=>e.comp===VIEW&&e.type==='fixed'&&e.v<0&&!e.out),allExpenses=items().filter(e=>e.v<0&&!e.out).sort((a,b)=>b.date.localeCompare(a.date)),historical=allExpenses.filter(e=>e.type==='fixed'&&e.classified);
- const rows=[],used=new Set(),shown=new Set();
+ const rows=[],used=new Set(),shown=new Set(),inactive=new Set((D.recurrences||[]).filter(r=>!r.active).map(r=>String(r.description||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'')+'|'+(r.unit||'')));
  const button=(attribute,id,label)=>`<button class="btn sm" ${attribute}="${esc(id)}">${label}</button>`;
  // Vincula o pagamento à previsão apenas para exibição: não modifica lançamentos nem cálculos.
  const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -688,20 +689,20 @@ function renderCmp(){
    const payment=findPayment(b);
    const edit=manual?button('data-editcommit',b.id,'Editar'):button('data-base',b.sourceId,'Editar valor base');
    const reviewId=payment?.id||(!manual&&ITEM_BY_ID.has(b.sourceId)?b.sourceId:null);
-   const review=reviewId?button('data-review-entry',reviewId,'Reclassificar'):(manual?button('data-editcommit',b.id,'Reclassificar'):'');
+   const review=reviewId?button('data-fixed-reclass',reviewId,'Reclassificar'):(manual?button('data-editcommit',b.id,'Reclassificar'):'');
    rows.push({name:b.description,category:b.category,title,value:Math.abs(cents(b.amount)),paid:payment?-payment.v:null,date,actions:edit+review+dueAction});shown.add(norm(b.description)+'|'+norm(b.category)+'|'+(b.unit||''));
  }
  (D.commitments||[]).filter(inUnit).forEach(b=>add(b,'m'));
  recurring.filter(b=>{const latest=latestByName.get(norm(b.description)+'|'+(b.unit||''));return !latest||latest.type==='fixed'}).forEach(b=>add(b,'r'));
  for(const e of historical){
    const latest=latestByName.get(norm(e.description)+'|'+(e.unit||''));
-   if(latest&&latest.type!=='fixed')continue;
+   if((latest&&latest.type!=='fixed')||inactive.has(norm(e.description)+'|'+(e.unit||'')))continue;
    const key=norm(e.description)+'|'+norm(e.category)+'|'+(e.unit||'');
    if(shown.has(key))continue;
    shown.add(key);
    const paid=entries.filter(p=>norm(p.description)===norm(e.description)&&norm(p.category)===norm(e.category)&&p.unit===e.unit);
    const paidValue=paid.length?paid.reduce((v,p)=>v-p.v,0):null;
-   rows.push({name:e.description,category:e.category,title:'Fixa mensal',value:-e.v,paid:paidValue,date:'Dia '+e.date.slice(8,10),actions:button('data-base',e.id,'Editar valor base')+button('data-review-entry',e.id,'Reclassificar')});
+   rows.push({name:e.description,category:e.category,title:'Fixa mensal',value:-e.v,paid:paidValue,date:'Dia '+e.date.slice(8,10),actions:button('data-base',e.id,'Editar valor base')+button('data-fixed-reclass',e.id,'Reclassificar')});
  }
 
  const kpi=(title,v)=>`<div>${title}<strong>${esc(R(v))}</strong></div>`;
@@ -722,8 +723,23 @@ function renderCmp(){
  const catRows=[...categoryTotals].sort((a,b)=>b[1]-a[1]);
  const maxCategory=catRows[0]?.[1]||1;
  $('#fixedCategoryTotals').innerHTML=catRows.map(([name,value])=>`<div style="margin:9px 0"><div style="display:flex;justify-content:space-between;gap:12px"><b>${esc(name)}</b><strong class="num">${esc(R(value))}</strong></div><div style="height:6px;background:var(--line,#e6e6eb);border-radius:9px;overflow:hidden;margin-top:5px"><div style="height:100%;width:${Math.round(value/maxCategory*100)}%;background:var(--c-fix,#8b5cf6);border-radius:9px"></div></div></div>`).join('')||'<p class="hint">Nenhuma despesa fixa prevista neste mês.</p>';
- $('#cmpList').innerHTML=rows.sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(x=>`<tr><td data-l="Pagamento"><b>${esc(x.name)}</b><small>${esc(x.category||'')}</small></td><td data-l="Classificação">${esc(x.title)}</td><td data-l="Valor base" class="r num">${x.value===null?'—':esc(R(x.value))}</td><td data-l="Pago no mês" class="r num">${x.paid===null?'—':esc(R(x.paid))}</td><td data-l="Cobrança">${esc(x.date)}</td><td data-l="Ações">${x.actions}</td></tr>`).join('')||'<tr><td colspan="6">Nenhuma despesa fixa ou compromisso nesta unidade.</td></tr>';
+ const selected=ITEM_BY_ID.get(fixedReclassId);
+ const income=new Set((D.categoryKinds||[]).filter(k=>k.nature==='income').map(k=>k.name));
+ const categories=selected?[...new Set([selected.category,...(D.categories||[])])].filter(c=>c&&!income.has(c)&&!TRANSFER_CATS.has(c)):[];
+ const inlineForm=selected?`<tr><td colspan="6"><form class="cform" id="fixedReclassForm"><b>Reclassificar: ${esc(selected.description)}</b><label class="f">Classificação<select name="kind"><option value="variable">Variável</option><option value="fixed">Fixa mensal</option></select></label><label class="f">Categoria<select name="category">${categories.map(c=>`<option value="${esc(c)}" ${c===selected.category?'selected':''}>${esc(c)}</option>`).join('')}</select></label><div><button class="btn pri">Salvar classificação</button> <button type="button" class="btn" data-fixed-cancel>Cancelar</button></div></form></td></tr>`:'';
+ $('#cmpList').innerHTML=rows.sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(x=>`<tr><td data-l="Pagamento"><b>${esc(x.name)}</b><small>${esc(x.category||'')}</small></td><td data-l="Classificação">${esc(x.title)}</td><td data-l="Valor base" class="r num">${x.value===null?'—':esc(R(x.value))}</td><td data-l="Pago no mês" class="r num">${x.paid===null?'—':esc(R(x.paid))}</td><td data-l="Cobrança">${esc(x.date)}</td><td data-l="Ações">${x.actions}</td></tr>`).join('')+inlineForm||'<tr><td colspan="6">Nenhuma despesa fixa ou compromisso nesta unidade.</td></tr>';
 }
+$('#cmpList').addEventListener('click',e=>{
+ const b=e.target.closest('[data-fixed-reclass]'),cancel=e.target.closest('[data-fixed-cancel]');
+ if(b){fixedReclassId=b.dataset.fixedReclass;renderCmp();$('#fixedReclassForm')?.scrollIntoView({block:'nearest'});}
+ if(cancel){fixedReclassId='';renderCmp();}
+});
+$('#cmpList').addEventListener('submit',async e=>{
+ if(e.target.id!=='fixedReclassForm')return;
+ e.preventDefault();const f=e.target,btn=f.querySelector('button');btn.disabled=true;
+ try{await call('fixedReclassify',{sourceId:fixedReclassId,kind:f.elements.kind.value,category:f.elements.category.value});fixedReclassId='';await reload();$('#fixedActionMsg').textContent='Despesa reclassificada.'}
+ catch(err){$('#fixedActionMsg').textContent=err.message;btn.disabled=false}
+});
 $('#cmpList').addEventListener('click',async e=>{
  const btn=e.target.closest('[data-base]');if(!btn)return;
  const id=btn.dataset.base,rec=(D.recurrences||[]).find(r=>r.sourceId===id),entry=ITEM_BY_ID.get(id);
