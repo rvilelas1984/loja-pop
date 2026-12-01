@@ -72,7 +72,7 @@ const portraits=['data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMcAAADICAIAAADT
   }
   if(!window.htmlToImage)throw new Error('Biblioteca de exportação indisponível');
   await document.fonts.ready;
-  const blob=await window.htmlToImage.toBlob(node,{width:864,height:1536,pixelRatio:1.25,backgroundColor:'#10051a',cacheBust:false,style:{transform:'none',transformOrigin:'top left',margin:'0',boxShadow:'none'}});
+  const blob=await window.htmlToImage.toBlob(node,{width:864,height:1536,pixelRatio:1.25,backgroundColor:getComputedStyle(node).backgroundColor,cacheBust:false,style:{transform:'none',transformOrigin:'top left',margin:'0',boxShadow:'none'}});
   if(!blob)throw new Error('Falha ao montar arquivo PNG');
   const filename='ranking-pop-live-'+(activeSessionId||unit)+'.png',url=URL.createObjectURL(blob);
   const link=document.createElement('a');link.href=url;link.download=filename;document.body.appendChild(link);link.click();link.remove();
