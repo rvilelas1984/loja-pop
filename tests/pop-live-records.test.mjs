@@ -78,4 +78,13 @@ await recordAttempt(db,99,{member_id:'103',name:'Jana Lima',sex:'f',watch:'01'},
 let all=await duelBoards(db);assert.deepEqual(Object.keys(all),['100','200']);assert.equal(all[100].f[0].name,'Jana Lima');assert.equal(all[200].m[0].value_s,14.1);
 st=await studentRecords(db,u('key=duel:200'),['101'],null);assert.equal(st.me.position,1);assert.ok(st.keys.some(k=>k.key==='duel:200'));
 await assert.rejects(()=>recordAttempt(db,99,ren2,200,0));
+// Recalculate never erases Modo Disputa marks (they exist only in the records table) and completes their sex.
+sql.exec("DELETE FROM evo_member_master WHERE evo_member_id='104'");
+await recordAttempt(db,99,{member_id:'104',name:'Marina Alves',sex:null,watch:'01'},500,52.3);
+sql.exec("INSERT INTO pop_live_health_overrides VALUES(4,'f')");
+const before=(await A('key=duel:200&sex=m')).body.ranking.map(r=>[r.name,r.best]);
+assert.equal((await A('',{op:'recalculate'})).body.ok,true);
+assert.deepEqual((await A('key=duel:200&sex=m')).body.ranking.map(r=>[r.name,r.best]),before,'Disputa 200 m survives the recalculation');
+assert.deepEqual((await A('key=duel:500&sex=f')).body.ranking.map(r=>[r.name,r.best]),[['Marina Alves',52.3]],'Disputa mark gets the sex from the registration');
+assert.deepEqual((await A('key=distance:500&sex=m')).body.ranking.map(r=>r.name),['Bruno Sem','Renato Vilelas'],'voided mark stays voided');
 console.log('PASS Pop Games records: distance and circuit (total + fastest lap) by sex, best mark per student, projector outcome, student position, void and recalculate');
