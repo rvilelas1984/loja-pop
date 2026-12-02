@@ -43,6 +43,13 @@ assert.equal((await call(route+'/participants')).body.participants[0].photoUrl,'
 assert.equal((await call(route+'/participants',null,'bad')).status,401);
 const rules={type:'zone',target:10,zone:3,podium:'z3',showTV:false};
 assert.throws(()=>validateRules({...rules,target:-1}));
+// Distance goal (km): Bike only; progress is the class's summed distance.
+const distanceRules={type:'distance',target:30,zone:0,podium:'kcal',showTV:true};
+assert.deepEqual(validateRules(distanceRules),{type:'distance',target:30,zone:0,podium:'kcal',showTV:true});
+const kmResult=consolidate([{member_id:'1',watch:'5',kcal:300,zones:[0,0,600,0,0],sensor_types:['cadence'],distance_km:12.4},{member_id:'2',watch:'6',kcal:250,zones:[0,0,600,0,0],sensor_types:['cadence'],distance_km:18.1}],2700,distanceRules,'bike');
+assert.equal(kmResult.progress,30.5);assert.equal(kmResult.achieved,true);
+assert.equal(consolidate([{member_id:'1',watch:'5',kcal:300,zones:[0,0,600,0,0],sensor_types:['cadence'],distance_km:10}],2700,distanceRules,'bike').achieved,false);
+assert.equal((await call(route+'/start',{operation_key:key,rules:distanceRules})).body.error,'META_INVALIDA','Gym class cannot use a distance goal');
 a=await call(route+'/start',{operation_key:key,rules});assert.equal(a.body.session.status,'running');const started=a.body.session.started_at;
 assert.equal((await call(route+'/start',{operation_key:key,rules})).body.session.started_at,started);
 assert.equal((await call(route+'/start',{operation_key:key,rules:{...rules,podium:'z5'}})).status,409);
