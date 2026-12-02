@@ -18,6 +18,7 @@ assert.equal(PS.byTeacher(list,'Ninguém').length,0);
 assert.deepEqual(PS.sortList(list).map(t=>t.class_time),['18:15','20:15','19:30'],'ordered by date and time');
 assert.equal(PS.mainTitle(PS.byTeacher(list,'Douglas')),'Ludmilla');
 assert.equal(PS.mainTitle(list),'Playlists especiais');
+assert.equal(PS.mainTitle([{class_name:'Pagode Pop',rhythm:'Pagode & Samba',artists:'Thiaguinho, Exaltasamba'},{class_name:'Pagode Pop',rhythm:'Pagode & Samba',artists:'Péricles'}]),'Pagode Pop','class name is the highlight');
 assert.equal(PS.MODELS.length,15);
 assert.equal(PS.pageCount(list,'hero'),3,'one class per image');
 assert.equal(PS.pageCount(list,'cards'),1);
