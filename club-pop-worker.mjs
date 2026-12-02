@@ -3973,7 +3973,7 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
         if (target?.id) {
           await env.DB.prepare(`
             UPDATE members
-            SET evo_member_id = ?,
+            SET evo_member_id = COALESCE(evo_member_id, (SELECT ? WHERE NOT EXISTS (SELECT 1 FROM members owner WHERE owner.evo_member_id=?))),
                 cpf_hash = ?,
                 cpf_last4 = ?,
                 first_name = ?,
@@ -3983,6 +3983,7 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
                 updated_at = CURRENT_TIMESTAMP
             WHERE id = ?
           `).bind(
+            evoId,
             evoId,
             cpfHash,
             cpf.slice(-4),
@@ -4022,7 +4023,7 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
           LIMIT 1
         `).bind(cpfHash).first();
 
-        if(gym?.id)await env.DB.prepare("UPDATE members SET gym_client_id=? WHERE id=?").bind(clubCanonicalId(gym.id),member.id).run();
+        if(gym?.id)await env.DB.prepare("UPDATE members SET gym_client_id=? WHERE id=? AND gym_client_id IS NULL AND NOT EXISTS (SELECT 1 FROM members owner WHERE owner.gym_client_id=?)").bind(clubCanonicalId(gym.id),member.id,clubCanonicalId(gym.id)).run();
         // Reutilizamos auth_sessions para o desafio temporário.
         await env.DB.prepare(`
           INSERT INTO auth_sessions (
@@ -4133,7 +4134,8 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
           WHERE id = ?
         `).bind(session.id).run();
 
-        const registered=await env.DB.prepare("SELECT evo_member_id,gym_client_id FROM members WHERE id=?").bind(session.member_id).first();
+        const registered=await env.DB.prepare("SELECT evo_member_id,gym_client_id,cpf_hash FROM members WHERE id=?").bind(session.member_id).first();
+        await resolveLoginUnits(env, registered);
         const activeUnits=await clubActiveUnits(env,registered?.evo_member_id,registered?.gym_client_id);
         const liveOnly=body.app==="live"&&!activeUnits.length;
         const auth = activeUnits.length||liveOnly?await createSession(env, session.member_id, body.rememberDevice === true, liveOnly?"live":null):null;
@@ -4356,6 +4358,7 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
           WHERE id = ?
         `).bind(member.id).run();
 
+        await resolveLoginUnits(env, member);
         const activeUnits=await clubActiveUnits(env,member.evo_member_id,member.gym_client_id);
         // Entering through Pop Live: anyone with an account gets in; without an active contract the session is Pop Live only.
         const liveOnly=body.app==="live"&&!activeUnits.length;
@@ -6042,6 +6045,22 @@ async function popMusicSearchPeople(env,q){
  }
  return out.slice(0,15);
 }
+async function resolveLoginUnits(env, member) {
+  if (!member || !member.cpf_hash || (member.evo_member_id && member.gym_client_id)) return member;
+  const hasBike = Boolean(member.evo_member_id);
+  const anchorId = hasBike ? member.evo_member_id : member.gym_client_id;
+  if (!anchorId) return member;
+  const anchor = await env.DB.prepare(`SELECT replace(replace(trim(json_extract(personal_json,'$.document')),'.',''),'-','') AS cpf
+    FROM evo_member_master WHERE unit=? AND evo_member_id=? AND is_current=1`)
+    .bind(hasBike ? 'bike' : 'gym', String(anchorId)).first();
+  if (!anchor || !/^\d{11}$/.test(anchor.cpf) || await sha256(anchor.cpf) !== member.cpf_hash) return member;
+  const other = (await env.DB.prepare(`SELECT evo_member_id FROM evo_member_master
+    WHERE replace(replace(trim(json_extract(personal_json,'$.document')),'.',''),'-','')=? AND unit=? AND is_current=1 LIMIT 2`)
+    .bind(anchor.cpf, hasBike ? 'gym' : 'bike').all()).results;
+  if (other.length === 1) member[hasBike ? 'gym_client_id' : 'evo_member_id'] = other[0].evo_member_id;
+  return member;
+}
+
 async function clubActiveUnits(env,bikeId,gymId){
  return (await memberUnitAccess(env.DB,bikeId,gymId)).activeUnits;
 }
@@ -6197,7 +6216,7 @@ async function authenticatedMember(request, env) {
     const path=new URL(request.url).pathname;
     if(!POP_LIVE_PATHS.has(path))return null;
   }
-  return normalizeMemberIds(member);
+  return normalizeMemberIds(await resolveLoginUnits(env, member));
 }
 
 async function createSession(env, memberId, rememberDevice = false, scope = null) {
