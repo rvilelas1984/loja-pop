@@ -2444,7 +2444,7 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
               await env.DB.prepare("UPDATE pop_live_devices SET active=?,ble_identifier=COALESCE(?,ble_identifier),updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(active,b.ble_identifier==null?null:String(b.ble_identifier).slice(0,180),id).run();
             }
           }else{
-            if(!["ranking","collective","zone"].includes(b.goal_type))return json({ok:false,error:"META_INVALIDA"},400);
+            if(!["ranking","collective","distance","zone"].includes(b.goal_type))return json({ok:false,error:"META_INVALIDA"},400);
             await env.DB.prepare("UPDATE pop_live_sessions SET goal_type=?,goal_value=?,goal_zone=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(b.goal_type,b.goal_value==null?null:Number(b.goal_value),b.goal_zone==null?null:Number(b.goal_zone),id).run();
           }
           return json({ok:true,id});
