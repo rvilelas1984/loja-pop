@@ -143,6 +143,18 @@ sql.exec("UPDATE evo_attendance_sessions SET instructor_name='Douglas' WHERE id_
 const up=(await call('/member/pop-music?action=status',null,tShared)).body.upcoming_themed;assert.deepEqual(up.map(t=>[t.class_name,t.evo_session_id,t.class_date]),[['Divas do Pop','d1','2026-12-10'],['Rock Ride',null,'2026-12-20']]);
 const th=(await admin('action=themed&month=2026-12')).body;assert.equal(th.list[0].attendance,30);assert.equal(th.list.length,2);assert.deepEqual(th.comparison,{themed_avg:30,themed_classes:1,regular_avg:15,regular_classes:2});
 assert.equal((await admin('action=themed&month=2027-01')).body.comparison,null,'no fake indicators');
+// Likes on the "Playlists especiais" card: one per student, toggle, counted for everyone and in the admin list.
+const divas=up[0].id,like=(t,liked)=>call('/member/pop-music?action=like',{id:divas,liked},t);
+assert.equal(up[0].likes,0);assert.equal(up[0].liked,false);
+assert.deepEqual((await like(tShared,true)).body,{ok:true,id:divas,liked:true,likes:1});
+assert.equal((await like(tShared,true)).body.likes,1,'second like from the same student does not count');
+assert.equal((await like(tBike,true)).body.likes,2);
+let upB=(await call('/member/pop-music?action=status',null,tBike)).body.upcoming_themed;assert.equal(upB[0].likes,2);assert.equal(upB[0].liked,true);assert.equal(upB[1].liked,false);
+assert.equal((await like(tBike,false)).body.likes,1);
+upB=(await call('/member/pop-music?action=status',null,tBike)).body.upcoming_themed;assert.equal(upB[0].liked,false);assert.equal(upB[0].likes,1);
+assert.equal((await call('/member/pop-music?action=like',{id:999999},tBike)).status,404);
+assert.equal((await call('/member/pop-music?action=like',{id:divas},tGym)).status,403,'Bike students only');
+assert.equal((await admin('action=themed&month=2026-12')).body.list.find(t=>t.id===divas).likes,1);
 // A themed class still to happen (EVO 'scheduled', 0 present) does not enter the occupancy comparison.
 sql.exec(`INSERT INTO evo_attendance_sessions VALUES('bike','f1','2026-12-28','07:00','Bike','Douglas','scheduled',0)`);
 await admin('',{op:'themed_add',month:'2026-12',teacher:'Douglas',class_name:'Natal Pop',rhythm_id:pop.id,class_date:'2026-12-28',evo_session_id:'f1'});
