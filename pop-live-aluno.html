@@ -5,8 +5,8 @@
 body{background:radial-gradient(120% 55% at 100% 0,#33204a,var(--bg) 62%);color:var(--fg);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow:hidden}
 button{font:inherit;color:inherit;cursor:pointer}a{color:inherit;text-decoration:none}
 button:focus-visible,.rail:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:2px}
-#app{height:100dvh;max-width:480px;margin:0 auto;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-.view{padding:14px max(16px,env(safe-area-inset-right,0px)) 14px max(16px,env(safe-area-inset-left,0px));flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:10px;min-width:0}
+#app{height:var(--app-h,100dvh);max-width:480px;margin:0 auto;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.view{padding:14px max(16px,env(safe-area-inset-right,0px)) 22px max(16px,env(safe-area-inset-left,0px));flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:10px;min-width:0}
 .top{display:flex;align-items:center;justify-content:space-between}
 .brand{font-weight:800;letter-spacing:.04em;font-size:13px;color:var(--muted)}.brand em{font-style:normal;color:var(--pink)}
 .loading{margin:auto;color:var(--muted);text-align:center}
@@ -109,6 +109,7 @@ h2{margin:0;font-size:24px;line-height:1.15;text-wrap:balance}
 <div id="liveOverlay"><div style="height:52px;flex:none;display:flex;align-items:center;gap:12px;padding:0 15px;background:#171020;color:#fff"><button id="closeLive" type="button" style="border:0;background:#30213e;color:#fff;border-radius:10px;padding:9px 14px;font:inherit">← Voltar</button><strong style="font-size:14px">Bike Pop · Minha performance</strong></div><iframe id="liveFrame" title="Minha performance ao vivo" style="border:0;width:100%;flex:1;min-height:0" referrerpolicy="no-referrer" allow="screen-wake-lock"></iframe></div>
 <script src="/pop-live-frases.js"></script>
 <script>
+function setH(){document.documentElement.style.setProperty('--app-h',Math.round(window.visualViewport?visualViewport.height:innerHeight)+'px')}setH();addEventListener('resize',setH);if(window.visualViewport)visualViewport.addEventListener('resize',setH);
 const token=sessionStorage.getItem('clubpop_token');
 const q=new URLSearchParams(location.search);let wantClass=q.get('class')||'';const wantUnit=['bike','gym'].includes(q.get('unit'))?q.get('unit'):'';
 const el=id=>document.getElementById(id),view=el('view');
@@ -132,16 +133,16 @@ function render(){
  else if(st.screen==='watch')h=watchView();else if(st.screen==='confirm')h=confirmView();else if(st.screen==='done')h=doneView();
  else if(st.screen==='error')h='<div class="err"><p>'+esc(st.msg)+'</p><a class="btn ghost link" href="/pop-live.html">Voltar ao Pop Live</a></div>';
  else h='<div class="loading">'+esc(st.msg||'Carregando…')+'</div>';
- view.innerHTML=h;if(st.screen==='classes'){bindRail();fitQuotes()}}
+ view.innerHTML=h;if(st.screen==='classes'){bindRail();if(window.PopLiveFrases)PopLiveFrases.fit(view)}}
 function unitView(){const last=localStorage.getItem('clubpop_active_unit');
  return '<div class="top"><div class="brand">POP <em>LIVE</em></div><a class="back" href="/pop-live.html">‹ Pop Live</a></div><div><div class="eyebrow">Olá, '+esc(st.name)+'</div><h2>Onde você vai treinar hoje?</h2></div><div class="units">'+['gym','bike'].map(k=>{const u=UN[k];return '<button class="unit" type="button" data-act="unit" data-k="'+k+'"><span class="ico" aria-hidden="true">'+u.ico+'</span><span><b>'+u.name+'</b><small>'+u.sub+'</small>'+(last===k?'<span class="last">Seu último treino</span>':'')+'</span><span class="go" aria-hidden="true">›</span></button>'}).join('')+'</div>'+msgBar()}
-function fq(c){const q=window.PopLiveFrases?PopLiveFrases.pick(st.name,(c.activity_date||'')+c.id):null;return q?'<p class="fq">“'+esc(q.text)+'”'+(q.ref?'<small>'+esc(q.ref)+'</small>':'')+'</p>':''}
+function fq(c,first){return first&&window.PopLiveFrases?PopLiveFrases.cookie(st.name,(c.activity_date||'')+c.id):'<span style="flex:1"></span>'}
 function fitQuotes(){document.querySelectorAll('.fq').forEach(function(q){var s=15.5;q.style.fontSize=s+'px';while(q.scrollHeight>q.clientHeight+1&&s>11){s-=.5;q.style.fontSize=s+'px'}})}
 function classesView(){const u=UN[st.unit],cl=st.classes;
  if(!cl.length)return '<div class="hello"><div><div class="eyebrow">Próximas aulas</div><h2>Olá, '+esc(st.name)+'</h2></div><button class="unitpill" type="button" data-act="changeUnit">'+u.ico+' '+u.name+' ▾</button></div><div class="err"><p>Nenhuma aula nos próximos dois dias.</p></div>'+msgBar();
- const first=cl.findIndex(c=>c.open);
+ const first=0;
  return '<div class="hello"><div><div class="eyebrow">Próximas aulas</div><h2>Olá, '+esc(st.name)+'</h2></div><button class="unitpill" type="button" data-act="changeUnit" aria-label="Trocar unidade">'+u.ico+' '+u.name+' ▾</button></div>'
- +'<div class="rail" id="rail" tabindex="0" aria-label="Aulas, deslize para o lado">'+cl.map((c,i)=>'<article class="cls u-'+st.unit+(i===first?' next':'')+'"><div class="tgs">'+(i===first?'<span class="tg hot">Próxima</span>':'<span class="tg">'+esc(dayLabel(c.activity_date))+'</span>')+(c.source==='manual'?'<span class="tg">Manual</span>':'')+'</div>'+fq(c)+'<div class="time">'+esc(String(c.start_time).slice(0,5))+'</div><h3>'+esc(c.name)+'</h3><div class="meta"><span>👤 '+esc(c.teacher||'A confirmar')+'</span>'+(c.count?'<span>✔ '+c.count+' no check-in</span>':'')+'</div>'+'<button class="btn" type="button" data-act="open" data-i="'+i+'">Check-in</button>'+'</article>').join('')+'</div>'
+ +'<div class="rail" id="rail" tabindex="0" aria-label="Aulas, deslize para o lado">'+cl.map((c,i)=>'<article class="cls u-'+st.unit+(i===first?' next':'')+'"><div class="tgs">'+(i===first?'<span class="tg hot">Próxima</span>':'<span class="tg">'+esc(dayLabel(c.activity_date))+'</span>')+(c.source==='manual'?'<span class="tg">Manual</span>':'')+'</div>'+fq(c,i===first)+'<div class="time">'+esc(String(c.start_time).slice(0,5))+'</div><h3>'+esc(c.name)+'</h3><div class="meta"><span>👤 '+esc(c.teacher||'A confirmar')+'</span>'+(c.count?'<span>✔ '+c.count+' no check-in</span>':'')+'</div>'+'<button class="btn" type="button" data-act="open" data-i="'+i+'">Check-in</button>'+'</article>').join('')+'</div>'
  +'<div class="nav"><div class="dots" id="dots">'+cl.map((_,i)=>'<i class="'+(i===0?'on':'')+'"></i>').join('')+'</div><span class="swipe">Deslize para ver outras aulas</span><div class="arrows"><button type="button" id="prev" aria-label="Aula anterior" disabled>‹</button><button type="button" id="next" aria-label="Próxima aula">›</button></div></div>'+msgBar()}
 function bindRail(){const rail=el('rail');if(!rail)return;const dots=document.querySelectorAll('#dots i'),prev=el('prev'),next=el('next');
  const now=()=>{const cards=rail.querySelectorAll('.cls'),mid=rail.scrollLeft+rail.clientWidth/2;let best=0,bd=1e9;cards.forEach((c,i)=>{const d=Math.abs(c.offsetLeft+c.offsetWidth/2-mid);if(d<bd){bd=d;best=i}});return best};
@@ -167,6 +168,7 @@ function doneView(){const u=UN[st.unit],d=st.done;
  +'<div class="stack">'+(st.unit==='bike'?'<a id="monitorBike" class="btn hide link" href="#" rel="noopener">🚴 Monitore sua aula →</a><p id="monitorBikeStatus" class="hint hide"></p>':'')+'<a class="btn ghost link" href="/pop-live.html">Voltar ao Pop Live</a></div>'}
 async function enableBikeMonitor(classId){if(st.unit!=='bike'||!classId)return;const button=el('monitorBike'),note=el('monitorBikeStatus');if(!button)return;note.textContent='Preparando monitoramento seguro…';note.classList.remove('hide');
  try{const r=await fetch('https://pop-live-performance-lab.renato-vilelas-personal.workers.dev/student-ticket',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({class_id:classId}),cache:'no-store'});const d=await r.json();if(!r.ok||!d.ok||!/^\d+$/.test(String(d.member_id||''))||!d.ticket)throw Error(d.error||'ACESSO_INDISPONIVEL');const url=new URL('https://pop-live-performance-lab.renato-vilelas-personal.workers.dev/');url.searchParams.set('ticket',d.ticket);url.searchParams.set('member',String(d.member_id));button.href=url.toString();button.classList.remove('hide');note.classList.add('hide')}catch(e){note.textContent='Não foi possível abrir o monitoramento. Seu check-in continua confirmado.'}}
+if(window.PopLiveFrases)PopLiveFrases.bind(view);
 el('closeLive').onclick=()=>{el('liveOverlay').style.display='none';el('liveFrame').removeAttribute('src')};
 async function loadClasses(u){st.unit=u;try{localStorage.setItem('clubpop_active_unit',u)}catch{}st.classes=[];st.screen='boot';st.msg='Carregando aulas…';render();
  try{const d=await request(API(u));st.classes=d.classes||[];go('classes')}catch(e){go('classes',friendly(e))}}
