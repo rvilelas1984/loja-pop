@@ -2498,15 +2498,16 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         if(action==="health"&&request.method==="GET"){
           const master=await env.DB.prepare("SELECT personal_json FROM evo_member_master WHERE unit=? AND evo_member_id=? LIMIT 1").bind(homeUnit,homeId).first();
           let personal={};try{personal=JSON.parse(master?.personal_json||"{}")}catch{}
-          const profile=await env.DB.prepare("SELECT height,initial_weight FROM pop_fit_profile WHERE member_id=?").bind(member.id).first();
-          const recent=await env.DB.prepare("SELECT weight FROM pop_fit_entries WHERE member_id=? AND weight>0 ORDER BY updated_at DESC LIMIT 1").bind(member.id).first();
+          const profile=await env.DB.prepare("SELECT height,initial_weight,updated_at FROM pop_fit_profile WHERE member_id=?").bind(member.id).first();
+          const recent=await env.DB.prepare("SELECT weight,updated_at FROM pop_fit_entries WHERE member_id=? AND weight>0 ORDER BY updated_at DESC LIMIT 1").bind(member.id).first();
           const birth=String(member.birth_date||personal.birthDate||personal.birth_date||"").slice(0,10);
           const override=await env.DB.prepare("SELECT sex FROM pop_live_health_overrides WHERE member_id=?").bind(member.id).first().catch(()=>null);
           const sexRaw=String(personal.gender||personal.sex||personal.genderDescription||override?.sex||"").trim().toLowerCase();
           const sex=["m","male","masculino"].includes(sexRaw)?"M":["f","female","feminino"].includes(sexRaw)?"F":"";
           const rawHeight=Number(String(profile?.height||personal.height||personal.altura||0).replace(',','.'));const height=rawHeight>=1&&rawHeight<=2.5?Math.round(rawHeight*1000)/10:rawHeight||null;
           const weight=Number(profile?.initial_weight||recent?.weight||0)||null;
-          return json({ok:true,health:{birth_date:/^\d{4}-\d{2}-\d{2}$/.test(birth)?birth:"",sex,height,weight},unit});
+          const weightAt=String((profile?.initial_weight?profile.updated_at:recent?.updated_at)||"").slice(0,10);
+          return json({ok:true,health:{birth_date:/^\d{4}-\d{2}-\d{2}$/.test(birth)?birth:"",sex,height,weight,weight_at:/^\d{4}-\d{2}-\d{2}$/.test(weightAt)?weightAt:null},unit});
         }
         if(action==="health"&&request.method==="POST"){
           let b;try{b=await request.json()}catch{return json({ok:false,error:"JSON_INVALIDO"},400)}
@@ -2551,7 +2552,15 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
             AND date(starts_at) BETWEEN date('now','-3 hours') AND date('now','-3 hours','+2 days')
             AND datetime(starts_at,'+'||duration_minutes||' minutes')>=datetime('now','-3 hours','-30 minutes')
             ORDER BY starts_at LIMIT 30`).bind(unit).all();
-          const classes=[...(q.results||[]),...(manual.results||[])].sort((a,b)=>String(a.activity_date+'T'+a.start_time).localeCompare(String(b.activity_date+'T'+b.start_time)));
+          // A class is open for student check-in once the teacher created its Pop Live session (tablet or manual); count = students already linked.
+          const openRows=((await env.DB.prepare(`SELECT s.id,s.source,s.source_class_id,s.starts_at,(SELECT COUNT(*) FROM pop_live_session_devices a WHERE a.session_id=s.id) n
+            FROM pop_live_sessions s WHERE s.unit=? AND s.status IN ('planned','running') AND date(s.starts_at) BETWEEN date('now','-3 hours','-1 day') AND date('now','-3 hours','+3 days')`).bind(unit).all().catch(()=>({results:[]}))).results)||[];
+          const openMap=new Map(openRows.filter(r=>r.source==='d1').map(r=>[String(r.source_class_id)+'|'+String(r.starts_at),r]));
+          const manualMap=new Map(openRows.filter(r=>r.source==='manual').map(r=>['manual-'+r.id,r]));
+          const classes=[...(q.results||[]),...(manual.results||[])].map(c=>{
+            const row=c.source==='manual'?manualMap.get(String(c.id)):openMap.get(String(c.id)+'|'+c.activity_date+'T'+String(c.start_time).slice(0,5)+':00');
+            return {...c,open:!!row,count:Number(row?.n)||0};
+          }).sort((a,b)=>String(a.activity_date+'T'+a.start_time).localeCompare(String(b.activity_date+'T'+b.start_time)));
           return json({ok:true,classes,unit});
         }
         let b;try{b=await request.json()}catch{return json({ok:false,error:"JSON_INVALIDO"},400)}
@@ -2577,8 +2586,9 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         let session=manualSession;
         if(!manualId){
           const starts=c.activity_date+"T"+String(c.start_time).slice(0,5)+":00";
-          await env.DB.prepare("INSERT INTO pop_live_sessions(source,source_class_id,unit,class_name,starts_at,teacher_name) VALUES('d1',?,?,?,?,?) ON CONFLICT DO NOTHING").bind(classId,unit,c.activity_name,starts,c.instructor_name).run();
           session=await env.DB.prepare("SELECT id,status FROM pop_live_sessions WHERE source='d1' AND source_class_id=? AND unit=? AND starts_at=?").bind(classId,unit,starts).first();
+          // Students only check in to classes the teacher already opened (session created from the tablet).
+          if(!session)return json({ok:false,error:"AULA_NAO_ABERTA"},409);
         }
         if(!session||!["planned","running"].includes(session.status))return json({ok:false,error:"AULA_ENCERRADA"},409);
         const old=await env.DB.prepare("SELECT device_id,member_id FROM pop_live_session_devices WHERE session_id=? AND (member_id=? OR device_id=?) LIMIT 1").bind(session.id,memberId,d.id).first();
