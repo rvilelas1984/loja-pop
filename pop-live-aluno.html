@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Pop Live · Club Pop</title>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Pop Live · Club Pop</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@1,600;1,700&display=swap">
 <style>
 :root{--bg:#0e0b17;--panel:#1b1429;--panel2:#261b38;--line:#3d2c57;--fg:#f6f1fb;--muted:#b9abcc;--pink:#ff58ae;--pink-ink:#2a0618;--ok:#46d98a;--off:#4a3f5b;color-scheme:dark}
 *{box-sizing:border-box}html,body{margin:0;height:100%}
@@ -114,26 +114,10 @@ h2{margin:0;font-size:24px;line-height:1.15;text-wrap:balance}
 .wblock .weight output small{color:#ffd0ea}
 .whint{margin:0;text-align:center;font-size:13px;color:#f3d3e6}
 
-.cstage{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;container-type:size}
-.cbtn{background:none;border:0;padding:0;display:grid;place-items:center}
-.cook{position:relative;display:block;font-size:min(46cqw,40cqh,150px);width:1.2em;height:1.2em;line-height:1.2em;text-align:center;filter:drop-shadow(0 10px 24px #ff9f1c66)}
-.ck{position:absolute;inset:0;display:block;animation:cWobble 2.6s ease-in-out infinite;transform-origin:50% 80%}
-.cl,.cr{position:absolute;inset:0;display:block}.cl{clip-path:inset(0 50% 0 0)}.cr{clip-path:inset(0 0 0 50%)}
-.cstage.open .ck{animation:cShake .55s ease-in-out}
-.cstage.open .cl{animation:cLeft .7s .5s ease-out forwards}.cstage.open .cr{animation:cRight .7s .5s ease-out forwards}
-.cspark{position:absolute;font-style:normal;font-size:.28em;opacity:0}.cspark.s1{left:8%;top:6%}.cspark.s2{right:6%;top:14%}.cspark.s3{left:46%;top:-6%}.cspark.s2{animation-delay:.15s!important}.cstage.open .cspark{animation:cSpark 1s .5s ease-out forwards}
-.chint{margin:0;color:var(--muted);text-align:center;font-size:14px}
-.cphrase{max-width:100%;padding:14px 16px;border-radius:20px;border:2px solid #ff58ae;background:radial-gradient(120% 120% at 50% 0,#8a2468,#35133f);text-align:center;font:600 italic 17px/1.35 system-ui;box-shadow:0 0 0 5px #ff58ae1f;animation:cIn .6s ease-out both}
-.cphrase small{display:block;margin-top:6px;font:700 12.5px system-ui;font-style:normal;color:#ffd0ea}
-@keyframes cWobble{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg) scale(1.03)}}
-@keyframes cShake{0%,100%{transform:rotate(0)}20%{transform:rotate(-12deg) scale(1.06)}45%{transform:rotate(11deg) scale(1.1)}70%{transform:rotate(-7deg) scale(1.08)}}
-@keyframes cLeft{to{transform:translate(-.18em,.06em) rotate(-22deg)}}@keyframes cRight{to{transform:translate(.18em,.06em) rotate(22deg)}}
-@keyframes cSpark{0%{opacity:0;transform:scale(.3)}40%{opacity:1}100%{opacity:0;transform:scale(1.8)}}
-@keyframes cIn{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
-@media(prefers-reduced-motion:reduce){.ck,.cstage.open .ck,.cstage.open .cl,.cstage.open .cr,.cspark,.cphrase{animation:none!important}.cstage.open .cl{transform:translate(-.18em,.06em) rotate(-22deg)}.cstage.open .cr{transform:translate(.18em,.06em) rotate(22deg)}}
 </style></head><body><div id="app"><div class="view" id="view"><div class="loading">Validando seu acesso ao Pop Live…</div></div></div>
 <div id="liveOverlay"><div style="height:52px;flex:none;display:flex;align-items:center;gap:12px;padding:0 15px;background:#171020;color:#fff"><button id="closeLive" type="button" style="border:0;background:#30213e;color:#fff;border-radius:10px;padding:9px 14px;font:inherit">← Voltar</button><strong style="font-size:14px">Bike Pop · Minha performance</strong></div><iframe id="liveFrame" title="Minha performance ao vivo" style="border:0;width:100%;flex:1;min-height:0" referrerpolicy="no-referrer" allow="screen-wake-lock"></iframe></div>
 <script src="/pop-live-frases.js"></script>
+<script src="/pop-live-sorte.js"></script>
 <script>
 function setH(){document.documentElement.style.setProperty('--app-h',Math.round(window.visualViewport?visualViewport.height:innerHeight)+'px')}setH();addEventListener('resize',setH);if(window.visualViewport)visualViewport.addEventListener('resize',setH);
 const token=sessionStorage.getItem('clubpop_token');
@@ -159,7 +143,7 @@ function render(){
  else if(st.screen==='watch')h=watchView();else if(st.screen==='confirm')h=confirmView();else if(st.screen==='done')h=doneView();
  else if(st.screen==='error')h='<div class="err"><p>'+esc(st.msg)+'</p><a class="btn ghost link" href="/pop-live.html">Voltar ao Pop Live</a></div>';
  else h='<div class="loading">'+esc(st.msg||'Carregando…')+'</div>';
- view.innerHTML=h;if(st.screen==='classes'){bindRail();if(window.PopLiveFrases)PopLiveFrases.fit(view)}}
+ view.innerHTML=h;if(st.screen==='cookie')startSorte();if(st.screen==='classes'){bindRail();if(window.PopLiveFrases)PopLiveFrases.fit(view)}}
 function unitView(){const last=localStorage.getItem('clubpop_active_unit');
  return '<div class="top"><div class="brand">POP <em>LIVE</em></div><a class="back" href="/pop-live.html">‹ Pop Live</a></div><div><div class="eyebrow">Olá, '+esc(st.name)+'</div><h2>Onde você vai treinar hoje?</h2></div><div class="units">'+['gym','bike'].map(k=>{const u=UN[k];return '<button class="unit" type="button" data-act="unit" data-k="'+k+'"><span class="ico" aria-hidden="true">'+u.ico+'</span><span><b>'+u.name+'</b><small>'+u.sub+'</small>'+(last===k?'<span class="last">Seu último treino</span>':'')+'</span><span class="go" aria-hidden="true">›</span></button>'}).join('')+'</div>'+msgBar()}
 function fq(c,first){return window.PopLiveFrases?PopLiveFrases.saved(st.name,PopLiveFrases.dailySeed(),first):'<span style="flex:1"></span>'}
@@ -177,11 +161,12 @@ function bindRail(){const rail=el('rail');if(!rail)return;const dots=document.qu
  rail.addEventListener('scroll',()=>requestAnimationFrame(sync));prev.onclick=()=>to(Math.max(0,now()-1));next.onclick=()=>to(Math.min(dots.length-1,now()+1));
  rail.onkeydown=e=>{if(e.key==='ArrowRight'){e.preventDefault();next.click()}else if(e.key==='ArrowLeft'){e.preventDefault();prev.click()}};
  const f=st.classes.findIndex(c=>c.open);if(f>0)rail.scrollLeft=0;sync()}
-function cookieView(){const q=window.PopLiveFrases?PopLiveFrases.pick(st.name,PopLiveFrases.dailySeed()):{text:'Faça o seu melhor hoje!',ref:''};
- return '<button class="back" type="button" data-act="toClasses">‹ Aulas</button><div><div class="eyebrow">Para você'+(st.name?', '+esc(st.name):'')+'</div><h2>Seu biscoito da sorte</h2></div>'
- +'<div class="cstage" id="cstage"><button class="cbtn" type="button" data-act="crack" aria-label="Abrir meu biscoito da sorte"><span class="cook" aria-hidden="true"><span class="ck"><span class="cl">🥠</span><span class="cr">🥠</span></span><i class="cspark s1">✨</i><i class="cspark s2">✨</i><i class="cspark s3">⭐</i></span></button>'
- +'<p class="chint" id="chint">Toque no biscoito para abrir</p><div class="cphrase hide" id="cphrase" role="status">“'+esc(q.text)+'”'+(q.ref?'<small>'+esc(q.ref)+'</small>':'')+'</div></div>'
- +msgBar()+'<div class="stack"><button class="btn hide" type="button" id="cnext" data-act="cookieNext">Continuar</button><button class="btn ghost" type="button" id="cskip" data-act="cookieNext">Pular</button></div>'}
+function cookieView(){
+ return '<button class="back" type="button" data-act="toClasses">‹ Aulas</button><div><div class="eyebrow">Sorte do dia'+(st.name?' · '+esc(st.name):'')+'</div><h2 id="sdttl">Toque para revelar</h2></div><div id="cstage"></div><p class="hint" id="sdhint"></p>'
+ +msgBar()+'<div class="stack"><button class="btn" type="button" id="cnext" data-act="cookieNext" disabled>Continuar</button><button class="btn ghost" type="button" id="cskip" data-act="cookieNext">Pular</button></div>'}
+function startSorte(){const stg=el('cstage');if(!stg||!window.PopLiveSorte||!window.PopLiveFrases)return;
+ const id=PopLiveSorte.pick(st.name),q=PopLiveFrases.pick(st.name,PopLiveFrases.dailySeed());el('sdhint').textContent=PopLiveSorte.hint(id);
+ PopLiveSorte.mount(stg,{id:id,name:st.name,text:q.text,ref:q.ref,onOpen:()=>{PopLiveFrases.markOpen(PopLiveFrases.dailySeed());const t=el('sdttl');if(t)t.textContent='Sua sorte de hoje';const n=el('cnext');if(n)n.disabled=false;const k=el('cskip');if(k)k.classList.add('hide');const hh=el('sdhint');if(hh)hh.textContent=''}});}
 function weightView(){const hh=st.height?'':'<div class="field"><label for="hgt">Altura (cm) — falta no seu cadastro</label><input id="hgt" type="number" inputmode="decimal" min="100" max="230" step="0.1" placeholder="Ex.: 175"></div>';
  return '<button class="back" type="button" data-act="toClasses">‹ Aulas</button>'+steps(1)+ctx()+'<div><div class="eyebrow">Passo 1 de 3</div><h2>Confirme seu peso</h2></div><div class="wblock"><div class="wlab">⚖️ Peso de hoje</div><div class="weight"><button type="button" data-act="wm" aria-label="Diminuir 0,5 kg">−</button><output id="wout">'+kg(st.weight)+'<small>kg'+(st.health&&st.health.weight_at?' · '+daysAgo(st.health.weight_at):'')+'</small></output><button type="button" data-act="wp" aria-label="Aumentar 0,5 kg">+</button></div><p class="whint">Só mexa se o peso mudou. Ele é usado para calcular suas calorias.</p></div>'+hh+msgBar()+'<div class="stack"><button class="btn" type="button" data-act="weightOk"'+(st.busy?' disabled':'')+'>'+(st.busy?'Salvando…':'Confirmar peso')+'</button></div>'}
 function freeDevices(){return st.devices.filter(d=>d.device_type===UN[st.unit].type)}
@@ -214,7 +199,6 @@ view.addEventListener('click',async ev=>{const b=ev.target.closest('[data-act]')
  else if(a==='changeUnit'){st.msg='';go('unit')}
  else if(a==='open')await openClass(Number(b.dataset.i));
  else if(a==='toClasses')go('classes');
- else if(a==='crack'){const stg=el('cstage');if(!stg||stg.classList.contains('open'))return;stg.classList.add('open');PopLiveFrases.markOpen(PopLiveFrases.dailySeed());el('chint').classList.add('hide');el('cskip').classList.add('hide');const slow=!matchMedia('(prefers-reduced-motion:reduce)').matches;setTimeout(()=>{el('cphrase').classList.remove('hide');el('cnext').classList.remove('hide')},slow?1000:0)}
  else if(a==='cookieNext')go('weight');
  else if(a==='wm'){st.weight=Math.max(20,Math.round((st.weight-.5)*10)/10);el('wout').firstChild.nodeValue=kg(st.weight)}
  else if(a==='wp'){st.weight=Math.min(300,Math.round((st.weight+.5)*10)/10);el('wout').firstChild.nodeValue=kg(st.weight)}
