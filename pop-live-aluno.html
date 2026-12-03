@@ -105,6 +105,14 @@ h2{margin:0;font-size:24px;line-height:1.15;text-wrap:balance}
 .grid2 .mark{position:static;transform:none;width:auto;font-size:20px;border-radius:16px;aspect-ratio:1.2}
 .fq{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-start;gap:4px;overflow:hidden;font:600 italic 15.5px/1.35 system-ui;color:#f6e9ff;margin:0}.fq small{font:700 12px system-ui;font-style:normal;color:#ffb3dc}
 @media(max-height:720px){.fq{font-size:14px}.dcls .tm,.cls .time{font-size:34px!important}.dcls h3,.cls h3{font-size:18px!important}.dcls .btn,.cls .btn{min-height:42px;padding:10px}}
+
+.wblock{margin:auto 0;padding:18px 14px 16px;border-radius:28px;border:2px solid #ff58ae;background:radial-gradient(120% 90% at 50% 0,#a02a73 0,#5b1b57 45%,#2d1240 100%);box-shadow:0 0 0 6px #ff58ae1f,0 18px 40px #ff58ae2e;display:grid;gap:10px}
+.wlab{justify-self:center;font:800 13px system-ui;letter-spacing:.08em;text-transform:uppercase;color:#ffd0ea;background:#0e0b1766;border:1px solid #ff58ae88;padding:5px 12px;border-radius:999px}
+.wblock .weight{margin:0}
+.wblock .weight button{background:#ffffff1c;border:1.5px solid #ff9ad0;color:#fff}
+.wblock .weight output{color:#fff;text-shadow:0 2px 18px #ff58ae88}
+.wblock .weight output small{color:#ffd0ea}
+.whint{margin:0;text-align:center;font-size:13px;color:#f3d3e6}
 </style></head><body><div id="app"><div class="view" id="view"><div class="loading">Validando seu acesso ao Pop Live…</div></div></div>
 <div id="liveOverlay"><div style="height:52px;flex:none;display:flex;align-items:center;gap:12px;padding:0 15px;background:#171020;color:#fff"><button id="closeLive" type="button" style="border:0;background:#30213e;color:#fff;border-radius:10px;padding:9px 14px;font:inherit">← Voltar</button><strong style="font-size:14px">Bike Pop · Minha performance</strong></div><iframe id="liveFrame" title="Minha performance ao vivo" style="border:0;width:100%;flex:1;min-height:0" referrerpolicy="no-referrer" allow="screen-wake-lock"></iframe></div>
 <script src="/pop-live-frases.js"></script>
@@ -152,7 +160,7 @@ function bindRail(){const rail=el('rail');if(!rail)return;const dots=document.qu
  rail.onkeydown=e=>{if(e.key==='ArrowRight'){e.preventDefault();next.click()}else if(e.key==='ArrowLeft'){e.preventDefault();prev.click()}};
  const f=st.classes.findIndex(c=>c.open);if(f>0)rail.scrollLeft=0;sync()}
 function weightView(){const hh=st.height?'':'<div class="field"><label for="hgt">Altura (cm) — falta no seu cadastro</label><input id="hgt" type="number" inputmode="decimal" min="100" max="230" step="0.1" placeholder="Ex.: 175"></div>';
- return '<button class="back" type="button" data-act="toClasses">‹ Aulas</button>'+steps(1)+ctx()+'<div><div class="eyebrow">Passo 1 de 3</div><h2>Confirme seu peso</h2></div><div class="weight"><button type="button" data-act="wm" aria-label="Diminuir 0,5 kg">−</button><output id="wout">'+kg(st.weight)+'<small>kg'+(st.health&&st.health.weight_at?' · '+daysAgo(st.health.weight_at):'')+'</small></output><button type="button" data-act="wp" aria-label="Aumentar 0,5 kg">+</button></div>'+hh+'<p class="hint">Só mexa se o peso mudou. Ele é usado para calcular suas calorias.</p>'+msgBar()+'<div class="stack"><button class="btn" type="button" data-act="weightOk"'+(st.busy?' disabled':'')+'>'+(st.busy?'Salvando…':'Confirmar peso')+'</button></div>'}
+ return '<button class="back" type="button" data-act="toClasses">‹ Aulas</button>'+steps(1)+ctx()+'<div><div class="eyebrow">Passo 1 de 3</div><h2>Confirme seu peso</h2></div><div class="wblock"><div class="wlab">⚖️ Peso de hoje</div><div class="weight"><button type="button" data-act="wm" aria-label="Diminuir 0,5 kg">−</button><output id="wout">'+kg(st.weight)+'<small>kg'+(st.health&&st.health.weight_at?' · '+daysAgo(st.health.weight_at):'')+'</small></output><button type="button" data-act="wp" aria-label="Aumentar 0,5 kg">+</button></div><p class="whint">Só mexa se o peso mudou. Ele é usado para calcular suas calorias.</p></div>'+hh+msgBar()+'<div class="stack"><button class="btn" type="button" data-act="weightOk"'+(st.busy?' disabled':'')+'>'+(st.busy?'Salvando…':'Confirmar peso')+'</button></div>'}
 function freeDevices(){return st.devices.filter(d=>d.device_type===UN[st.unit].type)}
 function devNum(d){return d.device_type==='cadence'?(d.bike_number||d.reference_number):d.reference_number}
 function watchView(){const u=UN[st.unit],all=freeDevices(),free=all.filter(d=>Number(d.available)).length,N=all.length;
