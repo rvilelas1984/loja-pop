@@ -103,8 +103,11 @@ h2{margin:0;font-size:24px;line-height:1.15;text-wrap:balance}
 .field input{width:100%;background:#30243e;border:1px solid #685476;border-radius:12px;padding:12px;color:#fff;font:inherit}
 .grid2{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;align-content:start;padding:2px}
 .grid2 .mark{position:static;transform:none;width:auto;font-size:20px;border-radius:16px;aspect-ratio:1.2}
+.fq{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-start;gap:4px;overflow:hidden;font:600 italic 15.5px/1.35 system-ui;color:#f6e9ff;margin:0}.fq small{font:700 12px system-ui;font-style:normal;color:#ffb3dc}
+@media(max-height:720px){.fq{font-size:14px}.dcls .tm,.cls .time{font-size:34px!important}.dcls h3,.cls h3{font-size:18px!important}.dcls .btn,.cls .btn{min-height:42px;padding:10px}}
 </style></head><body><div id="app"><div class="view" id="view"><div class="loading">Validando seu acesso ao Pop Live…</div></div></div>
 <div id="liveOverlay"><div style="height:52px;flex:none;display:flex;align-items:center;gap:12px;padding:0 15px;background:#171020;color:#fff"><button id="closeLive" type="button" style="border:0;background:#30213e;color:#fff;border-radius:10px;padding:9px 14px;font:inherit">← Voltar</button><strong style="font-size:14px">Bike Pop · Minha performance</strong></div><iframe id="liveFrame" title="Minha performance ao vivo" style="border:0;width:100%;flex:1;min-height:0" referrerpolicy="no-referrer" allow="screen-wake-lock"></iframe></div>
+<script src="/pop-live-frases.js"></script>
 <script>
 const token=sessionStorage.getItem('clubpop_token');
 const q=new URLSearchParams(location.search);let wantClass=q.get('class')||'';const wantUnit=['bike','gym'].includes(q.get('unit'))?q.get('unit'):'';
@@ -129,14 +132,16 @@ function render(){
  else if(st.screen==='watch')h=watchView();else if(st.screen==='confirm')h=confirmView();else if(st.screen==='done')h=doneView();
  else if(st.screen==='error')h='<div class="err"><p>'+esc(st.msg)+'</p><a class="btn ghost link" href="/pop-live.html">Voltar ao Pop Live</a></div>';
  else h='<div class="loading">'+esc(st.msg||'Carregando…')+'</div>';
- view.innerHTML=h;if(st.screen==='classes')bindRail()}
+ view.innerHTML=h;if(st.screen==='classes'){bindRail();fitQuotes()}}
 function unitView(){const last=localStorage.getItem('clubpop_active_unit');
  return '<div class="top"><div class="brand">POP <em>LIVE</em></div><a class="back" href="/pop-live.html">‹ Pop Live</a></div><div><div class="eyebrow">Olá, '+esc(st.name)+'</div><h2>Onde você vai treinar hoje?</h2></div><div class="units">'+['gym','bike'].map(k=>{const u=UN[k];return '<button class="unit" type="button" data-act="unit" data-k="'+k+'"><span class="ico" aria-hidden="true">'+u.ico+'</span><span><b>'+u.name+'</b><small>'+u.sub+'</small>'+(last===k?'<span class="last">Seu último treino</span>':'')+'</span><span class="go" aria-hidden="true">›</span></button>'}).join('')+'</div>'+msgBar()}
+function fq(c){const q=window.PopLiveFrases?PopLiveFrases.pick(st.name,(c.activity_date||'')+c.id):null;return q?'<p class="fq">“'+esc(q.text)+'”'+(q.ref?'<small>'+esc(q.ref)+'</small>':'')+'</p>':''}
+function fitQuotes(){document.querySelectorAll('.fq').forEach(function(q){var s=15.5;q.style.fontSize=s+'px';while(q.scrollHeight>q.clientHeight+1&&s>11){s-=.5;q.style.fontSize=s+'px'}})}
 function classesView(){const u=UN[st.unit],cl=st.classes;
  if(!cl.length)return '<div class="hello"><div><div class="eyebrow">Próximas aulas</div><h2>Olá, '+esc(st.name)+'</h2></div><button class="unitpill" type="button" data-act="changeUnit">'+u.ico+' '+u.name+' ▾</button></div><div class="err"><p>Nenhuma aula nos próximos dois dias.</p></div>'+msgBar();
  const first=cl.findIndex(c=>c.open);
  return '<div class="hello"><div><div class="eyebrow">Próximas aulas</div><h2>Olá, '+esc(st.name)+'</h2></div><button class="unitpill" type="button" data-act="changeUnit" aria-label="Trocar unidade">'+u.ico+' '+u.name+' ▾</button></div>'
- +'<div class="rail" id="rail" tabindex="0" aria-label="Aulas, deslize para o lado">'+cl.map((c,i)=>'<article class="cls u-'+st.unit+(i===first?' next':'')+'"><div class="tgs">'+(i===first?'<span class="tg hot">Próxima</span>':'<span class="tg">'+esc(dayLabel(c.activity_date))+'</span>')+(c.source==='manual'?'<span class="tg">Manual</span>':'')+'</div><div class="time">'+esc(String(c.start_time).slice(0,5))+'</div><h3>'+esc(c.name)+'</h3><div class="meta"><span>👤 '+esc(c.teacher||'A confirmar')+'</span>'+(c.count?'<span>✔ '+c.count+' no check-in</span>':'')+'</div>'+'<button class="btn" type="button" data-act="open" data-i="'+i+'">Check-in</button>'+'</article>').join('')+'</div>'
+ +'<div class="rail" id="rail" tabindex="0" aria-label="Aulas, deslize para o lado">'+cl.map((c,i)=>'<article class="cls u-'+st.unit+(i===first?' next':'')+'"><div class="tgs">'+(i===first?'<span class="tg hot">Próxima</span>':'<span class="tg">'+esc(dayLabel(c.activity_date))+'</span>')+(c.source==='manual'?'<span class="tg">Manual</span>':'')+'</div>'+fq(c)+'<div class="time">'+esc(String(c.start_time).slice(0,5))+'</div><h3>'+esc(c.name)+'</h3><div class="meta"><span>👤 '+esc(c.teacher||'A confirmar')+'</span>'+(c.count?'<span>✔ '+c.count+' no check-in</span>':'')+'</div>'+'<button class="btn" type="button" data-act="open" data-i="'+i+'">Check-in</button>'+'</article>').join('')+'</div>'
  +'<div class="nav"><div class="dots" id="dots">'+cl.map((_,i)=>'<i class="'+(i===0?'on':'')+'"></i>').join('')+'</div><span class="swipe">Deslize para ver outras aulas</span><div class="arrows"><button type="button" id="prev" aria-label="Aula anterior" disabled>‹</button><button type="button" id="next" aria-label="Próxima aula">›</button></div></div>'+msgBar()}
 function bindRail(){const rail=el('rail');if(!rail)return;const dots=document.querySelectorAll('#dots i'),prev=el('prev'),next=el('next');
  const now=()=>{const cards=rail.querySelectorAll('.cls'),mid=rail.scrollLeft+rail.clientWidth/2;let best=0,bd=1e9;cards.forEach((c,i)=>{const d=Math.abs(c.offsetLeft+c.offsetWidth/2-mid);if(d<bd){bd=d;best=i}});return best};

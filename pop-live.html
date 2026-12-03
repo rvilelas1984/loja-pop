@@ -88,6 +88,8 @@ h2{font:800 17px system-ui;margin:20px 0 6px}
 .chip{display:flex;flex-direction:column;justify-content:center;gap:1px;min-width:0;padding:8px 10px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:#fff;font:800 13.5px system-ui;text-align:left;cursor:pointer;min-height:48px}
 .chip small{font:600 11.5px system-ui;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chip.gold{background:linear-gradient(135deg,#ffd34a,#ff9f1c);color:#2a0e52;border:0}.chip.gold small{color:#4a2a70}
+.fq{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-start;gap:4px;overflow:hidden;font:600 italic 15.5px/1.35 system-ui;color:#f6e9ff;margin:0}.fq small{font:700 12px system-ui;font-style:normal;color:#ffb3dc}
+@media(max-height:720px){.arr,#who{display:none!important}.dnav{justify-content:center}.fq{font-size:14px}.dcls .tm,.cls .time{font-size:34px!important}.dcls h3,.cls h3{font-size:18px!important}.dcls .btn,.cls .btn{min-height:42px;padding:10px}}
 </style></head><body>
 <main class="app">
  <div class="top"><div class="brand">POP <b>LIVE</b></div><a class="back" href="/" id="toEntry">← Início</a></div>
@@ -157,6 +159,7 @@ h2{font:800 17px system-ui;margin:20px 0 6px}
 <a href="/pop-fit.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18 9 13l4 3 7-9"/><path d="M16 7h4v4"/></svg>Pop Fit</a>
 <button type="button" id="logout" class="hide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d='M15 4h4v16h-4'/><path d='M10 8l-4 4 4 4'/><path d='M6 12h10'/></svg>Sair</button>
 </nav></div>
+<script src="/pop-live-frases.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id),digits=v=>String(v||'').replace(/\D/g,''),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -323,7 +326,9 @@ $('evBody').addEventListener('click',e=>{const t=e.target,g=k=>t.closest('['+k+'
 let unit='bike',me=null;try{unit=localStorage.getItem('clubpop_active_unit')==='gym'?'gym':'bike'}catch{}
 const dayLabel=iso=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso||''));if(!m)return '';const t=new Date(Date.now()-3*3600e3).toISOString().slice(0,10),diff=Math.round((Date.UTC(+m[1],m[2]-1,+m[3])-Date.parse(t+'T00:00:00Z'))/864e5);return diff===0?'Hoje':diff===1?'Amanhã':['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'][new Date(Date.UTC(+m[1],m[2]-1,+m[3])).getUTCDay()]+' '+m[3]+'/'+m[2]};
 const go=c=>'/pop-live-aluno.html?unit='+unit+'&class='+encodeURIComponent(c.id);
-const card=(c,booked,first)=>'<article class="dcls u-'+unit+(first?' nx':'')+'"><div class="dtags">'+(first?'<span class="dtg hot">Próxima</span>':'<span class="dtg">'+esc(dayLabel(c.activity_date))+'</span>')+(booked?'<span class="dtg ok">✓ Agendado</span>':'')+(c.source==='manual'?'<span class="dtg">Especial</span>':'')+'</div><div class="tm">'+esc(String(c.start_time||'').slice(0,5))+'</div><h3>'+esc(c.name)+'</h3><div class="mt"><span>👤 '+esc(c.teacher||'A confirmar')+'</span>'+(Number(c.count)?'<span>✔ '+Number(c.count)+' no check-in</span>':'')+'</div>'+'<a class="btn" href="'+go(c)+'">Check-in</a>'+'</article>';
+const card=(c,booked,first)=>'<article class="dcls u-'+unit+(first?' nx':'')+'"><div class="dtags">'+(first?'<span class="dtg hot">Próxima</span>':'<span class="dtg">'+esc(dayLabel(c.activity_date))+'</span>')+(booked?'<span class="dtg ok">✓ Agendado</span>':'')+(c.source==='manual'?'<span class="dtg">Especial</span>':'')+'</div>'+fq(c)+'<div class="tm">'+esc(String(c.start_time||'').slice(0,5))+'</div><h3>'+esc(c.name)+'</h3><div class="mt"><span>👤 '+esc(c.teacher||'A confirmar')+'</span>'+(Number(c.count)?'<span>✔ '+Number(c.count)+' no check-in</span>':'')+'</div>'+'<a class="btn" href="'+go(c)+'">Check-in</a>'+'</article>';
+const fq=c=>{const q=window.PopLiveFrases?PopLiveFrases.pick(me&&me.firstName,(c.activity_date||'')+c.id):null;return q?'<p class="fq">“'+esc(q.text)+'”'+(q.ref?'<small>'+esc(q.ref)+'</small>':'')+'</p>':'<span style="flex:1"></span>'};
+function fitQuotes(){document.querySelectorAll('.fq').forEach(function(q){var s=15.5;q.style.fontSize=s+'px';while(q.scrollHeight>q.clientHeight+1&&s>11){s-=.5;q.style.fontSize=s+'px'}})}
 let railIdx=0;
 function bindRail(){const rail=$('rail'),dots=document.querySelectorAll('#dots i'),prev=$('prev'),next=$('next');
  const now=()=>{const cs=rail.querySelectorAll('.dcls'),mid=rail.scrollLeft+rail.clientWidth/2;let best=0,bd=1e9;cs.forEach((c,i)=>{const d=Math.abs(c.offsetLeft+c.offsetWidth/2-mid);if(d<bd){bd=d;best=i}});return best};
@@ -343,7 +348,7 @@ async function paintDash(){
   const firstCls=classes[fi];
   $('rail').innerHTML=ordered.length?ordered.map(c=>card(c,booked.has(String(c.id)),c===firstCls)).join(''):'<p class="mut" style="margin:auto;text-align:center">Nenhuma aula nos próximos dois dias nesta unidade.</p>';
   $('dots').innerHTML=ordered.map((_,i)=>'<i class="'+(i===0?'on':'')+'"></i>').join('');
-  if(ordered.length)bindRail();else{$('prev').disabled=$('next').disabled=true}
+  if(ordered.length){bindRail();fitQuotes()}else{$('prev').disabled=$('next').disabled=true}
   if(dash){
    const ev=dash.events||[];events=ev;paintEvents();$('evEntry').classList.toggle('hide',!ev.length);$('evCount').textContent=ev.length+(ev.length===1?' disponível':' disponíveis');
    const f=dash.fit||{};$('fitMini').textContent=(f.week_classes||0)+' aulas · 7 dias';
