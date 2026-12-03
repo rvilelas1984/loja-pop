@@ -162,13 +162,13 @@ function render(){
  view.innerHTML=h;if(st.screen==='classes'){bindRail();if(window.PopLiveFrases)PopLiveFrases.fit(view)}}
 function unitView(){const last=localStorage.getItem('clubpop_active_unit');
  return '<div class="top"><div class="brand">POP <em>LIVE</em></div><a class="back" href="/pop-live.html">‹ Pop Live</a></div><div><div class="eyebrow">Olá, '+esc(st.name)+'</div><h2>Onde você vai treinar hoje?</h2></div><div class="units">'+['gym','bike'].map(k=>{const u=UN[k];return '<button class="unit" type="button" data-act="unit" data-k="'+k+'"><span class="ico" aria-hidden="true">'+u.ico+'</span><span><b>'+u.name+'</b><small>'+u.sub+'</small>'+(last===k?'<span class="last">Seu último treino</span>':'')+'</span><span class="go" aria-hidden="true">›</span></button>'}).join('')+'</div>'+msgBar()}
-function fq(c){return window.PopLiveFrases?PopLiveFrases.saved(st.name,(c.activity_date||'')+c.id):'<span style="flex:1"></span>'}
+function fq(c,first){return window.PopLiveFrases?PopLiveFrases.saved(st.name,PopLiveFrases.dailySeed(),first):'<span style="flex:1"></span>'}
 function fitQuotes(){document.querySelectorAll('.fq').forEach(function(q){var s=15.5;q.style.fontSize=s+'px';while(q.scrollHeight>q.clientHeight+1&&s>11){s-=.5;q.style.fontSize=s+'px'}})}
 function classesView(){const u=UN[st.unit],cl=st.classes;
  if(!cl.length)return '<div class="hello"><div><div class="eyebrow">Próximas aulas</div><h2>Olá, '+esc(st.name)+'</h2></div><button class="unitpill" type="button" data-act="changeUnit">'+u.ico+' '+u.name+' ▾</button></div><div class="err"><p>Nenhuma aula nos próximos dois dias.</p></div>'+msgBar();
  const first=0;
  return '<div class="hello"><div><div class="eyebrow">Próximas aulas</div><h2>Olá, '+esc(st.name)+'</h2></div><button class="unitpill" type="button" data-act="changeUnit" aria-label="Trocar unidade">'+u.ico+' '+u.name+' ▾</button></div>'
- +'<div class="rail" id="rail" tabindex="0" aria-label="Aulas, deslize para o lado">'+cl.map((c,i)=>'<article class="cls u-'+st.unit+(i===first?' next':'')+'"><div class="tgs">'+(i===first?'<span class="tg hot">Próxima</span>':'<span class="tg">'+esc(dayLabel(c.activity_date))+'</span>')+(c.source==='manual'?'<span class="tg">Manual</span>':'')+'</div>'+fq(c)+'<div class="time">'+esc(String(c.start_time).slice(0,5))+'</div><h3>'+esc(c.name)+'</h3><div class="meta"><span>👤 '+esc(c.teacher||'A confirmar')+'</span>'+(c.count?'<span>✔ '+c.count+' no check-in</span>':'')+'</div>'+'<button class="btn" type="button" data-act="open" data-i="'+i+'">Check-in</button>'+'</article>').join('')+'</div>'
+ +'<div class="rail" id="rail" tabindex="0" aria-label="Aulas, deslize para o lado">'+cl.map((c,i)=>'<article class="cls u-'+st.unit+(i===first?' next':'')+'"><div class="tgs">'+(i===first?'<span class="tg hot">Próxima</span>':'<span class="tg">'+esc(dayLabel(c.activity_date))+'</span>')+(c.source==='manual'?'<span class="tg">Manual</span>':'')+'</div>'+fq(c,i===0)+'<div class="time">'+esc(String(c.start_time).slice(0,5))+'</div><h3>'+esc(c.name)+'</h3><div class="meta"><span>👤 '+esc(c.teacher||'A confirmar')+'</span>'+(c.count?'<span>✔ '+c.count+' no check-in</span>':'')+'</div>'+'<button class="btn" type="button" data-act="open" data-i="'+i+'">Check-in</button>'+'</article>').join('')+'</div>'
  +'<div class="nav"><div class="dots" id="dots">'+cl.map((_,i)=>'<i class="'+(i===0?'on':'')+'"></i>').join('')+'</div><span class="swipe">Deslize para ver outras aulas</span><div class="arrows"><button type="button" id="prev" aria-label="Aula anterior" disabled>‹</button><button type="button" id="next" aria-label="Próxima aula">›</button></div></div>'+msgBar()}
 function bindRail(){const rail=el('rail');if(!rail)return;const dots=document.querySelectorAll('#dots i'),prev=el('prev'),next=el('next');
  const now=()=>{const cards=rail.querySelectorAll('.cls'),mid=rail.scrollLeft+rail.clientWidth/2;let best=0,bd=1e9;cards.forEach((c,i)=>{const d=Math.abs(c.offsetLeft+c.offsetWidth/2-mid);if(d<bd){bd=d;best=i}});return best};
@@ -177,7 +177,7 @@ function bindRail(){const rail=el('rail');if(!rail)return;const dots=document.qu
  rail.addEventListener('scroll',()=>requestAnimationFrame(sync));prev.onclick=()=>to(Math.max(0,now()-1));next.onclick=()=>to(Math.min(dots.length-1,now()+1));
  rail.onkeydown=e=>{if(e.key==='ArrowRight'){e.preventDefault();next.click()}else if(e.key==='ArrowLeft'){e.preventDefault();prev.click()}};
  const f=st.classes.findIndex(c=>c.open);if(f>0)rail.scrollLeft=0;sync()}
-function cookieView(){const q=window.PopLiveFrases?PopLiveFrases.pick(st.name,st.cls.activity_date+st.cls.id):{text:'Faça o seu melhor hoje!',ref:''};
+function cookieView(){const q=window.PopLiveFrases?PopLiveFrases.pick(st.name,PopLiveFrases.dailySeed()):{text:'Faça o seu melhor hoje!',ref:''};
  return '<button class="back" type="button" data-act="toClasses">‹ Aulas</button><div><div class="eyebrow">Para você'+(st.name?', '+esc(st.name):'')+'</div><h2>Seu biscoito da sorte</h2></div>'
  +'<div class="cstage" id="cstage"><button class="cbtn" type="button" data-act="crack" aria-label="Abrir meu biscoito da sorte"><span class="cook" aria-hidden="true"><span class="ck"><span class="cl">🥠</span><span class="cr">🥠</span></span><i class="cspark s1">✨</i><i class="cspark s2">✨</i><i class="cspark s3">⭐</i></span></button>'
  +'<p class="chint" id="chint">Toque no biscoito para abrir</p><div class="cphrase hide" id="cphrase" role="status">“'+esc(q.text)+'”'+(q.ref?'<small>'+esc(q.ref)+'</small>':'')+'</div></div>'
@@ -207,14 +207,14 @@ async function loadDevices(){const c=st.cls,u=st.unit;const d=await request(API(
 async function openClass(i){const c=st.classes[i];if(!c||st.busy)return;st.cls=c;st.busy=true;st.screen='boot';st.msg='Verificando sua aula…';render();
  try{const ex=await request(API(st.unit)+'&action=status&class_id='+encodeURIComponent(c.id));
   if(ex.already_registered){st.done={number:ex.device_number,already:true};st.busy=false;go('done');enableBikeMonitor(c.id);return}
-  const h=(await request(API(st.unit)+'&action=health')).health;st.health=h;st.height=h.height||null;st.weight=Number(h.weight)||70;st.busy=false;go(window.PopLiveFrases&&!PopLiveFrases.isOpen(c.activity_date+c.id)?'cookie':'weight')}
+  const h=(await request(API(st.unit)+'&action=health')).health;st.health=h;st.height=h.height||null;st.weight=Number(h.weight)||70;st.busy=false;go(window.PopLiveFrases&&!PopLiveFrases.isOpen(PopLiveFrases.dailySeed())?'cookie':'weight')}
  catch(e){st.busy=false;go('classes',friendly(e))}}
 view.addEventListener('click',async ev=>{const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
  if(a==='unit')await loadClasses(b.dataset.k);
  else if(a==='changeUnit'){st.msg='';go('unit')}
  else if(a==='open')await openClass(Number(b.dataset.i));
  else if(a==='toClasses')go('classes');
- else if(a==='crack'){const stg=el('cstage');if(!stg||stg.classList.contains('open'))return;stg.classList.add('open');PopLiveFrases.markOpen(st.cls.activity_date+st.cls.id);el('chint').classList.add('hide');el('cskip').classList.add('hide');const slow=!matchMedia('(prefers-reduced-motion:reduce)').matches;setTimeout(()=>{el('cphrase').classList.remove('hide');el('cnext').classList.remove('hide')},slow?1000:0)}
+ else if(a==='crack'){const stg=el('cstage');if(!stg||stg.classList.contains('open'))return;stg.classList.add('open');PopLiveFrases.markOpen(PopLiveFrases.dailySeed());el('chint').classList.add('hide');el('cskip').classList.add('hide');const slow=!matchMedia('(prefers-reduced-motion:reduce)').matches;setTimeout(()=>{el('cphrase').classList.remove('hide');el('cnext').classList.remove('hide')},slow?1000:0)}
  else if(a==='cookieNext')go('weight');
  else if(a==='wm'){st.weight=Math.max(20,Math.round((st.weight-.5)*10)/10);el('wout').firstChild.nodeValue=kg(st.weight)}
  else if(a==='wp'){st.weight=Math.min(300,Math.round((st.weight+.5)*10)/10);el('wout').firstChild.nodeValue=kg(st.weight)}
