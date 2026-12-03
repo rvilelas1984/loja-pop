@@ -94,7 +94,7 @@ h2{margin:0;font-size:24px;line-height:1.15;text-wrap:balance}
 .toast{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:#3a2a14;border:1px solid #ffb23e;color:#ffe9c4;padding:12px 16px;border-radius:14px;font-weight:700;max-width:90%;text-align:center}
 
 
-.rail .cls{min-height:0}
+.rail{align-items:center}.rail .cls{min-height:0;max-height:480px}
 .hide{display:none!important}
 #liveOverlay{position:fixed;inset:0;z-index:99999;background:#100d19;display:none;flex-direction:column}
 .btn.link{display:block;text-align:center}
@@ -136,7 +136,7 @@ function classesView(){const u=UN[st.unit],cl=st.classes;
  if(!cl.length)return '<div class="hello"><div><div class="eyebrow">Próximas aulas</div><h2>Olá, '+esc(st.name)+'</h2></div><button class="unitpill" type="button" data-act="changeUnit">'+u.ico+' '+u.name+' ▾</button></div><div class="err"><p>Nenhuma aula nos próximos dois dias.</p></div>'+msgBar();
  const first=cl.findIndex(c=>c.open);
  return '<div class="hello"><div><div class="eyebrow">Próximas aulas</div><h2>Olá, '+esc(st.name)+'</h2></div><button class="unitpill" type="button" data-act="changeUnit" aria-label="Trocar unidade">'+u.ico+' '+u.name+' ▾</button></div>'
- +'<div class="rail" id="rail" tabindex="0" aria-label="Aulas, deslize para o lado">'+cl.map((c,i)=>'<article class="cls u-'+st.unit+(i===first?' next':'')+'"><div class="tgs">'+(i===first?'<span class="tg hot">Próxima</span>':'<span class="tg">'+esc(dayLabel(c.activity_date))+'</span>')+(c.source==='manual'?'<span class="tg">Manual</span>':'')+'</div><div class="time">'+esc(String(c.start_time).slice(0,5))+'</div><h3>'+esc(c.name)+'</h3><div class="meta"><span>👤 '+esc(c.teacher||'A confirmar')+'</span>'+(c.open?'<span>✔ '+c.count+' no check-in</span>':'')+'</div>'+(c.open?'<button class="btn" type="button" data-act="open" data-i="'+i+'">Check-in</button>':'<button class="btn" type="button" disabled>Aguardando o professor abrir</button>')+'</article>').join('')+'</div>'
+ +'<div class="rail" id="rail" tabindex="0" aria-label="Aulas, deslize para o lado">'+cl.map((c,i)=>'<article class="cls u-'+st.unit+(i===first?' next':'')+'"><div class="tgs">'+(i===first?'<span class="tg hot">Próxima</span>':'<span class="tg">'+esc(dayLabel(c.activity_date))+'</span>')+(c.source==='manual'?'<span class="tg">Manual</span>':'')+'</div><div class="time">'+esc(String(c.start_time).slice(0,5))+'</div><h3>'+esc(c.name)+'</h3><div class="meta"><span>👤 '+esc(c.teacher||'A confirmar')+'</span>'+(c.count?'<span>✔ '+c.count+' no check-in</span>':'')+'</div>'+'<button class="btn" type="button" data-act="open" data-i="'+i+'">Check-in</button>'+'</article>').join('')+'</div>'
  +'<div class="nav"><div class="dots" id="dots">'+cl.map((_,i)=>'<i class="'+(i===0?'on':'')+'"></i>').join('')+'</div><span class="swipe">Deslize para ver outras aulas</span><div class="arrows"><button type="button" id="prev" aria-label="Aula anterior" disabled>‹</button><button type="button" id="next" aria-label="Próxima aula">›</button></div></div>'+msgBar()}
 function bindRail(){const rail=el('rail');if(!rail)return;const dots=document.querySelectorAll('#dots i'),prev=el('prev'),next=el('next');
  const now=()=>{const cards=rail.querySelectorAll('.cls'),mid=rail.scrollLeft+rail.clientWidth/2;let best=0,bd=1e9;cards.forEach((c,i)=>{const d=Math.abs(c.offsetLeft+c.offsetWidth/2-mid);if(d<bd){bd=d;best=i}});return best};
@@ -166,7 +166,7 @@ el('closeLive').onclick=()=>{el('liveOverlay').style.display='none';el('liveFram
 async function loadClasses(u){st.unit=u;try{localStorage.setItem('clubpop_active_unit',u)}catch{}st.classes=[];st.screen='boot';st.msg='Carregando aulas…';render();
  try{const d=await request(API(u));st.classes=d.classes||[];go('classes')}catch(e){go('classes',friendly(e))}}
 async function loadDevices(){const c=st.cls,u=st.unit;const d=await request(API(u)+'&action=devices&class_id='+encodeURIComponent(c.id));st.devices=d.devices||[]}
-async function openClass(i){const c=st.classes[i];if(!c||!c.open||st.busy)return;st.cls=c;st.busy=true;st.screen='boot';st.msg='Verificando sua aula…';render();
+async function openClass(i){const c=st.classes[i];if(!c||st.busy)return;st.cls=c;st.busy=true;st.screen='boot';st.msg='Verificando sua aula…';render();
  try{const ex=await request(API(st.unit)+'&action=status&class_id='+encodeURIComponent(c.id));
   if(ex.already_registered){st.done={number:ex.device_number,already:true};st.busy=false;go('done');enableBikeMonitor(c.id);return}
   const h=(await request(API(st.unit)+'&action=health')).health;st.health=h;st.height=h.height||null;st.weight=Number(h.weight)||70;st.busy=false;go('weight')}
@@ -194,7 +194,7 @@ view.addEventListener('click',async ev=>{const b=ev.target.closest('[data-act]')
  try{const r=await fetch('/api/auth?route=me',{headers:{Authorization:'Bearer '+token},cache:'no-store'});if(!r.ok)throw Error('Sua sessão expirou. Entre novamente pelo Pop Live.');const d=await r.json();if(!d.ok)throw Error('Acesso não autorizado');
   const m=d.member||{};st.name=String(m.firstName||m.name||'').trim().split(/\s+/)[0]||'';
   const last=localStorage.getItem('clubpop_active_unit');
-  if(wantUnit){await loadClasses(wantUnit);if(wantClass){const i=st.classes.findIndex(c=>String(c.id)===wantClass);wantClass='';if(i>=0&&st.classes[i].open)await openClass(i)}}
+  if(wantUnit){await loadClasses(wantUnit);if(wantClass){const i=st.classes.findIndex(c=>String(c.id)===wantClass);wantClass='';if(i>=0&&true)await openClass(i)}}
   else{st.unit=last==='bike'?'bike':'gym';go('unit')}
  }catch(e){st.msg=e.message;go('error',e.message)}})();
 </script></body></html>
