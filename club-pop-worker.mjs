@@ -2586,9 +2586,8 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         let session=manualSession;
         if(!manualId){
           const starts=c.activity_date+"T"+String(c.start_time).slice(0,5)+":00";
+          await env.DB.prepare("INSERT INTO pop_live_sessions(source,source_class_id,unit,class_name,starts_at,teacher_name) VALUES('d1',?,?,?,?,?) ON CONFLICT DO NOTHING").bind(classId,unit,c.activity_name,starts,c.instructor_name).run();
           session=await env.DB.prepare("SELECT id,status FROM pop_live_sessions WHERE source='d1' AND source_class_id=? AND unit=? AND starts_at=?").bind(classId,unit,starts).first();
-          // Students only check in to classes the teacher already opened (session created from the tablet).
-          if(!session)return json({ok:false,error:"AULA_NAO_ABERTA"},409);
         }
         if(!session||!["planned","running"].includes(session.status))return json({ok:false,error:"AULA_ENCERRADA"},409);
         const old=await env.DB.prepare("SELECT device_id,member_id FROM pop_live_session_devices WHERE session_id=? AND (member_id=? OR device_id=?) LIMIT 1").bind(session.id,memberId,d.id).first();

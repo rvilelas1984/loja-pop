@@ -60,6 +60,36 @@ h2{font:800 17px system-ui;margin:20px 0 6px}
 .ticket-balance h2{margin:0 0 8px;color:var(--yellow);font-size:clamp(21px,5vw,28px)}
 .ticket-balance p{margin:10px 0;font-weight:650}
 .ticket-balance{border-left:1px solid #a875bf}.ticket-label{color:#f1a3dd;text-transform:uppercase;font-size:.8rem}.ticket-balance h2{margin:6px 0 12px;color:white}.ticket-actions,.ticket-line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.ticket-actions>*{flex:1 1 115px}.ticket-line{padding:10px 0;border-bottom:1px solid #ffffff25}.ticket-line>div:first-child{flex:1;min-width:7em}.ticket-balance small{display:block}.ticket-tile{padding:9px 12px;border-radius:12px;background:#21172d;text-align:center}.ticket-tile strong{display:block;color:var(--yellow);font-size:1.45rem}.ticket-balance .buy-more{width:auto;background:#ff60b9;color:#220e20}.ticket-balance details,.ticket-line+.buy-more{margin:10px 0}.ticket-balance summary{padding:8px 0;cursor:pointer}
+
+/* Dash in one phone screen: unit toggle, class carousel, shortcuts. Only the carousel moves, sideways. */
+.app:has(#dash:not(.hide)){height:100dvh;overflow:hidden;display:flex;flex-direction:column;padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+#dash{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+#dash>*{flex:none}
+#dash .seg{margin:2px 0}
+#dash .seg button{min-height:42px;padding:8px}
+.dtop{margin-top:6px!important}
+#dash .hi{font-size:20px}
+.rail{flex:1!important;min-height:0;align-items:center;display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -18px;padding:2px 18px 4px;scroll-padding-inline:18px}
+.rail::-webkit-scrollbar{display:none}
+.dcls{flex:0 0 84%;scroll-snap-align:center;border-radius:24px;border:2px solid var(--line);padding:14px 16px;display:flex;flex-direction:column;gap:6px;min-width:0;min-height:0;max-height:100%;overflow:hidden;background:linear-gradient(165deg,#4a2468 0%,#241a36 55%,#1a1326 100%)}
+.dcls.u-bike{background:linear-gradient(165deg,#1f3568 0%,#1f1a36 55%,#1a1326 100%)}
+.dcls.nx{border-color:var(--pink)}
+.dtags{display:flex;gap:6px;flex-wrap:wrap}
+.dtg{font:800 12px system-ui;padding:4px 10px;border-radius:999px;background:#0e0b17aa;border:1px solid var(--line);color:var(--mut)}
+.dtg.hot{background:var(--pink);border-color:var(--pink);color:#2a0618}.dtg.ok{background:#16372a;border-color:#46d98a;color:#c9ffe2}
+.dcls .tm{font:800 clamp(34px,11vw,46px)/1 system-ui;margin-top:auto;font-variant-numeric:tabular-nums}
+.dcls h3{margin:0;font:800 21px/1.15 system-ui}.dcls .mt{color:var(--mut);font-size:14px;display:flex;gap:12px;flex-wrap:wrap}
+.dcls .btn{margin-top:6px;min-height:46px;padding:12px;font-size:16px}
+.dcls .btn:disabled,.dcls .btn.off{background:#261b38;color:var(--mut);border:1px solid var(--line);font-weight:700;font-size:15px;opacity:1}
+.dnav{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.dots{display:flex;gap:7px}.dots i{width:8px;height:8px;border-radius:50%;background:#4a3f5b}.dots i.on{background:var(--pink);width:22px;border-radius:6px}
+.arr{display:flex;gap:8px}.arr button{width:38px;height:38px;border-radius:12px;border:1px solid var(--line);background:#261b38;color:#fff;font-size:18px;cursor:pointer}.arr button:disabled{opacity:.35}
+.chips{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+.chip{display:flex;flex-direction:column;justify-content:center;gap:1px;min-width:0;padding:8px 10px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:#fff;font:800 13.5px system-ui;text-align:left;cursor:pointer;min-height:48px}
+.chip small{font:600 11.5px system-ui;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip.gold{background:linear-gradient(135deg,#ffd34a,#ff9f1c);color:#2a0e52;border:0}.chip.gold small{color:#4a2a70}
+.fq{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-start;gap:4px;overflow:hidden;font:600 italic 15.5px/1.35 system-ui;color:#f6e9ff;margin:0}.fq small{font:700 12px system-ui;font-style:normal;color:#ffb3dc}
+@media(max-height:720px){.arr,#who{display:none!important}.dnav{justify-content:center}.fq{font-size:14px}.dcls .tm,.cls .time{font-size:34px!important}.dcls h3,.cls h3{font-size:18px!important}.dcls .btn,.cls .btn{min-height:42px;padding:10px}}
 </style></head><body>
 <main class="app">
  <div class="top"><div class="brand">POP <b>LIVE</b></div><a class="back" href="/" id="toEntry">← Início</a></div>
@@ -107,16 +137,16 @@ h2{font:800 17px system-ui;margin:20px 0 6px}
  </section>
 
  <section id="recView" class="hide"><button class="back" id="recBack">← Pop Live</button><div id="recBody"></div></section>
+ <section id="evListView" class="hide"><button class="back" id="evListBack">← Pop Live</button><div id="eventsWrap"><h2>Eventos e aulas especiais</h2><div class="ev" id="events"></div></div></section>
  <section id="evView" class="hide"><button class="back" id="evBack">← Pop Live</button><div id="evBody"></div></section>
  <!-- Official Pop Live dash -->
  <section id="dash" class="hide">
-  <div class="top" style="margin-top:10px"><div><p class="hi" id="hello" style="margin:0">Olá!</p><span class="badge" id="who"></span></div><a href="/perfil.html" id="profileBtn" class="hide" aria-label="Abrir perfil" style="width:48px;height:48px;border-radius:16px;background:#111;color:#fff;display:grid;place-items:center;font-weight:900;font-size:17px;box-shadow:0 0 0 3px #100d19,0 0 0 5px #fa4eaa"></a></div>
+  <div class="top dtop"><div><p class="hi" id="hello" style="margin:0">Olá!</p><span class="badge" id="who"></span></div><a href="/perfil.html" id="profileBtn" class="hide" aria-label="Abrir perfil" style="width:48px;height:48px;border-radius:16px;background:#111;color:#fff;display:grid;place-items:center;font-weight:900;font-size:17px;box-shadow:0 0 0 3px #100d19,0 0 0 5px #fa4eaa"></a></div>
   <div class="seg"><button data-unit="bike">🚴 Bike Pop</button><button data-unit="gym">💗 Gym Pop</button></div>
-  <div id="nextBox"></div>
-  <h2>Próximas aulas</h2><div id="lessons" class="mut">Carregando aulas…</div>
-  <div id="eventsWrap" class="hide"><h2>Eventos e aulas especiais</h2><div class="ev" id="events"></div></div>
-  <button type="button" class="box" id="recEntry" style="display:block;width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit;background:linear-gradient(135deg,#ffd34a,#ff9f1c);color:#2a0e52;border:0"><div class="top"><b>🏆 Recordes Pop Games</b><span class="sm" style="font-weight:800">ver ranking →</span></div><span class="sm" style="font-weight:600">Distância e Autódromo: quem é o mais rápido, masculino e feminino. Veja a sua posição.</span></button>
-  <a class="box" href="/pop-fit.html" style="display:block"><div class="top"><b>📈 Pop Fit · últimos 7 dias</b><span class="mut sm">ver tudo →</span></div><div class="k" id="fitK"><div><b>–</b><span>aulas</span></div><div><b>–</b><span>kcal</span></div><div><b>–</b><span>km</span></div></div><div id="fitLast" class="sm mut" style="margin-top:8px"></div></a>
+  <div class="rail" id="rail" tabindex="0" aria-label="Aulas, deslize para o lado"><p class="mut" style="margin:auto">Carregando aulas…</p></div>
+  <div class="dnav"><div class="dots" id="dots"></div><div class="arr"><button type="button" id="prev" aria-label="Aula anterior" disabled>‹</button><button type="button" id="next" aria-label="Próxima aula" disabled>›</button></div></div>
+  <div class="chips"><button type="button" class="chip gold" id="recEntry">🏆 Recordes<small>Pop Games</small></button><button type="button" class="chip hide" id="evEntry">🎟 Eventos<small id="evCount"></small></button><a class="chip" href="/pop-fit.html">📈 Pop Fit<small id="fitMini">últimos 7 dias</small></a></div>
+  <span id="lessons" class="hide"></span><span id="fitK" class="hide"></span><span id="fitLast" class="hide"></span>
  </section>
 </main>
 <div id="pixSheet" class="hide" style="position:fixed;inset:0;z-index:50;background:rgba(10,6,18,.86);display:flex;align-items:flex-end;justify-content:center"><div id="pixBox" class="box" style="width:min(480px,100%);margin:0;border-radius:22px 22px 0 0;padding:20px 18px calc(24px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto"></div></div>
@@ -129,6 +159,7 @@ h2{font:800 17px system-ui;margin:20px 0 6px}
 <a href="/pop-fit.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18 9 13l4 3 7-9"/><path d="M16 7h4v4"/></svg>Pop Fit</a>
 <button type="button" id="logout" class="hide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d='M15 4h4v16h-4'/><path d='M10 8l-4 4 4 4'/><path d='M6 12h10'/></svg>Sair</button>
 </nav></div>
+<script src="/pop-live-frases.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id),digits=v=>String(v||'').replace(/\D/g,''),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -167,7 +198,7 @@ function paintEvents(){
  $('events').innerHTML=events.map(e=>'<div class="evc"'+(e.kind==='special_class'?' style="background:linear-gradient(150deg,#3b2a7a,#1d1540)"':'')+'><div><span class="sm" style="color:var(--yellow)">'+esc(when(e))+' · '+esc(unitTxt[e.unit]||'')+'</span><h4>'+esc(e.name)+'</h4>'+(e.description?'<span class="sm" style="color:#f3dbe9">'+esc(e.description)+'</span>':'')+'</div><div class="top" style="margin-top:10px"><b>'+(Number(e.my_tickets)?'🎟 Seu ingresso':e.from_cents==null?'Em breve':e.from_cents?'A partir de '+brl(e.from_cents):'Gratuito')+'</b><button class="btn sm" data-evopen="'+e.id+'">Ver evento</button></div></div>').join('');
 }
 $('events').onclick=e=>{const b=e.target.closest('[data-evopen]');if(b)openEvent(+b.dataset.evopen)};
-async function openEvent(id){evId=id;$('dash').classList.add('hide');$('evView').classList.remove('hide');$('evBody').innerHTML='<p class="mut">Carregando evento…</p>';scrollTo(0,0);await loadEvent()}
+async function openEvent(id){evId=id;$('evListView').classList.add('hide');$('dash').classList.add('hide');$('evView').classList.remove('hide');$('evBody').innerHTML='<p class="mut">Carregando evento…</p>';scrollTo(0,0);await loadEvent()}
 // ===== Pop Games records: ranking per race and sex, the student's own position =====
 let REC={key:'',sex:''};
 const fmtT=v=>{v=Number(v);const m=Math.floor(v/60),sec=v-m*60;return m+':'+(sec<10?'0':'')+sec.toFixed(1).replace('.',',')};
@@ -184,7 +215,7 @@ function paintRecords(d){const md=['🥇','🥈','🥉'];
  h+=d.ranking.length?d.ranking.map(r=>'<div class="lesson" style="grid-template-columns:34px 1fr auto;'+(r.me?'border-color:var(--yellow)':'')+'"><b style="font-size:18px;color:'+(r.me?'var(--yellow)':'#c9a7ff')+'">'+r.position+'</b><div><b>'+esc(r.name||'Aluno')+'</b> '+(md[r.position-1]||'')+'<small>'+(r.position>1?'+'+String(Math.round((r.best-d.ranking[0].best)*10)/10).replace('.',',')+' s':'recorde')+(r.race_date?' · '+r.race_date.slice(8,10)+'/'+r.race_date.slice(5,7):'')+'</small></div><b style="font-size:17px">'+fmtT(r.best)+'</b></div>').join(''):'<p class="mut">Ninguém nesse ranking ainda.</p>';
  $('recBody').innerHTML=h}
 $('recBody').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.rkey){REC.key=b.dataset.rkey;loadRecords()}else if(b.dataset.rsex){REC.sex=b.dataset.rsex;loadRecords()}});
-$('recEntry').onclick=openRecords;
+$('recEntry').onclick=openRecords;$('evEntry').onclick=()=>{$('dash').classList.add('hide');$('evListView').classList.remove('hide');scrollTo(0,0)};$('evListBack').onclick=()=>{$('evListView').classList.add('hide');$('dash').classList.remove('hide');paintDash()};
 $('recBack').onclick=()=>{$('recView').classList.add('hide');$('dash').classList.remove('hide');paintDash()};
 $('evBack').onclick=()=>{$('evView').classList.add('hide');$('dash').classList.remove('hide');closeSheet();paintDash()};
 async function loadEvent(){try{EV=await ev('event');paintEvent()}catch(e){$('evBody').innerHTML='<div class="box warn">'+esc(eErr(e))+'</div>'}}
@@ -295,23 +326,34 @@ $('evBody').addEventListener('click',e=>{const t=e.target,g=k=>t.closest('['+k+'
 let unit='bike',me=null;try{unit=localStorage.getItem('clubpop_active_unit')==='gym'?'gym':'bike'}catch{}
 const dayLabel=iso=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso||''));if(!m)return '';const t=new Date(Date.now()-3*3600e3).toISOString().slice(0,10),diff=Math.round((Date.UTC(+m[1],m[2]-1,+m[3])-Date.parse(t+'T00:00:00Z'))/864e5);return diff===0?'Hoje':diff===1?'Amanhã':['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'][new Date(Date.UTC(+m[1],m[2]-1,+m[3])).getUTCDay()]+' '+m[3]+'/'+m[2]};
 const go=c=>'/pop-live-aluno.html?unit='+unit+'&class='+encodeURIComponent(c.id);
-const lessonRow=(c,booked)=>'<div class="lesson"><div class="lt"><b>'+esc(String(c.start_time||'').slice(0,5))+'</b><em>'+esc(dayLabel(c.activity_date))+'</em></div><div><b style="font-size:15.5px">'+esc(c.name)+(c.source==='manual'?' · especial':'')+'</b><small>'+esc(c.teacher||'Professor a confirmar')+'</small></div>'+(booked?'<span class="badge">✓ Agendado</span>':'<a class="btn sm alt" href="'+go(c)+'">Entrar</a>')+'</div>';
+const card=(c,booked,first)=>'<article class="dcls u-'+unit+(first?' nx':'')+'"><div class="dtags">'+(first?'<span class="dtg hot">Próxima</span>':'<span class="dtg">'+esc(dayLabel(c.activity_date))+'</span>')+(booked?'<span class="dtg ok">✓ Agendado</span>':'')+(c.source==='manual'?'<span class="dtg">Especial</span>':'')+'</div>'+fq(c)+'<div class="tm">'+esc(String(c.start_time||'').slice(0,5))+'</div><h3>'+esc(c.name)+'</h3><div class="mt"><span>👤 '+esc(c.teacher||'A confirmar')+'</span>'+(Number(c.count)?'<span>✔ '+Number(c.count)+' no check-in</span>':'')+'</div>'+'<a class="btn" href="'+go(c)+'">Check-in</a>'+'</article>';
+const fq=c=>{const q=window.PopLiveFrases?PopLiveFrases.pick(me&&me.firstName,(c.activity_date||'')+c.id):null;return q?'<p class="fq">“'+esc(q.text)+'”'+(q.ref?'<small>'+esc(q.ref)+'</small>':'')+'</p>':'<span style="flex:1"></span>'};
+function fitQuotes(){document.querySelectorAll('.fq').forEach(function(q){var s=15.5;q.style.fontSize=s+'px';while(q.scrollHeight>q.clientHeight+1&&s>11){s-=.5;q.style.fontSize=s+'px'}})}
+let railIdx=0;
+function bindRail(){const rail=$('rail'),dots=document.querySelectorAll('#dots i'),prev=$('prev'),next=$('next');
+ const now=()=>{const cs=rail.querySelectorAll('.dcls'),mid=rail.scrollLeft+rail.clientWidth/2;let best=0,bd=1e9;cs.forEach((c,i)=>{const d=Math.abs(c.offsetLeft+c.offsetWidth/2-mid);if(d<bd){bd=d;best=i}});return best};
+ const sync=()=>{const i=now();dots.forEach((d,k)=>d.className=k===i?'on':'');prev.disabled=i===0;next.disabled=i>=dots.length-1};
+ const to=i=>{const c=rail.querySelectorAll('.dcls')[i];if(c)rail.scrollTo({left:c.offsetLeft-(rail.clientWidth-c.offsetWidth)/2,behavior:'smooth'})};
+ rail.onscroll=()=>requestAnimationFrame(sync);prev.onclick=()=>to(Math.max(0,now()-1));next.onclick=()=>to(Math.min(dots.length-1,now()+1));
+ rail.onkeydown=e=>{if(e.key==='ArrowRight'){e.preventDefault();next.click()}else if(e.key==='ArrowLeft'){e.preventDefault();prev.click()}};
+ const nx=rail.querySelector('.nx');rail.scrollLeft=nx?nx.offsetLeft-(rail.clientWidth-nx.offsetWidth)/2:0;sync()}
 async function paintDash(){
  document.querySelectorAll('[data-unit]').forEach(b=>b.classList.toggle('on',b.dataset.unit===unit));
- $('lessons').textContent='Carregando aulas…';$('nextBox').innerHTML='';
+ $('rail').innerHTML='<p class="mut" style="margin:auto">Carregando aulas…</p>';$('dots').innerHTML='';
  try{
   const [cl,dash]=await Promise.all([call('pop-live-student',{},'&unit='+unit),call('pop-live-student',{},'&unit='+unit+'&action=dash').catch(()=>null)]);
-  const classes=cl.classes||[],booked=new Set((dash?.booked)||[]);
-  const mine=classes.find(c=>booked.has(String(c.id))),next=mine||classes[0];
-  if(next)$('nextBox').innerHTML='<div class="box next"><div class="top"><span class="sm" style="color:#f6d3e6">'+(mine?'Sua próxima aula · agendada':'Próxima aula')+'</span>'+(mine?'<span class="badge">✓ Agendado</span>':'')+'</div><div style="display:flex;gap:14px;align-items:center;margin-top:8px"><div class="lt"><b>'+esc(String(next.start_time||'').slice(0,5))+'</b><em>'+esc(dayLabel(next.activity_date))+'</em></div><div><b style="font-size:17px">'+esc(next.name)+'</b><small class="mut" style="display:block">'+esc(next.teacher||'')+'</small></div></div><a class="btn" href="'+go(next)+'">⚡ Conectar à aula</a></div>';
-  $('lessons').innerHTML=classes.length?classes.filter(c=>c!==next).slice(0,8).map(c=>lessonRow(c,booked.has(String(c.id)))).join('')||'<p class="mut sm">Sem outras aulas nos próximos dias.</p>':'<p class="mut sm">Nenhuma aula nos próximos dois dias nesta unidade.</p>';
+  const classes=(cl.classes||[]).slice(0,14),booked=new Set((dash?.booked)||[]);
+  const fi=Math.max(0,classes.findIndex(c=>booked.has(String(c.id))));
+  const ordered=classes.length?[classes[fi],...classes.filter((_,i)=>i!==fi)].sort((a,b)=>(a.activity_date+'T'+a.start_time).localeCompare(b.activity_date+'T'+b.start_time)):[];
+  const firstCls=classes[fi];
+  $('rail').innerHTML=ordered.length?ordered.map(c=>card(c,booked.has(String(c.id)),c===firstCls)).join(''):'<p class="mut" style="margin:auto;text-align:center">Nenhuma aula nos próximos dois dias nesta unidade.</p>';
+  $('dots').innerHTML=ordered.map((_,i)=>'<i class="'+(i===0?'on':'')+'"></i>').join('');
+  if(ordered.length){bindRail();fitQuotes()}else{$('prev').disabled=$('next').disabled=true}
   if(dash){
-   const ev=dash.events||[];$('eventsWrap').classList.toggle('hide',!ev.length);
-   events=ev;paintEvents();
-   const f=dash.fit||{};$('fitK').innerHTML='<div><b>'+(f.week_classes||0)+'</b><span>aulas</span></div><div><b>'+(f.week_kcal||0).toLocaleString('pt-BR')+'</b><span>kcal</span></div><div><b>'+String(f.week_km||0).replace('.',',')+'</b><span>km</span></div>';
-   $('fitLast').innerHTML=(f.last||[]).length?'Último: '+esc(f.last[0].name)+' · '+f.last[0].calories+' kcal'+(f.last[0].distance_km?' · '+String(f.last[0].distance_km).replace('.',',')+' km':''):'Seu desempenho aparece aqui depois da primeira aula Pop Live.';
+   const ev=dash.events||[];events=ev;paintEvents();$('evEntry').classList.toggle('hide',!ev.length);$('evCount').textContent=ev.length+(ev.length===1?' disponível':' disponíveis');
+   const f=dash.fit||{};$('fitMini').textContent=(f.week_classes||0)+' aulas · 7 dias';
   }
- }catch(e){if(e.status===401){try{sessionStorage.removeItem('clubpop_token')}catch{}token=null;return boot()}$('lessons').textContent=e.message}
+ }catch(e){if(e.status===401){try{sessionStorage.removeItem('clubpop_token')}catch{}token=null;return boot()}$('rail').innerHTML='<p class="mut" style="margin:auto">'+esc(e.message)+'</p>'}
 }
 document.querySelectorAll('[data-unit]').forEach(b=>b.onclick=()=>{unit=b.dataset.unit;try{localStorage.setItem('clubpop_active_unit',unit)}catch{}paintDash()});
 

@@ -39,12 +39,9 @@ const L=a=>call('/pop-live/student?unit=gym&action='+a,null,t);
 const find=async()=>(await L('classes')).body.classes.find(c=>c.id==='777');
 let c=await find();assert.equal(c.open,false);assert.equal(c.count,0);
 const body={class_id:'777',device_type:'heart_rate',device_number:'24'};
-let r=await call('/pop-live/student?unit=gym&action=checkin',body,t);assert.equal(r.status,409);assert.equal(r.body.error,'AULA_NAO_ABERTA');
-assert.equal(sql.prepare('SELECT COUNT(*) n FROM pop_live_sessions').get().n,0,'student check-in must not create the session');
-// Teacher opens the class from the tablet: a planned session exists.
-sql.exec(`INSERT INTO pop_live_sessions(source,source_class_id,unit,class_name,starts_at,teacher_name,status) VALUES('d1','777','gym','Burn Pop','${day}T${hm}:00','Renato','planned');`);
-c=await find();assert.equal(c.open,true);assert.equal(c.count,0);
-r=await call('/pop-live/student?unit=gym&action=checkin',body,t);assert.equal(r.status,200,JSON.stringify(r.body));
+// A student can check in even when the teacher has not opened the class yet: the session is created then.
+let r=await call('/pop-live/student?unit=gym&action=checkin',body,t);assert.equal(r.status,200,JSON.stringify(r.body));
+c=await find();assert.equal(c.open,true);
 assert.equal((await find()).count,1);
 assert.equal((await L('status&class_id=777')).body.already_registered,true);
 // Weight date comes back after saving.
