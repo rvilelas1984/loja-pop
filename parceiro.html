@@ -89,6 +89,7 @@ mark{background:none;font-weight:900}
 .mini{width:90px;height:64px;border-radius:12px;display:grid;place-items:center;font-weight:900;font-size:13px;text-align:center;padding:4px}
 .bd{display:inline-block;font-size:10px;font-weight:900;letter-spacing:.6px;padding:3px 8px;border-radius:99px;margin-left:6px}.bd.p{background:#b86a0022;color:var(--warn)}.bd.a{background:#168a5b22;color:var(--ok)}.bd.r{background:#c6304a22;color:var(--bad)}
 .act{display:flex;gap:6px;flex-wrap:wrap}.act button{border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:12px;font-weight:800;padding:8px 11px;border-radius:9px;cursor:pointer}.act .y{background:var(--ok);color:#fff;border-color:var(--ok)}.act .n{color:var(--bad)}
+@media(max-width:760px){body.kb .pvbox{display:none}body.kb .wz{grid-template-rows:minmax(0,1fr)}body.kb .stepbox{padding-bottom:8px}}
 </style>
 <meta name="robots" content="noindex">
 </head><body>
@@ -229,7 +230,12 @@ $('img').onchange=e=>{const f=e.target.files[0];if(!f)return;if(!/^image\/(png|j
  const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const W=1200,sc=Math.min(1,W/im.width),cv=document.createElement('canvas');cv.width=Math.round(im.width*sc);cv.height=Math.round(im.height*sc);const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);
   cv.toBlob(b=>{if(!b||b.size>1.5*1024*1024){$('msg').textContent='Imagem muito grande. Escolha outra.';return}imgBlob=b;const r=new FileReader();r.onload=()=>{imgData=r.result;$('msg').textContent='';card()};r.readAsDataURL(b)},'image/jpeg',.82)};im.onerror=()=>{URL.revokeObjectURL(u);$('msg').textContent='Não foi possível ler a imagem.'};im.src=u};
 $('dtype').onchange=()=>{const g=$('dtype').value==='gift';$('dvWrap').hidden=g;$('callWrap').hidden=!g;card()};
-document.querySelectorAll('#vWiz input,#vWiz select,#vWiz textarea').forEach(x=>x.addEventListener('input',card));
+let cardRaf=0;const cardSoon=()=>{if(cardRaf)return;cardRaf=requestAnimationFrame(()=>{cardRaf=0;card()})};
+document.querySelectorAll('#vWiz input,#vWiz select,#vWiz textarea').forEach(x=>x.addEventListener('input',cardSoon));
+/* Teclado aberto no celular: esconde a prévia para o campo ficar visível; ela volta ao sair do campo. */
+const typing=el=>el&&(el.tagName==='TEXTAREA'||(el.tagName==='INPUT'&&/^(text|tel|number|url|email|password|search)$/.test(el.type)));
+let kbT=0;document.addEventListener('focusin',e=>{if(innerWidth>760||!typing(e.target)||!e.target.closest('#vWiz'))return;clearTimeout(kbT);document.body.classList.add('kb')});
+document.addEventListener('focusout',()=>{clearTimeout(kbT);kbT=setTimeout(()=>{if(!typing(document.activeElement)){document.body.classList.remove('kb');fitPv()}},200)});
 const MODE_TXT={code:'<b>🎟️ Código automático.</b> O sistema gera um código único para cada aluno e abre o WhatsApp com você. Você confere o código e libera o benefício.',onsite:'<b>🏪 Balcão.</b> O aluno vai direto à sua recepção e resgata na hora, presencialmente. Sem código nem conversa antes.'};
 const MODE_TXT2={code:'<span class="tag">⭐ Ideal para serviços</span> O sistema gera um código único por aluno e abre o WhatsApp com você. Você confere o código e libera.',onsite:'<span class="tag">🛍️ Ideal para produtos</span> O aluno vai direto à sua recepção e resgata na hora, presencialmente. Sem código.'};
 function modeHint(){$('modeHint').innerHTML=MODE_TXT2[$('mode').value]}$('mode').addEventListener('change',modeHint);modeHint();
