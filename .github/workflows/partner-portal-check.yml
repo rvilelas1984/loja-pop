@@ -2,9 +2,9 @@ name: Validate Partner Portal
 on:
   push:
     branches: [main]
-    paths: [api/content.js, tests/content-cache.test.mjs, lib/partner-portal.mjs, tests/partner-portal.test.mjs, club-pop-worker.mjs, parceiro.html, .github/workflows/partner-portal-check.yml]
+    paths: [playlist-story-art.js, admin-partner-portal.js, api/content.js, tests/content-cache.test.mjs, lib/partner-portal.mjs, tests/partner-portal.test.mjs, club-pop-worker.mjs, parceiro.html, .github/workflows/partner-portal-check.yml]
   pull_request:
-    paths: [api/content.js, tests/content-cache.test.mjs, lib/partner-portal.mjs, tests/partner-portal.test.mjs, club-pop-worker.mjs, parceiro.html, .github/workflows/partner-portal-check.yml]
+    paths: [playlist-story-art.js, admin-partner-portal.js, api/content.js, tests/content-cache.test.mjs, lib/partner-portal.mjs, tests/partner-portal.test.mjs, club-pop-worker.mjs, parceiro.html, .github/workflows/partner-portal-check.yml]
 jobs:
   test:
     runs-on: ubuntu-latest
