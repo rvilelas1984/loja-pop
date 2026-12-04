@@ -171,7 +171,7 @@ async function loadCurrencyOffers(type,id,sheet){
   });
  }catch(e){console.warn("Ofertas de moedas indisponíveis",e)}
 }
-async function run(){D=await(await fetch("/api/content",{cache:"no-store"})).json();D.services??=[];
+async function run(){D=await(await fetch("/api/content?pub=1",{cache:"no-store"})).json();D.services??=[];
  const token=sessionStorage.getItem("clubpop_token");
  if(token){try{
   const r=await fetch("/checkout/store/eligibility?unit="+encodeURIComponent(unit()),{headers:{Authorization:"Bearer "+token},cache:"no-store"});
