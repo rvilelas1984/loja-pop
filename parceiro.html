@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="light dark">
+<title>Parceiros Club Pop</title>
+<style>
+:root{--bg:#f4f2f8;--card:#fff;--ink:#17141f;--mut:#6c6679;--line:#e2deea;--acc:#e8337f;--soft:#f0ecf8;--ok:#168a5b;--warn:#b86a00;--bad:#c6304a;--shadow:0 10px 30px #2a1a5a14;--app-h:100dvh}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#110e18;--card:#1b1726;--ink:#f3f0fa;--mut:#a39cb6;--line:#2f2940;--soft:#241e33;--shadow:0 10px 30px #0006;--ok:#4fd39b;--warn:#f0b050;--bad:#ff7088}}
+:root[data-theme=dark]{--bg:#110e18;--card:#1b1726;--ink:#f3f0fa;--mut:#a39cb6;--line:#2f2940;--soft:#241e33;--shadow:0 10px 30px #0006;--ok:#4fd39b;--warn:#f0b050;--bad:#ff7088;color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font:15px/1.4 Inter,system-ui,sans-serif}
+.app{height:var(--app-h);display:flex;flex-direction:column;max-width:980px;margin:0 auto;padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px));padding-bottom:max(10px,env(safe-area-inset-bottom,0px))}
+.top{display:flex;justify-content:space-between;align-items:center;padding:10px 0 6px;gap:8px;flex:none}
+.brand{font-weight:900;letter-spacing:-.5px;font-size:18px;white-space:nowrap}.brand small{display:block;font-size:9px;letter-spacing:2.5px;color:var(--mut);font-weight:700}
+.tabs{display:flex;gap:4px;background:var(--soft);padding:3px;border-radius:11px}.tabs button{border:0;background:none;color:var(--mut);font:inherit;font-size:11px;font-weight:700;padding:7px 10px;border-radius:8px;cursor:pointer}.tabs button.on{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+.view{flex:1;min-height:0;display:none;flex-direction:column}.view.on{display:flex}
+h1{font-size:clamp(21px,5.5vw,30px);letter-spacing:-.8px;margin:6px 0 4px;line-height:1.1}
+.lead{color:var(--mut);margin:0 0 10px;font-size:13.5px}
+.f{margin-bottom:12px;min-width:0}.f label{display:flex;justify-content:space-between;font-size:10.5px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;margin-bottom:5px}.f label em{font-style:normal;color:var(--mut);font-weight:600;letter-spacing:0;text-transform:none}
+input,select,textarea{width:100%;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:11px;padding:11px 12px;font:inherit;font-size:16px;min-width:0}
+textarea{resize:none;height:92px}input:focus,select:focus,textarea:focus{outline:0;border-color:var(--acc);box-shadow:0 0 0 3px #e8337f22}::placeholder{color:var(--mut);opacity:.7}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{width:100%;border:0;background:var(--acc);color:#fff;font:inherit;font-weight:900;font-size:16px;padding:14px;border-radius:13px;cursor:pointer}.btn.ghost{background:var(--soft);color:var(--ink)}
+.msg{font-size:12.5px;color:var(--bad);min-height:18px;margin:2px 0}.hint{font-size:12px;color:var(--mut)}
+.sug{display:inline-block;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:999px;font:inherit;font-size:12px;padding:6px 11px;cursor:pointer;margin:5px 6px 0 0}
+.hl{background:var(--soft);border:1px solid var(--line);border-radius:11px;padding:8px 11px;font-size:12px;margin-top:10px}.hl code{background:var(--card);padding:0 5px;border-radius:5px;border:1px solid var(--line)}
+/* auth */
+.auth{max-width:420px;width:100%;margin:auto;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:var(--shadow)}
+.seg{display:flex;background:var(--soft);padding:3px;border-radius:11px;margin-bottom:14px}.seg button{flex:1;border:0;background:none;font:inherit;font-weight:800;font-size:13px;padding:9px;border-radius:9px;color:var(--mut);cursor:pointer}.seg button.on{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+.auth h2{margin:0 0 2px;font-size:18px}.auth .hint{margin:0 0 14px}
+/* wizard */
+.wz{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 392px;gap:22px}
+.pvbox{order:2;align-self:start}.main{order:1;display:flex;flex-direction:column;min-height:0}
+.meta{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.slots{display:flex;gap:6px}.slot{display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;border:1px dashed var(--line);font-size:11px;font-weight:700;color:var(--mut);background:var(--card);white-space:nowrap}.slot i{width:8px;height:8px;border-radius:50%;background:var(--line)}.slot.cur{border:1.5px solid var(--acc);color:var(--ink)}.slot.cur i{background:var(--acc)}.slot.done{border-style:solid;color:var(--ok)}.slot.done i{background:var(--ok)}
+.part{font-size:10.5px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--mut)}
+.prog{display:flex;gap:4px;margin-bottom:12px}.prog i{flex:1;height:5px;border-radius:9px;background:var(--line)}.prog i.on{background:var(--acc)}.prog i.cur{background:var(--acc);box-shadow:0 0 0 3px #e8337f33}
+.stepbox{flex:1;min-height:0;overflow:auto}
+.step{display:none;animation:in .22s ease}.step.cur{display:block}@keyframes in{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
+.step h2{font-size:19px;margin:0 0 3px;letter-spacing:-.4px}.step>p.h{margin:0 0 14px;color:var(--mut);font-size:13px}
+.nav{display:grid;grid-template-columns:1fr 2fr;gap:10px;padding-top:10px;flex:none}.nav:has(#back[hidden]){grid-template-columns:1fr}.nav .btn[hidden]{display:none}
+.presets{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:10px}.presets button{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:7px 10px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;display:flex;gap:6px;align-items:center}.presets button.on{border-color:var(--acc)}.presets i{width:14px;height:14px;border-radius:4px}
+.cols{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.cols input{height:42px;padding:3px}.cols label{font-size:9.5px}
+/* preview = exatamente o card do aluno */
+.pv .pvh{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:var(--mut);margin-bottom:6px}
+.tg{display:flex;gap:3px;background:var(--soft);padding:3px;border-radius:9px}.tg button{border:0;background:none;color:var(--mut);font:inherit;font-size:10.5px;font-weight:800;padding:5px 9px;border-radius:7px;cursor:pointer;text-transform:none;letter-spacing:0}.tg button.on{background:var(--card);color:var(--ink)}
+.pvf{background:#fff;border-radius:22px;padding:12px;border:1px solid var(--line);box-shadow:var(--shadow);overflow:hidden;font-family:Inter,system-ui,sans-serif;color:#111318;line-height:1.4}
+.pvf *{box-sizing:border-box}.pvz{width:340px;transform-origin:top left}
+.partner-offer-card{overflow:hidden;background:white;border:1px solid #e2e9ed;border-radius:21px;box-shadow:0 4px 15px #1728390b}.partner-offer-hero{position:relative;overflow:hidden;padding:22px 20px;min-height:178px;display:flex;flex-direction:column;align-items:flex-start}
+.partner-banner{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.hasimg::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(0,0,0,.76),rgba(0,0,0,.3) 62%,rgba(0,0,0,.08));z-index:1}.hasimg>*:not(img){position:relative;z-index:2}
+.partner-offer-tag{border-radius:8px;padding:7px 10px;font-size:10px;font-weight:850;color:#20202a}.partner-offer-hero strong{font-size:39px;line-height:1.1;margin:28px 0 9px;overflow-wrap:anywhere}.partner-offer-hero>span:last-child{font-size:13px}
+.partner-offer-info{padding:20px}.partner-offer-info h3{font-size:16px;margin:0 0 9px}.partner-offer-info p{font-size:13px;color:#687780;margin:0}.partner-offer-meta{font-size:11px;color:#bd6a2a;font-weight:850;margin:16px 0}.partner-offer-info button{width:100%;border:0;border-radius:11px;padding:14px;color:white;font:inherit;font-weight:900}
+.partner-ticket{position:relative;background:white;border-radius:24px;overflow:hidden;box-shadow:0 18px 55px #0002;border:1px solid #e2e9ed}.partner-close{position:absolute;right:14px;top:14px;border-radius:50%;background:#fff;color:#111;width:35px;height:35px;font-size:19px;z-index:3;display:grid;place-items:center}
+.partner-ticket-top{position:relative;overflow:hidden;padding:35px 25px 26px}.partner-ticket-top small{font-size:10px;letter-spacing:1px}.partner-ticket-top h2{font-size:23px;margin:19px 0}.partner-ticket-top strong{font-size:37px}
+.partner-ticket-body{padding:22px 25px}.partner-ticket-body h3{margin:0 0 12px}.partner-ticket-body p{font-size:13px;line-height:1.5;color:#66746d;margin:0 0 8px}.partner-ticket-cut{border-top:2px dashed #b8c6bd;margin:22px -25px 12px;padding:16px 25px 0;font-size:11px;color:#66746d}
+.sl{position:relative;height:50px;border-radius:14px;background:#e6efe9;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#3d5a49}.sl i{position:absolute;left:5px;top:5px;width:40px;height:40px;border-radius:11px;color:#fff;display:grid;place-items:center;font-style:normal}
+.pvhint{font-size:11px;color:var(--mut);margin-top:8px}
+.ok{margin:auto;text-align:center;max-width:420px}.ok .big{font-size:54px}.ok h2{font-size:22px;margin:6px 0}
+@media(max-width:760px){
+ .wz{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:8px}
+ .pvbox{order:1}.main{order:2}
+ .lead{display:none}h1{font-size:19px;margin:2px 0 6px}
+ .step h2{font-size:17px}.step>p.h{margin-bottom:10px}textarea{height:78px}
+}
+@media(max-height:700px){.prog{margin-bottom:8px}.meta{margin-bottom:6px}#sugTitle .hint,#sugTitle br{display:none}.hl{margin-top:8px;padding:6px 9px;font-size:11px}.sug{padding:5px 9px;margin-top:4px}.step>p.h{margin-bottom:8px;font-size:12px}}
+mark{background:none;font-weight:900}
+.mh .tag{display:inline-block;font-size:11px;font-weight:900;background:var(--acc);color:#fff;padding:2px 8px;border-radius:99px;margin-right:6px}
+.mh{margin-top:6px;padding:8px 10px;border-radius:11px;background:var(--soft);border:1px solid var(--line);font-size:12.5px;line-height:1.4;color:var(--ink)}
+@media(max-width:760px){.pvhint{display:none}.pvf{padding:7px;border-radius:16px}.step>p.h{display:none}.meta{margin-bottom:5px}.prog{margin-bottom:8px}.step h2{font-size:16px;margin-bottom:8px}.top{padding:6px 0 4px}h1{display:none}.pv .pvh{margin-bottom:4px}}
+.lnk{border:0;background:none;color:var(--mut);font:inherit;font-size:12px;font-weight:800;cursor:pointer;padding:4px 6px 4px 0;white-space:nowrap}
+.hm{max-width:460px;width:100%;margin:auto;padding:6px 0}.hm h1{display:block!important;font-size:26px}
+.big-opt{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:18px;margin-bottom:12px;color:var(--ink);font:inherit;cursor:pointer;box-shadow:var(--shadow)}.big-opt:hover{border-color:var(--acc)}.big-opt:disabled{opacity:.55;cursor:not-allowed}
+.big-opt .ic{font-size:30px;width:54px;height:54px;border-radius:15px;background:var(--soft);display:grid;place-items:center;flex:none}.big-opt b{display:block;font-size:17px}.big-opt small{color:var(--mut);font-size:12.5px}.big-opt i{margin-left:auto;font-style:normal;font-size:26px;color:var(--mut)}
+.tk{max-width:560px;width:100%;margin:0 auto;overflow:auto;flex:1;min-height:0;padding-bottom:20px}.tkh{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.sumrow{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}.sumrow div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 10px;text-align:center}.sumrow b{display:block;font-size:24px;letter-spacing:-.5px}.sumrow span{font-size:10.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--mut)}
+.vc{background:var(--card);border:1px solid var(--line);border-radius:18px;margin-bottom:12px;overflow:hidden;box-shadow:var(--shadow)}.vch{display:flex;gap:12px;align-items:center;padding:14px}.vch .mini{width:64px;height:48px;font-size:11px;flex:none}.vch b{display:block;font-size:14px}.vch small{color:var(--mut);font-size:12px}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line)}.nums div{padding:10px 6px;text-align:center;border-right:1px solid var(--line)}.nums div:last-child{border:0}.nums b{display:block;font-size:20px}.nums span{font-size:10.5px;color:var(--mut);font-weight:700}
+.codes{border-top:1px solid var(--line);padding:10px 14px 12px}.codes h4{margin:0 0 8px;font-size:11px;letter-spacing:.7px;text-transform:uppercase;color:var(--mut)}.codes input{padding:9px 11px;font-size:14px;margin-bottom:8px;text-transform:uppercase;letter-spacing:1px}
+.cr{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:9px 0;border-top:1px dashed var(--line)}.cr code{font:800 15px ui-monospace,Menlo,monospace;letter-spacing:2px}.cr small{display:block;color:var(--mut);font-size:11.5px}
+.cr button{border:0;background:var(--ok);color:#fff;font:inherit;font-size:12px;font-weight:800;padding:9px 12px;border-radius:10px;cursor:pointer}.cr button.no{background:var(--soft);color:var(--ink);margin-left:6px}.cr .used{color:var(--ok);font-weight:800;font-size:12px}
+.meta .slots{margin-right:auto}@media(max-width:760px){.meta .part{display:none}.slot{padding:4px 9px}}
+.found{background:#168a5b18;border:1px solid #168a5b55;border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:12px;line-height:1.4}.found.new{background:var(--soft);border-color:var(--line)}
+.bellw{position:relative;display:none}.bellw.on{display:block}.bell{position:relative;border:1px solid var(--line);background:var(--card);border-radius:11px;width:38px;height:34px;font-size:16px;cursor:pointer}.bell i{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;border-radius:9px;background:var(--acc);color:#fff;font:800 10px/18px Inter,sans-serif;font-style:normal;text-align:center;padding:0 4px}.bell i[hidden]{display:none}
+.bp{position:absolute;right:0;top:42px;width:min(340px,calc(100vw - 32px));background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 50px #0003;z-index:20;overflow:hidden}.bp[hidden]{display:none}.bph{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);font-weight:800;font-size:13px}
+.bpi{padding:12px 14px;border-bottom:1px solid var(--line);font-size:13px;display:flex;gap:10px;align-items:flex-start;cursor:pointer}.bpi:last-child{border:0}.bpi.un{background:#e8337f10}.bpi small{display:block;color:var(--mut);font-size:11px;margin-top:2px}.bpi .dot{width:8px;height:8px;border-radius:50%;background:var(--acc);margin-top:5px;flex:none}.bpi:not(.un) .dot{background:transparent}
+.sub .mini{max-width:100%}@media(max-width:760px){.bp{position:fixed;left:16px;right:16px;top:58px;width:auto}.sub .mini{width:70px;height:54px;font-size:11px}}
+/* admin */
+.adm{overflow:auto}.sec{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:12px;box-shadow:var(--shadow)}.sec h2{font-size:15px;margin:0 0 4px}
+.lk{display:flex;gap:8px;flex-wrap:wrap}.lk input{flex:1;min-width:200px}.lk button{width:auto;padding:12px 18px}
+.sub{display:grid;grid-template-columns:90px 1fr auto;gap:14px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}@media(max-width:620px){.sub{grid-template-columns:70px 1fr}.sub .act{grid-column:1/-1}}
+.mini{width:90px;height:64px;border-radius:12px;display:grid;place-items:center;font-weight:900;font-size:13px;text-align:center;padding:4px}
+.bd{display:inline-block;font-size:10px;font-weight:900;letter-spacing:.6px;padding:3px 8px;border-radius:99px;margin-left:6px}.bd.p{background:#b86a0022;color:var(--warn)}.bd.a{background:#168a5b22;color:var(--ok)}.bd.r{background:#c6304a22;color:var(--bad)}
+.act{display:flex;gap:6px;flex-wrap:wrap}.act button{border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:12px;font-weight:800;padding:8px 11px;border-radius:9px;cursor:pointer}.act .y{background:var(--ok);color:#fff;border-color:var(--ok)}.act .n{color:var(--bad)}
+</style>
+<meta name="robots" content="noindex">
+</head><body>
+<div class="app" id="app">
+ <div class="top"><div class="brand">CLUB POP<small>PARCEIROS</small></div><button class="lnk" id="outTop" hidden>Sair</button></div>
+
+ <div class="view on" id="vAuth"><div class="auth">
+  <div class="seg"><button id="sLogin" class="on">Entrar</button><button id="sNew">Primeiro acesso</button></div>
+  <div id="fLogin"><h2>Que bom ter você aqui 👋</h2><p class="hint">Entre com seu e-mail e PIN para cadastrar seu voucher.</p>
+   <div class="f"><label>E-mail</label><input id="lMail" type="email" inputmode="email" autocomplete="email" placeholder="voce@seunegocio.com.br"></div>
+   <div class="f"><label>PIN de 6 dígitos</label><input id="lPin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="••••••"></div></div>
+  <div id="fNew" hidden>
+   <div id="n1"><h2>Primeiro acesso</h2><p class="hint">Digite seu e-mail e vamos ver se já conhecemos você.</p>
+    <div class="f"><label>E-mail</label><input id="nMail" type="email" inputmode="email" autocomplete="email" placeholder="voce@negocio.com"></div></div>
+   <div id="n2" hidden><div class="found" id="nFound"></div>
+    <div class="f"><label>Nome do negócio <em id="nNameHint"></em></label><input id="nName" maxlength="80" placeholder="Ex.: Padaria Viçosa"></div>
+    <div class="f"><label>WhatsApp</label><input id="nWa" type="tel" inputmode="numeric" placeholder="11999999999"></div>
+    <div class="f"><label>Crie um PIN <em>6 números</em></label><input id="nPin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" placeholder="••••••"></div>
+    <label class="hint" style="display:flex;gap:8px;align-items:flex-start;margin:-2px 0 8px"><input type="checkbox" id="nOpt" style="width:auto;margin-top:2px"> Autorizo o Club Pop a me enviar mensagens por WhatsApp (ex.: PIN provisório).</label>
+    <button type="button" class="lnk" id="nBack">‹ Trocar e-mail</button></div>
+  </div>
+  <div class="msg" id="aMsg"></div><button class="btn" id="aGo">Entrar</button>
+  <p class="hint" style="margin:10px 0 0;text-align:center" id="aFoot"><button type="button" class="lnk" id="forgot" style="font-size:13px">Esqueci meu PIN</button></p>
+ </div></div>
+
+ <div class="view" id="vWiz"><div class="wz">
+  <div class="pvbox pv"><div class="pvh"><span>Prévia ao vivo</span><div class="tg" id="tg"><button class="on" data-v="card">Na lista</button><button data-v="tk">Ao abrir</button></div></div><div class="pvf" id="pvf"><div class="pvz" id="card"></div></div><div class="pvhint">Assim o aluno enxerga no Club Pop.</div></div>
+  <div class="main">
+   <div class="meta"><button class="lnk" id="toHome">‹ Início</button><div class="slots" id="slots"></div><span class="part" id="part"></span></div>
+   <div class="prog" id="prog"></div>
+   <div class="stepbox">
+    <div class="step" data-p="1 · O que você oferece"><h2>Dê um título</h2><p class="h">É a primeira coisa que o aluno lê.</p>
+     <div class="f"><label>Título do voucher <em id="cTitle">0/50</em></label><input id="title" maxlength="50" placeholder="Ex.: Café da manhã com 20% OFF"></div>
+     <div class="hl">✨ <b>Destaque:</b> use <code>*asteriscos*</code> nas palavras que quer em negrito e colorido. Ex.: <code>Café com *20% OFF*</code></div></div>
+    <div class="step" data-p="1 · O que você oferece"><h2>Qual é o desconto?</h2><p class="h">Aparece grande no card.</p>
+     <div class="row"><div class="f"><label>Tipo</label><select id="dtype"><option value="percent">Percentual (%)</option><option value="fixed">Valor fixo (R$)</option><option value="gift">Cortesia / brinde</option></select></div>
+      <div class="f" id="dvWrap"><label>Valor</label><input id="dval" type="number" inputmode="decimal" min="0" placeholder="Ex.: 20"></div></div>
+     <div class="f" id="callWrap" hidden><label>Chamada em destaque <em id="cCall">0/22</em></label><input id="call" maxlength="22" placeholder="Ex.: GANHE UM CAFÉ"></div></div>
+    <div class="step" data-p="1 · O que você oferece"><h2>Descreva em uma frase</h2><p class="h">Deixe claro o que o aluno ganha.</p>
+     <div class="f"><label>Descrição curta <em id="cDesc">0/140</em></label><textarea id="desc" maxlength="140" placeholder="Ex.: Mostre seu voucher no balcão e ganhe 20% em qualquer café da manhã, de segunda a sábado."></textarea></div></div>
+    <div class="step" data-p="2 · Como usar"><h2>Como o aluno usa?</h2><p class="h">Regras claras evitam dúvida no balcão.</p>
+     <div class="f"><label>Como utilizar <em id="cUse">0/160</em></label><textarea id="use" maxlength="160" placeholder="Ex.: Apresente o código do voucher no caixa antes de pagar. Válido para consumo no local."></textarea></div></div>
+    <div class="step" data-p="2 · Como usar"><h2>Quantos vouchers?</h2><p class="h">Limite para o seu controle.</p>
+     <div class="row"><div class="f"><label>Quantidade</label><input id="qty" type="number" inputmode="numeric" min="1" max="10" placeholder="Ex.: 30"></div><div class="f"><label>Regra</label><select id="freq"><option value="once">1 vez por aluno</option><option value="daily">1 vez por dia</option></select></div></div></div>
+    <div class="step" data-p="2 · Como usar"><h2>Prazo e resgate</h2><p class="h">Quando vale e como o aluno resgata.</p>
+     <div class="row"><div class="f"><label>Início</label><input id="start" type="date"></div><div class="f"><label>Fim <em>opcional</em></label><input id="end" type="date"></div></div>
+     <div class="f"><label>Resgate</label><select id="mode"><option value="code">Código + WhatsApp · ideal para serviços</option><option value="onsite">Balcão · ideal para produtos</option></select><div class="mh" id="modeHint"></div></div></div>
+    <div class="step" data-p="3 · Contato"><h2>Como falam com você?</h2><p class="h">O aluno usa para tirar dúvidas.</p>
+     <div class="f"><label>WhatsApp (DDD + número)</label><input id="wa" type="tel" inputmode="numeric" placeholder="11999999999"></div>
+     <div class="f"><label>Instagram ou site <em>opcional</em></label><input id="link" type="url" placeholder="https://instagram.com/suapadaria"></div></div>
+    <div class="step" data-p="4 · Visual"><h2>Escolha as cores</h2><p class="h">Veja a prévia mudar na hora.</p>
+     <div class="presets" id="presets"></div>
+     <div class="cols"><div class="f"><label>Fundo</label><input type="color" id="c0" value="#29134b"></div><div class="f"><label>Texto</label><input type="color" id="c1" value="#ffffff"></div><div class="f"><label>Selo</label><input type="color" id="c2" value="#d8c3ff"></div><div class="f"><label>Botão</label><input type="color" id="c3" value="#9349e8"></div></div></div>
+    <div class="step" data-p="4 · Visual"><h2>Uma imagem de fundo?</h2><p class="h">Opcional. Foto do produto ou fachada, na horizontal. Ajustamos o tamanho automaticamente.</p>
+     <div class="f"><input type="file" id="img" accept="image/png,image/jpeg,image/webp"></div><div class="hint">Depois de enviar, nossa equipe revisa e publica. Você pode ter até <b id="maxA">2</b> vouchers ativos ao mesmo tempo.</div></div>
+   </div>
+   <div class="msg" id="msg"></div>
+   <div class="nav"><button class="btn ghost" id="back" type="button">← Voltar</button><button class="btn" id="next" type="button">Avançar →</button></div>
+  </div></div>
+ </div>
+
+ <div class="view" id="vHome"><div class="hm">
+  <h1 id="hi">Olá 👋</h1><p class="lead" style="display:block">O que você quer fazer hoje?</p>
+  <button class="big-opt" id="oNew"><span class="ic">🎟️</span><span><b>Gerar novo voucher</b><small id="oNewS">Crie uma oferta para os alunos do Club Pop</small></span><i>›</i></button>
+  <button class="big-opt" id="oTrack"><span class="ic">📊</span><span><b>Acompanhar resgates</b><small>Visualizações, códigos gerados e utilizações</small></span><i>›</i></button>
+  <button class="btn ghost" id="out2" style="margin-top:6px">Sair</button>
+ </div></div>
+
+ <div class="view" id="vTrack"><div class="tk">
+  <div class="tkh"><button class="lnk" id="tkBack">‹ Início</button><span class="part">Acompanhar resgates</span></div>
+  <div class="sumrow" id="sum"></div>
+  <div class="msg" id="tkMsg"></div><div id="tkList"></div>
+ </div></div>
+
+ <div class="view" id="vDone"><div class="ok"><div class="big">🎉</div><h2>Voucher enviado!</h2><p class="lead" style="display:block" id="doneP"></p><button class="btn" id="again">Cadastrar outro voucher</button><button class="btn ghost" id="toTrack" style="margin-top:8px">Acompanhar resgates</button><button class="btn ghost" id="toHome2" style="margin-top:8px">Voltar ao início</button></div></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const vv=window.visualViewport;function fit(){document.documentElement.style.setProperty('--app-h',(vv?vv.height:innerHeight)+'px')}fit();vv&&vv.addEventListener('resize',fit);addEventListener('resize',fit);
+const PRESETS=[['Bike Pop',['#29134b','#ffffff','#d8c3ff','#9349e8']],['Gym Pop',['#52183b','#ffffff','#ffe0ef','#ef459b']],['Verde',['#113d30','#ffffff','#c7f8dc','#17a56a']],['Escuro',['#101b27','#ffffff','#e5f5ff','#058fd0']],['Quente',['#4a2208','#ffffff','#ffe2b8','#e8742a']]];
+const TK='clubpop-partner-token';let token='',me=null,rules={maxActive:2,maxQuantity:10,used:0},imgData='',imgBlob=null,mode='login',phase=1,regName='',vouchers=[],idem='',busy=false;
+const store={get(){try{return localStorage.getItem(TK)||''}catch{return''}},set(v){try{v?localStorage.setItem(TK,v):localStorage.removeItem(TK)}catch{}}};
+async function api(path,opt={}){const h={...(opt.headers||{})};if(token)h.Authorization='Bearer '+token;if(opt.body&&!(opt.body instanceof Blob))h['Content-Type']='application/json';
+ let r;try{r=await fetch('/api/partner/'+path,{method:opt.method||'GET',headers:h,body:opt.body instanceof Blob?opt.body:opt.body?JSON.stringify(opt.body):undefined})}catch{throw Object.assign(new Error('Sem conexão. Tente novamente.'),{code:'NET'})}
+ const d=await r.json().catch(()=>({}));if(!r.ok||d.ok===false){const e=new Error(ERR(d.error||''));e.code=d.error||'';e.status=r.status;throw e}return d}
+const ERRS={CREDENCIAIS_INVALIDAS:'E-mail ou PIN incorretos. Se é seu primeiro acesso, use “Primeiro acesso”.',ACESSO_TEMPORARIAMENTE_BLOQUEADO:'Muitas tentativas. Aguarde 15 minutos ou use “Esqueci meu PIN”.',MUITAS_TENTATIVAS:'Muitas tentativas. Aguarde um pouco.',EMAIL_JA_CADASTRADO:'Este e-mail já tem acesso. Use “Entrar”.',EMAIL_INVALIDO:'E-mail inválido.',NOME_INVALIDO:'Informe o nome do negócio.',WHATSAPP_INVALIDO:'WhatsApp: DDD + número.',PIN_INVALIDO:'O PIN precisa ter 6 números.',SESSAO_INVALIDA:'Sua sessão expirou. Entre novamente.',CODIGO_JA_UTILIZADO:'Este código já foi resgatado.',CODIGO_NAO_ENCONTRADO:'Código não encontrado nos seus vouchers.',IMAGEM_INVALIDA:'Imagem inválida.',FORMATO_INVALIDO:'Use uma imagem JPG, PNG ou WebP.',LINK_INVALIDO:'O link precisa começar com https://'};
+function ERR(c){if(ERRS[c])return ERRS[c];if(c.startsWith('LIMITE_DE_VOUCHERS'))return 'Você atingiu o limite de '+c.split(':')[1]+' vouchers ativos.';if(c.startsWith('QUANTIDADE_ACIMA_DO_LIMITE'))return 'A quantidade máxima por voucher é '+c.split(':')[1]+'.';return 'Não foi possível concluir. Tente novamente.'}
+const view=id=>{['vAuth','vHome','vTrack','vWiz','vDone'].forEach(v=>$(v).classList.toggle('on',v===id));$('outTop').hidden=id==='vAuth'};
+function setPhase(n){phase=n;$('n1').hidden=n!==1;$('n2').hidden=n!==2;$('aGo').textContent=mode==='login'?'Entrar':n===1?'Continuar':(regName?'Confirmar e criar acesso':'Criar meu acesso');$('aMsg').textContent='';$('aMsg').style.color=''}
+function setMode(m){mode=m;$('sLogin').classList.toggle('on',m==='login');$('sNew').classList.toggle('on',m==='new');$('fLogin').hidden=m!=='login';$('fNew').hidden=m!=='new';$('forgot').parentElement.hidden=m!=='login';regName='';setPhase(1)}
+$('sLogin').onclick=()=>setMode('login');$('sNew').onclick=()=>setMode('new');$('nBack').onclick=()=>{regName='';setPhase(1)};
+function say(t,ok){const m=$('aMsg');m.textContent=t;m.style.color=ok?'var(--ok)':''}
+async function enter(d){token=d.token;store.set(token);await loadMe();goHome()}
+$('aGo').onclick=async()=>{if(busy)return;busy=true;$('aGo').disabled=true;try{
+ if(mode==='new'){
+  if(phase===1){const e=$('nMail').value.trim().toLowerCase();if(!/^\S+@\S+\.\S+$/.test(e)){say('E-mail inválido.');return}
+   const r=await api('lookup',{method:'POST',body:{email:e}});if(r.state==='has_account'){say('Este e-mail já tem acesso. Use “Entrar”.');return}
+   regName=r.state==='registry'?r.name:'';$('nFound').className='found'+(regName?'':' new');
+   $('nFound').innerHTML=regName?'✅ <b>Encontramos você!</b> Cadastro de <b>'+esc(regName)+'</b>. Confira o nome, informe o mesmo WhatsApp do seu cadastro e crie seu PIN.':'👋 Ainda não temos esse e-mail. Complete o cadastro rápido.';
+   $('nName').value=regName;$('nWa').value='';$('nPin').value='';$('nNameHint').textContent=regName?'pode ajustar':'';setPhase(2);return}
+  const n=$('nName').value.trim(),e=$('nMail').value.trim().toLowerCase(),w=$('nWa').value.replace(/\D/g,''),p=$('nPin').value;
+  if(n.length<3){say('Informe o nome do negócio.');return}if(!/^\d{10,11}$/.test(w)){say('WhatsApp: DDD + número.');return}if(!/^\d{6}$/.test(p)){say('O PIN precisa ter 6 números.');return}
+  await enter(await api('signup',{method:'POST',body:{email:e,name:n,whatsapp:w,pin:p,optin:$('nOpt').checked}}))}
+ else{const e=$('lMail').value.trim().toLowerCase(),p=$('lPin').value;if(!e||!p){say('Informe e-mail e PIN.');return}await enter(await api('login',{method:'POST',body:{email:e,pin:p}}))}
+}catch(e){say(e.message)}finally{busy=false;$('aGo').disabled=false}};
+$('forgot').onclick=async()=>{const e=$('lMail').value.trim().toLowerCase();if(!/^\S+@\S+\.\S+$/.test(e)){say('Digite seu e-mail acima para receber o PIN provisório no WhatsApp.');return}
+ try{await api('recover-pin',{method:'POST',body:{email:e}});say('Se o e-mail estiver cadastrado, enviamos um PIN provisório para o seu WhatsApp. Use-o para entrar.',true)}catch(x){say(x.message)}};
+async function loadMe(){const d=await api('me');me=d.account;rules=d.rules;$('maxA').textContent=rules.maxActive;$('qty').max=rules.maxQuantity;$('qty').placeholder='Até '+rules.maxQuantity}
+async function loadVouchers(){const d=await api('vouchers');vouchers=d.vouchers;rules=d.rules;return d}
+async function goHome(){$('hi').textContent='Olá, '+me.name+' 👋';try{await loadMe()}catch(e){return logout()}const full=rules.used>=rules.maxActive;$('oNew').disabled=full;$('oNewS').textContent=full?'Você atingiu o limite de '+rules.maxActive+' voucher'+(rules.maxActive>1?'s':'')+' ativo'+(rules.maxActive>1?'s':''):'Crie uma oferta para os alunos do Club Pop';view('vHome')}
+function logout(){api('logout',{method:'POST'}).catch(()=>{});token='';me=null;store.set('');setMode('login');$('lPin').value='';view('vAuth')}
+$('out2').onclick=logout;$('outTop').onclick=logout;
+function newVoucher(){document.querySelectorAll('#vWiz input:not([type=color]):not([type=file]),#vWiz textarea').forEach(x=>x.value='');$('img').value='';imgData='';imgBlob=null;idem=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random()).replace(/-/g,'').slice(0,32);$('wa').value=me.whatsapp||'';view('vWiz');showStep(0);slots();card()}
+$('oNew').onclick=newVoucher;$('again').onclick=newVoucher;
+const steps=[...document.querySelectorAll('.step')];let step=0;
+function slots(){const n=rules.used;$('slots').innerHTML=Array.from({length:Math.min(rules.maxActive,5)},(_,i)=>'<div class="slot '+(i<n?'done':i===n?'cur':'')+'"><i></i>Voucher '+(i+1)+(i<n?' ✓':'')+'</div>').join('')}
+function hl(t,c){return esc(t).replace(/\*([^*]+)\*/g,'<mark style="color:'+c+'">$1</mark>')}
+function val(){const t=$('dtype').value,v=Number($('dval').value)||0;if(t==='gift')return $('call').value||'BRINDE POP';return v?(t==='fixed'?'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:2})+' OFF':v+'% OFF'):'SEU DESCONTO'}
+let pvView='card';
+function fitPv(){const box=$('pvf'),z=$('card');if(!box)return;z.style.zoom=1;const mob=innerWidth<=760,H=(visualViewport?visualViewport.height:innerHeight),availW=box.clientWidth-(mob?16:26),maxH=mob?H*(H<700?(pvView==='tk'?0.22:0.3):(pvView==='tk'?(H<770?0.28:0.33):(H<770?0.32:0.37))):H-150;const sc=Math.min(1,availW/340,maxH/z.offsetHeight);z.style.zoom=sc>0?sc:1;z.style.marginInline='auto'}
+function card(){const c=[0,1,2,3].map(i=>$('c'+i).value),ok=v=>/^#[0-9a-f]{6}$/i.test(v),t=$('title').value||'Seu voucher especial',d=$('desc').value||'Descreva em uma frase o que o aluno ganha.',q=$('qty').value,nm=me?me.name:'Seu negócio',img=imgData?'<img class="partner-banner" src="'+imgData+'" alt="">':'',v=val(),link=$('link').value.trim();
+ const endv=$('end').value,validity=/^\d{4}-\d{2}-\d{2}$/.test(endv)?endv.split('-').reverse().join('/'):'Consulte o parceiro',use=$('use').value||'Consulte as condições com o parceiro.',code=$('mode').value==='code';
+ $('card').innerHTML=pvView==='card'?
+ '<article class="partner-offer-card"><div class="partner-offer-hero'+(imgData?' hasimg':'')+'" style="background:'+c[0]+';color:'+c[1]+'">'+img+'<span class="partner-offer-tag" style="background:'+c[2]+'">🎟️ BIKE POP · PARCEIRO</span><strong>'+esc(v)+'</strong><span>'+esc(nm)+'</span></div><div class="partner-offer-info"><h3>'+hl(t,c[3])+'</h3><p>'+hl(d,c[3])+'</p><div class="partner-offer-meta">'+(q?esc(q)+' vouchers disponíveis':'Benefício para alunos')+'</div><button type="button" style="background:'+c[3]+'">VER BENEFÍCIO →</button></div></article>':
+ '<section class="partner-ticket"><span class="partner-close">✕</span><div class="partner-ticket-top'+(imgData?' hasimg':'')+'" style="background:'+c[0]+';color:'+c[1]+'">'+img+'<small>VOUCHER EXCLUSIVO · CLUB POP</small><h2>'+esc(nm)+'</h2><strong>'+esc(v)+'</strong></div><div class="partner-ticket-body"><h3>'+hl(t,c[3])+'</h3><p>'+hl(d,c[3])+'</p><p><b>Validade:</b> '+esc(validity)+'</p><p><b>Regra:</b> '+($('freq').value==='daily'?'Uma utilização por dia':'Uma utilização por aluno')+'</p><p>'+esc(use)+'</p>'+(/^https:\/\//i.test(link)?'<div style="text-align:center;border:1px solid #bfd6c6;border-radius:13px;padding:13px 12px;color:#14583a;font-weight:850;margin:14px 0">Conheça nosso parceiro ↗</div>':'')+'<div class="partner-ticket-cut">'+(code?'🎟️ SEU VOUCHER EXCLUSIVO':'✂ CONFIRMAÇÃO PELO PARCEIRO')+'</div><p style="font-size:12px">'+(code?'Arraste para gerar seu voucher exclusivo e fale com nosso parceiro pelo WhatsApp para aproveitar o benefício.':'Apresente este benefício ao parceiro para confirmar a utilização presencial.')+'</p><div class="sl"><i style="background:'+c[3]+'">➜</i>'+(code?'Arraste e gere seu voucher →':'Deslize para utilizar →')+'</div></div></section>';
+ [['title','cTitle',50],['desc','cDesc',140],['use','cUse',160],['call','cCall',22]].forEach(([i,o,m])=>$(o).textContent=$(i).value.length+'/'+m);fitPv()}
+function setView(v){pvView=v;document.querySelectorAll('#tg button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));card()}
+$('tg').onclick=e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v)};
+addEventListener('resize',fitPv);visualViewport&&visualViewport.addEventListener('resize',fitPv);
+const checks=[()=>$('title').value.trim().length<8?['título (mín. 8 letras)']:[],()=>$('dtype').value==='gift'?($('call').value.trim()?[]:['chamada']):(Number($('dval').value)>0?[]:['valor do desconto']),()=>$('desc').value.trim().length<15?['descrição']:[],()=>$('use').value.trim().length<10?['como utilizar']:[],()=>(Number($('qty').value)>=1&&Number($('qty').value)<=rules.maxQuantity?[]:['quantidade (de 1 a '+rules.maxQuantity+')']),()=>[],()=>{const m=[];if(!/^\d{10,11}$/.test($('wa').value.replace(/\D/g,'')))m.push('WhatsApp');if($('link').value&&!/^https:\/\//i.test($('link').value))m.push('link com https://');return m},()=>[],()=>[]];
+function showStep(n){step=n;steps.forEach((x,i)=>x.classList.toggle('cur',i===n));$('prog').innerHTML=steps.map((_,i)=>'<i class="'+(i<n?'on':i===n?'cur':'')+'"></i>').join('');$('part').textContent=steps[n].dataset.p;$('back').hidden=n===0;$('next').textContent=n===steps.length-1?'Enviar para aprovação ✓':'Avançar →';$('msg').textContent='';setView(n>=3&&n<=6?'tk':'card')}
+$('back').onclick=()=>showStep(step-1);
+$('next').onclick=()=>{const miss=checks[step]();if(miss.length)return $('msg').textContent='Falta: '+miss.join(', ')+'.';if(step<steps.length-1)return showStep(step+1);submit()};
+$('presets').innerHTML=PRESETS.map((p,i)=>'<button type="button" data-i="'+i+'"><i style="background:linear-gradient(90deg,'+p[1][0]+' 50%,'+p[1][3]+' 50%)"></i>'+p[0]+'</button>').join('');
+$('presets').onclick=e=>{const b=e.target.closest('button');if(!b)return;PRESETS[b.dataset.i][1].forEach((v,i)=>$('c'+i).value=v);document.querySelectorAll('#presets button').forEach(x=>x.classList.toggle('on',x===b));card()};
+$('img').onchange=e=>{const f=e.target.files[0];if(!f)return;if(!/^image\/(png|jpe?g|webp)$/.test(f.type)){$('msg').textContent='Use JPG, PNG ou WebP.';e.target.value='';return}
+ const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const W=1200,sc=Math.min(1,W/im.width),cv=document.createElement('canvas');cv.width=Math.round(im.width*sc);cv.height=Math.round(im.height*sc);const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);
+  cv.toBlob(b=>{if(!b||b.size>1.5*1024*1024){$('msg').textContent='Imagem muito grande. Escolha outra.';return}imgBlob=b;const r=new FileReader();r.onload=()=>{imgData=r.result;$('msg').textContent='';card()};r.readAsDataURL(b)},'image/jpeg',.82)};im.onerror=()=>{URL.revokeObjectURL(u);$('msg').textContent='Não foi possível ler a imagem.'};im.src=u};
+$('dtype').onchange=()=>{const g=$('dtype').value==='gift';$('dvWrap').hidden=g;$('callWrap').hidden=!g;card()};
+document.querySelectorAll('#vWiz input,#vWiz select,#vWiz textarea').forEach(x=>x.addEventListener('input',card));
+const MODE_TXT={code:'<b>🎟️ Código automático.</b> O sistema gera um código único para cada aluno e abre o WhatsApp com você. Você confere o código e libera o benefício.',onsite:'<b>🏪 Balcão.</b> O aluno vai direto à sua recepção e resgata na hora, presencialmente. Sem código nem conversa antes.'};
+const MODE_TXT2={code:'<span class="tag">⭐ Ideal para serviços</span> O sistema gera um código único por aluno e abre o WhatsApp com você. Você confere o código e libera.',onsite:'<span class="tag">🛍️ Ideal para produtos</span> O aluno vai direto à sua recepção e resgata na hora, presencialmente. Sem código.'};
+function modeHint(){$('modeHint').innerHTML=MODE_TXT2[$('mode').value]}$('mode').addEventListener('change',modeHint);modeHint();
+
+async function submit(){if(busy)return;busy=true;$('next').disabled=true;const m=$('msg');m.textContent='Enviando…';try{
+ let image='';if(imgBlob){const u=await api('upload-image',{method:'PUT',body:imgBlob,headers:{'Content-Type':'image/jpeg'}});image=u.url}
+ const t=$('dtype').value,body={title:$('title').value.trim(),dtype:t,dval:t==='gift'?0:Number($('dval').value),call:t==='gift'?$('call').value.trim():'',desc:$('desc').value.trim(),use:$('use').value.trim(),qty:Number($('qty').value),freq:$('freq').value,start:$('start').value,end:$('end').value,mode:$('mode').value,wa:$('wa').value.replace(/\D/g,''),link:$('link').value.trim(),colors:[0,1,2,3].map(i=>$('c'+i).value),image,idempotency_key:idem};
+ const r=await api('vouchers',{method:'POST',body});m.textContent='';rules.used=Math.min(rules.maxActive,rules.used+(r.duplicate?0:1));const left=r.remaining??Math.max(0,rules.maxActive-rules.used);
+ $('doneP').textContent=left>0?'Nossa equipe vai revisar e publicar. Você ainda pode cadastrar mais '+left+'.':'Nossa equipe vai revisar e publicar. Você atingiu o limite de '+rules.maxActive+' voucher'+(rules.maxActive>1?'s':'')+' ativo'+(rules.maxActive>1?'s':'')+'.';$('again').hidden=left<=0;view('vDone')
+}catch(e){m.textContent=e.message;if(e.status===401)setTimeout(logout,1200)}finally{busy=false;$('next').disabled=false}}
+$('back').onclick=()=>showStep(step-1);
+$('next').onclick=()=>{const miss=checks[step]();if(miss.length)return $('msg').textContent='Falta: '+miss.join(', ')+'.';if(step<steps.length-1)return showStep(step+1);submit()};
+$('toHome').onclick=goHome;$('toHome2').onclick=goHome;$('tkBack').onclick=goHome;
+async function openTrack(){view('vTrack');$('tkList').innerHTML='<p class="hint" style="text-align:center">Carregando…</p>';try{await loadVouchers();renderTrack()}catch(e){$('tkList').innerHTML='<p class="hint" style="text-align:center">'+esc(e.message)+'</p>';if(e.status===401)setTimeout(logout,1200)}}
+$('oTrack').onclick=openTrack;$('toTrack').onclick=openTrack;
+const asked={};const STL={pending:'Em análise pela equipe Club Pop',rejected:'Não aprovado'};
+function fmt(s){if(!s)return'';const d=new Date(String(s).replace(' ','T')+(/[zZ]|[+-]\d\d:?\d\d$/.test(s)?'':'Z'));return isNaN(d)?'':d.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}
+function renderTrack(){const T=vouchers,ap=T.filter(t=>t.status==='approved'),views=ap.reduce((a,t)=>a+t.views,0),gen=ap.reduce((a,t)=>a+t.codes.length,0),used=ap.reduce((a,t)=>a+t.codes.filter(c=>c.used).length+(t.onsiteUses||0),0);
+ $('sum').innerHTML='<div><b>'+views+'</b><span>Visualizações</span></div><div><b>'+gen+'</b><span>Códigos gerados</span></div><div><b>'+used+'</b><span>Resgatados</span></div>';
+ if(!T.length){$('tkList').innerHTML='<p class="hint" style="text-align:center">Você ainda não enviou nenhum voucher.</p>';return}
+ $('tkList').innerHTML=T.map((t,ti)=>{const ok=t.status==='approved',cols=t.colors||['#29134b','#fff','#fff','#9349e8'],usedN=t.codes.filter(c=>c.used).length+(t.onsiteUses||0);
+  const sub=ok?(t.published===false?'Aprovado · aguardando publicação':'Publicado'):(t.status==='rejected'?'Não aprovado'+(t.reason?': '+esc(t.reason):''):STL[t.status]);
+  return '<div class="vc"><div class="vch"><div class="mini" style="background:'+cols[0]+';color:'+cols[1]+'">'+esc(t.value||'')+'</div><div><b>'+esc(String(t.title||'').replace(/\*/g,''))+'</b><small>'+sub+'</small></div></div>'+
+  (ok?'<div class="nums"><div><b>'+t.views+'</b><span>👁 Visualizações</span></div><div><b>'+(t.mode==='onsite'?t.onsiteUses:t.codes.length)+'</b><span>'+(t.mode==='onsite'?'🏪 Usos no balcão':'🎟️ Gerados')+'</span></div><div><b>'+usedN+'</b><span>✅ Resgatados</span></div></div>'+(t.mode==='onsite'?'':'<div class="codes"><h4>Códigos dos alunos</h4><input placeholder="Buscar código (ex.: K7M2QX9A)" maxlength="12" data-q="'+ti+'"><div data-list="'+ti+'">'+codeRows(t,ti,'')+'</div></div>'):'')+'</div>'}).join('')}
+function codeRows(t,ti,q){const L=t.codes.filter(c=>!q||c.code.includes(q.toUpperCase()));if(!t.codes.length)return '<p class="hint">Nenhum código gerado ainda.</p>';if(!L.length)return '<p class="hint">Nenhum código encontrado.</p>';
+ return L.map(c=>{const k=ti+'|'+c.code;return '<div class="cr"><div><code>'+esc(c.code)+'</code><small>'+esc(c.name)+' · gerado '+fmt(c.at)+(c.used?' · resgatado '+fmt(c.usedAt):'')+'</small></div>'+(c.used?'<span class="used">✓ Resgatado</span>':asked[k]?'<span><button data-ok="'+k+'">Sim, entreguei</button><button class="no" data-no="'+k+'">Não</button></span>':'<button data-ask="'+k+'">Confirmar resgate</button>')+'</div>'}).join('')}
+$('tkList').addEventListener('input',e=>{const q=e.target.dataset.q;if(q===undefined)return;document.querySelector('[data-list="'+q+'"]').innerHTML=codeRows(vouchers[q],q,e.target.value)});
+$('tkList').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.ask||b.dataset.ok||b.dataset.no;if(!k)return;const [ti,code]=k.split('|');
+ const keep=()=>{const q=document.querySelector('[data-q="'+ti+'"]'),v=q?q.value:'';renderTrack();const nq=document.querySelector('[data-q="'+ti+'"]');if(nq&&v){nq.value=v;nq.dispatchEvent(new Event('input',{bubbles:true}))}};
+ if(b.dataset.ask){asked[k]=1;return keep()}if(b.dataset.no){delete asked[k];return keep()}
+ $('tkMsg').textContent='';b.disabled=true;try{await api('confirm-redeem',{method:'POST',body:{code}});const c=vouchers[ti].codes.find(x=>x.code===code);c.used=true;c.usedAt=new Date().toISOString()}catch(x){if(x.code==='CODIGO_JA_UTILIZADO'){const c=vouchers[ti].codes.find(y=>y.code===code);if(c){c.used=true}}else $('tkMsg').textContent=x.message}delete asked[k];keep()});
+document.querySelector('#presets button').click();setMode('login');
+(async()=>{token=store.get();if(token){try{await loadMe();return goHome()}catch{token='';store.set('')}}view('vAuth')})();
+</script>
+</body></html>
