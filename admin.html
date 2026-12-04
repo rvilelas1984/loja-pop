@@ -245,7 +245,7 @@ updated.textContent="Atualizado às "+new Date(d.updatedAt).toLocaleTimeString("
 }catch(e){cards.textContent="Analytics indisponível: "+e.message;pages.innerHTML=""}finally{busy=false}}
 document.getElementById("cpAnalyticsDays").addEventListener("change",refresh);
 document.querySelectorAll(".chip[data-scope]").forEach(b=>b.addEventListener("click",()=>setTimeout(refresh,100)));
-setInterval(refresh,15000);refresh();
+setInterval(()=>{if(!document.hidden)refresh()},30000);refresh();
 })();
 </script><script>
 (()=>{const $=id=>document.getElementById(id),start=$("cpPerfStart"),end=$("cpPerfEnd"),classes=$("cpPerfClasses"),times=$("cpPerfTimes");const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}).format(new Date());start.value=today.slice(0,7)+"-01";end.value=today;let data=[],loadedUnit="",requestId=0;
@@ -269,7 +269,7 @@ if(total){total.textContent=Number(d.summary?.total||0).toLocaleString("pt-BR");
 body.innerHTML=d.students.length?d.students.map(a=>'<tr><td>'+esc(a.name||"Aluno #"+a.id)+'</td><td><span class="cp-access-status '+(a.status==="online"?"online":"offline")+'">'+(a.status==="online"?"● Online":"○ Offline")+'</span></td><td>'+esc(date(a.firstAccess))+'</td><td>'+esc(date(a.lastAccess))+'</td><td>'+esc(date(a.lastActivity))+'</td></tr>').join(""):'<tr><td colspan="5">Nenhum acesso registrado.</td></tr>';
 count.textContent=d.students.length+" aluno(s) exibido(s)";more.disabled=d.students.length<shown;more.style.display=d.students.length<shown?"none":"";updated.textContent="Atualizado "+new Date(d.updatedAt).toLocaleTimeString("pt-BR",{timeZone:"America/Sao_Paulo"});
 }catch(e){body.innerHTML='<tr><td colspan="5">Acessos indisponíveis: '+esc(e.message)+'</td></tr>'}finally{loading=false}}
-more.addEventListener("click",()=>{shown=Math.min(100,shown+10);load()});document.querySelectorAll(".chip[data-scope]").forEach(b=>b.addEventListener("click",()=>setTimeout(()=>load(true),150)));setInterval(()=>load(),10000);load(true);
+more.addEventListener("click",()=>{shown=Math.min(100,shown+10);load()});document.querySelectorAll(".chip[data-scope]").forEach(b=>b.addEventListener("click",()=>setTimeout(()=>load(true),150)));setInterval(()=>{if(!document.hidden)load()},30000);load(true);
 })();
 </script>
 </body></html>
