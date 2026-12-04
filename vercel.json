@@ -15,6 +15,14 @@
       "destination": "https://club-pop-api.renato-vilelas-personal.workers.dev/member/profile-photo/image/:token"
     },
     {
+      "source": "/parceiro",
+      "destination": "/parceiro.html"
+    },
+    {
+      "source": "/api/partner/:action",
+      "destination": "https://club-pop-api.renato-vilelas-personal.workers.dev/partner/:action"
+    },
+    {
       "source": "/api/tv-upload",
       "destination": "https://club-pop-api.renato-vilelas-personal.workers.dev/tv/upload"
     },

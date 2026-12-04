@@ -14,6 +14,7 @@ import {eventParams,readEventCenter,ensureEventSourceCapture} from './lib/event-
 import {canonicalEvoId,normalizeMemberIds,resolveEvoClubMember} from './lib/member-identity.mjs';
 import {activeContract,drawCandidates,ensureDrawMember,drawAttendance,ticketSession,acquireDrawLease,releaseDrawLease} from './lib/lucky-draw-data.mjs';
 import { partnerMedia } from "./lib/partner-media.mjs";
+import {partnerPortal} from './lib/partner-portal.mjs';
 import {popStickerRoute,popStickerUpload} from './lib/pop-stickers.mjs';
 import {popDrawAdmin,popDrawTick} from './lib/pop-draws.mjs';
 import {luckyDrawTick,luckyDrawStatus} from './lib/lucky-draw-official.mjs';
@@ -1360,6 +1361,17 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         const day=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
         await env.DB.prepare("INSERT OR IGNORE INTO partner_campaign_events(benefit_id,unit,member_id,event_type,day) VALUES(?,?,?,?,?)").bind(String(body.benefitId),unit,String(member.id),body.event,day).run();
         return json({ok:true});
+      }
+      if(url.pathname.startsWith("/partner/")||url.pathname.startsWith("/admin/partner-portal/")){
+        return partnerPortal(request,env,url,json,{sha256,randomToken,hashPin,audit,readJson,
+          async requireAdmin(req){const ck=req.headers.get("x-clubpop-admin-cookie")||"";if(!ck)return null;let ar;try{ar=await fetch("https://loja-pop-green.vercel.app/api/admin-auth?route=me",{headers:{Cookie:ck,Accept:"application/json"},cache:"no-store"})}catch{return null}const a=await ar.json().catch(()=>({}));if(!ar.ok||a.role!=="admin")return null;const perms=a.permissions||a.user?.permissions||[];if(Array.isArray(perms)&&perms.length&&!perms.some(p=>p==="*"||p==="/admin-beneficios.html"))return null;return a},
+          async sendWhatsApp(phone,message,opt){const cfg=await env.DB.prepare("SELECT * FROM club_chatpro_config WHERE id=1").first();let units=[];try{units=JSON.parse(cfg?.enabled_units||"[]")}catch{}
+           if(!cfg?.enabled||!units.length||!chatproSafeApiUrl(cfg.base_url)||!env.MERCADOPAGO_CONFIG_ENCRYPTION_KEY)throw Error("CHATPRO_INDISPONIVEL");
+           const decode=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));const key=await crypto.subtle.importKey("raw",decode(env.MERCADOPAGO_CONFIG_ENCRYPTION_KEY),"AES-GCM",false,["decrypt"]);const [iv,cipher]=cfg.api_key_cipher.split(".");
+           const apiKey=new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:decode(iv),additionalData:new TextEncoder().encode("chatpro:config")},key,decode(cipher)));
+           const call=(p,m,b)=>chatproRequest(cfg.base_url,apiKey,p,m,b);
+           const sub=await resolveChatproSubscriber(call,phone,{allowCreate:opt?.optIn===true,hasOptIn:opt?.optIn===true,name:opt?.name});
+           await call("/subscriber/"+encodeURIComponent(sub.id)+"/send_message/","POST",{type:"text",value:message});}});
       }
       if(url.pathname==="/admin/partner-performance"&&request.method==="GET"){
         const ck=request.headers.get("x-clubpop-admin-cookie")||"";
