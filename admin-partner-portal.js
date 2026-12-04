@@ -7,7 +7,7 @@ const when=s=>{const d=new Date(String(s||"").replace(" ","T")+(/Z$/.test(s||"")
 const stLabel={pending:["PENDENTE","#b86a00"],approved:["APROVADO","#168a5b"],rejected:["REPROVADO","#c6304a"]};
 const val=p=>p.dtype==="gift"?p.call:p.dtype==="fixed"?"R$ "+p.dval+" OFF":p.dval+"% OFF";
 function paint(){
- $("ppLink").value=location.origin+"/parceiro";$("ppMaxActive").value=ov.settings.maxActive;$("ppMaxQty").value=ov.settings.maxQuantity;
+ $("ppLink").value="https://app.clubpopfit.com.br/parceiro";$("ppMaxActive").value=ov.settings.maxActive;$("ppMaxQty").value=ov.settings.maxQuantity;
  const pend=ov.submissions.filter(s=>s.status==="pending").length,b=$("ppBadge");b.textContent=pend+" pendente"+(pend===1?"":"s");b.style.display=pend?"inline-block":"none";
  $("ppBellN").textContent=ov.unread||"";
  $("ppBellBox").innerHTML='<div style="display:flex;justify-content:space-between;padding:6px 8px"><b>Notificações</b><button type="button" class="cp-btn cp-btn--secondary" data-readall>Marcar como lidas</button></div>'+(ov.notifications.length?ov.notifications.map(n=>'<div data-n="'+n.id+'" style="padding:8px;border-top:1px solid #eee;'+(n.read?'':'background:#fff3f8;')+'font-size:13px">'+n.text+'<div style="color:#68717d;font-size:11px">'+esc(n.sub)+' · '+when(n.createdAt)+'</div></div>').join(""):'<div style="padding:8px;color:#68717d">Nada por aqui ainda.</div>');
