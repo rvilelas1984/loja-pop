@@ -11,7 +11,10 @@ export default async function handler(req,res){
   if(req.query?.draft==="1"){
    try{const r=await gh(`/repos/${OWNER}/${REPO}/contents/${DRAFT_PATH}?ref=${BRANCH}`);if(!r.ok)throw Error("draft unavailable");const j=await r.json();return send(res,200,JSON.parse(Buffer.from(j.content,"base64").toString("utf8")))}catch{return send(res,503,{error:"Rascunho indisponível."})}
   }
-  try{const r=await fetch(WORKER+"/content-store",{cache:"no-store"});if(!r.ok)throw Error("D1 unavailable");const j=await r.json();if(!j.ok||!j.content)throw Error("Invalid D1 content");return send(res,200,j.content)}catch{return send(res,503,{error:"Conteúdo indisponível. Tente novamente."})}
+  try{const r=await fetch(WORKER+"/content-store",{cache:"no-store"});if(!r.ok)throw Error("D1 unavailable");const j=await r.json();if(!j.ok||!j.content)throw Error("Invalid D1 content");
+   // Leitura pública (alunos): cache no CDN por 60s evita acionar a função a cada abertura de página. O admin continua sem cache.
+   if(req.query?.pub==="1"){res.status(200).setHeader("content-type","application/json; charset=utf-8");res.setHeader("cache-control","public, max-age=0, s-maxage=60, stale-while-revalidate=300");return res.send(JSON.stringify(j.content))}
+   return send(res,200,j.content)}catch{return send(res,503,{error:"Conteúdo indisponível. Tente novamente."})}
  }
  if(!["PUT","PATCH"].includes(req.method))return send(res,405,{error:"Método não permitido"});
  if(!adminCookieValid(req)&&(!process.env.ADMIN_KEY||req.headers["x-admin-key"]!==process.env.ADMIN_KEY))return send(res,401,{error:"Sessão administrativa inválida."});
