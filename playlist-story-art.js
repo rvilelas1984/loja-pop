@@ -171,6 +171,64 @@ function isoWeek(d){const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.get
 function weekCombo(dateStr){const d=new Date(String(dateStr).slice(0,10)+'T12:00:00'),[y,w]=isoWeek(d);return{...combo(rng('bikepop-'+y+'-'+w)),week:w,year:y}}
 function randomCombo(){return combo(rng(String(Math.random())))}
 function describe(st){const M=MODELS.find(m=>m.id===st.model),P=PALS.find(p=>p.id===st.pal),B=BGS.find(b=>b[0]===st.bg);return [M?.name,P?P.name:'Por ritmo',B?.[1]].filter(Boolean).join(' · ')}
-const api={W,H,MODELS,PALS,BGS,FONTS,FAM,KICKS,CTAS,render,toBlob,fontsReady,pagesOf,pageCount,teachersOf,byTeacher,teacherOf,sortList,mainTitle,weekCombo,randomCombo,isoWeek,describe};
+// ---------- Voucher de parceiro · imagem 9:16 para divulgar nos grupos de WhatsApp ----------
+// v: {partner,title,value,desc,mode:'code'|'onsite',until:'YYYY-MM-DD'|'',freq:'once'|'daily',qty}
+const VMODELS=[
+ {id:'ingresso',name:'Ingresso',desc:'ticket com picote',font:'retro'},
+ {id:'cartaz',name:'Cartaz',desc:'desconto gigante',font:'impacto'},
+ {id:'cupom',name:'Cupom',desc:'recorte tracejado',font:'marcador'},
+ {id:'explosao',name:'Explosão',desc:'selo estourado',font:'impacto'},
+ {id:'conversa',name:'Conversa',desc:'balões de chat',font:'sans'},
+ {id:'revista',name:'Revista',desc:'capa de edição',font:'impacto'}];
+const VKICKS=['NOVO PARCEIRO NO CLUB POP','VOUCHER DE PARCEIRO','BENEFÍCIO EXCLUSIVO PARA ALUNOS','CHEGOU VOUCHER NOVO','PARCEIRO NOVO, VANTAGEM NOVA'];
+const VCTAS=['Resgate no Club Pop','Abra o Club Pop e resgate','Garanta o seu no app','Corra e resgate o seu voucher','Resgate agora no Club Pop'];
+const clean=t=>String(t||'').replace(/\*/g,'').replace(/\s+/g,' ').trim();
+function vnorm(v){const u=/^\d{4}-\d{2}-\d{2}$/.test(v.until||'')?v.until.split('-').reverse().join('/'):'';return{partner:clean(v.partner)||'Parceiro Club Pop',title:clean(v.title),value:clean(v.value)||'BENEFÍCIO',desc:clean(v.desc),mode:v.mode==='onsite'?'onsite':'code',until:u,freq:v.freq==='daily'?'1 vez por dia':'1 vez por aluno',qty:Number(v.qty)||0}}
+function vwhy(V){return V.mode==='code'?'Gere seu código no app e fale com o parceiro pelo WhatsApp':'Mostre o voucher no balcão do parceiro'}
+function vchips(V){const a=[V.freq];if(V.until)a.push('até '+V.until);if(V.qty)a.push(V.qty+' vouchers');return a}
+function vcta(G,C,y=1690){const{P}=C;G.rr(80,y,920,104,52,P.light?P.deep:'#ffffff');const z=G.fit(C.cta,860,40,900);G.T(C.cta,540,y+66,z,P.light?'#ffffff':P.deep,900,'center');G.T('CLUB POP · app.clubpopfit.com.br',540,y+150,28,P.sub,700,'center')}
+function vkick(G,C,y=150,x0=80,al='left'){G.T(C.kick,x0,y,30,C.P.light?C.P.deep:C.P.acc,900,al)}
+function vchipsRow(G,C,V,Y,x0=80,max=920,bg,fg){const{x}=G;let xx=x0;for(const a of vchips(V)){x.font=G.F(800,30);const w=x.measureText(a).width+52;if(xx+w>x0+max){xx=x0;Y+=76}G.rr(xx,Y-42,w,60,30,bg);G.T(a,xx+26,Y-2,30,fg,800);xx+=w+14}return Y}
+function vlines(G,text,max,size,w,f,n){let L=G.wrap(text,max,size,w,f);if(L.length>n){L=L.slice(0,n);L[n-1]=G.ell(L[n-1]+' …',max,size,w,f)}return L}
+const VDRAW={
+ ingresso(G,C,V){const{P,x}=C;vkick(G,C);G.T(G.ell(V.partner,920,G.fit(V.partner,920,92,900,C.disp),900,C.disp),80,300,G.fit(V.partner,920,92,900,C.disp),P.head,900,'left',C.disp);
+  const y=380,h=1090,ink=P.light?'#fff':P.ink;G.rr(80,y,920,h,44,P.light?P.deep:'#fff');G.circ(80,y+470,36,P.light?'#fff':P.b1);G.circ(1000,y+470,36,P.light?'#fff':P.b1);
+  x.setLineDash([16,14]);x.strokeStyle=P.light?'#ffffff80':P.deep+'66';x.lineWidth=4;x.beginPath();x.moveTo(130,y+470);x.lineTo(950,y+470);x.stroke();x.setLineDash([]);
+  G.T('VOUCHER',540,y+110,34,P.light?'#f3ecff':P.deep,900,'center');const z=G.fit(V.value,820,190,900,C.disp,60);G.T(V.value,540,y+300,z,P.light?'#fff':P.deep,900,'center',C.disp);
+  G.T(G.ell(V.title,820,44,800),540,y+390,G.fit(V.title,820,44,800),ink,800,'center');
+  const L=vlines(G,V.desc,800,40,600,undefined,5);L.forEach((l,i)=>G.T(l,540,y+590+i*58,40,P.light?'#f3ecff':'#4a4160',600,'center'));
+  vchipsRow(G,C,V,y+h-150,110,860,P.light?'#ffffff26':P.deep+'18',P.light?'#fff':P.deep);G.T(vwhy(V),540,y+h-52,28,P.light?'#f3ecff':'#4a4160',700,'center')},
+ cartaz(G,C,V){const{P,x}=C;vkick(G,C);const z0=G.fit(V.partner.toUpperCase(),920,84,900,C.disp);G.T(V.partner.toUpperCase(),80,260,z0,P.head,900,'left',C.disp);
+  x.save();x.translate(540,720);x.rotate(-0.06);const z=G.fit(V.value,980,330,900,C.disp,90);G.T(V.value,0,0,z,P.light?P.deep:P.acc,900,'center',C.disp);x.restore();
+  G.rr(80,860,920,10,5,P.light?P.deep:P.acc);vlines(G,V.title,920,66,900,C.disp,3).forEach((l,i)=>G.T(l,80,990+i*84,66,P.head,900,'left',C.disp));
+  vlines(G,V.desc,920,42,600,undefined,5).forEach((l,i)=>G.T(l,80,1290+i*62,42,P.sub,600));vchipsRow(G,C,V,1590,80,920,P.light?P.deep+'1c':'#ffffff26',P.light?P.deep:'#fff');vcta(G,C)},
+ cupom(G,C,V){const{P,x}=C;vkick(G,C,150,540,'center');const y=250,h=1300;G.rr(80,y,920,h,40,P.light?'#fff':'#fff');x.setLineDash([22,16]);x.strokeStyle=P.deep;x.lineWidth=7;x.beginPath();x.roundRect(110,y+30,860,h-60,28);x.stroke();x.setLineDash([]);
+  G.T('✂ CUPOM EXCLUSIVO',540,y+130,34,P.deep,900,'center');G.T(G.ell(V.partner,780,56,900,C.disp),540,y+230,G.fit(V.partner,780,56,900,C.disp),P.ink,900,'center',C.disp);
+  G.circ(540,y+520,230,P.deep);G.circ(540,y+520,206,P.acc);const z=G.fit(V.value,360,150,900,C.disp,40);G.T(V.value,540,y+520+z*.34,z,P.deep,900,'center',C.disp);
+  vlines(G,V.title,780,50,900,C.disp,2).forEach((l,i)=>G.T(l,540,y+850+i*60,50,P.ink,900,'center',C.disp));
+  vlines(G,V.desc,780,34,600,undefined,3).forEach((l,i)=>G.T(l,540,y+990+i*46,34,'#4a4160',600,'center'));vchipsRow(G,C,V,y+1180,140,800,P.deep+'18',P.deep);vcta(G,C)},
+ explosao(G,C,V){const{P,x}=C;vkick(G,C,150,540,'center');G.T(G.ell(V.partner,920,G.fit(V.partner,920,86,900,C.disp),900,C.disp),540,290,G.fit(V.partner,920,86,900,C.disp),P.head,900,'center',C.disp);
+  x.save();x.translate(540,860);const sp=22,R1=430,R2=330;x.beginPath();for(let i=0;i<sp*2;i++){const r=i%2?R2:R1,a=i*Math.PI/sp-Math.PI/2;x.lineTo(Math.cos(a)*r,Math.sin(a)*r)}x.closePath();x.fillStyle=P.acc;x.fill();x.restore();
+  const z=G.fit(V.value,560,170,900,C.disp,50);G.T(V.value,540,860+z*.34,z,P.light?'#fff':P.deep,900,'center',C.disp);
+  vlines(G,V.title,920,56,900,C.disp,2).forEach((l,i)=>G.T(l,540,1390+i*70,56,P.head,900,'center',C.disp));vlines(G,V.desc,860,38,600,undefined,3).forEach((l,i)=>G.T(l,540,1540+i*52,38,P.sub,600,'center'));
+  const cy=1700;vcta(G,C,1720)},
+ conversa(G,C,V){const{P,x}=C;vkick(G,C);G.T('Grupo Club Pop',80,240,44,P.head,900,'left',C.disp);
+  const bub=(txt,y,w,mine,size=40,w2=700)=>{const L=vlines(G,txt,w-72,size,w2,undefined,4),h=L.length*(size+16)+56;G.rr(mine?1000-w:80,y,w,h,36,mine?(P.light?P.deep:P.acc):'#fff');L.forEach((l,i)=>G.T(l,(mine?1000-w:80)+36,y+58+i*(size+16),size,mine?(P.light?'#fff':P.deep):P.ink,w2));return y+h+26};
+  let y=320;y=bub('Gente, parceiro novo no Club Pop! 🎉',y,760,false);y=bub(V.partner+' liberou um voucher para os alunos',y,860,false);
+  y=bub(V.value+' · '+V.title,y,920,true,48,900);y=bub(V.desc||'Aproveite essa vantagem exclusiva.',y,900,false);y=bub(vwhy(V)+'.',y,900,true,38);
+  vchipsRow(G,C,V,Math.max(y+60,1500),80,920,P.light?P.deep+'1c':'#ffffff26',P.light?P.deep:'#fff');vcta(G,C)},
+ revista(G,C,V){const{P,x}=C;G.T('CLUB POP',80,170,60,P.head,900,'left',C.disp);G.T(V.partner.toUpperCase().slice(0,26)+' · EDIÇÃO PARCEIROS',80,222,28,P.sub,800);x.fillStyle=P.light?P.deep+'55':'#ffffff55';x.fillRect(80,250,920,4);
+  const z=G.fit(V.partner.toUpperCase(),920,170,900,C.disp,60);vlines(G,V.partner.toUpperCase(),920,z,900,C.disp,2).forEach((l,i)=>G.T(l,80,430+i*(z+10),z,P.head,900,'left',C.disp));
+  G.circ(830,1000,190,P.acc);const zz=G.fit(V.value,300,110,900,C.disp,36);G.T(V.value,830,1000+zz*.34,zz,P.light?'#fff':P.deep,900,'center',C.disp);
+  vlines(G,V.title,640,64,900,C.disp,4).forEach((l,i)=>G.T(l,80,880+i*80,64,P.head,900,'left',C.disp));vlines(G,V.desc,860,40,600,undefined,4).forEach((l,i)=>G.T(l,80,1270+i*58,40,P.sub,600));
+  vchipsRow(G,C,V,1560,80,920,P.light?P.deep+'1c':'#ffffff26',P.light?P.deep:'#fff');vcta(G,C)}};
+function renderVoucher(canvas,v,st){const V=vnorm(v),M=VMODELS.find(m=>m.id===st.model)||VMODELS[0];canvas.width=W;canvas.height=H;let P=palFor(st.pal==='auto'?'roxo':st.pal,[]);
+ const x=canvas.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,W,H);x.textBaseline='alphabetic';x.setLineDash([]);x.shadowBlur=0;const G=tools(x),R=rng(V.partner+V.title+M.id+st.bg+st.pal);
+ const C={P,x,kick:VKICKS[st.kick]||VKICKS[0],cta:VCTAS[st.cta]||VCTAS[0],disp:FAM[!st.font||st.font==='auto'?(M.font||'sans'):st.font]||FAM.sans};drawBg(G,P,st.bg||'gradiente',R);VDRAW[M.id](G,C,V);x.shadowBlur=0}
+function vcombo(R){return{model:pick(R,VMODELS).id,pal:pick(R,PALS).id,bg:pick(R,BGS)[0],font:'auto',kick:Math.floor(R()*VKICKS.length),cta:Math.floor(R()*VCTAS.length)}}
+function randomVoucherCombo(){return vcombo(rng(String(Math.random())))}
+function voucherCombo(seed){return vcombo(rng('voucher-'+seed))}
+function describeVoucher(st){const M=VMODELS.find(m=>m.id===st.model),P=PALS.find(p=>p.id===st.pal),B=BGS.find(b=>b[0]===st.bg);return [M?.name,P?.name,B?.[1]].filter(Boolean).join(' · ')}
+const api={VMODELS,VKICKS,VCTAS,renderVoucher,randomVoucherCombo,voucherCombo,describeVoucher,W,H,MODELS,PALS,BGS,FONTS,FAM,KICKS,CTAS,render,toBlob,fontsReady,pagesOf,pageCount,teachersOf,byTeacher,teacherOf,sortList,mainTitle,weekCombo,randomCombo,isoWeek,describe};
 root.PlaylistStory=api;
 })(typeof window!=='undefined'?window:globalThis);

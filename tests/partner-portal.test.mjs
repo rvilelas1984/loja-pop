@@ -113,3 +113,17 @@ test('admin exige autenticação e rotas do parceiro exigem sessão',async()=>{
  await withFetch(async()=>assert.equal((await req(env,'/admin/partner-portal/overview',null,{method:'GET',headers:{'x-clubpop-admin-cookie':'c'}})).status,403),()=>Response.json({role:'viewer'},{status:200}));
  assert.equal((await req(env,'/partner/vouchers',null,{method:'GET'})).status,401);
 });
+
+test('admin edita texto do voucher pendente e do já publicado',async()=>{
+ const {sql,env}=await setup();const a=await signup(env);const t=a.token;
+ const id=(await (await req(env,'/partner/vouchers',voucher({title:'Cortr com *20% OFF*'}),{token:t})).json()).id;
+ await withFetch(async()=>{
+  const e=await adm(env,'edit',{id,...voucher({title:'Corte com *20% OFF*',desc:'Desconto em qualquer corte de cabelo masculino.',qty:50})});assert.equal(e.status,200);
+  const ov=await (await adm(env,'overview',null,'GET')).json();assert.equal(ov.submissions[0].payload.title,'Corte com *20% OFF*');assert.equal(ov.submissions[0].payload.qty,50);
+  assert.equal((await adm(env,'edit',{id,...voucher({title:'x'})})).status,400);
+  await adm(env,'review',{id,decision:'approve',unit:'bike'});
+  await adm(env,'edit',{id,...voucher({title:'Corte novo com *25% OFF*',dval:25})});
+  const b=JSON.parse(sql.prepare("SELECT content_json FROM app_content").get().content_json).benefits[0];
+  assert.equal(b.title,'Corte novo com *25% OFF*');assert.equal(b.partnerVoucher.discountValue,'25');assert.equal(b.status,'Ativo');assert.equal(b.unit,'bike');
+ },adminOk);
+});
