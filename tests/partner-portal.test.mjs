@@ -19,7 +19,7 @@ CREATE TABLE partner_campaign_events(benefit_id TEXT,unit TEXT,member_id TEXT,ev
  return {sql,env:{DB:{prepare:q=>st(q),batch:async l=>{for(const s of l)await s.run()}},MERCADOPAGO_CONFIG_ENCRYPTION_KEY:KEY}};
 }
 const req=(env,path,body,{method='POST',token,headers={}}={})=>worker.fetch(new Request('https://w'+path,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...headers},body:method==='GET'?undefined:JSON.stringify(body||{})}),env);
-const voucher=(o={})=>({title:'Corte *20% OFF* para alunos',dtype:'percent',dval:20,desc:'Desconto em qualquer corte de cabelo.',use:'Mostre o código no balcão.',qty:5,freq:'once',mode:'code',wa:'11999998888',colors:['#111111','#ffffff','#ff0066','#00aa55'],...o});
+const voucher=(o={})=>({cat:'Beleza',title:'Corte *20% OFF* para alunos',dtype:'percent',dval:20,desc:'Desconto em qualquer corte de cabelo.',use:'Mostre o código no balcão.',qty:5,freq:'once',mode:'code',wa:'11999998888',colors:['#111111','#ffffff','#ff0066','#00aa55'],...o});
 async function signup(env,extra={}){const r=await req(env,'/partner/signup',{email:'zen@x.com',name:'Studio Zen',whatsapp:'(11) 99999-8888',pin:'123456',optin:true,...extra});return r.json()}
 async function withFetch(fn,handler){const saved=globalThis.fetch,seen=[];globalThis.fetch=async(u,o)=>{seen.push({url:String(u),o});return handler(String(u),o)};try{await fn(seen)}finally{globalThis.fetch=saved}}
 const adminOk=u=>u.includes('admin-auth')?Response.json({role:'admin',name:'Adm',units:['bike','gym']}):new Response('{}',{status:404});
@@ -125,5 +125,28 @@ test('admin edita texto do voucher pendente e do já publicado',async()=>{
   await adm(env,'edit',{id,...voucher({title:'Corte novo com *25% OFF*',dval:25})});
   const b=JSON.parse(sql.prepare("SELECT content_json FROM app_content").get().content_json).benefits[0];
   assert.equal(b.title,'Corte novo com *25% OFF*');assert.equal(b.partnerVoucher.discountValue,'25');assert.equal(b.status,'Ativo');assert.equal(b.unit,'bike');
+ },adminOk);
+});
+
+test('categoria: obrigatória, lista padrão, "Outra" fica salva e vai para o benefício; admin corrige',async()=>{
+ const {sql,env}=await setup();const a=await signup(env);const t=a.token;
+ const me=await (await req(env,'/partner/me',null,{method:'GET',token:t})).json();
+ assert.ok(me.categories.includes('Saúde')&&me.categories.includes('Beleza')&&me.categories.includes('Alimentação'));
+ assert.equal((await req(env,'/partner/vouchers',{...voucher(),cat:''},{token:t})).status,400);
+ assert.equal((await req(env,'/partner/vouchers',{...voucher(),cat:'<b>x</b>'},{token:t})).status,400);
+ const r=await req(env,'/partner/vouchers',voucher({cat:'  pet   shop '}),{token:t});assert.equal(r.status,200);const id=(await r.json()).id;
+ assert.equal(JSON.parse(sql.prepare('SELECT payload_json FROM partner_voucher_submissions WHERE id=?').get(id).payload_json).cat,'Pet shop');
+ await withFetch(async()=>{
+  assert.equal((await adm(env,'review',{id,decision:'approve',unit:'bike'})).status,200);
+  let c=JSON.parse(sql.prepare("SELECT content_json FROM app_content").get().content_json);
+  assert.equal(c.benefits[0].category,'Pet shop');assert.deepEqual(c.categories,['Pet shop']);
+  // outro parceiro digitando a mesma categoria (sem acento/caixa) reaproveita a existente
+  const me2=await (await req(env,'/partner/me',null,{method:'GET',token:t})).json();assert.ok(me2.categories.includes('Pet shop'));
+  const ov=await (await adm(env,'overview',null,'GET')).json();assert.ok(ov.categories.includes('Pet shop'));assert.equal(ov.submissions[0].payload.cat,'Pet shop');
+  assert.equal((await adm(env,'edit',{id,cat:'Saúde'})).status,200);
+  c=JSON.parse(sql.prepare("SELECT content_json FROM app_content").get().content_json);assert.equal(c.benefits[0].category,'Saúde');
+  assert.equal((await adm(env,'edit',{id,cat:'saude'})).status,200);
+  c=JSON.parse(sql.prepare("SELECT content_json FROM app_content").get().content_json);assert.equal(c.benefits[0].category,'Saúde');assert.deepEqual(c.categories,['Pet shop']);
+  assert.equal((await adm(env,'edit',{id,cat:'!'})).status,400);
  },adminOk);
 });

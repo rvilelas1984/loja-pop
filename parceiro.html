@@ -123,6 +123,8 @@ mark{background:none;font-weight:900}
    <div class="stepbox">
     <div class="step" data-p="1 · O que você oferece"><h2>Dê um título</h2><p class="h">É a primeira coisa que o aluno lê.</p>
      <div class="f"><label>Título do voucher <em id="cTitle">0/50</em></label><input id="title" maxlength="50" placeholder="Ex.: Café da manhã com 20% OFF"></div>
+     <div class="f"><label>Categoria do seu negócio</label><select id="cat"><option value="">Selecione…</option></select></div>
+     <div class="f" id="catOtherWrap" hidden><label>Qual categoria? <em id="cCat">0/24</em></label><input id="catOther" maxlength="24" placeholder="Ex.: Pet shop"></div>
      <div class="hl">✨ <b>Destaque:</b> use <code>*asteriscos*</code> nas palavras que quer em negrito e colorido. Ex.: <code>Café com *20% OFF*</code></div></div>
     <div class="step" data-p="1 · O que você oferece"><h2>Qual é o desconto?</h2><p class="h">Aparece grande no card.</p>
      <div class="row"><div class="f"><label>Tipo</label><select id="dtype"><option value="percent">Percentual (%)</option><option value="fixed">Valor fixo (R$)</option><option value="gift">Cortesia / brinde</option></select></div>
@@ -198,12 +200,17 @@ $('aGo').onclick=async()=>{if(busy)return;busy=true;$('aGo').disabled=true;try{
 }catch(e){say(e.message)}finally{busy=false;$('aGo').disabled=false}};
 $('forgot').onclick=async()=>{const e=$('lMail').value.trim().toLowerCase();if(!/^\S+@\S+\.\S+$/.test(e)){say('Digite seu e-mail acima para receber o PIN provisório no WhatsApp.');return}
  try{await api('recover-pin',{method:'POST',body:{email:e}});say('Se o e-mail estiver cadastrado, enviamos um PIN provisório para o seu WhatsApp. Use-o para entrar.',true)}catch(x){say(x.message)}};
-async function loadMe(){const d=await api('me');me=d.account;rules=d.rules;$('maxA').textContent=rules.maxActive;$('qty').max=rules.maxQuantity;$('qty').placeholder='Até '+rules.maxQuantity}
+const OTHER='__other';
+function fillCats(list){const cur=$('cat').value;$('cat').innerHTML='<option value="">Selecione…</option>'+list.map(x=>'<option>'+esc(x)+'</option>').join('')+'<option value="'+OTHER+'">Outra (digitar)…</option>';if(cur)$('cat').value=cur}
+function catValue(){return $('cat').value===OTHER?$('catOther').value.trim():$('cat').value}
+$('cat').onchange=()=>{$('msg').textContent='';$('catOtherWrap').hidden=$('cat').value!==OTHER;if(!$('catOtherWrap').hidden)setTimeout(()=>$('catOther').focus(),0)};
+$('catOther').oninput=()=>{$('msg').textContent='';$('cCat').textContent=$('catOther').value.length+'/24'};
+async function loadMe(){const d=await api('me');me=d.account;rules=d.rules;$('maxA').textContent=rules.maxActive;$('qty').max=rules.maxQuantity;$('qty').placeholder='Até '+rules.maxQuantity;fillCats(d.categories||[])}
 async function loadVouchers(){const d=await api('vouchers');vouchers=d.vouchers;rules=d.rules;return d}
 async function goHome(){$('hi').textContent='Olá, '+me.name+' 👋';try{await loadMe()}catch(e){return logout()}const full=rules.used>=rules.maxActive;$('oNew').disabled=full;$('oNewS').textContent=full?'Você atingiu o limite de '+rules.maxActive+' voucher'+(rules.maxActive>1?'s':'')+' ativo'+(rules.maxActive>1?'s':''):'Crie uma oferta para os alunos do Club Pop';view('vHome')}
 function logout(){api('logout',{method:'POST'}).catch(()=>{});token='';me=null;store.set('');setMode('login');$('lPin').value='';view('vAuth')}
 $('out2').onclick=logout;$('outTop').onclick=logout;
-function newVoucher(){document.querySelectorAll('#vWiz input:not([type=color]):not([type=file]),#vWiz textarea').forEach(x=>x.value='');$('img').value='';imgData='';imgBlob=null;idem=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random()).replace(/-/g,'').slice(0,32);$('wa').value=me.whatsapp||'';view('vWiz');showStep(0);slots();card()}
+function newVoucher(){document.querySelectorAll('#vWiz input:not([type=color]):not([type=file]),#vWiz textarea').forEach(x=>x.value='');$('img').value='';$('cat').value='';$('catOtherWrap').hidden=true;$('cCat').textContent='0/24';imgData='';imgBlob=null;idem=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random()).replace(/-/g,'').slice(0,32);$('wa').value=me.whatsapp||'';view('vWiz');showStep(0);slots();card()}
 $('oNew').onclick=newVoucher;$('again').onclick=newVoucher;
 const steps=[...document.querySelectorAll('.step')];let step=0;
 function slots(){const n=rules.used;$('slots').innerHTML=Array.from({length:Math.min(rules.maxActive,5)},(_,i)=>'<div class="slot '+(i<n?'done':i===n?'cur':'')+'"><i></i>Voucher '+(i+1)+(i<n?' ✓':'')+'</div>').join('')}
@@ -220,7 +227,7 @@ function card(){const c=[0,1,2,3].map(i=>$('c'+i).value),ok=v=>/^#[0-9a-f]{6}$/i
 function setView(v){pvView=v;document.querySelectorAll('#tg button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));card()}
 $('tg').onclick=e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v)};
 addEventListener('resize',fitPv);visualViewport&&visualViewport.addEventListener('resize',fitPv);
-const checks=[()=>$('title').value.trim().length<8?['título (mín. 8 letras)']:[],()=>$('dtype').value==='gift'?($('call').value.trim()?[]:['chamada']):(Number($('dval').value)>0?[]:['valor do desconto']),()=>$('desc').value.trim().length<15?['descrição']:[],()=>$('use').value.trim().length<10?['como utilizar']:[],()=>(Number($('qty').value)>=1&&Number($('qty').value)<=rules.maxQuantity?[]:['quantidade (de 1 a '+rules.maxQuantity+')']),()=>[],()=>{const m=[];if(!/^\d{10,11}$/.test($('wa').value.replace(/\D/g,'')))m.push('WhatsApp');if($('link').value&&!/^https:\/\//i.test($('link').value))m.push('link com https://');return m},()=>[],()=>[]];
+const checks=[()=>{const m=[];if($('title').value.trim().length<8)m.push('título (mín. 8 letras)');const c=catValue();if(!c)m.push('categoria');else if(c.length<2||!/^[\p{L}\p{N} &.\-\/]+$/u.test(c))m.push('categoria válida (letras e números)');return m},()=>$('dtype').value==='gift'?($('call').value.trim()?[]:['chamada']):(Number($('dval').value)>0?[]:['valor do desconto']),()=>$('desc').value.trim().length<15?['descrição']:[],()=>$('use').value.trim().length<10?['como utilizar']:[],()=>(Number($('qty').value)>=1&&Number($('qty').value)<=rules.maxQuantity?[]:['quantidade (de 1 a '+rules.maxQuantity+')']),()=>[],()=>{const m=[];if(!/^\d{10,11}$/.test($('wa').value.replace(/\D/g,'')))m.push('WhatsApp');if($('link').value&&!/^https:\/\//i.test($('link').value))m.push('link com https://');return m},()=>[],()=>[]];
 function showStep(n){step=n;steps.forEach((x,i)=>x.classList.toggle('cur',i===n));$('prog').innerHTML=steps.map((_,i)=>'<i class="'+(i<n?'on':i===n?'cur':'')+'"></i>').join('');$('part').textContent=steps[n].dataset.p;$('back').hidden=n===0;$('next').textContent=n===steps.length-1?'Enviar para aprovação ✓':'Avançar →';$('msg').textContent='';setView(n>=3&&n<=6?'tk':'card')}
 $('back').onclick=()=>showStep(step-1);
 $('next').onclick=()=>{const miss=checks[step]();if(miss.length)return $('msg').textContent='Falta: '+miss.join(', ')+'.';if(step<steps.length-1)return showStep(step+1);submit()};
@@ -242,7 +249,7 @@ function modeHint(){$('modeHint').innerHTML=MODE_TXT2[$('mode').value]}$('mode')
 
 async function submit(){if(busy)return;busy=true;$('next').disabled=true;const m=$('msg');m.textContent='Enviando…';try{
  let image='';if(imgBlob){const u=await api('upload-image',{method:'PUT',body:imgBlob,headers:{'Content-Type':'image/jpeg'}});image=u.url}
- const t=$('dtype').value,body={title:$('title').value.trim(),dtype:t,dval:t==='gift'?0:Number($('dval').value),call:t==='gift'?$('call').value.trim():'',desc:$('desc').value.trim(),use:$('use').value.trim(),qty:Number($('qty').value),freq:$('freq').value,start:$('start').value,end:$('end').value,mode:$('mode').value,wa:$('wa').value.replace(/\D/g,''),link:$('link').value.trim(),colors:[0,1,2,3].map(i=>$('c'+i).value),image,idempotency_key:idem};
+ const t=$('dtype').value,body={title:$('title').value.trim(),dtype:t,dval:t==='gift'?0:Number($('dval').value),call:t==='gift'?$('call').value.trim():'',desc:$('desc').value.trim(),use:$('use').value.trim(),qty:Number($('qty').value),freq:$('freq').value,start:$('start').value,end:$('end').value,mode:$('mode').value,wa:$('wa').value.replace(/\D/g,''),link:$('link').value.trim(),cat:catValue(),colors:[0,1,2,3].map(i=>$('c'+i).value),image,idempotency_key:idem};
  const r=await api('vouchers',{method:'POST',body});m.textContent='';rules.used=Math.min(rules.maxActive,rules.used+(r.duplicate?0:1));const left=r.remaining??Math.max(0,rules.maxActive-rules.used);
  $('doneP').textContent=left>0?'Nossa equipe vai revisar e publicar. Você ainda pode cadastrar mais '+left+'.':'Nossa equipe vai revisar e publicar. Você atingiu o limite de '+rules.maxActive+' voucher'+(rules.maxActive>1?'s':'')+' ativo'+(rules.maxActive>1?'s':'')+'.';$('again').hidden=left<=0;view('vDone')
 }catch(e){m.textContent=e.message;if(e.status===401)setTimeout(logout,1200)}finally{busy=false;$('next').disabled=false}}
