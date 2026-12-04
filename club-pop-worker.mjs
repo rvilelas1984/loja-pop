@@ -2600,7 +2600,7 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         if(!ins.meta?.changes)return json({ok:false,error:"ALUNO_OU_DISPOSITIVO_JA_ASSOCIADO"},409);
         return json({ok:true,session_id:session.id,member_id:memberId,device_number:number});
       }
-      if(url.pathname.startsWith('/pop-live/')&&url.pathname!=='/pop-live/devices')return await popLiveOperation(request,env,url,json,{refreshReservations:s=>popLiveRefreshReservations(env,s)});
+      if(url.pathname.startsWith('/pop-live/')&&url.pathname!=='/pop-live/devices')return await popLiveOperation(request,env,url,json,{refreshReservations:s=>popLiveRefreshReservations(env,s),evoImport:(u,m,v)=>popLiveEvoImport(env,u,m,v)});
       if(url.pathname==="/pop-live/devices"&&request.method==="GET"){
         const token=String(request.headers.get("authorization")||"").replace(/^Bearer /i,"").trim();
         if(!/^[0-9a-f-]{36}$/.test(token))return json({ok:false,error:"APP_NAO_AUTORIZADO"},401);
@@ -6464,6 +6464,44 @@ function validEvoExpiry(value) {
 }
 // Pop Live "atualizar sugeridos": the same EVO class-detail request the Aulas e Check-in screen makes,
 // saved through the same snapshot path, so the suggested list matches what the admin would show.
+async function popLiveEvoImport(env,unit,mode,value){
+  // Teacher tablet: spend ONE EVO request to bring a student into the Club (same consolidation rules as /admin/evo-student-sync-one).
+  const err=(error,status)=>({ok:false,error,status});
+  if(!["bike","gym"].includes(unit))return err("UNIDADE_INVALIDA",400);
+  if(!["cpf","id"].includes(mode)||(mode==="cpf"?!/^\d{11}$/.test(value):!/^[1-9]\d{0,11}$/.test(value)))return err("CPF_OU_ID_INVALIDO",400);
+  let cfg;try{cfg=await getEvoConfig(env,unit)}catch(e){return err(String(e?.message||"EVO_CONFIG_INDISPONIVEL"),503)}
+  const path=mode==="cpf"?"/api/v1/members/basic?document="+encodeURIComponent(value):"/api/v2/members/"+encodeURIComponent(value);
+  let evo;try{evo=await fetch("https://evo-integracao.w12app.com.br"+path,{headers:{Authorization:"Basic "+btoa(cfg.dns+":"+cfg.token),Accept:"application/json"}})}catch{return err("EVO_INDISPONIVEL",502)}
+  if(!evo.ok)return err("EVO_CONSULTA_"+evo.status,502);
+  const raw=await evo.json().catch(()=>null),obj=Array.isArray(raw)?raw[0]:raw,x=obj?.member||obj?.data||obj||{};
+  const evoId=Number(x.idMember||x.id);if(!Number.isSafeInteger(evoId)||evoId<=0)return err("ALUNO_NAO_ENCONTRADO",404);
+  const email=String(x.email||x.emailAddress||x.mail||"").trim().toLowerCase()||null,birth=String(x.birthDate||x.dateBirth||x.birthdate||x.birthday||"").slice(0,10)||null,full=String(x.name||"").trim(),first=String(x.firstName||full).trim(),last=String(x.lastName||"").trim();
+  const cpf=normalizeCpf(x.document||x.cpf||(mode==="cpf"?value:"")),validCpf=/^\d{11}$/.test(cpf),hash=validCpf?await sha256(cpf):null,col=unit==="gym"?"gym_client_id":"evo_member_id",idv=unit==="gym"?String(evoId):evoId;
+  const sel="SELECT id,cpf_hash,evo_member_id,gym_client_id FROM members WHERE ";
+  const byId=await env.DB.prepare(sel+col+"=? LIMIT 1").bind(idv).first(),byCpf=hash?await env.DB.prepare(sel+"cpf_hash=? LIMIT 1").bind(hash).first():null;
+  const placeholder=!!(byId&&String(byId.cpf_hash||"").startsWith("evo-placeholder:"));
+  if(byId&&hash&&!placeholder&&byId.cpf_hash!==hash)return err("CONFLITO_CPF_ID_EVO",409);
+  if(byId&&byCpf&&byId.id!==byCpf.id)return err("CADASTROS_CONFLITANTES",409);
+  const existing=byId||byCpf,linked=existing&&existing[col];
+  if(linked&&String(linked)!==String(evoId))return err("CPF_VINCULADO_A_OUTRO_EVO",409);
+  let memberId=existing?.id||null;
+  if(existing){
+    if(placeholder&&hash)await env.DB.prepare("UPDATE members SET cpf_hash=?,cpf_last4=? WHERE id=? AND cpf_hash LIKE 'evo-placeholder:%'").bind(hash,cpf.slice(-4),existing.id).run();
+    await env.DB.prepare("UPDATE members SET "+col+"=?,first_name=COALESCE(NULLIF(?,''),first_name),last_name=COALESCE(NULLIF(?,''),last_name),email=COALESCE(?,email),birth_date=COALESCE(?,birth_date),updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(idv,first,last,email,birth,existing.id).run();
+  }else if(validCpf){
+    const ins=await env.DB.prepare("INSERT INTO members(evo_member_id,gym_client_id,cpf_hash,cpf_last4,first_name,last_name,email,birth_date) VALUES(?,?,?,?,?,?,?,?)").bind(unit==="bike"?evoId:null,unit==="gym"?String(evoId):null,hash,cpf.slice(-4),first,last,email,birth).run();
+    memberId=ins.meta?.last_row_id||null;
+  }
+  if(memberId&&unit==="gym"){
+    const prior=await env.DB.prepare("SELECT member_id FROM gym_member_links WHERE gym_client_id=?").bind(String(evoId)).first();
+    if(prior&&Number(prior.member_id)!==Number(memberId))return err("CONFLITO_VINCULO_GYM",409);
+    await env.DB.prepare("INSERT INTO gym_member_links(gym_client_id,member_id,link_source,status) VALUES(?,?,'AUTO_SYNC_CPF','ACTIVE') ON CONFLICT(gym_client_id) DO UPDATE SET status='ACTIVE'").bind(String(evoId),memberId).run();
+  }
+  const now=new Date().toISOString(),personal={...x,idMember:evoId,document:cpf||null};
+  const upd=await env.DB.prepare("UPDATE evo_member_master SET personal_json=?,raw_json=?,synced_at=?,is_current=1 WHERE unit=? AND CAST(evo_member_id AS TEXT)=?").bind(JSON.stringify(personal),JSON.stringify(x),now,unit,String(evoId)).run();
+  if(!upd.meta?.changes)await env.DB.prepare("INSERT INTO evo_member_master(unit,evo_member_id,is_current,personal_json,raw_json,synced_at) VALUES(?,?,1,?,?,?)").bind(unit,String(evoId),JSON.stringify(personal),JSON.stringify(x),now).run();
+  return {ok:true,unit,idMember:evoId,memberId,name:[first,last].filter(Boolean).join(" ")||full,evoRequests:1};
+}
 async function popLiveRefreshReservations(env,s){
   const cfg=await getEvoConfig(env,s.unit),path='/api/v1/activities/schedule/detail?idActivitySession='+encodeURIComponent(String(s.source_class_id));
   let response;
