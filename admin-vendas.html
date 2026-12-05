@@ -36,7 +36,7 @@ select,input[type=date],input[type=search]{min-height:44px;border:1px solid var(
 .blocks{margin-top:18px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
 .blk{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;--c:var(--blue);--cs:var(--blue-soft)}
 .blk.act{margin-top:18px}.blk.act .kpis{max-width:760px}.blk.act .sub{margin:6px 0 0;font-size:13px}
-.blk.svc{--c:var(--green);--cs:var(--green-soft)}
+.blk.svc{--c:var(--green);--cs:var(--green-soft)}.blk.prd{--c:#0f766e;--cs:#ddf3f0}
 .bh{display:flex;align-items:center;gap:10px}
 .bh h2{margin:0;font-size:19px;font-weight:900}
 .dot{width:12px;height:12px;border-radius:4px;background:var(--c)}
@@ -105,11 +105,11 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
   <div class="head">
     <div>
       <h1>Vendas</h1>
-      <p class="sub">Vendas de contratos e serviços (pela data da venda) e recebimentos (pela data em que o dinheiro entra), em blocos separados. Use o seletor <b>Unidade atual</b> no topo: Bike Pop, Gym Pop ou Geral (soma das duas).</p>
+      <p class="sub">Vendas de contratos, serviços e produtos (pela data da venda) e recebimentos (pela data em que o dinheiro entra), em blocos separados. Use o seletor <b>Unidade atual</b> no topo: Bike Pop, Gym Pop ou Geral (soma das duas).</p>
     </div>
     <div class="pdfbox">
       <div class="cp-btn-row">
-        <button type="button" class="cp-btn cp-btn--secondary" id="pdfSumBtn" title="Vendas do filtro (totais e tabela por contrato e serviço) e o resumo dos recebimentos">PDF resumido</button>
+        <button type="button" class="cp-btn cp-btn--secondary" id="pdfSumBtn" title="Vendas do filtro (totais e tabela por contrato, serviço e produto) e o resumo dos recebimentos">PDF resumido</button>
         <button type="button" class="cp-btn cp-btn--primary" id="pdfBtn" title="Resumo, comparação com o período anterior, contratos ativos e tabelas">PDF completo</button>
       </div>
       <label class="toggle small"><input type="checkbox" id="pdfDetail"> No PDF completo, incluir lista de vendas e recebimentos com nomes dos alunos</label>
@@ -128,7 +128,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
       </div>
     </div>
     <div class="fl">
-      <label for="q">Contrato ou serviço</label>
+      <label for="q">Contrato, serviço ou produto</label>
       <div class="srch">
         <input type="search" id="q" list="names" placeholder="Digite o nome, ex.: Plano recorrente 12 aulas" autocomplete="off">
         <datalist id="names"></datalist>
@@ -147,6 +147,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
     <div class="blocks">
       <section class="blk" id="bk-contrato" aria-labelledby="t-contrato"></section>
       <section class="blk svc" id="bk-servico" aria-labelledby="t-servico"></section>
+      <section class="blk prd" id="bk-produto" aria-labelledby="t-produto"></section>
     </div>
     <section class="blk rcv" id="bk-receb" aria-labelledby="t-receb"></section>
   </div>
@@ -195,8 +196,9 @@ async function load(r){
     if(my!==reqId)return false;
     if(!res.ok||!d.ok)throw Error(d.error||('HTTP '+res.status));
     data=d;loadedKey=key;
-    SALES=[...d.contracts.map(x=>({kind:'contrato',name:x.n,unit:x.u,value:x.v,at:parseDT(x.d),dateOnly:/T00:00(:00)?$/.test(x.d)||x.d.length<=10,aluno:x.m,agg:x.agg,start:x.s?parse(x.s):null,pay:x.p||null})),
-           ...d.services.map(x=>({kind:'servico',name:x.n,unit:x.u,value:x.v,at:parseDT(x.d),dateOnly:false,aluno:x.m,agg:0}))].filter(s=>s.at);
+    SALES=[...d.contracts.map(x=>({kind:'contrato',name:x.n,unit:x.u,value:x.v,at:parseDT(x.d),dateOnly:/T00:00(:00)?$/.test(x.d)||x.d.length<=10,aluno:x.m,agg:x.agg,start:x.s?parse(x.s):null,pay:x.p||null,rec:x.r||0})),
+           ...d.services.map(x=>({kind:'servico',name:x.n,unit:x.u,value:x.v,at:parseDT(x.d),dateOnly:false,aluno:x.m,agg:0,rec:x.r||0})),
+           ...(d.products||[]).map(x=>({kind:'produto',name:x.n,unit:x.u,value:x.v,qty:x.q,at:parseDT(x.d),dateOnly:false,aluno:x.m,agg:0,rec:x.r||0}))].filter(s=>s.at);
     for(const s of SALES)s.day=new Date(s.at.getFullYear(),s.at.getMonth(),s.at.getDate());
     SALES.sort((a,b)=>b.at-a.at);
     const rc=x=>({kind:x.k,name:x.n||'',unit:x.u,value:x.v,net:x.l,pt:x.pt,at:parseDT(x.d),aluno:x.m});
@@ -242,24 +244,24 @@ function activePanel(){
 }
 
 function block(kind,r){
-  const el=document.getElementById('bk-'+kind),title=kind==='contrato'?'Contratos':'Serviços',col=kind==='contrato'?'Contrato':'Serviço',club=st.unit==='club';
+  const K={contrato:['Contratos','Contrato'],servico:['Serviços','Serviço'],produto:['Produtos','Produto']}[kind],el=document.getElementById('bk-'+kind),title=K[0],col=K[1],club=st.unit==='club';
   const all=SALES.filter(s=>s.kind===kind&&okUnit(s)&&okQ(s)&&okAgg(s));
   const cur=all.filter(s=>inR(s,r)),prev=all.filter(s=>inR(s,r.prev));
   const tot=cur.reduce((a,s)=>a+s.value,0),ptot=prev.reduce((a,s)=>a+s.value,0),qty=cur.length,tk=qty?tot/qty:0,ptk=prev.length?ptot/prev.length:0;
   const dl=(a,b)=>{if(!b)return a?'<span class="delta up">novo no período</span>':'<span class="delta flat">sem vendas antes</span>';const p=(a-b)/b*100,c=Math.abs(p)<.5?'flat':p>0?'up':'down';return'<span class="delta '+c+'">'+(p>0?'▲ ':p<0?'▼ ':'')+Math.abs(p).toFixed(0)+'% vs anterior</span>'};
   let h='<div class="bh"><span class="dot"></span><h2 id="t-'+kind+'">'+title+'</h2><span class="tag">'+qty+(qty===1?' venda':' vendas')+'</span></div>';
   if(!qty){el.innerHTML=h+'<div class="empty">Nenhum '+col.toLowerCase()+' vendido neste período'+(st.q?' com o nome “'+esc(st.q)+'”':'')+'.</div>';return{tot,qty}}
-  const sumU=u=>cur.filter(s=>s.unit===u).reduce((a,s)=>a+s.value,0);
-  h+='<div class="kpis"><div class="k main"><small>Total vendido'+(club?' (Bike + Gym)':st.unit==='bike'?' • Bike Pop':' • Gym Pop')+'</small><strong>'+brl.format(tot)+'</strong>'+dl(tot,ptot)+(club?'<span class="split"><span class="nw"><i class="sw bk"></i>Bike '+brl.format(sumU('bike'))+'</span> <span class="nw"><i class="sw gy"></i>Gym '+brl.format(sumU('gym'))+'</span></span>':'')+'</div><div class="k"><small>Quantidade</small><strong>'+qty+'</strong>'+dl(qty,prev.length)+'</div><div class="k"><small>Ticket médio</small><strong>'+brl.format(tk)+'</strong>'+dl(tk,ptk)+'</div></div>';
+  const sumU=u=>cur.filter(s=>s.unit===u).reduce((a,s)=>a+s.value,0),rtot=cur.reduce((a,s)=>a+(s.rec||0),0);
+  h+='<div class="kpis"><div class="k main"><small>Total vendido'+(club?' (Bike + Gym)':st.unit==='bike'?' • Bike Pop':' • Gym Pop')+'</small><strong>'+brl.format(tot)+'</strong>'+dl(tot,ptot)+'<span class="delta flat" title="Quanto destas vendas já entrou em dinheiro até hoje">recebido até hoje '+brl.format(rtot)+(tot?' ('+(rtot/tot*100).toFixed(0)+'%)':'')+'</span>'+(club?'<span class="split"><span class="nw"><i class="sw bk"></i>Bike '+brl.format(sumU('bike'))+'</span> <span class="nw"><i class="sw gy"></i>Gym '+brl.format(sumU('gym'))+'</span></span>':'')+'</div><div class="k"><small>Quantidade</small><strong>'+qty+'</strong>'+dl(qty,prev.length)+'</div><div class="k"><small>Ticket médio</small><strong>'+brl.format(tk)+'</strong>'+dl(tk,ptk)+'</div></div>';
   if(kind==='contrato'){const fut=cur.filter(s=>s.start&&s.start>s.day).length,pend=cur.filter(s=>s.pay==='pendente'||s.pay==='parcial').length;
     if(fut||pend)h+='<p class="sub" style="margin:10px 0 0;font-size:13px">'+[fut?fut+(fut===1?' contrato começa':' contratos começam')+' depois do dia da venda':'',pend?pend+(pend===1?' venda aguarda':' vendas aguardam')+' pagamento total':''].filter(Boolean).join(' • ')+'. A venda conta no dia em que foi feita; o dinheiro aparece em Recebimentos.</p>'}
   const bk=buckets(r,kind);
   if(bk){const bs=bk.map(b=>({...b,v:cur.filter(b.test).reduce((a,s)=>a+s.value,0)})),mx=Math.max(...bs.map(b=>b.v),1);
     h+='<h3>Valor vendido por '+(bs[0].lab.endsWith('h')?'hora':'dia')+'</h3><div class="chart"><div class="bars">'+bs.map(b=>'<i class="'+(b.v?'':'z')+'" style="height:'+(b.v/mx*100).toFixed(1)+'%" title="'+esc(b.lab)+': '+brl.format(b.v)+'"></i>').join('')+'</div><div class="ax"><span>'+esc(bs[0].lab)+'</span>'+(bs.length>2?'<span>'+esc(bs[Math.floor(bs.length/2)].lab)+'</span>':'')+'<span>'+esc(bs[bs.length-1].lab)+'</span></div></div>'}
-  const by=new Map();for(const s of cur){const o=by.get(s.name)||{name:s.name,q:0,v:0,bike:0,gym:0};o.q++;o[s.unit]++;o.v+=s.value;by.set(s.name,o)}
+  const by=new Map();for(const s of cur){const o=by.get(s.name)||{name:s.name,q:0,v:0,r:0,bike:0,gym:0};o.q++;o[s.unit]++;o.v+=s.value;o.r+=s.rec||0;by.set(s.name,o)}
   const rows=[...by.values()].sort((a,b)=>b.v-a.v||b.q-a.q),byQ=[...by.values()].sort((a,b)=>b.q-a.q||a.name.localeCompare(b.name));
-  h+='<h3>'+(kind==='contrato'?'Contratos vendidos':'Serviços vendidos')+' no período <span>'+qty+' no total • segue os filtros</span></h3>'+colsChart(byQ,club);
-  h+='<h3>Por '+col.toLowerCase()+' <span>toque para filtrar</span></h3><table class="stack"><thead><tr><th>'+col+'</th><th class="n">Qtd</th><th class="n">Total</th></tr></thead><tbody>'+rows.map(o=>'<tr class="pick'+(norm(st.q)===norm(o.name)?' sel':'')+'" tabindex="0" data-name="'+esc(o.name)+'"><td><b>'+esc(o.name)+'</b>'+(club?'<span class="unitb">Bike '+o.bike+' · Gym '+o.gym+'</span>':'')+'<div class="share"><i style="width:'+(tot?o.v/tot*100:0).toFixed(1)+'%"></i></div></td><td class="n">'+o.q+'</td><td class="n">'+brl.format(o.v)+'<br><small style="color:var(--muted)">'+(tot?o.v/tot*100:0).toFixed(0)+'%</small></td></tr>').join('')+'</tbody></table>';
+  h+='<h3>'+title+' vendidos no período <span>'+qty+' no total • segue os filtros</span></h3>'+colsChart(byQ,club);
+  h+='<h3>Por '+col.toLowerCase()+' <span>toque para filtrar</span></h3><table class="stack"><thead><tr><th>'+col+'</th><th class="n">Qtd</th><th class="n">Total</th><th class="n" title="Quanto destas vendas já entrou em dinheiro até hoje">Recebido</th></tr></thead><tbody>'+rows.map(o=>'<tr class="pick'+(norm(st.q)===norm(o.name)?' sel':'')+'" tabindex="0" data-name="'+esc(o.name)+'"><td><b>'+esc(o.name)+'</b>'+(club?'<span class="unitb">Bike '+o.bike+' · Gym '+o.gym+'</span>':'')+'<div class="share"><i style="width:'+(tot?o.v/tot*100:0).toFixed(1)+'%"></i></div></td><td class="n">'+o.q+'</td><td class="n">'+brl.format(o.v)+'<br><small style="color:var(--muted)">'+(tot?o.v/tot*100:0).toFixed(0)+'% do total</small></td><td class="n">'+brl.format(o.r)+'<br><small style="color:var(--muted)">'+(o.v?(o.r/o.v*100).toFixed(0)+'% recebido':'—')+'</small></td></tr>').join('')+'</tbody></table>';
   const lim=st.open[kind]?cur.length:8;
   h+='<h3>Últimas vendas <span>'+Math.min(lim,cur.length)+' de '+cur.length+'</span></h3><table class="stack"><thead><tr><th>Data</th><th>Aluno</th><th>'+col+'</th><th class="n">Valor</th></tr></thead><tbody>'+cur.slice(0,lim).map(s=>'<tr><td style="white-space:nowrap">'+br(s.at)+(s.dateOnly?'':' '+pad(s.at.getHours())+':'+pad(s.at.getMinutes()))+'</td><td>'+esc(s.aluno||'Visitante / sem cadastro')+'</td><td>'+esc(s.name)+(club?'<span class="unitb">'+UN[s.unit]+'</span>':'')+saleBadges(s)+'</td><td class="n">'+brl.format(s.value)+'</td></tr>').join('')+'</tbody></table>';
   if(cur.length>8)h+='<button type="button" class="ghost more" data-more="'+kind+'">'+(st.open[kind]?'Mostrar menos':'Ver todas as '+cur.length+' vendas')+'</button>';
@@ -318,7 +320,8 @@ function warnings(r){
     const sv=cov.servico?.[u];
     if(!sv)out.push('Serviços da '+(u==='bike'?'Bike Pop':'Gym Pop')+' ainda não são sincronizados — configure os horários de “vendas de serviços” em Sincronizações.');
     else if(sv.since&&ymd(r.from)<sv.since)out.push('Serviços da '+(u==='bike'?'Bike Pop':'Gym Pop')+' disponíveis a partir de '+brY(parse(sv.since))+'; antes disso o período fica incompleto.');
-    const vd=cov.venda?.[u];
+    const pd=cov.produto?.[u],vd=cov.venda?.[u];
+    if(vd&&(!pd||(pd.since&&ymd(r.from)<pd.since)))out.push('Produtos da '+(u==='bike'?'Bike Pop':'Gym Pop')+(pd?' a partir de '+brY(parse(pd.since)):' ainda sem vendas sincronizadas')+'; para o histórico, rode de novo a importação de vendas do período em Automação.');
     if(!vd)out.push('Recebimentos e vendas de contratos ainda não pagos da '+(u==='bike'?'Bike Pop':'Gym Pop')+' dependem da sincronização de vendas; até lá aparecem só os contratos ativos e as parcelas deles.');
     else if(vd.since&&ymd(r.from)<vd.since)out.push('Vendas e recebimentos completos da '+(u==='bike'?'Bike Pop':'Gym Pop')+' a partir de '+brY(parse(vd.since))+'; antes disso, só contratos que ainda estão ativos.');
   }
@@ -341,8 +344,8 @@ async function render(){
   if(!(await load(r))&&!data){status.textContent='Sem dados para exibir.';return}
   if(!data)return;
   warnings(r);activePanel();
-  const a=block('contrato',r),b=block('servico',r),c=receiptsBlock(r);
-  status.innerHTML='<span>Período: <b>'+esc(r.label)+'</b></span><span>Comparado com: <b>'+esc(r.pl)+'</b></span>'+(st.q?'<span class="chip">Nome: '+esc(st.q)+'<button type="button" id="xq" aria-label="Remover filtro de nome">×</button></span>':'')+'<span class="grand">Vendido: <b>'+brl.format(a.tot+b.tot)+'</b> em '+(a.qty+b.qty)+(a.qty+b.qty===1?' venda':' vendas')+' • Recebido: <b>'+brl.format(c.tot)+'</b></span>';
+  const a=block('contrato',r),b=block('servico',r),p=block('produto',r),c=receiptsBlock(r);
+  status.innerHTML='<span>Período: <b>'+esc(r.label)+'</b></span><span>Comparado com: <b>'+esc(r.pl)+'</b></span>'+(st.q?'<span class="chip">Nome: '+esc(st.q)+'<button type="button" id="xq" aria-label="Remover filtro de nome">×</button></span>':'')+'<span class="grand">Vendido: <b>'+brl.format(a.tot+b.tot+p.tot)+'</b> em '+(a.qty+b.qty+p.qty)+(a.qty+b.qty+p.qty===1?' venda':' vendas')+' • Recebido: <b>'+brl.format(c.tot)+'</b></span>';
 }
 document.querySelector('.seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.p=b.dataset.p;paintDates();render()});
 dates.addEventListener('change',e=>{if(!e.target.value)return;if(e.target.id==='d1'){if(st.p==='dia')st.dia=e.target.value;else st.from=e.target.value}else st.to=e.target.value;render()});
@@ -367,8 +370,8 @@ function ensurePdf(){
 function stats(kind,r){
   const all=SALES.filter(s=>s.kind===kind&&okUnit(s)&&okQ(s)&&okAgg(s)),cur=all.filter(s=>inR(s,r)),prev=all.filter(s=>inR(s,r.prev));
   const tot=cur.reduce((a,s)=>a+s.value,0),ptot=prev.reduce((a,s)=>a+s.value,0),by=new Map();
-  for(const s of cur){const o=by.get(s.name)||{name:s.name,q:0,v:0,bike:0,gym:0,vb:0,vg:0};o.q++;o[s.unit]++;o[s.unit==='bike'?'vb':'vg']+=s.value;o.v+=s.value;by.set(s.name,o)}
-  return{cur,prev,tot,ptot,qty:cur.length,pq:prev.length,rows:[...by.values()].sort((a,b)=>b.v-a.v||b.q-a.q)};
+  for(const s of cur){const o=by.get(s.name)||{name:s.name,q:0,v:0,r:0,bike:0,gym:0,vb:0,vg:0};o.q++;o[s.unit]++;o[s.unit==='bike'?'vb':'vg']+=s.value;o.v+=s.value;o.r+=s.rec||0;by.set(s.name,o)}
+  return{cur,prev,tot,ptot,rtot:cur.reduce((a,s)=>a+(s.rec||0),0),qty:cur.length,pq:prev.length,rows:[...by.values()].sort((a,b)=>b.v-a.v||b.q-a.q)};
 }
 function activeRows(){
   const club=st.unit==='club',m=new Map();let hidden=0;
@@ -384,7 +387,7 @@ async function makePdf(btn,mode='completo'){
     const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),W=210,H=297,M=14,CW=W-2*M,club=st.unit==='club',r=range(),sum=mode==='resumo',detail=!sum&&document.getElementById('pdfDetail').checked,TITLE=sum?'Resumo de Vendas':'Relatório de Vendas';
     const T=s=>String(s??'').replace(/ | /g,' ').replace(/[–—]/g,'-').replace(/[“”]/g,'"');
     const money=v=>T(brl.format(v)),pct=(a,b)=>!b?(a?'novo no período':'sem vendas nos dois períodos'):((a-b)/b*100>=0?'+':'')+((a-b)/b*100).toFixed(0)+'% vs anterior';
-    const INK=[17,19,24],MUT=[111,119,130],LINE=[226,230,234],BLUE=[7,144,194],GREEN=[22,132,84],BK=[124,77,222],GY=[217,64,127];
+    const INK=[17,19,24],MUT=[111,119,130],LINE=[226,230,234],BLUE=[7,144,194],GREEN=[22,132,84],TEAL=[15,118,110],BK=[124,77,222],GY=[217,64,127];
     const uname=club?'Geral - Bike Pop + Gym Pop':st.unit==='bike'?'Bike Pop':'Gym Pop';
     const now=new Date().toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'});
     let y=M,page=1;
@@ -412,16 +415,17 @@ async function makePdf(btn,mode='completo'){
     txt(TITLE,M,22,{size:12,bold:true,color:[255,255,255]});
     txt('Gerado em '+now,W-M,13,{size:8.5,color:[174,180,188],align:'right'});txt(uname,W-M,22,{size:10,bold:true,color:[255,255,255],align:'right'});
     y=39;
-    const filt=[['Período',r.label],...(sum?[]:[['Comparado com',r.pl+' ('+brY(r.prev.from)+(+r.prev.from===+r.prev.to?'':' a '+brY(r.prev.to))+')']]),['Contrato ou serviço',st.q?'"'+st.q+'"':'Todos'],['Agregadores (Wellhub/TotalPass)',st.agg?'Incluídos':'Não incluídos']];
+    const filt=[['Período',r.label],...(sum?[]:[['Comparado com',r.pl+' ('+brY(r.prev.from)+(+r.prev.from===+r.prev.to?'':' a '+brY(r.prev.to))+')']]),['Contrato, serviço ou produto',st.q?'"'+st.q+'"':'Todos'],['Agregadores (Wellhub/TotalPass)',st.agg?'Incluídos':'Não incluídos']];
     for(const [k,v] of filt){txt(k+':',M,y,{size:9,color:MUT});txt(v,M+56,y,{size:9,bold:true});y+=5}
     y+=3;
 
-    const C=stats('contrato',r),S=stats('servico',r);
+    const C=stats('contrato',r),S=stats('servico',r),P=stats('produto',r);
     const split=(rows,f)=>club?'Bike '+f(rows.reduce((a,o)=>a+o.vb,0))+'  |  Gym '+f(rows.reduce((a,o)=>a+o.vg,0)):'';
     section(sum?'Vendas do período':'Resumo do período',INK);
-    if(sum)kpis([{l:'Total vendido',v:money(C.tot+S.tot),big:true,s:(C.qty+S.qty)+' vendas'},{l:'Contratos',v:money(C.tot),c:BLUE,s:C.qty+' vendas  |  ticket '+money(C.qty?C.tot/C.qty:0)},{l:'Serviços',v:money(S.tot),c:GREEN,s:S.qty+' vendas  |  ticket '+money(S.qty?S.tot/S.qty:0)}]);
-    else kpis([{l:'Total geral',v:money(C.tot+S.tot),big:true,s:(C.qty+S.qty)+' vendas  |  '+pct(C.tot+S.tot,C.ptot+S.ptot)+''},{l:'Contratos',v:money(C.tot),c:BLUE,s:C.qty+' vendas  |  '+pct(C.tot,C.ptot)+''},{l:'Serviços',v:money(S.tot),c:GREEN,s:S.qty+' vendas  |  '+pct(S.tot,S.ptot)+''}]);
-    if(club){txt('Contratos: '+split(C.rows,money)+'      Serviços: '+split(S.rows,money),M,y,{size:8.5,color:MUT});y+=6}
+    const TT=C.tot+S.tot+P.tot,TQ=C.qty+S.qty+P.qty;
+    if(sum)kpis([{l:'Total vendido',v:money(TT),big:true,s:TQ+' vendas'},{l:'Contratos',v:money(C.tot),c:BLUE,s:C.qty+' vendas'},{l:'Serviços',v:money(S.tot),c:GREEN,s:S.qty+' vendas'},{l:'Produtos',v:money(P.tot),c:TEAL,s:P.qty+' vendas'}]);
+    else kpis([{l:'Total geral',v:money(TT),big:true,s:TQ+' vendas  |  '+pct(TT,C.ptot+S.ptot+P.ptot)},{l:'Contratos',v:money(C.tot),c:BLUE,s:C.qty+'  |  '+pct(C.tot,C.ptot)},{l:'Serviços',v:money(S.tot),c:GREEN,s:S.qty+'  |  '+pct(S.tot,S.ptot)},{l:'Produtos',v:money(P.tot),c:TEAL,s:P.qty+'  |  '+pct(P.tot,P.ptot)}]);
+    if(club){txt('Contratos: '+split(C.rows,money)+'    Serviços: '+split(S.rows,money)+'    Produtos: '+split(P.rows,money),M,y,{size:8,color:MUT,max:CW});y+=6}
 
     if(!sum){const A=activeRows();
     section('Contratos ativos hoje',BLUE);
@@ -429,13 +433,14 @@ async function makePdf(btn,mode='completo'){
     txt('Total: '+atot+' contratos ativos'+(club?' (Bike '+A.rows.reduce((a,o)=>a+o.bike,0)+' | Gym '+A.rows.reduce((a,o)=>a+o.gym,0)+')':'')+(A.hidden?'  -  '+A.hidden+' de agregadores não incluídos':''),M,y,{size:9,color:MUT});y+=6;
     if(A.rows.length)table(club?[{h:'Contrato',w:108},{h:'Bike',w:24,a:'right'},{h:'Gym',w:24,a:'right'},{h:'Total',w:26,a:'right'}]:[{h:'Contrato',w:150},{h:'Ativos',w:32,a:'right'}],A.rows.map(o=>({share:o.q/(A.rows[0].q||1),cells:club?[o.name,o.bike,o.gym,o.q]:[o.name,o.q]})),{bar:true,color:BLUE});}
 
-    for(const [kind,X,color,title,col] of [['contrato',C,BLUE,'Contratos vendidos no período','Contrato'],['servico',S,GREEN,'Serviços vendidos no período','Serviço']]){
+    for(const [kind,X,color,title,col] of [['contrato',C,BLUE,'Contratos vendidos no período','Contrato'],['servico',S,GREEN,'Serviços vendidos no período','Serviço'],['produto',P,TEAL,'Produtos vendidos no período','Produto']]){
       section(title,color);
       if(!X.qty){txt('Nenhuma venda no período com os filtros atuais.',M,y,{size:9,color:MUT});y+=7;continue}
-      if(sum){txt(X.qty+(X.qty===1?' venda':' vendas')+'  |  total '+money(X.tot),M,y,{size:9,color:MUT});y+=6}
+      if(sum){txt(X.qty+(X.qty===1?' venda':' vendas')+'  |  total '+money(X.tot)+'  |  recebido até hoje '+money(X.rtot),M,y,{size:9,color:MUT});y+=6}
       else kpis([{l:'Total vendido',v:money(X.tot),c:color,s:pct(X.tot,X.ptot)+' (antes '+money(X.ptot)+')'},{l:'Quantidade',v:String(X.qty),s:pct(X.qty,X.pq)+' (antes '+X.pq+')'},{l:'Ticket médio',v:money(X.qty?X.tot/X.qty:0),s:'anterior '+money(X.pq?X.ptot/X.pq:0)}]);
-      table(club?[{h:col,w:86},{h:'Bike',w:16,a:'right'},{h:'Gym',w:16,a:'right'},{h:'Qtd',w:16,a:'right'},{h:'Total',w:32,a:'right'},{h:'%',w:16,a:'right'}]:[{h:col,w:118},{h:'Qtd',w:18,a:'right'},{h:'Total',w:32,a:'right'},{h:'%',w:14,a:'right'}],
-        X.rows.map(o=>({share:X.tot?o.v/X.tot:o.q/X.qty,cells:club?[o.name,o.bike,o.gym,o.q,money(o.v),(X.tot?o.v/X.tot*100:0).toFixed(0)+'%']:[o.name,o.q,money(o.v),(X.tot?o.v/X.tot*100:0).toFixed(0)+'%']})),{bar:true,color});
+      table(club?[{h:col,w:66},{h:'Bike',w:13,a:'right'},{h:'Gym',w:13,a:'right'},{h:'Qtd',w:13,a:'right'},{h:'Total',w:29,a:'right'},{h:'Recebido',w:29,a:'right'},{h:'%',w:19,a:'right'}]:[{h:col,w:92},{h:'Qtd',w:15,a:'right'},{h:'Total',w:29,a:'right'},{h:'Recebido',w:29,a:'right'},{h:'%',w:17,a:'right'}],
+        X.rows.map(o=>({share:X.tot?o.v/X.tot:o.q/X.qty,cells:club?[o.name,o.bike,o.gym,o.q,money(o.v),money(o.r),(X.tot?o.v/X.tot*100:0).toFixed(0)+'%']:[o.name,o.q,money(o.v),money(o.r),(X.tot?o.v/X.tot*100:0).toFixed(0)+'%']})),{bar:true,color});
+      txt('Recebido = quanto destas vendas já entrou em dinheiro até hoje: '+money(X.rtot)+(X.tot?' ('+(X.rtot/X.tot*100).toFixed(0)+'% do vendido)':'')+'. % = participação no total vendido.',M,y,{size:8,color:MUT,max:CW});y+=6;
       if(detail){need(14);txt('Lista de vendas ('+X.qty+')',M,y+2,{size:10,bold:true});y+=7;
         const ct=kind==='contrato',sit=s=>[s.start&&s.start>s.day?br(s.start):'',{pago:'pago',parcial:'parcial',pendente:'a pagar'}[s.pay]||''].filter(Boolean).join(', ')||'-';
         table([{h:'Data',w:ct?28:30},{h:'Aluno',w:ct?44:54},{h:col,w:ct?(club?50:62):(club?64:76)},...(club?[{h:'Unid.',w:12}]:[]),...(ct?[{h:'Início, pgto',w:26}]:[]),{h:'Valor',w:22,a:'right'}],X.cur.map(s=>({cells:[br(s.at)+'/'+s.at.getFullYear()+(s.dateOnly?'':' '+pad(s.at.getHours())+':'+pad(s.at.getMinutes())),s.aluno||'Visitante / sem cadastro',s.name,...(club?[UN[s.unit]]:[]),...(ct?[sit(s)]:[]),money(s.value)]})),{plain:true})}
