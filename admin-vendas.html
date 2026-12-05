@@ -92,7 +92,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 .err{margin-top:18px;padding:18px;border-radius:14px;background:#fff1f1;border:1px solid #efaaaa;color:#8d2525;font-weight:700}
 .sync{font-size:12px;color:var(--muted)}
 .head>div:first-child{flex:1 1 420px}.pdfbox{flex:0 0 auto;display:grid;justify-items:end;gap:2px}.toggle.small{font-size:12px;min-height:32px;color:var(--muted)}
-@media(max-width:850px){.pdfbox{justify-items:start}}
+@media(max-width:850px){.pdfbox{justify-items:start;flex:1 1 100%;max-width:100%}.pdfbox .toggle{align-items:flex-start}.pdfbox .toggle input{flex:none;margin-top:1px}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -104,8 +104,11 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
       <p class="sub">Contratos e serviços vendidos no período, separados por tipo. Use o seletor <b>Unidade atual</b> no topo: Bike Pop, Gym Pop ou Geral (soma das duas).</p>
     </div>
     <div class="pdfbox">
-      <button type="button" class="cp-btn cp-btn--primary" id="pdfBtn">Gerar PDF</button>
-      <label class="toggle small"><input type="checkbox" id="pdfDetail"> Incluir lista de vendas com nomes dos alunos</label>
+      <div class="cp-btn-row">
+        <button type="button" class="cp-btn cp-btn--secondary" id="pdfSumBtn" title="Só as vendas do filtro: totais e tabela por contrato e serviço">PDF resumido</button>
+        <button type="button" class="cp-btn cp-btn--primary" id="pdfBtn" title="Resumo, comparação com o período anterior, contratos ativos e tabelas">PDF completo</button>
+      </div>
+      <label class="toggle small"><input type="checkbox" id="pdfDetail"> No PDF completo, incluir lista de vendas com nomes dos alunos</label>
       <div class="sync" id="sync"></div>
     </div>
   </div>
@@ -313,19 +316,20 @@ function activeRows(){
   for(const a of data.active){if(!club&&a.u!==st.unit)continue;if(a.agg&&!st.agg){hidden+=a.c;continue}const o=m.get(a.n)||{name:a.n,bike:0,gym:0};o[a.u]+=a.c;m.set(a.n,o)}
   return{rows:[...m.values()].map(o=>({...o,q:o.bike+o.gym})).filter(o=>o.q).sort((a,b)=>b.q-a.q||a.name.localeCompare(b.name)),hidden};
 }
-async function makePdf(btn){
+/* mode: 'completo' (padrão) ou 'resumo' = só as vendas do filtro, sem comparação, ativos ou lista de alunos */
+async function makePdf(btn,mode='completo'){
   if(!data){cpNotify?.('error','Sem dados','Aguarde as vendas carregarem.');return}
   const label=btn.textContent;btn.disabled=true;btn.textContent='Gerando PDF…';
   try{
     await ensurePdf();
-    const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),W=210,H=297,M=14,CW=W-2*M,club=st.unit==='club',r=range(),detail=document.getElementById('pdfDetail').checked;
+    const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),W=210,H=297,M=14,CW=W-2*M,club=st.unit==='club',r=range(),sum=mode==='resumo',detail=!sum&&document.getElementById('pdfDetail').checked,TITLE=sum?'Resumo de Vendas':'Relatório de Vendas';
     const T=s=>String(s??'').replace(/ | /g,' ').replace(/[–—]/g,'-').replace(/[“”]/g,'"');
     const money=v=>T(brl.format(v)),pct=(a,b)=>!b?(a?'novo no período':'sem vendas nos dois períodos'):((a-b)/b*100>=0?'+':'')+((a-b)/b*100).toFixed(0)+'% vs anterior';
     const INK=[17,19,24],MUT=[111,119,130],LINE=[226,230,234],BLUE=[7,144,194],GREEN=[22,132,84],BK=[124,77,222],GY=[217,64,127];
     const uname=club?'Geral - Bike Pop + Gym Pop':st.unit==='bike'?'Bike Pop':'Gym Pop';
     const now=new Date().toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'});
     let y=M,page=1;
-    const footer=()=>{doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(...MUT);doc.text(T('Club Pop - Relatório de Vendas - '+uname+' - '+r.label),M,H-8);doc.text('Página '+page,W-M,H-8,{align:'right'})};
+    const footer=()=>{doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(...MUT);doc.text(T('Club Pop - '+TITLE+' - '+uname+' - '+r.label),M,H-8);doc.text('Página '+page,W-M,H-8,{align:'right'})};
     const need=h=>{if(y+h>H-16){footer();doc.addPage();page++;y=M}};
     const txt=(s,x,yy,{size=10,bold=false,color=INK,align='left',max}={})=>{doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(...color);let t=T(s);if(max&&doc.getTextWidth(t)>max){while(t.length>1&&doc.getTextWidth(t+'…')>max)t=t.slice(0,-1);t+='…'}doc.text(t,x,yy,{align})};
     const section=(title,color)=>{need(16);y+=4;doc.setFillColor(...color);doc.roundedRect(M,y-3.6,3.4,3.4,0.8,0.8,'F');txt(title,M+6,y,{size:13,bold:true});y+=6};
@@ -346,29 +350,31 @@ async function makePdf(btn){
     // Cabeçalho
     doc.setFillColor(17,19,24);doc.rect(0,0,W,30,'F');
     txt('CLUB',M,13,{size:18,bold:true,color:[255,255,255]});doc.setFont('helvetica','bold');doc.setFontSize(18);const cw=doc.getTextWidth('CLUB ');txt('POP',M+cw,13,{size:18,bold:true,color:[8,169,227]});
-    txt('Relatório de Vendas',M,22,{size:12,bold:true,color:[255,255,255]});
+    txt(TITLE,M,22,{size:12,bold:true,color:[255,255,255]});
     txt('Gerado em '+now,W-M,13,{size:8.5,color:[174,180,188],align:'right'});txt(uname,W-M,22,{size:10,bold:true,color:[255,255,255],align:'right'});
     y=39;
-    const filt=[['Período',r.label],['Comparado com',r.pl+' ('+brY(r.prev.from)+(+r.prev.from===+r.prev.to?'':' a '+brY(r.prev.to))+')'],['Contrato ou serviço',st.q?'"'+st.q+'"':'Todos'],['Agregadores (Wellhub/TotalPass)',st.agg?'Incluídos':'Não incluídos']];
+    const filt=[['Período',r.label],...(sum?[]:[['Comparado com',r.pl+' ('+brY(r.prev.from)+(+r.prev.from===+r.prev.to?'':' a '+brY(r.prev.to))+')']]),['Contrato ou serviço',st.q?'"'+st.q+'"':'Todos'],['Agregadores (Wellhub/TotalPass)',st.agg?'Incluídos':'Não incluídos']];
     for(const [k,v] of filt){txt(k+':',M,y,{size:9,color:MUT});txt(v,M+56,y,{size:9,bold:true});y+=5}
     y+=3;
 
     const C=stats('contrato',r),S=stats('servico',r);
     const split=(rows,f)=>club?'Bike '+f(rows.reduce((a,o)=>a+o.vb,0))+'  |  Gym '+f(rows.reduce((a,o)=>a+o.vg,0)):'';
-    section('Resumo do período',INK);
-    kpis([{l:'Total geral',v:money(C.tot+S.tot),big:true,s:(C.qty+S.qty)+' vendas  |  '+pct(C.tot+S.tot,C.ptot+S.ptot)+''},{l:'Contratos',v:money(C.tot),c:BLUE,s:C.qty+' vendas  |  '+pct(C.tot,C.ptot)+''},{l:'Serviços',v:money(S.tot),c:GREEN,s:S.qty+' vendas  |  '+pct(S.tot,S.ptot)+''}]);
+    section(sum?'Vendas do período':'Resumo do período',INK);
+    if(sum)kpis([{l:'Total vendido',v:money(C.tot+S.tot),big:true,s:(C.qty+S.qty)+' vendas'},{l:'Contratos',v:money(C.tot),c:BLUE,s:C.qty+' vendas  |  ticket '+money(C.qty?C.tot/C.qty:0)},{l:'Serviços',v:money(S.tot),c:GREEN,s:S.qty+' vendas  |  ticket '+money(S.qty?S.tot/S.qty:0)}]);
+    else kpis([{l:'Total geral',v:money(C.tot+S.tot),big:true,s:(C.qty+S.qty)+' vendas  |  '+pct(C.tot+S.tot,C.ptot+S.ptot)+''},{l:'Contratos',v:money(C.tot),c:BLUE,s:C.qty+' vendas  |  '+pct(C.tot,C.ptot)+''},{l:'Serviços',v:money(S.tot),c:GREEN,s:S.qty+' vendas  |  '+pct(S.tot,S.ptot)+''}]);
     if(club){txt('Contratos: '+split(C.rows,money)+'      Serviços: '+split(S.rows,money),M,y,{size:8.5,color:MUT});y+=6}
 
-    const A=activeRows();
+    if(!sum){const A=activeRows();
     section('Contratos ativos hoje',BLUE);
     const atot=A.rows.reduce((a,o)=>a+o.q,0);
     txt('Total: '+atot+' contratos ativos'+(club?' (Bike '+A.rows.reduce((a,o)=>a+o.bike,0)+' | Gym '+A.rows.reduce((a,o)=>a+o.gym,0)+')':'')+(A.hidden?'  -  '+A.hidden+' de agregadores não incluídos':''),M,y,{size:9,color:MUT});y+=6;
-    if(A.rows.length)table(club?[{h:'Contrato',w:108},{h:'Bike',w:24,a:'right'},{h:'Gym',w:24,a:'right'},{h:'Total',w:26,a:'right'}]:[{h:'Contrato',w:150},{h:'Ativos',w:32,a:'right'}],A.rows.map(o=>({share:o.q/(A.rows[0].q||1),cells:club?[o.name,o.bike,o.gym,o.q]:[o.name,o.q]})),{bar:true,color:BLUE});
+    if(A.rows.length)table(club?[{h:'Contrato',w:108},{h:'Bike',w:24,a:'right'},{h:'Gym',w:24,a:'right'},{h:'Total',w:26,a:'right'}]:[{h:'Contrato',w:150},{h:'Ativos',w:32,a:'right'}],A.rows.map(o=>({share:o.q/(A.rows[0].q||1),cells:club?[o.name,o.bike,o.gym,o.q]:[o.name,o.q]})),{bar:true,color:BLUE});}
 
     for(const [kind,X,color,title,col] of [['contrato',C,BLUE,'Contratos vendidos no período','Contrato'],['servico',S,GREEN,'Serviços vendidos no período','Serviço']]){
       section(title,color);
       if(!X.qty){txt('Nenhuma venda no período com os filtros atuais.',M,y,{size:9,color:MUT});y+=7;continue}
-      kpis([{l:'Total vendido',v:money(X.tot),c:color,s:pct(X.tot,X.ptot)+' (antes '+money(X.ptot)+')'},{l:'Quantidade',v:String(X.qty),s:pct(X.qty,X.pq)+' (antes '+X.pq+')'},{l:'Ticket médio',v:money(X.qty?X.tot/X.qty:0),s:'anterior '+money(X.pq?X.ptot/X.pq:0)}]);
+      if(sum){txt(X.qty+(X.qty===1?' venda':' vendas')+'  |  total '+money(X.tot),M,y,{size:9,color:MUT});y+=6}
+      else kpis([{l:'Total vendido',v:money(X.tot),c:color,s:pct(X.tot,X.ptot)+' (antes '+money(X.ptot)+')'},{l:'Quantidade',v:String(X.qty),s:pct(X.qty,X.pq)+' (antes '+X.pq+')'},{l:'Ticket médio',v:money(X.qty?X.tot/X.qty:0),s:'anterior '+money(X.pq?X.ptot/X.pq:0)}]);
       table(club?[{h:col,w:86},{h:'Bike',w:16,a:'right'},{h:'Gym',w:16,a:'right'},{h:'Qtd',w:16,a:'right'},{h:'Total',w:32,a:'right'},{h:'%',w:16,a:'right'}]:[{h:col,w:118},{h:'Qtd',w:18,a:'right'},{h:'Total',w:32,a:'right'},{h:'%',w:14,a:'right'}],
         X.rows.map(o=>({share:X.tot?o.v/X.tot:o.q/X.qty,cells:club?[o.name,o.bike,o.gym,o.q,money(o.v),(X.tot?o.v/X.tot*100:0).toFixed(0)+'%']:[o.name,o.q,money(o.v),(X.tot?o.v/X.tot*100:0).toFixed(0)+'%']})),{bar:true,color});
       if(detail){need(14);txt('Lista de vendas ('+X.qty+')',M,y+2,{size:10,bold:true});y+=7;
@@ -379,13 +385,14 @@ async function makePdf(btn){
     for(const w of warn){txt('Atenção: '+w,M,y,{size:8,color:[107,70,0],max:CW});y+=4.5}
     txt('Fonte: espelho da EVO no banco do Club Pop. '+(document.getElementById('sync').textContent||''),M,y,{size:8,color:MUT,max:CW});
     footer();
-    const fn='vendas-clubpop-'+(club?'geral':st.unit)+'-'+ymd(r.from)+(+r.from===+r.to?'':'_a_'+ymd(r.to))+(st.q?'-'+norm(st.q).replace(/[^a-z0-9]+/g,'-').slice(0,30):'')+'.pdf';
+    const fn='vendas-clubpop-'+(club?'geral':st.unit)+'-'+ymd(r.from)+(+r.from===+r.to?'':'_a_'+ymd(r.to))+(st.q?'-'+norm(st.q).replace(/[^a-z0-9]+/g,'-').slice(0,30):'')+(sum?'-resumo':'')+'.pdf';
     doc.save(fn);
     cpNotify?.('success','PDF gerado',fn);
   }catch(e){console.error(e);cpNotify?.('error','Não foi possível gerar o PDF',String(e.message||e))}
   finally{btn.disabled=false;btn.textContent=label}
 }
-document.getElementById('pdfBtn').addEventListener('click',e=>makePdf(e.currentTarget));
+document.getElementById('pdfBtn').addEventListener('click',e=>makePdf(e.currentTarget,'completo'));
+document.getElementById('pdfSumBtn').addEventListener('click',e=>makePdf(e.currentTarget,'resumo'));
 }
 </script>
 </body>
