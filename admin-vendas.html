@@ -27,6 +27,13 @@ select,input[type=date],input[type=search]{min-height:44px;border:1px solid var(
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
 .dates{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.dates small{color:var(--muted);font-weight:700}
 .srch{display:flex;gap:8px}.srch input{flex:1}
+.pickbtn{margin-top:8px;width:100%}
+.picker{margin-top:8px;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:10px 12px;max-height:380px;overflow:auto}
+.picker h4{margin:10px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
+.picker h4:first-child{margin-top:0}.picker h4 button{border:0;background:none;color:var(--muted);font-weight:800;font-size:12px;cursor:pointer;text-decoration:underline}
+.picker label{display:flex;gap:10px;align-items:center;min-height:40px;font-size:14px;font-weight:600;border-bottom:1px solid var(--soft);cursor:pointer}
+.picker label input{width:20px;height:20px;flex:none}.picker label small{margin-left:auto;color:var(--muted);font-weight:700}
+.picker .pk-end{position:sticky;bottom:-10px;background:var(--panel);display:flex;gap:8px;padding:8px 0 2px}.picker .pk-end button{flex:1}
 .ghost{border:1px solid var(--line);background:var(--panel);border-radius:11px;min-height:44px;padding:8px 14px;font-weight:800;font-size:13px;cursor:pointer}
 .status{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:13px;color:var(--muted);border-top:1px dashed var(--line);padding-top:12px}
 .status b{color:var(--ink)}
@@ -134,6 +141,8 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
         <datalist id="names"></datalist>
         <button type="button" class="ghost" id="clear">Limpar filtros</button>
       </div>
+      <button type="button" class="ghost pickbtn" id="pickbtn" aria-expanded="false">Selecionar vários</button>
+      <div class="picker" id="picker" hidden></div>
     </div>
     <div class="dates" id="dates"></div>
     <label class="toggle"><input type="checkbox" id="agg"> Incluir contratos de agregadores (Wellhub e TotalPass)</label>
@@ -170,10 +179,10 @@ const today=parse(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}
 const scope=(window.cpAdminScope&&window.cpAdminScope.get())||'club';
 const UN={bike:'Bike',gym:'Gym'};
 
-let st={p:'mes',dia:ymd(today),from:ymd(addD(today,-13)),to:ymd(today),q:'',agg:false,open:{}};
+let st={p:'mes',dia:ymd(today),from:ymd(addD(today,-13)),to:ymd(today),q:'',sel:[],agg:false,open:{}};
 try{Object.assign(st,JSON.parse(localStorage.getItem('cpVendas')||'{}'))}catch{}
-st.open={};st.unit=scope;
-const save=()=>{try{localStorage.setItem('cpVendas',JSON.stringify({p:st.p,dia:st.dia,from:st.from,to:st.to,q:st.q,agg:st.agg}))}catch{}};
+st.open={};st.unit=scope;if(!Array.isArray(st.sel))st.sel=[];
+const save=()=>{try{localStorage.setItem('cpVendas',JSON.stringify({p:st.p,dia:st.dia,from:st.from,to:st.to,q:st.q,sel:st.sel,agg:st.agg}))}catch{}};
 
 function range(){
   if(st.p==='dia'){const d=parse(st.dia||ymd(today));return{from:d,to:d,prev:{from:addD(d,-1),to:addD(d,-1)},label:brY(d),pl:'dia anterior'}}
@@ -215,7 +224,12 @@ async function load(r){
 
 const inR=(s,r)=>s.day>=r.from&&s.day<=r.to;
 const okUnit=s=>st.unit==='club'||s.unit===st.unit;
-const okQ=s=>!st.q||norm(s.name).includes(norm(st.q));
+// Filtro por nome: os itens marcados (vários ao mesmo tempo) e/ou o texto digitado. Com os dois, vale a soma.
+const isSel=n=>st.sel.some(x=>norm(x)===norm(n));
+const okName=n=>(!st.sel.length&&!st.q)||isSel(n)||(!!st.q&&norm(n).includes(norm(st.q)));
+const okQ=s=>okName(s.name);
+const hasName=()=>!!(st.sel.length||st.q);
+const nameLabel=()=>[...st.sel,...(st.q?['contém “'+st.q+'”']:[])].join(', ');
 const okAgg=s=>st.agg||!s.agg;
 
 function buckets(r,kind){
@@ -228,7 +242,7 @@ function buckets(r,kind){
 
 function colsChart(list,club){
   const mq=Math.max(...list.map(o=>o.q),1),H=150;
-  return'<div class="colsbox"><div class="cols" style="min-width:'+(list.length*86)+'px">'+list.map(o=>{const hb=o.bike/mq*H,hg=o.gym/mq*H,tip=o.name+': '+o.q+(club?' (Bike '+o.bike+' + Gym '+o.gym+')':'');return'<button type="button" class="col'+(norm(st.q)===norm(o.name)?' sel':'')+'" data-name="'+esc(o.name)+'" title="'+esc(tip)+'" aria-label="'+esc(tip)+'"><span class="plot"><b>'+o.q+'</b><span class="stk">'+(hg?'<i class="gy" style="height:'+hg.toFixed(1)+'px"></i>':'')+(hb?'<i class="bk" style="height:'+hb.toFixed(1)+'px"></i>':'')+'</span></span><span class="cl">'+esc(o.name)+'</span></button>'}).join('')+'</div></div>'+(club?'<div class="legend"><span><i class="sw bk"></i>Bike Pop</span><span><i class="sw gy"></i>Gym Pop</span><span>coluna = soma das duas unidades</span></div>':'');
+  return'<div class="colsbox"><div class="cols" style="min-width:'+(list.length*86)+'px">'+list.map(o=>{const hb=o.bike/mq*H,hg=o.gym/mq*H,tip=o.name+': '+o.q+(club?' (Bike '+o.bike+' + Gym '+o.gym+')':'');return'<button type="button" class="col'+(isSel(o.name)?' sel':'')+'" data-name="'+esc(o.name)+'" title="'+esc(tip)+'" aria-label="'+esc(tip)+'"><span class="plot"><b>'+o.q+'</b><span class="stk">'+(hg?'<i class="gy" style="height:'+hg.toFixed(1)+'px"></i>':'')+(hb?'<i class="bk" style="height:'+hb.toFixed(1)+'px"></i>':'')+'</span></span><span class="cl">'+esc(o.name)+'</span></button>'}).join('')+'</div></div>'+(club?'<div class="legend"><span><i class="sw bk"></i>Bike Pop</span><span><i class="sw gy"></i>Gym Pop</span><span>coluna = soma das duas unidades</span></div>':'');
 }
 
 function activePanel(){
@@ -239,7 +253,7 @@ function activePanel(){
   let h='<div class="bh"><span class="dot"></span><h2 id="t-ativos">Contratos ativos hoje</h2><span class="tag">'+esc(uname)+'</span></div><p class="sub">Todos os contratos vigentes na unidade. Não muda com o período nem com o filtro de nome — o nome filtrado fica destacado.'+(hidden?' '+hidden+' contratos de agregadores ocultos.':'')+'</p>';
   if(!list.length){el.innerHTML=h+'<div class="empty">Nenhum contrato ativo encontrado.</div>';return}
   h+='<div class="kpis"><div class="k main"><small>Total de contratos ativos</small><strong>'+(tb+tg)+'</strong>'+(club?'<span class="split"><span class="nw"><i class="sw bk"></i>Bike '+tb+'</span> <span class="nw"><i class="sw gy"></i>Gym '+tg+'</span></span>':'')+'</div><div class="k"><small>Tipos de contrato</small><strong>'+list.length+'</strong></div><div class="k"><small>Mais comum</small><strong style="font-size:17px;white-space:normal">'+esc(list[0].name)+'</strong></div></div>';
-  h+='<h3>Ativos por contrato <span>toque para filtrar</span></h3>'+colsChart(list,club);
+  h+='<h3>Ativos por contrato <span>toque para marcar ou desmarcar</span></h3>'+colsChart(list,club);
   el.innerHTML=h;
 }
 
@@ -250,7 +264,7 @@ function block(kind,r){
   const tot=cur.reduce((a,s)=>a+s.value,0),ptot=prev.reduce((a,s)=>a+s.value,0),qty=cur.length,tk=qty?tot/qty:0,ptk=prev.length?ptot/prev.length:0;
   const dl=(a,b)=>{if(!b)return a?'<span class="delta up">novo no período</span>':'<span class="delta flat">sem vendas antes</span>';const p=(a-b)/b*100,c=Math.abs(p)<.5?'flat':p>0?'up':'down';return'<span class="delta '+c+'">'+(p>0?'▲ ':p<0?'▼ ':'')+Math.abs(p).toFixed(0)+'% vs anterior</span>'};
   let h='<div class="bh"><span class="dot"></span><h2 id="t-'+kind+'">'+title+'</h2><span class="tag">'+qty+(qty===1?' venda':' vendas')+'</span></div>';
-  if(!qty){el.innerHTML=h+'<div class="empty">Nenhum '+col.toLowerCase()+' vendido neste período'+(st.q?' com o nome “'+esc(st.q)+'”':'')+'.</div>';return{tot,qty}}
+  if(!qty){el.innerHTML=h+'<div class="empty">Nenhum '+col.toLowerCase()+' vendido neste período'+(hasName()?' com o filtro '+esc(nameLabel()):'')+'.</div>';return{tot,qty,cur:[]}}
   const sumU=u=>cur.filter(s=>s.unit===u).reduce((a,s)=>a+s.value,0),rtot=cur.reduce((a,s)=>a+(s.rec||0),0),ptot2=cur.reduce((a,s)=>a+(s.paid||0),0);
   h+='<div class="kpis"><div class="k main"><small>Total vendido'+(club?' (Bike + Gym)':st.unit==='bike'?' • Bike Pop':' • Gym Pop')+'</small><strong>'+brl.format(tot)+'</strong>'+dl(tot,ptot)+'<span class="delta flat" title="Quanto destas vendas os alunos já pagaram, inclusive cartão aprovado que ainda vai cair">pago '+brl.format(ptot2)+(tot?' ('+(ptot2/tot*100).toFixed(0)+'%)':'')+'</span><span class="delta flat" title="Quanto destas vendas já entrou em dinheiro até hoje">recebido até hoje '+brl.format(rtot)+(tot?' ('+(rtot/tot*100).toFixed(0)+'%)':'')+'</span>'+(club?'<span class="split"><span class="nw"><i class="sw bk"></i>Bike '+brl.format(sumU('bike'))+'</span> <span class="nw"><i class="sw gy"></i>Gym '+brl.format(sumU('gym'))+'</span></span>':'')+'</div><div class="k"><small>Quantidade</small><strong>'+qty+'</strong>'+dl(qty,prev.length)+'</div><div class="k"><small>Ticket médio</small><strong>'+brl.format(tk)+'</strong>'+dl(tk,ptk)+'</div></div>';
   if(kind==='contrato'){const fut=cur.filter(s=>s.start&&s.start>s.day).length,pend=cur.filter(s=>s.pay==='pendente'||s.pay==='parcial').length;
@@ -261,11 +275,11 @@ function block(kind,r){
   const by=new Map();for(const s of cur){const o=by.get(s.name)||{name:s.name,q:0,v:0,r:0,pg:0,bike:0,gym:0};o.q++;o[s.unit]++;o.v+=s.value;o.r+=s.rec||0;o.pg+=s.paid||0;by.set(s.name,o)}
   const rows=[...by.values()].sort((a,b)=>b.v-a.v||b.q-a.q),byQ=[...by.values()].sort((a,b)=>b.q-a.q||a.name.localeCompare(b.name));
   h+='<h3>'+title+' vendidos no período <span>'+qty+' no total • segue os filtros</span></h3>'+colsChart(byQ,club);
-  h+='<h3>Por '+col.toLowerCase()+' <span>toque para filtrar</span></h3><table class="stack"><thead><tr><th>'+col+'</th><th class="n">Qtd</th><th class="n">Total</th><th class="n" title="Quanto destas vendas os alunos já pagaram, inclusive cartão aprovado que ainda vai cair">Pago</th><th class="n" title="Quanto destas vendas já entrou em dinheiro até hoje">Recebido</th></tr></thead><tbody>'+rows.map(o=>'<tr class="pick'+(norm(st.q)===norm(o.name)?' sel':'')+'" tabindex="0" data-name="'+esc(o.name)+'"><td><b>'+esc(o.name)+'</b>'+(club?'<span class="unitb">Bike '+o.bike+' · Gym '+o.gym+'</span>':'')+'<div class="share"><i style="width:'+(tot?o.v/tot*100:0).toFixed(1)+'%"></i></div></td><td class="n">'+o.q+'</td><td class="n">'+brl.format(o.v)+'<br><small style="color:var(--muted)">'+(tot?o.v/tot*100:0).toFixed(0)+'% do total</small></td><td class="n">'+brl.format(o.pg)+'<br><small style="color:var(--muted)">'+(o.v?(o.pg/o.v*100).toFixed(0)+'% pago':'—')+'</small></td><td class="n">'+brl.format(o.r)+'<br><small style="color:var(--muted)">'+(o.v?(o.r/o.v*100).toFixed(0)+'% recebido':'—')+'</small></td></tr>').join('')+'</tbody></table>';
+  h+='<h3>Por '+col.toLowerCase()+' <span>toque para marcar ou desmarcar</span></h3><table class="stack"><thead><tr><th>'+col+'</th><th class="n">Qtd</th><th class="n">Total</th><th class="n" title="Quanto destas vendas os alunos já pagaram, inclusive cartão aprovado que ainda vai cair">Pago</th><th class="n" title="Quanto destas vendas já entrou em dinheiro até hoje">Recebido</th></tr></thead><tbody>'+rows.map(o=>'<tr class="pick'+(isSel(o.name)?' sel':'')+'" tabindex="0" data-name="'+esc(o.name)+'"><td><b>'+esc(o.name)+'</b>'+(club?'<span class="unitb">Bike '+o.bike+' · Gym '+o.gym+'</span>':'')+'<div class="share"><i style="width:'+(tot?o.v/tot*100:0).toFixed(1)+'%"></i></div></td><td class="n">'+o.q+'</td><td class="n">'+brl.format(o.v)+'<br><small style="color:var(--muted)">'+(tot?o.v/tot*100:0).toFixed(0)+'% do total</small></td><td class="n">'+brl.format(o.pg)+'<br><small style="color:var(--muted)">'+(o.v?(o.pg/o.v*100).toFixed(0)+'% pago':'—')+'</small></td><td class="n">'+brl.format(o.r)+'<br><small style="color:var(--muted)">'+(o.v?(o.r/o.v*100).toFixed(0)+'% recebido':'—')+'</small></td></tr>').join('')+'</tbody></table>';
   const lim=st.open[kind]?cur.length:8;
   h+='<h3>Últimas vendas <span>'+Math.min(lim,cur.length)+' de '+cur.length+'</span></h3><table class="stack"><thead><tr><th>Data</th><th>Aluno</th><th>'+col+'</th><th class="n">Valor</th></tr></thead><tbody>'+cur.slice(0,lim).map(s=>'<tr><td style="white-space:nowrap">'+br(s.at)+(s.dateOnly?'':' '+pad(s.at.getHours())+':'+pad(s.at.getMinutes()))+'</td><td>'+esc(s.aluno||'Visitante / sem cadastro')+'</td><td>'+esc(s.name)+(club?'<span class="unitb">'+UN[s.unit]+'</span>':'')+saleBadges(s)+'</td><td class="n">'+brl.format(s.value)+'</td></tr>').join('')+'</tbody></table>';
   if(cur.length>8)h+='<button type="button" class="ghost more" data-more="'+kind+'">'+(st.open[kind]?'Mostrar menos':'Ver todas as '+cur.length+' vendas')+'</button>';
-  el.innerHTML=h;return{tot,qty};
+  el.innerHTML=h;return{tot,qty,cur};
 }
 
 /* Venda x recebimento: a venda conta no dia em que foi feita; início e pagamento aparecem como selos */
@@ -281,7 +295,7 @@ const PT={RepasseAgregador:'Repasse Wellhub / TotalPass',Pix:'Pix',CartaoCredito
 const ptName=p=>PT[p]||String(p||'Outro').replace(/([a-z])([A-Z])/g,'$1 $2');
 const RK={recebido:['ok','recebido'],agendado:['fut','agendado'],aberto:['wait','em aberto'],credito:['','crédito']};
 function rstats(r){
-  const ok=x=>okUnit(x)&&(!st.q||norm(x.name).includes(norm(st.q)));
+  const ok=x=>okUnit(x)&&okName(x.name||'');
   const cur=RECEIPTS.filter(x=>ok(x)&&inR(x,r)),prev=RECEIPTS.filter(x=>ok(x)&&inR(x,r.prev)),rec=cur.filter(x=>x.kind==='recebido'),open=cur.filter(x=>x.kind==='aberto'),cred=cur.filter(x=>x.kind==='credito');
   const sum=(xs,f='value')=>xs.reduce((a,x)=>a+(x[f]??x.value),0),byPt=new Map();
   for(const x of rec){const o=byPt.get(x.pt)||{name:ptName(x.pt),q:0,v:0,l:0,bike:0,gym:0};o.q++;o.v+=x.value;o.l+=x.net??x.value;o[x.unit]+=x.value;byPt.set(x.pt,o)}
@@ -300,7 +314,7 @@ function receiptsBlock(r){
   if(R.credTot)h+='<p class="sub" style="margin:8px 0 0;font-size:12px">Não somado: '+brl.format(R.credTot)+' em crédito de venda (valor de contrato anterior reaproveitado, sem entrada de dinheiro).</p>';
   h+='<div class="rcvgrid"><div>';
   if(R.rows.length)h+='<h3>Por forma de pagamento <span>bruto • líquido</span></h3><table class="stack"><thead><tr><th>Forma</th><th class="n">Qtd</th><th class="n">Bruto</th><th class="n">Líquido</th></tr></thead><tbody>'+R.rows.map(o=>'<tr><td><b>'+esc(o.name)+'</b>'+(club?'<span class="unitb">Bike '+brl.format(o.bike)+' · Gym '+brl.format(o.gym)+'</span>':'')+'<div class="share"><i style="width:'+(R.tot?o.v/R.tot*100:0).toFixed(1)+'%"></i></div></td><td class="n">'+o.q+'</td><td class="n">'+brl.format(o.v)+'</td><td class="n">'+brl.format(o.l)+'</td></tr>').join('')+'</tbody></table>';
-  else h+='<div class="empty">Nenhum recebimento no período'+(st.q?' com o nome “'+esc(st.q)+'”':'')+'.</div>';
+  else h+='<div class="empty">Nenhum recebimento no período'+(hasName()?' com o filtro '+esc(nameLabel()):'')+'.</div>';
   const list=[...R.rec,...R.open].sort((a,b)=>b.at-a.at),lim=st.open.receb?list.length:8;
   if(list.length){h+='<h3>Recebimentos do período <span>'+Math.min(lim,list.length)+' de '+list.length+'</span></h3>'+rtable(list.slice(0,lim),club);
     if(list.length>8)h+='<button type="button" class="ghost more" data-more="receb">'+(st.open.receb?'Mostrar menos':'Ver todos os '+list.length)+'</button>'}
@@ -345,15 +359,32 @@ async function render(){
   if(!data)return;
   warnings(r);activePanel();
   const a=block('contrato',r),b=block('servico',r),p=block('produto',r),c=receiptsBlock(r);
-  status.innerHTML='<span>Período: <b>'+esc(r.label)+'</b></span><span>Comparado com: <b>'+esc(r.pl)+'</b></span>'+(st.q?'<span class="chip">Nome: '+esc(st.q)+'<button type="button" id="xq" aria-label="Remover filtro de nome">×</button></span>':'')+'<span class="grand">Vendido: <b>'+brl.format(a.tot+b.tot+p.tot)+'</b> em '+(a.qty+b.qty+p.qty)+(a.qty+b.qty+p.qty===1?' venda':' vendas')+' • Recebido: <b>'+brl.format(c.tot)+'</b></span>';
+  status.innerHTML='<span>Período: <b>'+esc(r.label)+'</b></span><span>Comparado com: <b>'+esc(r.pl)+'</b></span>'+st.sel.map((n,i)=>'<span class="chip">'+esc(n)+'<button type="button" data-xs="'+i+'" aria-label="Remover '+esc(n)+' do filtro">×</button></span>').join('')+(st.q?'<span class="chip">Contém: '+esc(st.q)+'<button type="button" id="xq" aria-label="Remover filtro de texto">×</button></span>':'')+'<span class="grand">Vendido: <b>'+brl.format(a.tot+b.tot+p.tot)+'</b> em '+(a.qty+b.qty+p.qty)+(a.qty+b.qty+p.qty===1?' venda':' vendas')+' • Pago: <b>'+brl.format([...a.cur,...b.cur,...p.cur].reduce((t,s)=>t+(s.paid||0),0))+'</b> • Recebido: <b>'+brl.format(c.tot)+'</b></span>';
+  if(!picker.hidden)paintPicker();
 }
 document.querySelector('.seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.p=b.dataset.p;paintDates();render()});
 dates.addEventListener('change',e=>{if(!e.target.value)return;if(e.target.id==='d1'){if(st.p==='dia')st.dia=e.target.value;else st.from=e.target.value}else st.to=e.target.value;render()});
-let tmr;q.addEventListener('input',()=>{clearTimeout(tmr);tmr=setTimeout(()=>{st.q=q.value.trim();render()},250)});
+// Escolher um nome da lista de sugestões adiciona à seleção; texto livre filtra por "contém".
+const addSel=n=>{if(!isSel(n))st.sel=[...st.sel,n]};
+let tmr;q.addEventListener('input',e=>{clearTimeout(tmr);const v=q.value.trim(),hit=[...document.getElementById('names').options].find(o=>norm(o.value)===norm(v));
+  if(hit&&v&&(!e.inputType||e.inputType==='insertReplacementText')){addSel(hit.value);q.value='';st.q='';render();return}
+  tmr=setTimeout(()=>{st.q=v;render()},250)});
+const picker=document.getElementById('picker'),pickbtn=document.getElementById('pickbtn');
+function paintPicker(){
+  const rg=range(),groups=[['contrato','Contratos'],['servico','Serviços'],['produto','Produtos']].map(([k,t])=>{const m=new Map();for(const s of SALES)if(s.kind===k&&okUnit(s)&&okAgg(s))m.set(s.name,(m.get(s.name)||0)+(inR(s,rg)?1:0));return[k,t,[...m].sort((a,b)=>a[0].localeCompare(b[0],'pt-BR'))]}).filter(g=>g[2].length);
+  picker.innerHTML=groups.length?groups.map(([k,t,list])=>'<h4>'+t+' <button type="button" data-all="'+k+'">'+(list.every(([n])=>isSel(n))?'desmarcar todos':'marcar todos')+'</button></h4>'+list.map(([n,c])=>'<label><input type="checkbox" data-n="'+esc(n)+'"'+(isSel(n)?' checked':'')+'> '+esc(n)+'<small title="Vendas no período">'+c+'</small></label>').join('')).join('')+'<div class="pk-end"><button type="button" class="ghost" data-pk="none">Desmarcar tudo</button><button type="button" class="ghost" data-pk="ok">Concluir</button></div>':'<div class="muted">Nenhuma venda carregada.</div>';
+}
+pickbtn.addEventListener('click',()=>{picker.hidden=!picker.hidden;pickbtn.setAttribute('aria-expanded',String(!picker.hidden));if(!picker.hidden)paintPicker()});
+picker.addEventListener('change',e=>{const n=e.target.dataset.n;if(n==null)return;st.sel=e.target.checked?(isSel(n)?st.sel:[...st.sel,n]):st.sel.filter(x=>norm(x)!==norm(n));render()});
+picker.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.pk==='ok'){picker.hidden=true;pickbtn.setAttribute('aria-expanded','false');return}
+  if(b.dataset.pk==='none'){st.sel=[];render();return}
+  if(b.dataset.all){const names=[...new Set(SALES.filter(s=>s.kind===b.dataset.all&&okUnit(s)&&okAgg(s)).map(s=>s.name))],all=names.every(isSel);
+    st.sel=all?st.sel.filter(x=>!names.some(n=>norm(n)===norm(x))):[...st.sel,...names.filter(n=>!isSel(n))];render()}});
 agg.addEventListener('change',()=>{st.agg=agg.checked;render()});
-document.getElementById('clear').addEventListener('click',()=>{st.q='';st.p='mes';paintDates();render()});
-status.addEventListener('click',e=>{if(e.target.id==='xq'){st.q='';render()}});
-const pickRow=tr=>{const n=tr.dataset.name;st.q=norm(st.q)===norm(n)?'':n;render()};
+document.getElementById('clear').addEventListener('click',()=>{st.q='';st.sel=[];st.p='mes';paintDates();render()});
+status.addEventListener('click',e=>{if(e.target.id==='xq'){st.q='';render()}const x=e.target.dataset?.xs;if(x!=null){st.sel=st.sel.filter((_,i)=>i!==+x);render()}});
+const pickRow=tr=>{const n=tr.dataset.name;st.sel=isSel(n)?st.sel.filter(x=>norm(x)!==norm(n)):[...st.sel,n];render()};
 document.getElementById('content').addEventListener('click',e=>{const m=e.target.closest('[data-more]');if(m){st.open[m.dataset.more]=!st.open[m.dataset.more];render();return}const tr=e.target.closest('tr.pick,.col');if(tr)pickRow(tr)});
 document.getElementById('content').addEventListener('keydown',e=>{const tr=e.target.closest('tr.pick');if(tr&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pickRow(tr)}});
 paintDates();render();
@@ -415,8 +446,8 @@ async function makePdf(btn,mode='completo'){
     txt(TITLE,M,22,{size:12,bold:true,color:[255,255,255]});
     txt('Gerado em '+now,W-M,13,{size:8.5,color:[174,180,188],align:'right'});txt(uname,W-M,22,{size:10,bold:true,color:[255,255,255],align:'right'});
     y=39;
-    const filt=[['Período',r.label],...(sum?[]:[['Comparado com',r.pl+' ('+brY(r.prev.from)+(+r.prev.from===+r.prev.to?'':' a '+brY(r.prev.to))+')']]),['Contrato, serviço ou produto',st.q?'"'+st.q+'"':'Todos'],['Agregadores (Wellhub/TotalPass)',st.agg?'Incluídos':'Não incluídos']];
-    for(const [k,v] of filt){txt(k+':',M,y,{size:9,color:MUT});txt(v,M+56,y,{size:9,bold:true});y+=5}
+    const filt=[['Período',r.label],...(sum?[]:[['Comparado com',r.pl+' ('+brY(r.prev.from)+(+r.prev.from===+r.prev.to?'':' a '+brY(r.prev.to))+')']]),['Contrato, serviço ou produto',hasName()?nameLabel():'Todos'],['Agregadores (Wellhub/TotalPass)',st.agg?'Incluídos':'Não incluídos']];
+    for(const [k,v] of filt){txt(k+':',M,y,{size:9,color:MUT});doc.setFont('helvetica','bold');doc.setFontSize(9);const ls=doc.splitTextToSize(T(v),CW-56);ls.forEach((l,i)=>txt(l,M+56,y+i*4.2,{size:9,bold:true}));y+=5+(ls.length-1)*4.2}
     y+=3;
 
     const C=stats('contrato',r),S=stats('servico',r),P=stats('produto',r);
@@ -463,7 +494,7 @@ async function makePdf(btn,mode='completo'){
     for(const w of warn){doc.setFont('helvetica','normal');doc.setFontSize(8);for(const line of doc.splitTextToSize(T('Atenção: '+w),CW)){need(5);txt(line,M,y,{size:8,color:[107,70,0]});y+=4}y+=.5}
     txt('Fonte: espelho da EVO no banco do Club Pop. '+(document.getElementById('sync').textContent||''),M,y,{size:8,color:MUT,max:CW});
     footer();
-    const fn='vendas-clubpop-'+(club?'geral':st.unit)+'-'+ymd(r.from)+(+r.from===+r.to?'':'_a_'+ymd(r.to))+(st.q?'-'+norm(st.q).replace(/[^a-z0-9]+/g,'-').slice(0,30):'')+(sum?'-resumo':'')+'.pdf';
+    const fn='vendas-clubpop-'+(club?'geral':st.unit)+'-'+ymd(r.from)+(+r.from===+r.to?'':'_a_'+ymd(r.to))+(hasName()?'-'+(st.sel.length+(st.q?1:0)>1?'filtrado':norm(st.sel[0]||st.q).replace(/[^a-z0-9]+/g,'-').slice(0,30)):'')+(sum?'-resumo':'')+'.pdf';
     doc.save(fn);
     cpNotify?.('success','PDF gerado',fn);
   }catch(e){console.error(e);cpNotify?.('error','Não foi possível gerar o PDF',String(e.message||e))}
