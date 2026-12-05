@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
-import {salesDashboard,salesUnits,validateRange,isAggregator} from '../lib/sales-dashboard.mjs';
+import {salesDashboard,salesUnits,validateRange,isAggregator,receiptKind,payStatus} from '../lib/sales-dashboard.mjs';
+import {receivableRow,ensureServiceSalesTables,serviceSalesPage} from '../lib/service-sales-sync.mjs';
 
 // Adaptador mínimo com a mesma interface do D1 (prepare/bind/all/run) sobre SQLite em memória.
 export function d1(sqlite){return {prepare(sql){let args=[];const st={bind(...a){args=a;return st},async all(){return {results:sqlite.prepare(sql).all(...args)}},async run(){sqlite.prepare(sql).run(...args);return {meta:{}}},async first(){return sqlite.prepare(sql).get(...args)??null}};return st}}}
@@ -11,9 +12,16 @@ export function seed(){
   const db=new DatabaseSync(':memory:');
   db.exec(`CREATE TABLE evo_member_contracts(unit TEXT,evo_member_id TEXT,contract_key TEXT,id_membership TEXT,id_member_membership TEXT,category_id TEXT,membership_name TEXT,membership_status TEXT,start_date TEXT,end_date TEXT,cancel_date TEXT,sale_date TEXT,is_additional INTEGER,raw_json TEXT,source_run_id TEXT,synced_at TEXT);
   CREATE TABLE evo_member_service_sales(unit TEXT,id_sale TEXT,id_sale_item TEXT,evo_member_id TEXT,id_prospect TEXT,id_service TEXT,service_name TEXT,sale_date TEXT,quantity INTEGER,removed INTEGER,raw_json TEXT,synced_at TEXT);
+  CREATE TABLE evo_member_contract_sales(unit TEXT,id_sale TEXT,id_sale_item TEXT,evo_member_id TEXT,id_membership TEXT,id_member_membership TEXT,membership_name TEXT,sale_date TEXT,start_date TEXT,sale_value REAL,removed INTEGER DEFAULT 0,raw_json TEXT,synced_at TEXT,PRIMARY KEY(unit,id_sale,id_sale_item));
+  CREATE TABLE evo_sale_receivables(unit TEXT,id_receivable TEXT,id_sale TEXT,evo_member_id TEXT,description TEXT,amount REAL,amount_paid REAL,payment_type TEXT,due_date TEXT,receiving_date TEXT,installment INTEGER,total_installments INTEGER,canceled INTEGER DEFAULT 0,sale_removed INTEGER DEFAULT 0,raw_json TEXT,synced_at TEXT,PRIMARY KEY(unit,id_receivable));
   CREATE TABLE evo_students(unit TEXT,evo_member_id TEXT,display_name TEXT,membership_status TEXT,fitcoins REAL,is_current INTEGER,last_run TEXT,updated_at TEXT);`);
   const c=db.prepare("INSERT INTO evo_member_contracts(unit,evo_member_id,contract_key,category_id,membership_name,membership_status,end_date,sale_date,raw_json,synced_at) VALUES(?,?,?,?,?,?,?,?,?,'2026-12-05 08:45:57')");
-  c.run('bike','1','k1',null,'Plano recorrente 12 aulas','1','2099-01-01','2026-12-02T00:00:00',JSON.stringify({saleValue:216,name:'Ana Rodrigues'}));
+  c.run('bike','1','k1',null,'Plano recorrente 12 aulas','1','2099-01-01','2026-12-02T00:00:00',JSON.stringify({saleValue:216,name:'Ana Rodrigues',receivables:[
+    {idReceivable:6001,ammount:108,ammountPaid:104.5,paymentType:{name:'CartaoCredito'},receivingDate:'2026-12-03T00:00:00',canceled:false},
+    {idReceivable:6002,ammount:108,ammountPaid:104.5,paymentType:{name:'CartaoCredito'},receivingDate:'2099-01-03T00:00:00',canceled:false},
+    {idReceivable:6003,ammount:216,paymentType:{name:'Pix'},dueDate:'2026-12-02T00:00:00',canceled:true}]}));
+  // Mesma venda 901 também no espelho de vendas: não pode contar duas vezes (nem o recebível 5001).
+  c.run('bike','8','k6',null,'Pop Pass','1','2099-01-01','2026-12-04T00:00:00',JSON.stringify({idSale:901,saleValue:300,name:'Fernanda Alves',receivables:[{idReceivable:5001,ammount:300,ammountPaid:300,paymentType:{name:'Pix'},receivingDate:'2026-12-04T00:00:00'}]}));
   c.run('gym','2','k2',null,'Plano recorrente 12 aulas','1','2099-01-01','2026-12-03T00:00:00',JSON.stringify({saleValue:168,name:'Bruno Lima'}));
   c.run('bike','3','k3','5','TOTALPASS','1','2099-01-01','2026-12-01T00:00:00',JSON.stringify({saleValue:0,name:'Carla'}));
   c.run('bike','4','k4',null,'Plano recorrente 8 aulas','expired','2026-11-01','2026-10-01T00:00:00',JSON.stringify({saleValue:169.9,name:'Diego'}));
@@ -22,6 +30,16 @@ export function seed(){
   s.run('bike','10','1','1','Aula Avulsa','2026-12-04T21:16:01',0,JSON.stringify({item:{saleValue:20}}));
   s.run('bike','11','1',null,'Experimental horário Livre','2026-12-04T10:00:00',0,JSON.stringify({item:{saleValue:25}}));
   s.run('bike','12','1','1','Aula Avulsa','2026-12-04T11:00:00',1,JSON.stringify({item:{saleValue:99}}));
+  const v=db.prepare("INSERT INTO evo_member_contract_sales(unit,id_sale,id_sale_item,evo_member_id,id_membership,membership_name,sale_date,start_date,sale_value,removed,synced_at) VALUES(?,?,?,?,?,?,?,?,?,?,'2026-12-05 10:00:00')");
+  // Vendido hoje, ainda não pago, começa em 05/01 (caso “vendemos hoje, início 05/01”).
+  v.run('bike','900','1','7','55','Plano recorrente 8 aulas','2026-12-05T10:00:00','2027-01-05T00:00:00',169.9,0);
+  v.run('bike','901','1','8','56','Pop Pass','2026-12-04T09:00:00','2026-12-05T00:00:00',300,0);
+  v.run('bike','902','1','7','55','Plano recorrente 8 aulas','2026-12-05T11:00:00',null,169.9,1);
+  const rv=db.prepare("INSERT INTO evo_sale_receivables(unit,id_receivable,id_sale,evo_member_id,amount,amount_paid,payment_type,due_date,receiving_date,canceled,sale_removed,synced_at) VALUES(?,?,?,?,?,?,?,?,?,?,0,'2026-12-05 10:00:00')");
+  rv.run('bike','5000','900','7',169.9,null,'SaldoDevedor','2027-01-05T00:00:00',null,0);
+  rv.run('bike','5001','901','8',300,300,'Pix','2026-12-04T00:00:00','2026-12-04T00:00:00',0);
+  rv.run('bike','5002','901','8',50,null,'Pix','2026-12-04T00:00:00',null,1);
+  db.prepare("INSERT INTO evo_students(unit,evo_member_id,display_name,is_current) VALUES('bike','7','Joana Luz',1)").run();
   db.prepare("INSERT INTO evo_students(unit,evo_member_id,display_name,is_current) VALUES('bike','1','Ana R.',1)").run();
   return db;
 }
@@ -41,7 +59,7 @@ test('unit rule: bike only bike, gym only gym, club sums both',async()=>{
 
 test('contracts carry value, member name and aggregator flag; period is respected',async()=>{
   const r=await salesDashboard(d1(seed()),{units:['bike','gym'],from:'2026-12-01',to:'2026-12-05'});
-  assert.equal(r.contracts.length,3);
+  assert.equal(r.contracts.length,5);
   const ana=r.contracts.find(x=>x.m==='Ana Rodrigues');assert.equal(ana.v,216);assert.equal(ana.agg,0);
   assert.equal(r.contracts.find(x=>x.n==='TOTALPASS').agg,1);
 });
@@ -57,7 +75,7 @@ test('services: removed sales ignored, value from saleValue, prospects without n
 test('active contracts: only status active and not ended, grouped by unit and name',async()=>{
   const r=await salesDashboard(d1(seed()),{units:['bike','gym'],from:'2026-12-01',to:'2026-12-05'});
   const key=r.active.map(a=>a.u+':'+a.n+':'+a.c).sort();
-  assert.deepEqual(key,['bike:Plano recorrente 12 aulas:1','bike:TOTALPASS:1','gym:Plano recorrente 12 aulas:1']);
+  assert.deepEqual(key,['bike:Plano recorrente 12 aulas:1','bike:Pop Pass:1','bike:TOTALPASS:1','gym:Plano recorrente 12 aulas:1']);
   assert.ok(r.coverage.servico.bike.since==='2026-12-04'&&!r.coverage.servico.gym);
 });
 
@@ -99,4 +117,51 @@ test('summary PDF keeps only the filtered sales: no comparison, active contracts
   assert.match(fn,/if\(!sum\)\{const A=activeRows\(\);/);
   assert.match(fn,/\.\.\.\(sum\?\[\]:\[\['Comparado com'/);
   assert.match(fn,/\(sum\?'-resumo':''\)\+'\.pdf'/);
+});
+
+test('contract sales count on the sale date, carry the start date and payment status, no duplicates',async()=>{
+  const r=await salesDashboard(d1(seed()),{units:['bike'],from:'2026-12-04',to:'2026-12-05'});
+  const joana=r.contracts.find(x=>x.m==='Joana Luz');
+  assert.deepEqual([joana.n,joana.d.slice(0,10),joana.s,joana.v,joana.p],['Plano recorrente 8 aulas','2026-12-05','2027-01-05',169.9,'pendente']);
+  const pop=r.contracts.filter(x=>x.n==='Pop Pass');
+  assert.equal(pop.length,1);assert.equal(pop[0].p,'pago');assert.equal(pop[0].m,'Fernanda Alves');
+  assert.equal(r.contracts.filter(x=>x.d.startsWith('2026-12-05')).length,1,'venda removida não conta');
+});
+
+test('receipts are separate from sales: received, scheduled card installments and open balances',async()=>{
+  const db=d1(seed());
+  const dez=await salesDashboard(db,{units:['bike','gym'],from:'2026-12-01',to:'2026-12-31'});
+  const ids=dez.receipts.map(x=>x.k+':'+x.v+':'+x.d.slice(0,10)).sort();
+  // 6001 cartão recebido 03/12; 5001 Pix 04/12 só uma vez; cancelados fora; a venda de hoje (início 05/01) não entra em dezembro.
+  assert.deepEqual(ids,['recebido:108:2026-12-03','recebido:300:2026-12-04']);
+  assert.equal(dez.receipts.find(x=>x.v===108).l,104.5);
+  const jan=await salesDashboard(db,{units:['bike'],from:'2027-01-01',to:'2027-01-31'});
+  assert.deepEqual(jan.receipts.map(x=>x.k+':'+x.v+':'+x.m),['aberto:169.9:Joana Luz']);
+  // Próximos recebimentos não dependem do período escolhido (janela à frente de hoje).
+  const hoje=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(new Date());
+  assert.ok(dez.upcoming.every(x=>x.d.slice(0,10)>hoje&&x.d.slice(0,10)<=dez.upcomingUntil));
+  assert.equal(receiptKind({pt:'CartaoCredito',d:'2099-01-03'},'2026-12-05'),'agendado');
+  assert.equal(receiptKind({pt:'CreditoVenda',d:'2026-12-01'},'2026-12-05'),'credito');
+  assert.equal(receiptKind({pt:'SaldoDevedor',v:0},'2026-12-05'),null);
+  assert.equal(payStatus([{pt:'Pix',v:100},{pt:'SaldoDevedor',v:50}]),'parcial');
+  assert.equal(payStatus([]),null);
+});
+
+test('sales sync stores contract items and receivables from the same EVO page',async()=>{
+  const sql=new DatabaseSync(':memory:');
+  sql.exec("CREATE TABLE evo_request_log(unit TEXT,purpose TEXT,method TEXT,endpoint TEXT,status INTEGER,ok INTEGER)");
+  const env={DB:d1(sql)};await ensureServiceSalesTables(env.DB);
+  const page=[{idSale:900,idMember:7,saleDate:'2026-12-05T10:00:00',removed:false,
+    saleItens:[{idSaleItem:1,item:'Plano recorrente 8 aulas',idMembership:55,idMemberMembership:77,membershipStartDate:'2027-01-05T00:00:00',saleValue:169.9},{idSaleItem:2,item:'Aula Avulsa',idService:9,saleValue:20,quantity:1}],
+    receivables:[{idReceivable:5000,ammount:169.9,ammountPaid:0,paymentType:{name:'SaldoDevedor'},dueDate:'2027-01-05T00:00:00',canceled:false}]}];
+  const urls=[];const real=globalThis.fetch;globalThis.fetch=async u=>{urls.push(String(u));return new Response(JSON.stringify(page),{status:200})};
+  try{
+    const out=await serviceSalesPage(env,async()=>({dns:'x',token:'y'}),{unit:'bike',from:'2026-12-05',to:'2026-12-05'});
+    assert.equal(urls.length,1,'uma única chamada à EVO');assert.match(urls[0],/showReceivables=true/);
+    assert.deepEqual([out.saved,out.contracts,out.receivables],[1,1,1]);
+    assert.deepEqual({...sql.prepare('SELECT membership_name n,start_date s,sale_value v FROM evo_member_contract_sales').get()},{n:'Plano recorrente 8 aulas',s:'2027-01-05T00:00:00',v:169.9});
+    assert.deepEqual({...sql.prepare('SELECT payment_type t,amount a,due_date d FROM evo_sale_receivables').get()},{t:'SaldoDevedor',a:169.9,d:'2027-01-05T00:00:00'});
+  }finally{globalThis.fetch=real}
+  assert.equal(receivableRow({ammount:1}),null);
+  assert.equal(receivableRow({idReceivable:1,cancellationDate:'2026-12-01'}).canceled,1);
 });
