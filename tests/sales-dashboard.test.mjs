@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {salesDashboard,salesUnits,validateRange,isAggregator,receiptKind,payStatus,contractName,paymentType} from '../lib/sales-dashboard.mjs';
-import {receivableRow,ensureServiceSalesTables,serviceSalesPage} from '../lib/service-sales-sync.mjs';
+import {receivableRow,ensureServiceSalesTables,serviceSalesPage,incrementalStart} from '../lib/service-sales-sync.mjs';
 
 // Adaptador mínimo com a mesma interface do D1 (prepare/bind/all/run) sobre SQLite em memória.
 export function d1(sqlite){return {prepare(sql){let args=[];const st={bind(...a){args=a;return st},async all(){return {results:sqlite.prepare(sql).all(...args)}},async run(){sqlite.prepare(sql).run(...args);return {meta:{}}},async first(){return sqlite.prepare(sql).get(...args)??null}};return st}}}
@@ -198,4 +198,25 @@ test('zero-value add-on contracts (e.g. bundled massage) do not count as contrac
   const r=await salesDashboard(d1(sql),{units:['bike'],from:'2026-12-01',to:'2026-12-05'});
   assert.ok(!r.contracts.some(x=>x.n.startsWith('Contrato adicional')));
   assert.ok(r.contracts.some(x=>x.n==='Experimental Manhã'),'contrato de R$ 0 que não é adicional continua');
+});
+
+test('scheduled sales sync reads only days not yet covered (weekends included, max 7 days back)',async()=>{
+  const sql=new DatabaseSync(':memory:');const db=d1(sql);await ensureServiceSalesTables(db);
+  assert.equal(await incrementalStart(db,'bike','2026-12-07'),'2026-12-06','sem histórico: ontem');
+  const run=sql.prepare("INSERT INTO evo_service_sales_sync_runs(id,unit,date_from,date_to,status) VALUES(?,?,?,?,?)");
+  run.run('auto-bike-fri','bike','2026-12-03','2026-12-04','done');
+  run.run('auto-gym-x','gym','2026-12-06','2026-12-07','done');
+  run.run('auto-bike-fail','bike','2026-12-05','2026-12-07','failed');
+  assert.equal(await incrementalStart(db,'bike','2026-12-07'),'2026-12-04','segunda pega sexta, sábado e domingo');
+  run.run('auto-bike-mon','bike','2026-12-04','2026-12-07','done');
+  assert.equal(await incrementalStart(db,'bike','2026-12-07'),'2026-12-07','segunda execução do dia: só hoje');
+  assert.equal(await incrementalStart(db,'bike','2026-12-30'),'2026-12-24','limite de 7 dias');
+});
+
+test('payment status follows the active contract when it was read after the sale (paid later)',async()=>{
+  const sql=seed();
+  // Venda 900 (Joana) estava a pagar no espelho de vendas; depois o contrato ativo foi lido já pago.
+  sql.prepare("INSERT INTO evo_member_contracts(unit,evo_member_id,contract_key,membership_name,membership_status,end_date,sale_date,raw_json,synced_at) VALUES('bike','7','k900','Plano recorrente 8 aulas','1','2099-01-01','2026-12-05T10:00:00',?,'2026-12-06 12:00:00')").run(JSON.stringify({idSale:900,saleValue:169.9,receivables:[{idReceivable:5000,ammount:0,paymentType:{name:'SaldoDevedor'},receivingDate:'2026-12-06T00:00:00'},{idReceivable:5100,ammount:169.9,ammountPaid:169.9,paymentType:{name:'Pix'},receivingDate:'2026-12-06T00:00:00'}]}));
+  const r=await salesDashboard(d1(sql),{units:['bike'],from:'2026-12-05',to:'2026-12-05'});
+  assert.equal(r.contracts.find(x=>x.m==='Joana Luz').p,'pago');
 });
