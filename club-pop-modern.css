@@ -49,3 +49,10 @@ html[data-club-unit] :is(.store-sheet,.partner-ticket,.partner-confirm-box){bord
 /* Textos dentro dos cards (contraste sobre o vidro escuro) */
 html[data-club-unit] :is(.card,.product,.partner-offer-card,.note,.const-card) :is(p,small,span,.desc,.muted,.sub):not(.partner-offer-hero *){color:#c7cedd}
 html[data-club-unit] :is(.card,.product,.partner-offer-card,.note,.const-card) :is(h1,h2,h3,h4,b,strong):not(.partner-offer-hero *){color:#f5f7fb}
+/* Telas internas do aluno (Perfil, Meus vouchers, Minhas compras…) */
+html[data-club-unit] :is(.stat,.cp-stat,.cp-tools,.cp-voucher,.empty,.claim-panel,.back,.logout){background:var(--cp-glass)!important;border:1px solid var(--cp-glass-bd)!important;color:#f5f7fb!important;border-radius:24px!important;box-shadow:var(--cp-shadow)!important}
+html[data-club-unit] :is(.stat,.cp-stat,.cp-tools,.cp-voucher,.empty,.claim-panel) :is(p,small,span,div,strong,b,h1,h2,h3){color:inherit}
+html[data-club-unit] :is(.stat,.cp-stat) :is(small,span){color:#c7cedd}
+html[data-club-unit] :is(.cp-filter,.cp-more){background:rgba(255,255,255,.09)!important;border:1px solid rgba(255,255,255,.2)!important;color:#e4e8f2!important;border-radius:999px!important}
+html[data-club-unit] :is(.cp-filter.active,.cp-filter.on,.cp-filter[aria-pressed="true"]){background:linear-gradient(90deg,var(--cp-a1),var(--cp-a2))!important;color:var(--cp-onA)!important}
+html[data-club-unit] .logout{color:#ff9aa6!important}
