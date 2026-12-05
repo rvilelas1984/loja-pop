@@ -51,6 +51,7 @@ select,input[type=date],input[type=search]{min-height:44px;border:1px solid var(
 .grand{margin-left:auto;font-weight:800}
 .blocks{margin-top:18px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
 .blk{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;--c:var(--blue);--cs:var(--blue-soft)}
+.blk.act{margin-top:18px}.blk.act .kpis{max-width:760px}.blk.act .sub{margin:6px 0 0;font-size:13px}
 .blk.svc{--c:var(--green);--cs:var(--green-soft)}
 .bh{display:flex;align-items:center;gap:10px}
 .bh h2{margin:0;font-size:19px;font-weight:900}
@@ -151,6 +152,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
     <div class="status" id="status" aria-live="polite"></div>
   </section>
 
+  <section class="blk act" id="ativos" aria-labelledby="t-ativos"></section>
   <div class="blocks">
     <section class="blk" id="bk-contrato" aria-labelledby="t-contrato"></section>
     <section class="blk svc" id="bk-servico" aria-labelledby="t-servico"></section>
@@ -198,6 +200,8 @@ for(let i=150;i>=0;i--){
 SALES.sort((a,b)=>b.at-a.at);
 document.getElementById('names').innerHTML=[...CAT.contrato,...CAT.servico].map(x=>'<option value="'+esc(x[0])+'">').join('');
 
+/* Contratos ativos hoje por unidade (exemplo). Na versão final: contratos vigentes no EVO. */
+const ACTIVE={'Recorrente 8 aulas':{bike:86,gym:0},'Recorrente 12 aulas':{bike:124,gym:61},'Recorrente Livre':{bike:72,gym:97},'Trimestral 12 aulas':{bike:41,gym:0},'Semestral Livre':{bike:26,gym:33},'Anual Livre':{bike:12,gym:19},'Mensal Musculação':{bike:0,gym:143}};
 /* Estado (lembrado neste navegador) */
 let st={p:'mes',dia:ymd(today),from:ymd(addD(today,-13)),to:ymd(today),q:'',unit:'club',open:{}};
 try{Object.assign(st,JSON.parse(localStorage.getItem('cpVendasProto')||'{}'))}catch{}
@@ -226,6 +230,19 @@ function buckets(r){
   return out;
 }
 
+function colsChart(list,club){
+  const mq=Math.max(...list.map(o=>o.q),1),H=150;
+  return'<div class="colsbox"><div class="cols" style="min-width:'+(list.length*86)+'px">'+list.map(o=>{const hb=o.bike/mq*H,hg=o.gym/mq*H,tip=o.name+': '+o.q+(club?' (Bike '+o.bike+' + Gym '+o.gym+')':'');return'<button type="button" class="col'+(norm(st.q)===norm(o.name)?' sel':'')+'" data-name="'+esc(o.name)+'" title="'+esc(tip)+'" aria-label="'+esc(tip)+'"><span class="plot"><b>'+o.q+'</b><span class="stk">'+(hg?'<i class="gy" style="height:'+hg.toFixed(1)+'px"></i>':'')+(hb?'<i class="bk" style="height:'+hb.toFixed(1)+'px"></i>':'')+'</span></span><span class="cl">'+esc(o.name)+'</span></button>'}).join('')+'</div></div>'+(club?'<div class="legend"><span><i class="sw bk"></i>Bike Pop</span><span><i class="sw gy"></i>Gym Pop</span><span>coluna = soma das duas unidades</span></div>':'');
+}
+function activePanel(){
+  const club=st.unit==='club',el=document.getElementById('ativos');
+  const list=Object.entries(ACTIVE).map(([name,u])=>({name,bike:club||st.unit==='bike'?u.bike:0,gym:club||st.unit==='gym'?u.gym:0})).map(o=>({...o,q:o.bike+o.gym})).filter(o=>o.q).sort((a,b)=>b.q-a.q);
+  const tb=list.reduce((a,o)=>a+o.bike,0),tg=list.reduce((a,o)=>a+o.gym,0),uname=club?'Club Pop (Bike + Gym)':st.unit==='bike'?'Bike Pop':'Gym Pop';
+  let h='<div class="bh"><span class="dot"></span><h2 id="t-ativos">Contratos ativos hoje</h2><span class="tag">'+esc(uname)+'</span></div><p class="sub">Todos os contratos vigentes na unidade. Não muda com o período nem com o filtro de nome — o nome filtrado fica destacado.</p>';
+  h+='<div class="kpis"><div class="k main"><small>Total de contratos ativos</small><strong>'+(tb+tg)+'</strong>'+(club?'<span class="split"><span class="nw"><i class="sw bk"></i>Bike '+tb+'</span> <span class="nw"><i class="sw gy"></i>Gym '+tg+'</span></span>':'')+'</div><div class="k"><small>Tipos de contrato</small><strong>'+list.length+'</strong></div><div class="k"><small>Mais comum</small><strong style="font-size:17px;white-space:normal">'+esc(list[0]?.name||'—')+'</strong></div></div>';
+  h+='<h3>Ativos por contrato <span>toque para filtrar</span></h3>'+colsChart(list,club);
+  el.innerHTML=h;
+}
 function block(kind,r){
   const el=document.getElementById('bk-'+kind),title=kind==='contrato'?'Contratos':'Serviços',col=kind==='contrato'?'Contrato':'Serviço';
   const all=SALES.filter(s=>s.kind===kind&&okUnit(s)&&okQ(s));
@@ -240,8 +257,8 @@ function block(kind,r){
   h+='<h3>Valor vendido por '+(bs[0].lab.endsWith('h')?'hora':'dia')+'</h3>';h+='<div class="chart" aria-label="Vendas por '+(bs[0].lab.endsWith('h')?'hora':'dia')+'"><div class="bars">'+bs.map(b=>'<i class="'+(b.v?'':'z')+'" style="height:'+(b.v/mx*100).toFixed(1)+'%" title="'+esc(b.lab)+': '+brl.format(b.v)+'"></i>').join('')+'</div><div class="ax"><span>'+esc(bs[0].lab)+'</span>'+(bs.length>2?'<span>'+esc(bs[Math.floor(bs.length/2)].lab)+'</span>':'')+'<span>'+esc(bs[bs.length-1].lab)+'</span></div></div>';
   const by=new Map();for(const s of cur){const o=by.get(s.name)||{name:s.name,q:0,v:0,bike:0,gym:0};o.q++;o[s.unit]++;o.v+=s.value;by.set(s.name,o)}
   const rows=[...by.values()].sort((a,b)=>b.v-a.v),byQ=[...by.values()].sort((a,b)=>b.q-a.q||a.name.localeCompare(b.name)),mq=Math.max(...byQ.map(o=>o.q),1),club=st.unit==='club';
-  const colsHtml='<div class="colsbox"><div class="cols" style="min-width:'+(byQ.length*86)+'px">'+byQ.map(o=>{const H=150,hb=o.bike/mq*H,hg=o.gym/mq*H,tip=o.name+': '+o.q+(club?' (Bike '+o.bike+' + Gym '+o.gym+')':'');return'<button type="button" class="col'+(norm(st.q)===norm(o.name)?' sel':'')+'" data-name="'+esc(o.name)+'" title="'+esc(tip)+'" aria-label="'+esc(tip)+'"><span class="plot"><b>'+o.q+'</b><span class="stk">'+(hg?'<i class="gy" style="height:'+hg.toFixed(1)+'px"></i>':'')+(hb?'<i class="bk" style="height:'+hb.toFixed(1)+'px"></i>':'')+'</span></span><span class="cl">'+esc(o.name)+'</span></button>'}).join('')+'</div></div>'+(club?'<div class="legend"><span><i class="sw bk"></i>Bike Pop</span><span><i class="sw gy"></i>Gym Pop</span><span>coluna = soma das duas unidades</span></div>':'');
-  h+='<h3>Quantidade de '+(kind==='contrato'?'contratos':'serviços')+' vendidos <span>'+qty+' no total</span></h3>'+colsHtml;
+  const colsHtml=colsChart(byQ,club);
+  h+='<h3>'+(kind==='contrato'?'Contratos vendidos':'Serviços vendidos')+' no período <span>'+qty+' no total • segue os filtros</span></h3>'+colsHtml;
   h+='<h3>Por '+col.toLowerCase()+' <span>toque para filtrar</span></h3><table class="stack"><thead><tr><th>'+col+'</th><th class="n">Qtd</th><th class="n">Total</th></tr></thead><tbody>'+rows.map(o=>'<tr class="pick'+(norm(st.q)===norm(o.name)?' sel':'')+'" tabindex="0" data-name="'+esc(o.name)+'"><td><b>'+esc(o.name)+'</b>'+(club?'<span class="unitb">Bike '+o.bike+' · Gym '+o.gym+'</span>':'')+'<div class="share"><i style="width:'+(o.v/tot*100).toFixed(1)+'%"></i></div></td><td class="n">'+o.q+'</td><td class="n">'+brl.format(o.v)+'<br><small style="color:var(--muted)">'+(o.v/tot*100).toFixed(0)+'%</small></td></tr>').join('')+'</tbody></table>';
   const lim=st.open[kind]?cur.length:6;
   h+='<h3>Últimas vendas <span>'+Math.min(lim,cur.length)+' de '+cur.length+'</span></h3><table class="stack"><thead><tr><th>Data</th><th>Aluno</th><th>'+col+'</th><th>Pagamento</th><th class="n">Valor</th></tr></thead><tbody>'+cur.slice(0,lim).map(s=>'<tr><td class="n" style="text-align:left">'+br(s.at)+' '+pad(s.at.getHours())+':'+pad(s.at.getMinutes())+'</td><td>'+esc(s.aluno)+'</td><td>'+esc(s.name)+(club?'<span class="unitb">'+UN[s.unit]+'</span>':'')+'</td><td>'+esc(s.pay)+'</td><td class="n">'+brl.format(s.value)+'</td></tr>').join('')+'</tbody></table>';
@@ -259,7 +276,7 @@ function paintDates(){
 function render(){
   document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.p===st.p)));
   q.value=st.q;unit.value=st.unit;
-  const r=range(),a=block('contrato',r),b=block('servico',r);
+  activePanel();const r=range(),a=block('contrato',r),b=block('servico',r);
   status.innerHTML='<span>Período: <b>'+esc(r.label)+'</b></span><span>Comparado com: <b>'+esc(r.pl)+'</b></span>'+(st.q?'<span class="chip">Nome: '+esc(st.q)+'<button type="button" id="xq" aria-label="Remover filtro de nome">×</button></span>':'')+'<span class="grand">Total geral: <b>'+brl.format(a.tot+b.tot)+'</b> em '+(a.qty+b.qty)+(a.qty+b.qty===1?' venda':' vendas')+'</span>';
   save();
 }
@@ -270,6 +287,7 @@ unit.addEventListener('change',()=>{st.unit=unit.value;render()});
 document.getElementById('clear').addEventListener('click',()=>{st.q='';st.p='mes';st.unit='club';paintDates();render()});
 status.addEventListener('click',e=>{if(e.target.id==='xq'){st.q='';render()}});
 const pickRow=tr=>{const n=tr.dataset.name;st.q=norm(st.q)===norm(n)?'':n;render()};
+document.getElementById('ativos').addEventListener('click',e=>{const c=e.target.closest('.col');if(c)pickRow(c)});
 document.querySelector('.blocks').addEventListener('click',e=>{const m=e.target.closest('[data-more]');if(m){st.open[m.dataset.more]=!st.open[m.dataset.more];render();return}const tr=e.target.closest('tr.pick,.col');if(tr)pickRow(tr)});
 document.querySelector('.blocks').addEventListener('keydown',e=>{const tr=e.target.closest('tr.pick');if(tr&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pickRow(tr)}});
 const mb=document.getElementById('menuBtn'),side=document.getElementById('side');
