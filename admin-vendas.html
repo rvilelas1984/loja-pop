@@ -26,7 +26,10 @@ select,input[type=date],input[type=search]{min-height:44px;border:1px solid var(
 .seg button{border:0;background:transparent;border-radius:9px;min-height:40px;padding:8px 14px;font-weight:800;font-size:13px;cursor:pointer;color:var(--muted)}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
 .dates{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.dates small{color:var(--muted);font-weight:700}
-.srch{display:flex;gap:8px}.srch input{flex:1}
+.srch{display:flex;gap:8px;position:relative}.srch input{flex:1;min-width:0}
+.sugg{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.12);max-height:300px;overflow:auto;padding:4px}
+.sugg button{display:flex;width:100%;gap:8px;align-items:center;text-align:left;border:0;background:none;min-height:44px;padding:8px 10px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;color:var(--ink)}
+.sugg button:hover,.sugg button:focus{background:var(--soft)}.sugg button small{margin-left:auto;color:var(--muted);font-weight:700;font-size:11px}.sugg button.on{color:var(--muted)}
 .pickbtn{margin-top:8px;width:100%}
 .picker{margin-top:8px;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:10px 12px;max-height:380px;overflow:auto}
 .picker h4{margin:10px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
@@ -137,8 +140,8 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
     <div class="fl">
       <label for="q">Contrato, serviço ou produto</label>
       <div class="srch">
-        <input type="search" id="q" list="names" placeholder="Digite o nome, ex.: Plano recorrente 12 aulas" autocomplete="off">
-        <datalist id="names"></datalist>
+        <input type="search" id="q" placeholder="Digite o nome, ex.: Plano recorrente 12 aulas" autocomplete="off" aria-controls="sugg" aria-autocomplete="list">
+        <div class="sugg" id="sugg" role="listbox" hidden></div>
         <button type="button" class="ghost" id="clear">Limpar filtros</button>
       </div>
       <button type="button" class="ghost pickbtn" id="pickbtn" aria-expanded="false">Selecionar vários</button>
@@ -213,8 +216,6 @@ async function load(r){
     const rc=x=>({kind:x.k,name:x.n||'',unit:x.u,value:x.v,net:x.l,pt:x.pt,at:parseDT(x.d),aluno:x.m});
     RECEIPTS=(d.receipts||[]).map(rc).filter(x=>x.at);UPCOMING=(d.upcoming||[]).map(rc).filter(x=>x.at);
     for(const x of RECEIPTS)x.day=new Date(x.at.getFullYear(),x.at.getMonth(),x.at.getDate());
-    const names=new Set([...SALES.map(s=>s.name),...d.active.map(a=>a.n)]);
-    document.getElementById('names').innerHTML=[...names].sort((a,b)=>a.localeCompare(b,'pt-BR')).map(n=>'<option value="'+esc(n)+'">').join('');
     return true;
   }catch(e){
     if(my===reqId){data=null;loadedKey='';document.getElementById('err').innerHTML='<div class="err">Não foi possível carregar as vendas ('+esc(e.message)+'). Tente atualizar a página.</div>'}
@@ -366,9 +367,24 @@ document.querySelector('.seg').addEventListener('click',e=>{const b=e.target.clo
 dates.addEventListener('change',e=>{if(!e.target.value)return;if(e.target.id==='d1'){if(st.p==='dia')st.dia=e.target.value;else st.from=e.target.value}else st.to=e.target.value;render()});
 // Escolher um nome da lista de sugestões adiciona à seleção; texto livre filtra por "contém".
 const addSel=n=>{if(!isSel(n))st.sel=[...st.sel,n]};
-let tmr;q.addEventListener('input',e=>{clearTimeout(tmr);const v=q.value.trim(),hit=[...document.getElementById('names').options].find(o=>norm(o.value)===norm(v));
-  if(hit&&v&&(!e.inputType||e.inputType==='insertReplacementText')){addSel(hit.value);q.value='';st.q='';render();return}
-  tmr=setTimeout(()=>{st.q=v;render()},250)});
+// Lista de sugestões própria (a <datalist> nativa não aparece em vários celulares Android).
+const sugg=document.getElementById('sugg'),KN={contrato:'contrato',servico:'serviço',produto:'produto'};
+function paintSugg(){
+  if(!data){sugg.hidden=true;return}
+  const v=norm(q.value.trim()),m=new Map();
+  for(const s of SALES)if(okUnit(s)&&okAgg(s)&&!m.has(s.name))m.set(s.name,s.kind);
+  const list=[...m].filter(([n])=>!v||norm(n).includes(v)).sort((a,b)=>a[0].localeCompare(b[0],'pt-BR')).slice(0,60);
+  sugg.innerHTML=list.length?list.map(([n,k])=>'<button type="button" role="option" data-sg="'+esc(n)+'"'+(isSel(n)?' class="on"':'')+'>'+(isSel(n)?'✓ ':'')+esc(n)+'<small>'+KN[k]+'</small></button>').join(''):'<div class="muted" style="padding:10px">Nenhum nome encontrado.</div>';
+  sugg.hidden=false;
+}
+q.addEventListener('focus',paintSugg);
+q.addEventListener('blur',()=>setTimeout(()=>{if(!sugg.contains(document.activeElement))sugg.hidden=true},150));
+q.addEventListener('keydown',e=>{if(e.key==='Escape')sugg.hidden=true});
+sugg.addEventListener('pointerdown',e=>e.preventDefault());
+sugg.addEventListener('click',e=>{const b=e.target.closest('[data-sg]');if(!b)return;const n=b.dataset.sg;
+  st.sel=isSel(n)?st.sel.filter(x=>norm(x)!==norm(n)):[...st.sel,n];clearTimeout(tmr);q.value='';st.q='';sugg.hidden=true;q.blur();render()});
+document.addEventListener('click',e=>{if(!e.target.closest('.srch'))sugg.hidden=true});
+let tmr;q.addEventListener('input',()=>{clearTimeout(tmr);paintSugg();const v=q.value.trim();tmr=setTimeout(()=>{st.q=v;render()},250)});
 const picker=document.getElementById('picker'),pickbtn=document.getElementById('pickbtn');
 function paintPicker(){
   const rg=range(),groups=[['contrato','Contratos'],['servico','Serviços'],['produto','Produtos']].map(([k,t])=>{const m=new Map();for(const s of SALES)if(s.kind===k&&okUnit(s)&&okAgg(s))m.set(s.name,(m.get(s.name)||0)+(inR(s,rg)?1:0));return[k,t,[...m].sort((a,b)=>a[0].localeCompare(b[0],'pt-BR'))]}).filter(g=>g[2].length);
