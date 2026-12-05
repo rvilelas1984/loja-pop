@@ -873,6 +873,8 @@ async function whatsappBirthdayTick(env){
  }
 }
 
+function registrationLookbackStart(day,days=3){const d=new Date(day+"T12:00:00Z");d.setUTCDate(d.getUTCDate()-(days-1));return d.toISOString().slice(0,10)}
+function registrationDayOf(date){const s=String(date||"");return /^\d{4}-\d{2}-\d{2}/.test(s)?s.slice(0,10):/^\d{2}\/\d{2}\/\d{4}/.test(s)?s.slice(6,10)+"-"+s.slice(3,5)+"-"+s.slice(0,2):null}
 async function runScheduledRegistrationSync(env,kind="opportunity"){
  const db=env.DB,now=new Date(),days=await loadScheduledWeekdays(db,kind);
  const rows=(await db.prepare("SELECT unit,times_json FROM evo_sync_schedules WHERE kind='"+kind+"'").all()).results||[];
@@ -884,9 +886,11 @@ async function runScheduledRegistrationSync(env,kind="opportunity"){
   if(!claim.meta?.changes)continue;
   let requests=0,found=0,saved=0;
   try{
-   const cfg=await getEvoConfig(env,unit),day=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}).format(now),all=[];
+   // Look back 3 days: registrations made after the day's last run, or dated
+   // a day earlier in EVO, are caught by the next run instead of being lost.
+   const cfg=await getEvoConfig(env,unit),day=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}).format(now),start=registrationLookbackStart(day),all=[];
    for(let skip=0;skip<500;skip+=50){
-    const endpoint=(kind==="client"?"/api/v2/members":"/api/v1/prospects")+"?registerDateStart="+day+"&registerDateEnd="+day+"&take=50&skip="+skip;
+    const endpoint=(kind==="client"?"/api/v2/members":"/api/v1/prospects")+"?registerDateStart="+start+"&registerDateEnd="+day+"&take=50&skip="+skip;
     const response=await fetch("https://evo-integracao-api.w12app.com.br"+endpoint,{headers:{Authorization:"Basic "+btoa(cfg.dns+":"+cfg.token),Accept:"application/json"},cache:"no-store",signal:AbortSignal.timeout(20000)});
     requests++;
     await db.prepare("INSERT INTO evo_request_log(unit,purpose,method,endpoint,status,ok) VALUES(?,'registration_schedule','GET',?,?,?)").bind(unit,kind==="client"?"/api/v2/members":"/api/v1/prospects",response.status,response.ok?1:0).run();
@@ -898,10 +902,10 @@ async function runScheduledRegistrationSync(env,kind="opportunity"){
    await db.prepare("CREATE TABLE IF NOT EXISTS evo_daily_registrations (unit TEXT NOT NULL,category TEXT NOT NULL,evo_id TEXT NOT NULL,register_day TEXT NOT NULL,register_at TEXT,display_name TEXT,payload_json TEXT NOT NULL,first_seen_at TEXT DEFAULT CURRENT_TIMESTAMP,updated_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(unit,category,evo_id))").run();
    for(const m of all){
     const id=String(m?.idMember??m?.idProspect??m?.id??""),date=String(m?.registerDate??m?.registrationDate??m?.createdAt??m?.createDate??"");
-    const valid=/^\d{4}-\d{2}-\d{2}/.test(date)?date.slice(0,10)===day:/^\d{2}\/\d{2}\/\d{4}/.test(date)?date.slice(6,10)+"-"+date.slice(3,5)+"-"+date.slice(0,2)===day:false;
+    const regDay=registrationDayOf(date),valid=!!regDay&&regDay>=start&&regDay<=day;
     if(!id||id.length>100||!valid)continue;
     const name=[m?.firstName??m?.name??"",m?.lastName??""].filter(Boolean).join(" ").slice(0,200);
-    await db.prepare("INSERT INTO evo_daily_registrations(unit,category,evo_id,register_day,register_at,display_name,payload_json) VALUES(?,'"+kind+"',?,?,?,?,?) ON CONFLICT(unit,category,evo_id) DO UPDATE SET register_day=excluded.register_day,register_at=excluded.register_at,display_name=excluded.display_name,payload_json=excluded.payload_json,updated_at=CURRENT_TIMESTAMP").bind(unit,id,day,date,name,JSON.stringify(m)).run();saved++;
+    await db.prepare("INSERT INTO evo_daily_registrations(unit,category,evo_id,register_day,register_at,display_name,payload_json) VALUES(?,'"+kind+"',?,?,?,?,?) ON CONFLICT(unit,category,evo_id) DO UPDATE SET register_day=excluded.register_day,register_at=excluded.register_at,display_name=excluded.display_name,payload_json=excluded.payload_json,updated_at=CURRENT_TIMESTAMP").bind(unit,id,regDay,date,name,JSON.stringify(m)).run();saved++;
    }
    await db.prepare("UPDATE evo_sync_schedule_runs SET status='done',detail=?,updated_at=CURRENT_TIMESTAMP WHERE unit=? AND kind='"+kind+"' AND scheduled_minute=?").bind(JSON.stringify({manual:false,requests,found,saved}),unit,due).run();
   }catch(e){
