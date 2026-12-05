@@ -1,40 +1,51 @@
-/* Club Pop — visual moderno do aluno. SOMENTE aparência (cantos, sombras, vidro, cores de destaque).
+/* Club Pop — visual moderno do aluno (protótipo aprovado). SOMENTE aparência: cores, fundo, cantos, sombras.
    Nenhum comportamento, texto, dado ou estrutura é alterado. Para desligar: remover o <link> desta folha. */
-html[data-club-unit="bike"]{--blue:#8b5cf6;--blue2:#6d3fe0;--cp-unit:#8b5cf6;--cp-unit2:#6d3fe0;--cp-unit-soft:#f1eaff;--cp-unit-ink:#5b21b6}
-html[data-club-unit="gym"]{--blue:#ec4899;--blue2:#d61f7f;--cp-unit:#ec4899;--cp-unit2:#d61f7f;--cp-unit-soft:#ffe8f3;--cp-unit-ink:#b3125a}
-html{--cp-shadow:0 14px 34px -14px rgba(32,16,70,.35);--cp-shadow-lg:0 22px 46px -18px rgba(32,16,70,.45)}
-/* Marca */
-.cp-header-fallback span,.brand span,.cp-student-brand .cp-pop{color:var(--cp-unit,var(--blue))!important}
-.cp-header-unit{color:var(--cp-unit-ink,inherit)}
-.cp-header-avatar,.avatar,.cp-student-avatar{border-radius:50%!important;background:#16101f!important;box-shadow:0 0 0 2px #fff,0 0 0 4px var(--cp-unit,#8b5cf6)}
-/* Cards claros (listas, produtos, benefícios, missões) */
-.card,.product,.partner-offer-card,.const-card,.stat{border-radius:26px!important;box-shadow:var(--cp-shadow)!important}
-.chip,.store-tab,.coupon{border-radius:999px!important}
-.chip{border-color:rgba(139,92,246,.25)!important;box-shadow:0 6px 14px -10px rgba(32,16,70,.4)}
-.store-tabs,.tabs{border-radius:20px!important;background:rgba(255,255,255,.55)!important;backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.7)}
-.store-tab.active,.tabs .active,.tabs button.on{border-radius:16px!important;box-shadow:0 8px 18px -10px rgba(32,16,70,.5)}
-/* Cards escuros (saldo, hero, jornada, contrato) */
-.balance,body:has(.store-tabs) .hero,.journey,#dashboard .contract-card,.promoDash{border-radius:30px!important;box-shadow:var(--cp-shadow-lg),inset 0 1px 0 rgba(255,255,255,.14)!important}
-.balance:after{background:linear-gradient(135deg,var(--cp-unit,#8b5cf6),var(--cp-unit2,#6d3fe0))!important;opacity:.55!important;filter:blur(2px)}
-body:has(.store-tabs) .hero{background:linear-gradient(135deg,#111318 40%,var(--cp-unit2,#6d3fe0) 140%)!important}
-.promoDash small{color:#d8c8ff!important}
+html[data-club-unit="bike"]{--cp-a1:#a78bfa;--cp-a2:#c4b5fd;--cp-aTx:#ddd0ff;--cp-onA:#150a33;--cp-band:linear-gradient(135deg,#5b21b6,#8b5cf6);--cp-bandSh:rgba(139,92,246,.6);--cp-bandTx:#5b21b6;--cp-page:linear-gradient(180deg,#3b1b86 0%,#1b0e42 48%,#0a0618 100%);--cp-navBg:rgba(34,16,76,.92);--cp-navBd:rgba(167,139,250,.5);--cp-glow:167,139,250}
+html[data-club-unit="gym"]{--cp-a1:#ff4da6;--cp-a2:#ff7ab8;--cp-aTx:#ff9ccb;--cp-onA:#1a0612;--cp-band:linear-gradient(135deg,#b3125a,#ff3d8f);--cp-bandSh:rgba(255,61,143,.55);--cp-bandTx:#b3125a;--cp-page:linear-gradient(180deg,#6b1244 0%,#2e0b22 48%,#0f0610 100%);--cp-navBg:rgba(40,10,30,.92);--cp-navBd:rgba(255,77,166,.5);--cp-glow:255,77,166}
+html[data-club-unit]{--blue:var(--cp-a1);--blue2:var(--cp-a2);--ink:#f5f7fb;--muted:#b9c0d0;--m:#b9c0d0;--b:#f5f7fb;--line:rgba(255,255,255,.16);--card:rgba(255,255,255,.08);--bg:transparent;--cp-glass:linear-gradient(150deg,rgba(255,255,255,.15),rgba(255,255,255,.05));--cp-glass-bd:rgba(255,255,255,.2);--cp-shadow:0 18px 38px -18px rgba(0,0,0,.7);color-scheme:dark}
+/* Fundo da tela por unidade (sobrepõe o fundo do tema) */
+html[data-club-unit],html[data-club-unit] body,html[data-club-unit] .shell,html[data-club-unit] #dashboard,html[data-club-unit] .app{background:radial-gradient(70% 38% at 100% 0%,rgba(var(--cp-glow),.26),rgba(var(--cp-glow),0) 70%),var(--cp-page) fixed!important;color:#f5f7fb}
+/* Topo: faixa colorida da unidade */
+html[data-club-unit] .cp-header-card,html[data-club-unit] .cp-student-head,html[data-club-unit] header.top{background:var(--cp-band)!important;color:#fff!important;border-radius:0 0 30px 30px!important;box-shadow:0 14px 34px -14px var(--cp-bandSh)!important}
+html[data-club-unit] .cp-header-brand,html[data-club-unit] .cp-student-brand{color:#fff!important}
+html[data-club-unit] .cp-header-fallback span,html[data-club-unit] .cp-student-brand .cp-pop,html[data-club-unit] .brand span{color:#fff!important}
+html[data-club-unit] .cp-header-sep{display:none}
+html[data-club-unit] .cp-header-sub,html[data-club-unit] .cp-student-sub{color:rgba(255,255,255,.92)!important}
+html[data-club-unit] .cp-header-unit,html[data-club-unit] .cp-student-brand .cp-unit,html[data-club-unit] .club-unit-badge{display:inline-flex!important;align-items:center;gap:6px;background:#fff!important;color:var(--cp-bandTx)!important;padding:5px 11px 5px 9px;border-radius:999px;font-size:11px!important;font-weight:850;letter-spacing:.9px;line-height:1.2;min-height:0!important}
+html[data-club-unit="bike"] .cp-header-unit:before,html[data-club-unit="bike"] .cp-student-brand .cp-unit:before{content:"";width:15px;height:15px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='6' cy='16' r='3.5'/%3E%3Ccircle cx='18' cy='16' r='3.5'/%3E%3Cpath d='M6 16l4-8h5l3 8M10 8l3 8M14 5h3'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='6' cy='16' r='3.5'/%3E%3Ccircle cx='18' cy='16' r='3.5'/%3E%3Cpath d='M6 16l4-8h5l3 8M10 8l3 8M14 5h3'/%3E%3C/svg%3E") center/contain no-repeat}
+html[data-club-unit="gym"] .cp-header-unit:before,html[data-club-unit="gym"] .cp-student-brand .cp-unit:before{content:"";width:15px;height:15px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 7v10M3 9.5v5M18 7v10M21 9.5v5M6 12h12'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 7v10M3 9.5v5M18 7v10M21 9.5v5M6 12h12'/%3E%3C/svg%3E") center/contain no-repeat}
+html[data-club-unit] .cp-header-avatar,html[data-club-unit] .avatar,html[data-club-unit] .cp-student-avatar,html[data-club-unit] #avatar{border-radius:50%!important;background:#16101f!important;color:#fff!important;box-shadow:0 0 0 3px #fff!important}
+/* Títulos e textos soltos sobre o fundo escuro */
+html[data-club-unit] h1,html[data-club-unit] h2,html[data-club-unit] h3{color:#f5f7fb}
+html[data-club-unit] .hello p,html[data-club-unit] .section-title small,html[data-club-unit] .sub{color:#b9c0d0}
+/* Cards em vidro */
+html[data-club-unit] :is(.card,.product,.partner-offer-card,.const-card,.stat,.loginbox,.store-tabs,.tabs,.note,.fit-offer,.milestone,.reward,.promoDash,.balance,.journey,.chip,.store-tab,.coupon){color:#f5f7fb}
+html[data-club-unit] :is(.card,.product,.partner-offer-card,.const-card){background:var(--cp-glass)!important;border:1px solid var(--cp-glass-bd)!important;border-radius:28px!important;box-shadow:var(--cp-shadow),inset 0 1px 0 rgba(255,255,255,.14)!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+html[data-club-unit] :is(.balance,.journey,.promoDash,#dashboard .contract-card){border-radius:30px!important;box-shadow:var(--cp-shadow),inset 0 1px 0 rgba(255,255,255,.16)!important;border:1px solid var(--cp-glass-bd)!important}
+html[data-club-unit] .balance{background:radial-gradient(80% 90% at 100% 0%,rgba(var(--cp-glow),.3),rgba(var(--cp-glow),0) 65%),var(--cp-glass)!important}
+html[data-club-unit] .balance:after{background:linear-gradient(135deg,var(--cp-a1),var(--cp-a2))!important;opacity:.35!important;filter:blur(6px)}
+html[data-club-unit] body:has(.store-tabs) .hero{border-radius:30px!important;background:radial-gradient(90% 100% at 100% 100%,rgba(var(--cp-glow),.35),rgba(var(--cp-glow),0) 65%),var(--cp-glass)!important;border:1px solid var(--cp-glass-bd);box-shadow:var(--cp-shadow)!important}
+html[data-club-unit] :is(.store-tabs,.tabs){border-radius:20px!important;background:rgba(255,255,255,.08)!important;border:1px solid rgba(255,255,255,.16)!important}
+html[data-club-unit] :is(.store-tab,.tabs button){color:#c7cedd}
+html[data-club-unit] .store-tab.active,html[data-club-unit] .tabs .on,html[data-club-unit] .tabs .active{background:linear-gradient(90deg,var(--cp-a1),var(--cp-a2))!important;color:var(--cp-onA)!important;border-radius:16px!important}
+html[data-club-unit] :is(.chip){background:rgba(255,255,255,.09)!important;border:1px solid rgba(255,255,255,.2)!important;color:#e4e8f2!important;border-radius:999px!important}
+html[data-club-unit] :is(.chip.active,.chip.on){background:linear-gradient(90deg,var(--cp-a1),var(--cp-a2))!important;color:var(--cp-onA)!important}
+html[data-club-unit] input,html[data-club-unit] select,html[data-club-unit] textarea{background:rgba(255,255,255,.08)!important;border:1px solid rgba(255,255,255,.2)!important;color:#f5f7fb!important;border-radius:16px!important}
+html[data-club-unit] input::placeholder{color:#a3acbf}
+html[data-club-unit] :is(.bar,.weekbar,.mc-bar){background:rgba(255,255,255,.12)!important;border-radius:999px!important}
+html[data-club-unit] .note{background:rgba(255,255,255,.08)!important;color:#c7cedd!important;border-radius:20px!important}
 /* Botões principais */
-.btn,.action,.claim,.buy,.modal-confirm,.mc-action{border-radius:18px!important;box-shadow:0 14px 26px -14px var(--cp-unit,#8b5cf6)}
-.btn,.action{background:linear-gradient(90deg,var(--cp-unit,#8b5cf6),var(--cp-unit2,#6d3fe0))!important;color:#fff!important}
-.buy{background:linear-gradient(90deg,var(--cp-unit,#8b5cf6),var(--cp-unit2,#6d3fe0))!important}
-/* Barras de progresso mais arredondadas */
-.bar,.weekbar,.mc-bar{border-radius:999px!important}
-/* Barra de navegação: vidro flutuante na cor da unidade */
-.navwrap{background:linear-gradient(transparent,rgba(255,255,255,0) 35%)!important}
-.nav.modern,.modern{border-radius:28px!important;background:rgba(255,255,255,.86)!important;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--cp-unit-soft,#eee)!important;box-shadow:0 18px 40px -14px rgba(32,16,70,.45)!important}
-.nav.modern .active,.modern .active{color:var(--cp-unit-ink,#5b21b6)!important;background:var(--cp-unit-soft,#f1eaff)!important;border-radius:20px!important}
-.nav.modern .active:after,.modern .active:after{background:var(--cp-unit,#8b5cf6)!important}
-/* Modais */
-.store-sheet,.partner-ticket,.partner-confirm-box{border-radius:30px!important}
-/* Barra de navegação montada por student-unit-theme.js (mais específica que a original) */
-html .navwrap.cp-student-navigation-wrap>nav.cp-student-navigation{border-radius:28px!important;background:rgba(255,255,255,.88)!important;-webkit-backdrop-filter:blur(16px)!important;backdrop-filter:blur(16px)!important;border:1px solid var(--cp-unit-soft,#eee)!important;box-shadow:0 18px 40px -14px rgba(32,16,70,.45)!important}
-html .cp-student-navigation>button{border-radius:20px!important}
-html .cp-student-navigation>button[aria-current="page"]{color:var(--cp-unit-ink,#5b21b6)!important;background:var(--cp-unit-soft,#f1eaff)!important}
-html .cp-student-navigation>button[aria-current="page"]:after{background:var(--cp-unit,#8b5cf6)!important}
-html #avatar,html .cp-header-avatar{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--cp-unit,#8b5cf6)!important}
-html .cp-student-navigation>button:focus-visible{outline-color:var(--cp-unit,#8b5cf6)!important}
+html[data-club-unit] :is(.btn,.action,.buy,.modal-confirm,.mc-action){background:linear-gradient(90deg,var(--cp-a1),var(--cp-a2))!important;color:var(--cp-onA)!important;border-radius:18px!important;box-shadow:0 14px 26px -14px var(--cp-a1)}
+/* Navegação: vidro na cor da unidade */
+html[data-club-unit] .navwrap{background:transparent!important}
+html[data-club-unit] .navwrap.cp-student-navigation-wrap>nav.cp-student-navigation,html[data-club-unit] .nav.modern{border-radius:28px!important;background:var(--cp-navBg)!important;-webkit-backdrop-filter:blur(16px)!important;backdrop-filter:blur(16px)!important;border:1px solid var(--cp-navBd)!important;box-shadow:0 18px 40px -14px rgba(0,0,0,.7)!important}
+html[data-club-unit] .cp-student-navigation>button{border-radius:20px!important;color:#a3acbf!important}
+html[data-club-unit] .nav.modern button{color:#a3acbf}
+html[data-club-unit] .cp-student-navigation>button[data-student-nav="live"]:not([aria-current="page"]){color:#ff8cc6!important}
+html[data-club-unit] .cp-student-navigation>button[aria-current="page"],html[data-club-unit] .nav.modern .active{color:var(--cp-a1)!important;background:rgba(var(--cp-glow),.16)!important}
+html[data-club-unit] .cp-student-navigation>button[aria-current="page"]:after,html[data-club-unit] .nav.modern .active:after{background:var(--cp-a1)!important}
+/* Modais mantêm a própria cor */
+html[data-club-unit] :is(.store-sheet,.partner-ticket,.partner-confirm-box){border-radius:30px!important}
+/* Textos dentro dos cards (contraste sobre o vidro escuro) */
+html[data-club-unit] :is(.card,.product,.partner-offer-card,.note,.const-card) :is(p,small,span,.desc,.muted,.sub):not(.partner-offer-hero *){color:#c7cedd}
+html[data-club-unit] :is(.card,.product,.partner-offer-card,.note,.const-card) :is(h1,h2,h3,h4,b,strong):not(.partner-offer-hero *){color:#f5f7fb}
