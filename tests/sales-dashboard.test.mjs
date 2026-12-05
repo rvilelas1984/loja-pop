@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
-import {salesDashboard,salesUnits,validateRange,isAggregator,receiptKind,payStatus} from '../lib/sales-dashboard.mjs';
+import {salesDashboard,salesUnits,validateRange,isAggregator,receiptKind,payStatus,contractName} from '../lib/sales-dashboard.mjs';
 import {receivableRow,ensureServiceSalesTables,serviceSalesPage} from '../lib/service-sales-sync.mjs';
 
 // Adaptador mínimo com a mesma interface do D1 (prepare/bind/all/run) sobre SQLite em memória.
@@ -164,4 +164,16 @@ test('sales sync stores contract items and receivables from the same EVO page',a
   }finally{globalThis.fetch=real}
   assert.equal(receivableRow({ammount:1}),null);
   assert.equal(receivableRow({idReceivable:1,cancellationDate:'2026-12-01'}).canceled,1);
+});
+
+test('session-based sale names group with the contract name',()=>{
+  assert.equal(contractName('Plano recorrente 8 aulas (8 sessões)'),'Plano recorrente 8 aulas');
+  assert.equal(contractName('Contrato adicional Massagem  (1 sessões)'),'Contrato adicional Massagem');
+  assert.equal(contractName('Aula Avulsa ( Período matutino) (1 sessões)'),'Aula Avulsa (Período matutino)');
+  assert.equal(contractName('Pacote 8 Aulas (Parceiro)'),'Pacote 8 Aulas (Parceiro)');
+});
+
+test('manual import waits and retries when EVO answers 429',()=>{
+  const page=fs.readFileSync(new URL('../admin-automacao.html',import.meta.url),'utf8');
+  assert.match(page,/if\(!\/429\/\.test\(e\.message\)\|\|tries>=5\)throw e/);
 });
