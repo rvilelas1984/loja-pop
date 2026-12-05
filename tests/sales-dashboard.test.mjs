@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
-import {salesDashboard,salesUnits,validateRange,isAggregator,receiptKind,payStatus,contractName,paymentType,receivedOf} from '../lib/sales-dashboard.mjs';
+import {salesDashboard,salesUnits,validateRange,isAggregator,receiptKind,payStatus,contractName,paymentType,receivedOf,paidOf} from '../lib/sales-dashboard.mjs';
 import {receivableRow,ensureServiceSalesTables,serviceSalesPage,incrementalStart} from '../lib/service-sales-sync.mjs';
 
 // Adaptador mínimo com a mesma interface do D1 (prepare/bind/all/run) sobre SQLite em memória.
@@ -236,6 +236,10 @@ test('each sold item shows how much of it was already received (until today)',as
   assert.equal(r.contracts.find(x=>x.m==='Joana Luz').r,0,'saldo devedor não é recebido');
   assert.equal(r.contracts.find(x=>x.n==='Pop Pass').r,300);
   assert.equal(receivedOf([{pt:'CreditoVenda',v:10,d:'2026-12-01'},{pt:'Pix',v:5,d:'2026-12-01'}],'2026-12-05'),5);
+  // Pago: inclui a parcela de cartão que ainda vai cair; saldo devedor não conta.
+  assert.equal(pac.pg,264);assert.equal(svc.pg,36,'300 pagos divididos 264/36');
+  assert.equal(r.contracts.find(x=>x.m==='Joana Luz').pg,0,'saldo devedor não é pago');
+  assert.equal(paidOf([{pt:'SaldoDevedor',v:50},{pt:'CartaoCredito',v:100,d:'2099-01-01'},{pt:'CreditoVenda',v:10}]),110);
 });
 
 test('product sales are listed apart and receipts point to the product',async()=>{
