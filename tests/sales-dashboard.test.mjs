@@ -14,6 +14,7 @@ export function seed(){
   CREATE TABLE evo_member_service_sales(unit TEXT,id_sale TEXT,id_sale_item TEXT,evo_member_id TEXT,id_prospect TEXT,id_service TEXT,service_name TEXT,sale_date TEXT,quantity INTEGER,removed INTEGER,raw_json TEXT,synced_at TEXT);
   CREATE TABLE evo_member_contract_sales(unit TEXT,id_sale TEXT,id_sale_item TEXT,evo_member_id TEXT,id_membership TEXT,id_member_membership TEXT,membership_name TEXT,sale_date TEXT,start_date TEXT,sale_value REAL,removed INTEGER DEFAULT 0,raw_json TEXT,synced_at TEXT,PRIMARY KEY(unit,id_sale,id_sale_item));
   CREATE TABLE evo_sale_receivables(unit TEXT,id_receivable TEXT,id_sale TEXT,evo_member_id TEXT,description TEXT,amount REAL,amount_paid REAL,payment_type TEXT,due_date TEXT,receiving_date TEXT,installment INTEGER,total_installments INTEGER,canceled INTEGER DEFAULT 0,sale_removed INTEGER DEFAULT 0,raw_json TEXT,synced_at TEXT,PRIMARY KEY(unit,id_receivable));
+  CREATE TABLE evo_member_product_sales(unit TEXT,id_sale TEXT,id_sale_item TEXT,evo_member_id TEXT,id_product TEXT,product_name TEXT,sale_date TEXT,quantity INTEGER DEFAULT 1,sale_value REAL,removed INTEGER DEFAULT 0,raw_json TEXT,synced_at TEXT,PRIMARY KEY(unit,id_sale,id_sale_item));
   CREATE TABLE evo_students(unit TEXT,evo_member_id TEXT,display_name TEXT,membership_status TEXT,fitcoins REAL,is_current INTEGER,last_run TEXT,updated_at TEXT);`);
   const c=db.prepare("INSERT INTO evo_member_contracts(unit,evo_member_id,contract_key,category_id,membership_name,membership_status,end_date,sale_date,raw_json,synced_at) VALUES(?,?,?,?,?,?,?,?,?,'2026-12-05 08:45:57')");
   c.run('bike','1','k1',null,'Plano recorrente 12 aulas','1','2099-01-01','2026-12-02T00:00:00',JSON.stringify({saleValue:216,name:'Ana Rodrigues',receivables:[
@@ -152,13 +153,14 @@ test('sales sync stores contract items and receivables from the same EVO page',a
   sql.exec("CREATE TABLE evo_request_log(unit TEXT,purpose TEXT,method TEXT,endpoint TEXT,status INTEGER,ok INTEGER)");
   const env={DB:d1(sql)};await ensureServiceSalesTables(env.DB);
   const page=[{idSale:900,idMember:7,saleDate:'2026-12-05T10:00:00',removed:false,
-    saleItens:[{idSaleItem:1,item:'Plano recorrente 8 aulas',idMembership:55,idMemberMembership:77,membershipStartDate:'2027-01-05T00:00:00',saleValue:169.9},{idSaleItem:2,item:'Aula Avulsa',idService:9,saleValue:20,quantity:1}],
+    saleItens:[{idSaleItem:1,item:'Plano recorrente 8 aulas',idMembership:55,idMemberMembership:77,membershipStartDate:'2027-01-05T00:00:00',saleValue:169.9},{idSaleItem:2,item:'Aula Avulsa',idService:9,saleValue:20,quantity:1},{idSaleItem:3,item:'Água 500ml',idProduct:31,saleValue:5,quantity:2}],
     receivables:[{idReceivable:5000,ammount:169.9,ammountPaid:0,paymentType:{name:'SaldoDevedor'},dueDate:'2027-01-05T00:00:00',canceled:false}]}];
   const urls=[];const real=globalThis.fetch;globalThis.fetch=async u=>{urls.push(String(u));return new Response(JSON.stringify(page),{status:200})};
   try{
     const out=await serviceSalesPage(env,async()=>({dns:'x',token:'y'}),{unit:'bike',from:'2026-12-05',to:'2026-12-05'});
     assert.equal(urls.length,1,'uma única chamada à EVO');assert.match(urls[0],/showReceivables=true/);
-    assert.deepEqual([out.saved,out.contracts,out.receivables],[1,1,1]);
+    assert.deepEqual([out.saved,out.contracts,out.receivables,out.products],[1,1,1,1]);
+    assert.deepEqual({...sql.prepare('SELECT product_name n,quantity q,sale_value v FROM evo_member_product_sales').get()},{n:'Água 500ml',q:2,v:5});
     assert.deepEqual({...sql.prepare('SELECT membership_name n,start_date s,sale_value v FROM evo_member_contract_sales').get()},{n:'Plano recorrente 8 aulas',s:'2027-01-05T00:00:00',v:169.9});
     assert.deepEqual({...sql.prepare('SELECT payment_type t,amount a,due_date d FROM evo_sale_receivables').get()},{t:'SaldoDevedor',a:169.9,d:'2027-01-05T00:00:00'});
   }finally{globalThis.fetch=real}
@@ -234,4 +236,15 @@ test('each sold item shows how much of it was already received (until today)',as
   assert.equal(r.contracts.find(x=>x.m==='Joana Luz').r,0,'saldo devedor não é recebido');
   assert.equal(r.contracts.find(x=>x.n==='Pop Pass').r,300);
   assert.equal(receivedOf([{pt:'CreditoVenda',v:10,d:'2026-12-01'},{pt:'Pix',v:5,d:'2026-12-01'}],'2026-12-05'),5);
+});
+
+test('product sales are listed apart and receipts point to the product',async()=>{
+  const sql=seed();
+  sql.prepare("INSERT INTO evo_member_product_sales(unit,id_sale,id_sale_item,evo_member_id,product_name,sale_date,quantity,sale_value,removed) VALUES('bike','960','1','1','Água 500ml','2026-12-04T18:00:00',2,10,0)").run();
+  sql.prepare("INSERT INTO evo_member_product_sales(unit,id_sale,id_sale_item,product_name,sale_date,quantity,sale_value,removed) VALUES('bike','961','1','Gel','2026-12-04T18:00:00',1,8,1)").run();
+  sql.prepare("INSERT INTO evo_sale_receivables(unit,id_receivable,id_sale,amount,amount_paid,payment_type,due_date,receiving_date,canceled,sale_removed,synced_at) VALUES('bike','9001','960',10,10,'Dinheiro','2026-12-04T18:00:00','2026-12-04T18:00:00',0,0,'2026-12-05')").run();
+  const r=await salesDashboard(d1(sql),{units:['bike'],from:'2026-12-04',to:'2026-12-04'});
+  assert.deepEqual(r.products.map(x=>[x.n,x.q,x.v,x.r,x.m]),[['Água 500ml',2,10,10,'Ana R.']]);
+  assert.equal(r.receipts.find(x=>x.v===10&&x.pt==='Dinheiro').n,'Água 500ml');
+  assert.ok(!r.services.some(x=>x.n==='Água 500ml'));
 });
