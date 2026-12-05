@@ -91,6 +91,8 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 .loading{opacity:.55;pointer-events:none;transition:opacity .15s}
 .err{margin-top:18px;padding:18px;border-radius:14px;background:#fff1f1;border:1px solid #efaaaa;color:#8d2525;font-weight:700}
 .sync{font-size:12px;color:var(--muted)}
+.head>div:first-child{flex:1 1 420px}.pdfbox{flex:0 0 auto;display:grid;justify-items:end;gap:2px}.toggle.small{font-size:12px;min-height:32px;color:var(--muted)}
+@media(max-width:850px){.pdfbox{justify-items:start}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -101,7 +103,11 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
       <h1>Vendas</h1>
       <p class="sub">Contratos e serviços vendidos no período, separados por tipo. Use o seletor <b>Unidade atual</b> no topo: Bike Pop, Gym Pop ou Geral (soma das duas).</p>
     </div>
-    <div class="sync" id="sync"></div>
+    <div class="pdfbox">
+      <button type="button" class="cp-btn cp-btn--primary" id="pdfBtn">Gerar PDF</button>
+      <label class="toggle small"><input type="checkbox" id="pdfDetail"> Incluir lista de vendas com nomes dos alunos</label>
+      <div class="sync" id="sync"></div>
+    </div>
   </div>
 
   <section class="filters" aria-label="Filtros">
@@ -286,6 +292,100 @@ const pickRow=tr=>{const n=tr.dataset.name;st.q=norm(st.q)===norm(n)?'':n;render
 document.getElementById('content').addEventListener('click',e=>{const m=e.target.closest('[data-more]');if(m){st.open[m.dataset.more]=!st.open[m.dataset.more];render();return}const tr=e.target.closest('tr.pick,.col');if(tr)pickRow(tr)});
 document.getElementById('content').addEventListener('keydown',e=>{const tr=e.target.closest('tr.pick');if(tr&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pickRow(tr)}});
 paintDates();render();
+
+/* ===== Relatório em PDF com os filtros atuais (jsPDF, mesmo carregador da página de professores) ===== */
+let pdfLoader=null;
+function ensurePdf(){
+  if(window.jspdf?.jsPDF)return Promise.resolve();
+  if(pdfLoader)return pdfLoader;
+  const sources=['https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js','https://unpkg.com/jspdf@2.5.2/dist/jspdf.umd.min.js','https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js'];
+  pdfLoader=(async()=>{for(const src of sources){try{await new Promise((ok,ko)=>{const s=document.createElement('script');s.src=src;s.async=true;s.onload=()=>window.jspdf?.jsPDF?ok():ko(Error('init'));s.onerror=()=>ko(Error('load'));document.head.appendChild(s)});return}catch(e){console.warn('[vendas-pdf]',src,e.message)}}throw Error('Biblioteca de PDF indisponível')})().catch(e=>{pdfLoader=null;throw e});
+  return pdfLoader;
+}
+function stats(kind,r){
+  const all=SALES.filter(s=>s.kind===kind&&okUnit(s)&&okQ(s)&&okAgg(s)),cur=all.filter(s=>inR(s,r)),prev=all.filter(s=>inR(s,r.prev));
+  const tot=cur.reduce((a,s)=>a+s.value,0),ptot=prev.reduce((a,s)=>a+s.value,0),by=new Map();
+  for(const s of cur){const o=by.get(s.name)||{name:s.name,q:0,v:0,bike:0,gym:0,vb:0,vg:0};o.q++;o[s.unit]++;o[s.unit==='bike'?'vb':'vg']+=s.value;o.v+=s.value;by.set(s.name,o)}
+  return{cur,prev,tot,ptot,qty:cur.length,pq:prev.length,rows:[...by.values()].sort((a,b)=>b.v-a.v||b.q-a.q)};
+}
+function activeRows(){
+  const club=st.unit==='club',m=new Map();let hidden=0;
+  for(const a of data.active){if(!club&&a.u!==st.unit)continue;if(a.agg&&!st.agg){hidden+=a.c;continue}const o=m.get(a.n)||{name:a.n,bike:0,gym:0};o[a.u]+=a.c;m.set(a.n,o)}
+  return{rows:[...m.values()].map(o=>({...o,q:o.bike+o.gym})).filter(o=>o.q).sort((a,b)=>b.q-a.q||a.name.localeCompare(b.name)),hidden};
+}
+async function makePdf(btn){
+  if(!data){cpNotify?.('error','Sem dados','Aguarde as vendas carregarem.');return}
+  const label=btn.textContent;btn.disabled=true;btn.textContent='Gerando PDF…';
+  try{
+    await ensurePdf();
+    const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),W=210,H=297,M=14,CW=W-2*M,club=st.unit==='club',r=range(),detail=document.getElementById('pdfDetail').checked;
+    const T=s=>String(s??'').replace(/ | /g,' ').replace(/[–—]/g,'-').replace(/[“”]/g,'"');
+    const money=v=>T(brl.format(v)),pct=(a,b)=>!b?(a?'novo no período':'sem vendas nos dois períodos'):((a-b)/b*100>=0?'+':'')+((a-b)/b*100).toFixed(0)+'% vs anterior';
+    const INK=[17,19,24],MUT=[111,119,130],LINE=[226,230,234],BLUE=[7,144,194],GREEN=[22,132,84],BK=[124,77,222],GY=[217,64,127];
+    const uname=club?'Geral - Bike Pop + Gym Pop':st.unit==='bike'?'Bike Pop':'Gym Pop';
+    const now=new Date().toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'});
+    let y=M,page=1;
+    const footer=()=>{doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(...MUT);doc.text(T('Club Pop - Relatório de Vendas - '+uname+' - '+r.label),M,H-8);doc.text('Página '+page,W-M,H-8,{align:'right'})};
+    const need=h=>{if(y+h>H-16){footer();doc.addPage();page++;y=M}};
+    const txt=(s,x,yy,{size=10,bold=false,color=INK,align='left',max}={})=>{doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(...color);let t=T(s);if(max&&doc.getTextWidth(t)>max){while(t.length>1&&doc.getTextWidth(t+'…')>max)t=t.slice(0,-1);t+='…'}doc.text(t,x,yy,{align})};
+    const section=(title,color)=>{need(16);y+=4;doc.setFillColor(...color);doc.roundedRect(M,y-3.6,3.4,3.4,0.8,0.8,'F');txt(title,M+6,y,{size:13,bold:true});y+=6};
+    // Tabela simples com quebra de página, cabeçalho repetido e barra de participação opcional
+    const table=(cols,rows,{bar,color,plain}={})=>{
+      const head=()=>{need(9);doc.setFillColor(247,249,250);doc.rect(M,y-4.2,CW,6.4,'F');let x=M+2;for(const c of cols){txt(c.h,c.a==='right'?x+c.w-2:x,y,{size:8,bold:true,color:MUT,align:c.a||'left'});x+=c.w}y+=6};
+      head();
+      for(const row of rows){
+        const rh=bar?8:6.2;if(y+rh>H-16){footer();doc.addPage();page++;y=M;head()}
+        let x=M+2;cols.forEach((c,i)=>{txt(row.cells[i],c.a==='right'?x+c.w-2:x,y,{size:9,bold:i===0&&!plain,align:c.a||'left',max:c.w-3});x+=c.w});
+        if(bar){doc.setFillColor(241,243,245);doc.rect(M+2,y+1.4,cols[0].w-6,1.3,'F');doc.setFillColor(...color);doc.rect(M+2,y+1.4,Math.max(.4,(cols[0].w-6)*row.share),1.3,'F')}
+        doc.setDrawColor(...LINE);doc.setLineWidth(.2);doc.line(M,y+(bar?3.8:2.2),W-M,y+(bar?3.8:2.2));y+=rh;
+      }
+      y+=2;
+    };
+    const kpis=(items)=>{need(22);const w=(CW-(items.length-1)*3)/items.length;items.forEach((k,i)=>{const x=M+i*(w+3);doc.setFillColor(247,249,250);doc.roundedRect(x,y,w,19,2,2,'F');txt(k.l,x+3,y+5,{size:8,color:MUT,bold:true});txt(k.v,x+3,y+12,{size:k.big?15:13,bold:true,color:k.c||INK,max:w-5});if(k.s)txt(k.s,x+3,y+16.8,{size:7.5,color:MUT,max:w-5})});y+=24};
+
+    // Cabeçalho
+    doc.setFillColor(17,19,24);doc.rect(0,0,W,30,'F');
+    txt('CLUB',M,13,{size:18,bold:true,color:[255,255,255]});doc.setFont('helvetica','bold');doc.setFontSize(18);const cw=doc.getTextWidth('CLUB ');txt('POP',M+cw,13,{size:18,bold:true,color:[8,169,227]});
+    txt('Relatório de Vendas',M,22,{size:12,bold:true,color:[255,255,255]});
+    txt('Gerado em '+now,W-M,13,{size:8.5,color:[174,180,188],align:'right'});txt(uname,W-M,22,{size:10,bold:true,color:[255,255,255],align:'right'});
+    y=39;
+    const filt=[['Período',r.label],['Comparado com',r.pl+' ('+brY(r.prev.from)+(+r.prev.from===+r.prev.to?'':' a '+brY(r.prev.to))+')'],['Contrato ou serviço',st.q?'"'+st.q+'"':'Todos'],['Agregadores (Wellhub/TotalPass)',st.agg?'Incluídos':'Não incluídos']];
+    for(const [k,v] of filt){txt(k+':',M,y,{size:9,color:MUT});txt(v,M+56,y,{size:9,bold:true});y+=5}
+    y+=3;
+
+    const C=stats('contrato',r),S=stats('servico',r);
+    const split=(rows,f)=>club?'Bike '+f(rows.reduce((a,o)=>a+o.vb,0))+'  |  Gym '+f(rows.reduce((a,o)=>a+o.vg,0)):'';
+    section('Resumo do período',INK);
+    kpis([{l:'Total geral',v:money(C.tot+S.tot),big:true,s:(C.qty+S.qty)+' vendas  |  '+pct(C.tot+S.tot,C.ptot+S.ptot)+''},{l:'Contratos',v:money(C.tot),c:BLUE,s:C.qty+' vendas  |  '+pct(C.tot,C.ptot)+''},{l:'Serviços',v:money(S.tot),c:GREEN,s:S.qty+' vendas  |  '+pct(S.tot,S.ptot)+''}]);
+    if(club){txt('Contratos: '+split(C.rows,money)+'      Serviços: '+split(S.rows,money),M,y,{size:8.5,color:MUT});y+=6}
+
+    const A=activeRows();
+    section('Contratos ativos hoje',BLUE);
+    const atot=A.rows.reduce((a,o)=>a+o.q,0);
+    txt('Total: '+atot+' contratos ativos'+(club?' (Bike '+A.rows.reduce((a,o)=>a+o.bike,0)+' | Gym '+A.rows.reduce((a,o)=>a+o.gym,0)+')':'')+(A.hidden?'  -  '+A.hidden+' de agregadores não incluídos':''),M,y,{size:9,color:MUT});y+=6;
+    if(A.rows.length)table(club?[{h:'Contrato',w:108},{h:'Bike',w:24,a:'right'},{h:'Gym',w:24,a:'right'},{h:'Total',w:26,a:'right'}]:[{h:'Contrato',w:150},{h:'Ativos',w:32,a:'right'}],A.rows.map(o=>({share:o.q/(A.rows[0].q||1),cells:club?[o.name,o.bike,o.gym,o.q]:[o.name,o.q]})),{bar:true,color:BLUE});
+
+    for(const [kind,X,color,title,col] of [['contrato',C,BLUE,'Contratos vendidos no período','Contrato'],['servico',S,GREEN,'Serviços vendidos no período','Serviço']]){
+      section(title,color);
+      if(!X.qty){txt('Nenhuma venda no período com os filtros atuais.',M,y,{size:9,color:MUT});y+=7;continue}
+      kpis([{l:'Total vendido',v:money(X.tot),c:color,s:pct(X.tot,X.ptot)+' (antes '+money(X.ptot)+')'},{l:'Quantidade',v:String(X.qty),s:pct(X.qty,X.pq)+' (antes '+X.pq+')'},{l:'Ticket médio',v:money(X.qty?X.tot/X.qty:0),s:'anterior '+money(X.pq?X.ptot/X.pq:0)}]);
+      table(club?[{h:col,w:86},{h:'Bike',w:16,a:'right'},{h:'Gym',w:16,a:'right'},{h:'Qtd',w:16,a:'right'},{h:'Total',w:32,a:'right'},{h:'%',w:16,a:'right'}]:[{h:col,w:118},{h:'Qtd',w:18,a:'right'},{h:'Total',w:32,a:'right'},{h:'%',w:14,a:'right'}],
+        X.rows.map(o=>({share:X.tot?o.v/X.tot:o.q/X.qty,cells:club?[o.name,o.bike,o.gym,o.q,money(o.v),(X.tot?o.v/X.tot*100:0).toFixed(0)+'%']:[o.name,o.q,money(o.v),(X.tot?o.v/X.tot*100:0).toFixed(0)+'%']})),{bar:true,color});
+      if(detail){need(14);txt('Lista de vendas ('+X.qty+')',M,y+2,{size:10,bold:true});y+=7;
+        table([{h:'Data',w:30},{h:'Aluno',w:54},{h:col,w:club?64:76},...(club?[{h:'Unid.',w:12}]:[]),{h:'Valor',w:22,a:'right'}],X.cur.map(s=>({cells:[br(s.at)+'/'+s.at.getFullYear()+(s.dateOnly?'':' '+pad(s.at.getHours())+':'+pad(s.at.getMinutes())),s.aluno||'Visitante / sem cadastro',s.name,...(club?[UN[s.unit]]:[]),money(s.value)]})),{plain:true})}
+    }
+    const warn=[...document.querySelectorAll('#warn p')].map(p=>p.textContent);
+    need(14+warn.length*5);y+=2;doc.setDrawColor(...LINE);doc.line(M,y,W-M,y);y+=5;
+    for(const w of warn){txt('Atenção: '+w,M,y,{size:8,color:[107,70,0],max:CW});y+=4.5}
+    txt('Fonte: espelho da EVO no banco do Club Pop. '+(document.getElementById('sync').textContent||''),M,y,{size:8,color:MUT,max:CW});
+    footer();
+    const fn='vendas-clubpop-'+(club?'geral':st.unit)+'-'+ymd(r.from)+(+r.from===+r.to?'':'_a_'+ymd(r.to))+(st.q?'-'+norm(st.q).replace(/[^a-z0-9]+/g,'-').slice(0,30):'')+'.pdf';
+    doc.save(fn);
+    cpNotify?.('success','PDF gerado',fn);
+  }catch(e){console.error(e);cpNotify?.('error','Não foi possível gerar o PDF',String(e.message||e))}
+  finally{btn.disabled=false;btn.textContent=label}
+}
+document.getElementById('pdfBtn').addEventListener('click',e=>makePdf(e.currentTarget));
 }
 </script>
 </body>
