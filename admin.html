@@ -247,6 +247,11 @@ const sDayLabel=k=>{const d=new Date(k+"T12:00:00");return d.toLocaleDateString(
 const sName=n=>String(n||"").replace(/^Contrato\s*-\s*/i,"").trim()||"Sem nome";
 const salesScope=()=>window.cpAdminScope?.get?.()||currentScope||"club";
 function salesUnitLabel(){const s=salesScope();return s==="bike"?"Bike Pop":s==="gym"?"Gym Pop":"Bike Pop + Gym Pop"}
+// Os dois blocos usam a mesma consulta (uma por unidade e mês); se falhar, tenta mais uma vez.
+const salesCache=new Map();
+function salesFetch(unit,from,to){const k=unit+"|"+from+"|"+to,hit=salesCache.get(k);if(hit&&Date.now()-hit.t<60000)return hit.p;
+ const once=async()=>{const r=await fetch("/api/admin-auth?route=vendas&"+new URLSearchParams({unit,from,to}),{cache:"no-store"}),d=await r.json().catch(()=>({}));if(!r.ok||!d.ok)throw Error(d.error||"HTTP "+r.status);return d};
+ const p=once().catch(()=>new Promise(ok=>setTimeout(ok,1500)).then(once));p.catch(()=>salesCache.delete(k));salesCache.set(k,{t:Date.now(),p});return p}
 async function loadSalesBlock(b){
  if(!b.el)return;const req=++b.req,monthIn=b.el.querySelector("[data-sales-month]"),rows=b.el.querySelector("[data-sales-rows]");
  if(!monthIn.value)monthIn.value=sToday().slice(0,7);
@@ -255,8 +260,8 @@ async function loadSalesBlock(b){
  if(from>sToday()){rows.innerHTML='<div class="empty">Mês ainda não começou.</div>';b.el.querySelector("[data-sales-stats]").innerHTML="";return}
  rows.innerHTML='<div class="empty">Carregando vendas…</div>';
  try{const unit=["bike","gym"].includes(salesScope())?salesScope():"club";
-  const r=await fetch("/api/admin-auth?route=vendas&"+new URLSearchParams({unit,from,to}),{cache:"no-store"}),d=await r.json().catch(()=>({}));
-  if(req!==b.req)return;if(!r.ok||!d.ok)throw Error(d.error||"HTTP "+r.status);
+  const d=await salesFetch(unit,from,to);
+  if(req!==b.req)return;
   b.data=(d[b.key]||[]).filter(x=>String(x.d||"").slice(0,10)>=from&&String(x.d||"").slice(0,10)<=to);b.to=to;renderSalesBlock(b);
  }catch(e){if(req===b.req)rows.innerHTML='<div class="empty">Não foi possível carregar as vendas: '+esc(e.message)+'</div>'}
 }
