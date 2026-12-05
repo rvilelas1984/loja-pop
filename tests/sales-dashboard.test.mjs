@@ -78,3 +78,13 @@ test('menu lists Vendas under Financeiro and page uses the admin shell and real 
   assert.match(page,/\/api\/admin-auth\?route=vendas&/);
   assert.doesNotMatch(page,/Math\.random|rnd\(\)/);
 });
+
+test('PDF report uses the current filters and the shared jsPDF loader',()=>{
+  const page=fs.readFileSync(new URL('../admin-vendas.html',import.meta.url),'utf8');
+  assert.match(page,/id="pdfBtn"/);
+  assert.match(page,/jspdf@2\.5\.2\/dist\/jspdf\.umd\.min\.js/);
+  // O relatório usa os mesmos filtros da tela: período, unidade, nome e agregadores.
+  assert.match(page,/function stats\(kind,r\)\{\n  const all=SALES\.filter\(s=>s\.kind===kind&&okUnit\(s\)&&okQ\(s\)&&okAgg\(s\)\)/);
+  const fn=page.slice(page.indexOf('async function makePdf'),page.indexOf("document.getElementById('pdfBtn')"));
+  for(const used of ['range()',"stats('contrato',r)","stats('servico',r)",'activeRows()','doc.save(fn)'])assert.ok(fn.includes(used),used);
+});
