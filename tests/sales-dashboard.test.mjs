@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
-import {salesDashboard,salesUnits,validateRange,isAggregator,receiptKind,payStatus,contractName} from '../lib/sales-dashboard.mjs';
+import {salesDashboard,salesUnits,validateRange,isAggregator,receiptKind,payStatus,contractName,paymentType} from '../lib/sales-dashboard.mjs';
 import {receivableRow,ensureServiceSalesTables,serviceSalesPage} from '../lib/service-sales-sync.mjs';
 
 // Adaptador mínimo com a mesma interface do D1 (prepare/bind/all/run) sobre SQLite em memória.
@@ -176,4 +176,15 @@ test('session-based sale names group with the contract name',()=>{
 test('manual import waits and retries when EVO answers 429',()=>{
   const page=fs.readFileSync(new URL('../admin-automacao.html',import.meta.url),'utf8');
   assert.match(page,/if\(!\/429\/\.test\(e\.message\)\|\|tries>=5\)throw e/);
+});
+
+test('aggregator payouts (EVO payment type 15) get a name and receipts show what they refer to',async()=>{
+  assert.equal(paymentType('15'),'RepasseAgregador');assert.equal(paymentType('Pix'),'Pix');
+  const sql=seed();
+  sql.prepare("INSERT INTO evo_member_service_sales(unit,id_sale,id_sale_item,service_name,sale_date,quantity,removed,raw_json) VALUES('bike','950','1','Repasse Totalpass','2026-11-20T09:00:00',1,0,'{}')").run();
+  sql.prepare("INSERT INTO evo_sale_receivables(unit,id_receivable,id_sale,amount,amount_paid,payment_type,due_date,receiving_date,canceled,sale_removed,synced_at) VALUES('bike','7000','950',17.3,NULL,'15','2026-11-21T09:33:22','2026-11-21T09:33:22',0,0,'2026-12-05')").run();
+  const r=await salesDashboard(d1(sql),{units:['bike'],from:'2026-11-21',to:'2026-11-21'});
+  assert.deepEqual(r.receipts.map(x=>[x.pt,x.k,x.v,x.n]),[['RepasseAgregador','recebido',17.3,'Repasse Totalpass']]);
+  const dez=await salesDashboard(d1(sql),{units:['bike'],from:'2026-12-04',to:'2026-12-04'});
+  assert.equal(dez.receipts.find(x=>x.v===300).n,'Pop Pass');
 });
