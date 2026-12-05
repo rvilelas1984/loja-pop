@@ -1,609 +1,506 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Club Pop · Novos Alunos</title><style>
-:root{--ink:#16253c;--muted:#708198;--line:#e4eaf1;--bg:#f5f7fb;--accent:#6554e8;--green:#0e9b79;--blue:#2e8fd7;--amber:#c98426;--red:#dc596b}*{box-sizing:border-box}body{margin:0;background:var(--bg);font:14px/1.45 Inter,system-ui,-apple-system,'Segoe UI',sans-serif;color:var(--ink)}button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}.shell{max-width:1320px;margin:auto;padding:28px 26px 70px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px}.brand{display:flex;align-items:center;gap:12px}.logo{width:42px;height:42px;border-radius:15px;background:linear-gradient(145deg,#6653e8,#26a9c3);color:#fff;display:grid;place-items:center;font-size:21px;font-weight:800}.eyebrow{font-size:11px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:#7c88a0}.top strong{font-size:16px}.tag{border:1px solid #e1e6f1;border-radius:999px;padding:7px 12px;background:#fff;color:#66758b;font-size:12px}.hero{margin:28px 0 20px;display:flex;justify-content:space-between;align-items:flex-end;gap:20px}.hero h1{font-size:31px;letter-spacing:-.04em;margin:0 0 5px}.hero p{margin:0;color:var(--muted)}.actions{display:flex;gap:8px;flex-wrap:wrap}.btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;padding:10px 14px;font-weight:700}.btn.primary{background:var(--ink);color:white;border-color:var(--ink)}.btn.purple{background:#f0eeff;color:#5946c6;border-color:#e6e1ff}.btn.danger{color:#bb4054;background:#fff5f6;border-color:#ffdde3}.filters{background:white;border:1px solid var(--line);border-radius:17px;padding:16px;display:flex;gap:12px;align-items:end;flex-wrap:wrap}.field{display:flex;flex-direction:column;gap:5px;min-width:130px;flex:1}.field label,.field>span{font-size:11px;color:var(--muted);font-weight:750;letter-spacing:.03em}.field input,.field select,.field textarea{width:100%;border:1px solid #e1e6ef;background:#fff;border-radius:9px;padding:10px 11px;color:var(--ink);outline:none}.field input:focus,.field select:focus{border-color:#8475eb;box-shadow:0 0 0 3px #eae6ff}.hint{font-size:11px;color:var(--muted)}.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin:16px 0 23px}.kpi{background:white;border:1px solid var(--line);border-radius:15px;padding:16px;min-width:0}.kpi .n{font-size:28px;font-weight:800;letter-spacing:-.05em;margin-top:7px}.kpi .label{font-size:12px;color:var(--muted)}.kpi .small{font-size:10px;color:#98a4b5;margin-top:4px}.notice{display:flex;align-items:center;gap:8px;background:#eff7ff;color:#346185;border:1px solid #dbeaf8;padding:11px 14px;border-radius:12px;margin:0 0 20px;font-size:12px}.section{border:1px solid var(--line);background:#fff;border-radius:17px;margin-bottom:11px;overflow:hidden;box-shadow:0 4px 18px #26365b04}.section>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 21px;list-style:none;cursor:pointer}.section>summary::-webkit-details-marker,.sub>summary::-webkit-details-marker{display:none}.sumleft{display:flex;gap:13px;align-items:center;min-width:0}.symbol{width:41px;height:41px;border-radius:12px;background:#f0efff;display:grid;place-items:center;font-size:19px;flex:none}.sumleft h2{font-size:15px;margin:0 0 2px;letter-spacing:-.01em}.sumleft p{font-size:12px;margin:0;color:var(--muted)}.sumright{display:flex;align-items:center;gap:14px;white-space:nowrap}.count{font-size:12px;font-weight:800;color:#66758b;background:#f2f5fa;border-radius:999px;padding:5px 10px}.chev{color:#8996a8;transition:transform .2s}.section[open] .chev{transform:rotate(180deg)}.body{padding:0 21px 21px;border-top:1px solid #f0f2f7}.body .tools{display:flex;gap:9px;flex-wrap:wrap;align-items:end;padding:17px 0 13px}.body .tools .field{flex:0 1 175px}.body .tools .search{flex:1 1 240px}.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px}table{width:100%;border-collapse:collapse;min-width:820px;text-align:left}th{background:#f9fafc;color:#8290a2;font-size:11px;text-transform:uppercase;letter-spacing:.05em;font-weight:800;padding:12px 14px}td{padding:13px 14px;border-top:1px solid #edf0f5;font-size:12px;vertical-align:middle}td b{font-size:12px}td small{display:block;color:#96a1af;margin-top:2px}.pill{font-size:10px;font-weight:800;padding:5px 8px;border-radius:999px;display:inline-block;white-space:nowrap}.pill.green{background:#e4f7f0;color:#0c906d}.pill.amber{background:#fff2df;color:#b8751a}.pill.red{background:#ffedf0;color:#c84b60}.pill.blue{background:#eaf4ff;color:#357fbb}.pill.gray{background:#f0f3f7;color:#66758b}.tinybtn{border:1px solid #e5e9f1;background:white;padding:7px 10px;border-radius:8px;font-size:11px;font-weight:750;white-space:nowrap}.tinybtn:hover{background:#f4f3ff}.foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;font-size:12px;color:var(--muted)}.sub{border:1px solid var(--line);border-radius:12px;margin-top:10px;overflow:hidden}.sub>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:13px 15px;background:#fbfcfe}.sub>summary b{font-size:13px}.sub .inner{padding:0 14px 14px}.sub .inner .tools{padding-top:14px}.sub[open]>summary{background:#f8f7ff}.grid2{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;margin-top:16px}.panel{border:1px solid var(--line);border-radius:13px;padding:17px}.panel h3{font-size:13px;margin:0 0 3px}.panel p{font-size:11px;color:var(--muted);margin:0 0 16px}.bars{display:flex;align-items:end;justify-content:space-around;gap:9px;height:180px;border-bottom:1px solid #e9edf4;padding:8px 5px 0}.barcol{height:100%;display:flex;flex:1;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;min-width:0}.bar{width:min(70%,44px);border-radius:7px 7px 0 0;background:linear-gradient(180deg,#8174ee,#5748d3);min-height:3px}.barcol strong{font-size:11px}.barlabels{display:flex;justify-content:space-around;gap:8px;margin-top:9px}.barlabels span{font-size:10px;color:var(--muted);text-align:center;flex:1}.metricgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:15px}.mini{background:#f9fafc;border:1px solid #edf0f6;border-radius:11px;padding:13px}.mini span{font-size:11px;color:var(--muted);display:block}.mini strong{font-size:23px;display:block;margin-top:5px}.mini small{font-size:10px;color:#8c9aae}.check{width:17px;height:17px;accent-color:#6857e5}.bulk{display:flex;gap:10px;align-items:center;justify-content:space-between;background:#f7f6ff;border:1px solid #eae6ff;padding:12px;border-radius:11px;margin:3px 0 12px;flex-wrap:wrap}.bulk strong{font-size:12px}.empty{text-align:center;color:var(--muted);padding:28px}.modalbg{position:fixed;inset:0;background:#101b2e99;display:none;align-items:center;justify-content:center;padding:16px;z-index:20}.modalbg.show{display:flex}.modal{background:#fff;border-radius:18px;padding:24px;max-width:490px;width:100%;box-shadow:0 20px 80px #0d1d3755}.modal h3{margin:0 0 5px;font-size:20px}.modal p{color:var(--muted);font-size:12px}.modal .field{margin-top:13px}.modal .actions{justify-content:flex-end;margin-top:20px}.toast{position:fixed;bottom:20px;right:20px;background:#16253c;color:#fff;padding:13px 17px;border-radius:11px;box-shadow:0 8px 30px #12213b33;display:none;z-index:30;font-size:12px}.toast.show{display:block}.footer{text-align:center;font-size:11px;color:#94a1b1;margin-top:25px}@media(max-width:900px){.kpis{grid-template-columns:repeat(3,1fr)}.grid2{grid-template-columns:1fr}.shell{padding:18px 14px 50px}.hero{align-items:flex-start;flex-direction:column}.sumright{gap:8px}}@media(max-width:550px){.kpis{grid-template-columns:repeat(2,1fr)}.hero h1{font-size:26px}.section>summary{padding:15px}.sumleft p{font-size:11px}.sumright .count{font-size:10px}.body{padding:0 13px 15px}.top .tag{display:none}.metricgrid{grid-template-columns:repeat(2,1fr)}}
-.wa-combo{border:1px solid #dbe2e9;background:#f8fafc;padding:12px;border-radius:12px;margin:12px 0}.wa-combo-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.wa-weekdays{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}.wa-weekday{background:#f1f3f5;border:1px solid #dfe3e7;border-radius:10px;padding:10px 12px;font-size:12px;cursor:pointer}.wa-weekday.on{background:#17181a;color:#fff;border-color:#17181a}.wa-times{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.wa-time-pill{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;background:#fff;border:1px solid #dbe2e9;border-radius:20px}.wa-time-pill button{border:0;background:transparent;cursor:pointer;font-size:18px}.wa-combo-time{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.wa-combo-time input{width:150px!important}.wa-weekday:focus-visible,.wa-time-pill button:focus-visible{outline:3px solid #fbbf24;outline-offset:2px}</style><style>
-.wa-section{width:100%;max-width:100%;margin:0 0 11px;box-shadow:0 4px 18px #26365b04;border:1px solid #e4e9f1;border-radius:17px;background:#fff;overflow:hidden}.wa-section>summary{padding:18px 21px;cursor:pointer;font-size:15px;font-weight:800;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:12px}.wa-section>summary::-webkit-details-marker{display:none}.wa-section>summary:after{content:'⌄';color:#6554e8}.wa-section[open]>summary{border-bottom:1px solid #e4e9f1}.wa-content{padding:0 21px 21px;min-width:0}.wa-sub{border:1px solid #e4e9f1;border-radius:12px;margin:12px 0;overflow:hidden}.wa-sub>summary{padding:13px 15px;cursor:pointer;font-weight:750;background:#fbfcfe}.wa-sub>div{padding:15px}.wa-tools{display:flex;gap:9px;flex-wrap:wrap;align-items:end;min-width:0}.wa-tools label{display:grid;gap:5px;flex:1 1 170px;min-width:0}.wa-tools input,.wa-tools select,.wa-tools textarea{width:100%;border:1px solid #dfe5ee;border-radius:9px;padding:9px}.wa-btn{background:#6554e8;color:#fff;border:0;border-radius:9px;padding:10px 13px;cursor:pointer}.wa-btn.secondary{background:#f1efff;color:#4b3ac5}.wa-flow-status{display:block;flex:1 1 320px;overflow-wrap:anywhere;line-height:1.5;color:#ad4b34}.wa-hint{font-size:12px;color:#718097;margin:10px 0}.wa-table{width:100%;border-collapse:collapse}.wa-table td,.wa-table th{padding:10px;text-align:left;border-bottom:1px solid #e9edf4}.wa-scroll{overflow-x:auto}.wa-chip{white-space:nowrap;background:#f1efff;border-radius:12px;padding:3px 8px;color:#5643c7;font-size:12px}
-@media(max-width:600px){.wa-section>summary{padding:15px;flex-wrap:wrap}.wa-content{padding:0 15px 15px}.wa-tools label{flex-basis:100%}.wa-chip{margin-left:auto}}\n.wa-counts{display:flex;flex-direction:column;gap:3px;min-width:120px}.wa-counts b{font-size:14px;color:#17416b}.wa-counts small{font-size:11px;color:#68788c}@media(max-width:700px){.wa-counts{min-width:105px}}</style><link rel="stylesheet" href="/admin-common.css"><script defer src="/admin-common.js"></script><style>.journey-funnel{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:14px 0 18px}.journey-stat{border:1px solid #e4eaf1;border-radius:12px;padding:13px;background:#fbfcff}.journey-stat strong{font-size:23px;display:block;color:#4336b1}.journey-stat span{font-size:12px;font-weight:750;display:block}.journey-stat small{font-size:11px;color:#708198;display:block}.journey-meter{height:6px;border-radius:10px;background:#e9e7fa;margin:10px 0 0;overflow:hidden}.journey-meter>i{height:100%;display:block;background:#6554e8}.journey-base{font-size:12px;color:#596a82;margin-top:13px}@media(max-width:550px){.journey-funnel{grid-template-columns:repeat(2,minmax(0,1fr))}}</style><style>
-@media(max-width:720px){
- #waAutomations .wa-table,#waAutomations .wa-table tbody,#waAutomations .wa-table tr,#waAutomations .wa-table td{display:block;width:100%;box-sizing:border-box}
- #waAutomations .wa-table thead{display:none}
- #waAutomations .wa-table tr{padding:14px;margin:0 0 12px;border:1px solid #e2e6ed;border-radius:14px;background:#fff}
- #waAutomations .wa-table td{padding:8px 0!important;border:0!important;overflow-wrap:anywhere}
- #waAutomations .wa-table td:nth-child(1){font-size:15px}
- #waAutomations .wa-table td:nth-child(2):before{content:'Fluxo / disparo';display:block;font-size:11px;font-weight:700;color:#68788c}
- #waAutomations .wa-table td:nth-child(3):before{content:'Programação';display:block;font-size:11px;font-weight:700;color:#68788c}
- #waAutomations .wa-table td:nth-child(4):before{content:'Próxima execução';display:block;font-size:11px;font-weight:700;color:#68788c}
- #waAutomations .wa-table td:nth-child(5):before{content:'Destinatários';display:block;font-size:11px;font-weight:700;color:#68788c}
- #waAutomations .wa-table td:nth-child(6):before{content:'Status';display:block;font-size:11px;font-weight:700;color:#68788c}
- #waAutomations .wa-table td:nth-child(7):before{content:'Última execução';display:block;font-size:11px;font-weight:700;color:#68788c}
- #waAutomations .wa-table td:nth-child(8){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
- #waAutomations .wa-table td:nth-child(8) .wa-btn{margin:0!important;white-space:normal;min-width:0;width:100%;font-size:12px;padding:10px 5px}
- #waAutoRuns{overflow-x:auto;max-width:100%}
-}
-</style><style>.wa-auto-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:14px;max-width:100%}.wa-auto-card{min-width:0;overflow:hidden;padding:14px;border:1px solid #e0e5ee;border-radius:14px;background:white}.wa-auto-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.wa-auto-status{background:#f1f3f8;padding:5px 9px;border-radius:20px;font-size:12px}.wa-muted,.wa-auto-fields small{font-size:12px;color:#738096}.wa-auto-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}.wa-auto-fields>div{min-width:0;overflow-wrap:anywhere}.wa-auto-fields small{display:block;font-weight:700}.wa-auto-fields span{font-size:13px}.wa-auto-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.wa-auto-actions .wa-btn{min-width:0;width:100%;max-width:100%;margin:0!important;white-space:normal;overflow-wrap:anywhere;font-size:12px;padding:10px 5px}#waAutomations{max-width:100%;overflow:visible!important}</style><style>
-.wa-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}.wa-metrics>div{background:#f4f6fa;padding:10px;border-radius:10px;min-width:0}.wa-metrics strong{display:block;font-size:20px;line-height:1.3}.wa-metrics span{font-size:11px;display:block;color:#536178;overflow-wrap:anywhere}.wa-auto-head strong{font-size:16px}.wa-auto-actions{display:flex;flex-wrap:wrap;gap:8px}.wa-auto-actions>.wa-btn{width:auto;flex:1 1 120px;min-height:40px}.wa-options{width:100%;font-size:13px}.wa-options summary{cursor:pointer;padding:10px 0}.wa-options>div{display:flex;flex-wrap:wrap;gap:8px}.wa-options .wa-btn{width:auto;flex:1 1 140px}.wa-recipient{border:1px solid #e0e5ee;border-radius:12px;padding:14px;margin:10px 0;font-size:13px;overflow-wrap:anywhere}.wa-recipient>small{display:block;color:#65758b}.wa-recipient dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.wa-recipient dd{margin:3px 0}.wa-recipient dt{font-size:11px;color:#65758b}.wa-recipient summary{cursor:pointer}.wa-recipient p{font-size:12px}#waDispatchBoard{overflow:visible;max-height:none}.wa-tools label{min-width:0}.wa-tools input,.wa-tools select{max-width:100%;min-width:0}
-@media(max-width:600px){.wa-auto-card{padding:14px}.wa-auto-cards{grid-template-columns:minmax(0,1fr)}.wa-auto-fields{gap:10px}.wa-auto-card .wa-btn{font-size:12px;padding:9px 10px}.wa-recipient dl{grid-template-columns:minmax(0,1fr)}.wa-metrics{gap:6px}.wa-metrics>div{padding:8px}#waAutoRuns .wa-table{min-width:0;width:100%}#waAutoRuns tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:10px;border-bottom:1px solid #ddd}#waAutoRuns tr:first-child{display:none}#waAutoRuns td{display:block;min-width:0;overflow-wrap:anywhere}#waAutoRuns td:before{content:attr(data-label);display:block;font-size:11px;color:#65758b}}
-</style><style>
-/* Jornada WhatsApp: ações acessíveis em qualquer largura, sem coluna estreita. */
-#waAutomations .wa-auto-card{display:block!important;width:100%!important;box-sizing:border-box!important}#waAutomations .wa-auto-actions{display:grid!important;width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important;justify-self:stretch!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important;align-items:stretch}
-#waAutomations .wa-auto-actions>.wa-btn{width:100%!important;min-width:0!important;max-width:none!important;flex:none!important;margin:0!important;padding:10px 5px!important;min-height:44px;white-space:normal;overflow-wrap:normal;word-break:normal;font-size:12px;line-height:1.3}
-#waAutomations .wa-auto-actions>.wa-activate{background:#168455;color:white}
-#waAutomations .wa-auto-actions>.wa-options{grid-column:1/-1;width:100%;min-width:0}
-#waAutomations .wa-options>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-#waAutomations .wa-options .wa-btn{min-width:0;width:100%;margin:0!important;white-space:normal}
-@media(max-width:360px){#waAutomations .wa-auto-actions{gap:5px!important}#waAutomations .wa-auto-actions>.wa-btn{font-size:11px;padding:9px 3px!important}}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Club Pop · Novos Alunos</title>
+<link rel="stylesheet" href="/admin-common.css">
+<style>
+/* Novos Alunos: jornada do cadastro ao contrato. Mobile primeiro. */
+:root{color-scheme:light;--bg:#f4f6f8;--panel:#fff;--ink:#111318;--muted:#5d6570;--line:#e4e8ec;--soft:#f7f9fa;
+--blue:#0b6fa0;--blue-soft:#e8f4fb;--green:#11603f;--green-soft:#e7f6ee;--red:#a61d24;--red-soft:#fdeaea;--amber:#7a4b00;--amber-soft:#fdf1d8;--bar:#9fb3c4}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #0790c2;outline-offset:2px}
+main{max-width:1180px;margin:0 auto;padding:16px 14px 90px}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 18px}
+h1{margin:0;font-size:28px;line-height:1.05;font-weight:900;letter-spacing:-.02em}
+.sub{margin:4px 0 0;color:var(--muted);font-size:13px}
+.adv{font-size:13px;font-weight:800;color:var(--blue);text-decoration:none;min-height:40px;display:inline-flex;align-items:center}
+.seg{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px}
+.seg button{flex:1;border:0;background:transparent;border-radius:9px;min-height:40px;padding:6px 12px;font-weight:800;font-size:14px;color:var(--muted);cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.filters{margin-top:14px;display:grid;gap:10px}
+.dates{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.dates input{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:8px 10px;font-size:15px;flex:1 1 150px}
+.dates small{color:var(--muted);font-weight:700;font-size:13px}
+.plabel{font-size:13px;color:var(--muted);font-weight:700}
+.grid{display:grid;gap:14px;margin-top:14px}
+@media(min-width:900px){.filters{grid-template-columns:auto auto minmax(0,1fr);align-items:center}.filters .plabel{grid-column:1/-1}.filters .seg button{flex:none;padding:6px 16px}.dates input{flex:0 1 210px}.top{align-items:flex-start;padding-top:44px}}
+@media(min-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.span2{grid-column:1/-1}h1{font-size:34px}main{padding:22px 24px 60px}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.card h2{margin:0;font-size:17px;font-weight:900;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card h2 small{font-size:12px;color:var(--muted);font-weight:700}
+.hint{font-size:13px;color:var(--muted);margin:4px 0 0}
+.stops{display:grid;gap:10px;margin-top:14px}
+.stop{display:grid;gap:5px;border:0;background:none;padding:0;text-align:left;cursor:pointer;width:100%}
+.stop .row{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:700}
+.stop .row b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.track{height:12px;background:var(--soft);border-radius:8px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--bar);border-radius:8px}
+.stop.worst .row{color:var(--red)}.stop.worst .track i{background:#d6453d}
+.verdict{margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--red-soft);color:var(--red);font-size:13px;font-weight:700}
+.conv{display:flex;align-items:flex-end;gap:14px;margin-top:10px;flex-wrap:wrap}
+.conv .big{font-size:46px;font-weight:900;line-height:1;letter-spacing:-.03em}
+.conv .of{font-size:14px;color:var(--muted);font-weight:700;padding-bottom:6px}
+.trend{display:inline-block;font-size:12px;font-weight:800;border-radius:8px;padding:2px 8px;margin-bottom:8px}
+.trend.up{background:var(--green-soft);color:var(--green)}.trend.down{background:var(--red-soft);color:var(--red)}.trend.eq{background:var(--soft);color:var(--muted)}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.kpi{background:var(--soft);border-radius:12px;padding:10px}.kpi b{display:block;font-size:22px;font-weight:900}.kpi span{font-size:12px;color:var(--muted);font-weight:700}
+.list{margin-top:10px}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-top:1px solid var(--line);width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;cursor:pointer;min-height:52px}
+.item:first-child{border-top:0}
+.item .nm{font-size:15px;font-weight:800;display:block}.item .in{font-size:12px;color:var(--muted);display:block;margin-top:1px}
+.item .act{font-size:12px;color:var(--blue);font-weight:700;display:block;margin-top:2px}
+.chip{font-size:11px;font-weight:800;border-radius:8px;padding:3px 8px;white-space:nowrap;background:var(--soft);color:var(--muted);flex:none}
+.c-new{background:#eef0f3;color:#3d4550}.c-awaiting_attendance{background:var(--blue-soft);color:#0b5f88}.c-no_show{background:var(--red-soft);color:var(--red)}
+.c-attended{background:#efe9fb;color:#5b35a8}.c-returned{background:var(--amber-soft);color:var(--amber)}.c-inactive{background:#f3e8e8;color:#7d3434}.c-converted{background:var(--green-soft);color:var(--green)}
+.c-wellhub{background:#fde8f1;color:#9b1c55}.c-totalpass{background:#e7f0ff;color:#1f4fa8}.c-removed{background:#eceff2;color:#5d6570}
+.stage{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
+.stage:first-of-type{border-top:0}
+.stage .n{width:26px;height:26px;border-radius:50%;background:var(--ink);color:#fff;font-size:13px;font-weight:900;display:grid;place-items:center;flex:none}
+.stage .body{flex:1}
+.stage .t{display:flex;justify-content:space-between;gap:8px;font-weight:800;font-size:15px}
+.stage .t button{white-space:nowrap;border:0;background:none;font-weight:900;font-size:15px;color:var(--blue);cursor:pointer;padding:0;min-height:28px}
+.stage .f{font-size:13px;margin-top:3px;display:flex;gap:6px;align-items:center}
+.dot{width:9px;height:9px;border-radius:50%;flex:none;background:#c5ccd4}.dot.on{background:#159765}.dot.off{background:#d08a1f}
+.stage .w{font-size:12px;color:var(--muted);margin-top:2px}
+.stage .cfg{border:1px solid var(--line);background:#fff;border-radius:10px;min-height:40px;padding:6px 12px;font-size:13px;font-weight:800;cursor:pointer;flex:none}
+.btn{border:0;background:var(--ink);color:#fff;border-radius:12px;min-height:50px;padding:10px 16px;font-size:15px;font-weight:800;cursor:pointer;width:100%}
+.btn.sec{background:#fff;color:var(--ink);border:1px solid #d5dbe1}
+.btn.danger{background:#fff;color:var(--red);border:1px solid #efc4c6}
+.btn:disabled{opacity:.5;cursor:default}
+.more{margin-top:8px;border:1px solid var(--line);background:#fff;border-radius:10px;min-height:44px;width:100%;font-weight:800;font-size:14px;cursor:pointer}
+.search{width:100%;min-height:46px;border:1px solid #d5dbe1;border-radius:12px;padding:10px 12px;font-size:15px;margin-top:10px;background:#fff}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
+.chips button{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;min-height:36px;padding:4px 12px;font-size:13px;font-weight:800;color:var(--muted);cursor:pointer;white-space:nowrap}
+.chips button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.empty{padding:18px 8px;text-align:center;color:var(--muted);font-size:14px}
+.err{margin-top:14px;padding:14px;border-radius:14px;background:#fff1f1;border:1px solid #efaaaa;color:#8d2525;font-weight:700}
+.loading{opacity:.55;pointer-events:none}
+.back{border:0;background:none;color:var(--blue);font-weight:800;font-size:15px;min-height:44px;padding:0;cursor:pointer}
+.phead{background:var(--ink);color:#fff;border-radius:16px;padding:16px;display:grid;gap:6px}
+.phead .k{font-size:12px;font-weight:800;color:#9aa3ae;letter-spacing:.02em}
+.phead h2{margin:0;font-size:24px;font-weight:900}
+.phead .s{font-size:13px;color:#c9ced6}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.facts div{background:var(--soft);border-radius:12px;padding:10px;font-size:12px;color:var(--muted);font-weight:700}.facts b{display:block;color:var(--ink);font-size:14px;margin-top:2px}
+.tl{list-style:none;margin:12px 0 0;padding:0}
+.tl li{position:relative;padding:0 0 14px 22px;font-size:14px}
+.tl li:before{content:"";position:absolute;left:5px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--bar)}
+.tl li:after{content:"";position:absolute;left:9px;top:17px;bottom:0;width:1px;background:var(--line)}
+.tl li:last-child:after{display:none}
+.tl li.g:before{background:#159765}.tl li.r:before{background:#d6453d}.tl li.b:before{background:#0b6fa0}.tl li.w:before{background:#25a35a}
+.tl small{display:block;color:var(--muted);font-size:12px}
+.actions{display:grid;gap:8px;margin-top:14px}
+@media(min-width:600px){.actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.form{display:grid;gap:14px;margin-top:4px}
+.form label,.form .lbl{display:grid;gap:6px;font-size:13px;font-weight:800}
+.form select,.form input[type=time],.form textarea{border:1px solid #d5dbe1;border-radius:10px;padding:11px 12px;font-size:15px;background:#fff;min-height:48px;width:100%}
+.form textarea{min-height:80px;resize:vertical}
+.wd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.wd button{border:1px solid #d5dbe1;background:#fff;color:var(--muted);border-radius:10px;min-height:44px;font-size:14px;font-weight:800;cursor:pointer}
+.wd button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.switch{border:0;width:56px;height:32px;border-radius:16px;padding:3px;display:flex;background:#c5ccd4;cursor:pointer;flex:none}
+.switch span{width:26px;height:26px;border-radius:50%;background:#fff;display:block}
+.switch[aria-checked=true]{background:#159765;justify-content:flex-end}
+.once{background:#eef6fb;border:1px solid #cfe6f3;border-radius:12px;padding:12px;font-size:13px;line-height:1.45;color:#0b4a69}
+.warnbox{background:var(--amber-soft);border-radius:12px;padding:12px;font-size:13px;color:var(--amber);font-weight:600}
+.okbox{background:var(--green-soft);border-radius:12px;padding:12px;font-size:13px;color:var(--green);font-weight:700}
+.row2{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.link{border:0;background:none;color:var(--blue);font-weight:800;font-size:13px;min-height:36px;cursor:pointer;padding:0}
+.check{display:flex!important;grid-template-columns:none;align-items:flex-start;gap:10px;font-weight:600!important}
+.check input{width:20px;height:20px;flex:none;margin-top:1px;accent-color:#0790c2}
+.sheetbg{position:fixed;inset:0;background:#0007;display:none;align-items:flex-end;justify-content:center;z-index:1000}
+.sheetbg.open{display:flex}
+.sheet{background:#fff;width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
+@media(min-width:700px){.sheetbg{align-items:center}.sheet{border-radius:18px}}
+.sheet h3{margin:0 0 4px;font-size:18px;font-weight:900}
+.opts{display:grid;gap:6px;margin-top:10px}
+.opt{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:50px;cursor:pointer;font-weight:700;font-size:14px}
+.opt input{width:20px;height:20px;accent-color:#111318;flex:none}
+.opt small{display:block;font-weight:600;color:var(--muted);font-size:12px}
+.opt.cur{background:var(--soft)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;font-size:14px;z-index:1100;display:none;max-width:92vw}
+.toast.show{display:block}
+[hidden]{display:none!important}
 </style>
-<style>.wa-auto-expand>summary{cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:4px 0 10px}.wa-auto-expand>summary small{width:100%;color:#738096}.wa-auto-expand[open]>summary{border-bottom:1px solid #e4eaf1;margin-bottom:10px}.wa-auto-actions{width:100%}@media(max-width:650px){.wa-auto-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.wa-auto-actions>.wa-btn{width:100%;min-width:0;white-space:normal;padding:9px 3px;font-size:12px}.wa-auto-actions>.wa-options{grid-column:1/-1}}</style><style>.wa-overview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.wa-overview-stat{border:1px solid #e0e5ee;border-radius:12px;background:#fff;padding:12px;display:flex;flex-direction:column}.wa-overview-stat strong{font-size:23px}.wa-overview-stat span{font-size:12px;color:#738096}.wa-overview-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 18px}@media(max-width:650px){.wa-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wa-overview-actions .wa-btn{flex:1 1 45%;min-width:0;white-space:normal}}</style></head><body><div class="shell"><header class="top"><div class="brand"><div class="logo">P</div><div><div class="eyebrow">Club Pop · Administração</div><strong>Gestão de Novos Alunos</strong></div></div><span class="tag">◉ Dados sincronizados com D1</span></header><div class="hero"><div><div class="eyebrow">Jornada e retenção</div><h1>👋 Novos Alunos</h1><p>Da primeira inscrição aos primeiros 90 dias. Tudo em um só lugar.</p></div><div class="actions"><button class="btn" onclick="openAll(false)">Recolher todos</button><button class="btn purple" onclick="openAll(true)">Expandir todos</button></div></div><div class="filters"><div class="field"><span>Unidade</span><select id="unit"><option value="bike">Bike Pop</option><option value="gym">Gym Pop</option></select></div><div class="field"><span>Período</span><select id="period"><option value="month">Mês atual</option><option value="previous">Mês passado</option><option value="custom">Personalizado</option></select></div><div class="field"><span>Data inicial</span><input id="start" type="date" value="2026-10-01"></div><div class="field"><span>Data final</span><input id="end" type="date" value="2026-10-22"></div><div class="field"><span>Categoria</span><select id="globalCat"><option value="">Todas</option><option>Wellhub</option><option>TotalPass</option><option>Cliente</option><option>Oportunidade</option></select></div><button class="btn primary" onclick="applyGlobal()">Atualizar visão</button></div><details class="section" id="journeyClassification"><summary><div class="sumleft"><div class="symbol">📋</div><div><h2>Classificação de contratos e serviços</h2><p>Defina por unidade quais itens representam recorrência, pacote, experimental ou avulsa.</p></div></div><div class="sumright"><span class="count" id="classCount">Carregar catálogo</span><span class="chev">⌄</span></div></summary><div class="body"><p class="journey-base">Esta etapa configura as regras para a classificação futura da conversão. Nenhuma etapa da jornada será alterada até validarmos as regras.</p><div class="tools"><div class="field"><span>Tipo de item</span><select id="classType" onchange="loadJourneyClassification()"><option value="contract">Contrato</option><option value="service">Serviço</option></select></div><div class="field search"><span>Buscar por nome ou ID</span><input id="classSearch" placeholder="Pesquisar catálogo..." oninput="renderJourneyClassification()"></div><div class="field"><span>Filtrar classificação</span><select id="classFilter" onchange="renderJourneyClassification()"><option value="">Todas as classificações</option><option value="unclassified">Não classificados</option></select></div><button class="btn" onclick="loadJourneyClassification()">Recarregar do D1</button><button class="btn purple" type="button" onclick="addJourneyClassification()">+ Nova classificação</button></div><p id="classStatus" class="journey-base">Abra este bloco para carregar os itens cadastrados na EVO/D1.</p><div class="tablewrap"><table><thead><tr><th>ID EVO</th><th>Contrato / serviço</th><th>Classificação</th></tr></thead><tbody id="classRows"></tbody></table></div></div></details><div class="kpis" id="kpis"></div><div class="notice">ⓘ <span><b>Dados da EVO/D1.</b> Filtros aplicados à mesma base de cadastros. Selecionar alunos não dispara mensagens.</span></div>
-<details class="section" id="identified"><summary><div class="sumleft"><div class="symbol">👥</div><div><h2>Alunos Identificados</h2><p>Cadastros, contratos e identificadores organizados em colunas.</p></div></div><div class="sumright"><span class="count" id="identifiedCount">—</span><span class="chev">⌄</span></div></summary><div class="body"><div class="tools"><div class="field search"><span>Buscar aluno ou ID EVO</span><input id="idSearch" placeholder="Nome ou identificador..." oninput="renderIdentified()"></div><div class="field"><span>Categoria</span><select id="idCat" onchange="renderIdentified()"><option value="">Todas</option><option>Wellhub</option><option>TotalPass</option><option>Cliente</option><option>Oportunidade</option></select></div><div class="field"><span>Status do contrato</span><select id="idContract" onchange="renderIdentified()"><option value="">Todos</option><option>Ativo</option><option>Pendente</option><option>Cancelado</option><option>Sem contrato</option></select></div><div class="field"><span>Identificador</span><select id="idIdentifier" onchange="renderIdentified()"><option value="">Todos</option><option value="yes">Com identificador</option><option value="no">Sem identificador</option></select></div><div class="field"><span>Telefone</span><select id="idPhone" onchange="renderIdentified()"><option value="">Todos</option><option value="yes">Com telefone</option><option value="no">Sem telefone</option></select></div></div><div class="tablewrap"><table><thead><tr><th>Aluno</th><th>ID EVO</th><th>Telefone</th><th>Cadastro</th><th>Categoria</th><th>Contrato</th><th>Identificador</th><th>Ação</th></tr></thead><tbody id="idRows"></tbody></table></div><div class="foot"><span id="idFoot"></span><button class="btn" id="idMore" onclick="page.identified+=10;renderIdentified()">Ver mais 10 ↓</button></div></div></details>
-<details class="section" id="opps"><summary><div class="sumleft"><div class="symbol">🎯</div><div><h2>Oportunidades da EVO</h2><p>Prospects separados dos clientes, com pesquisa e informações alinhadas.</p></div></div><div class="sumright"><span class="count" id="oppCount">—</span><span class="chev">⌄</span></div></summary><div class="body"><div class="tools"><div class="field search"><span>Pesquisar por nome ou ID EVO</span><input id="oppSearch" placeholder="Digite o nome ou ID..." oninput="renderOpps()"></div><div class="field"><span>Cadastro a partir de</span><input type="date" id="oppDate" onchange="renderOpps()"></div><div class="field"><span>Telefone</span><select id="oppPhone" onchange="renderOpps()"><option value="">Todos</option><option value="valid">Com telefone válido</option><option value="missing">Sem telefone</option><option value="invalid">Telefone inválido</option></select></div></div><div class="tablewrap"><table><thead><tr><th>Nome</th><th>ID EVO</th><th>Telefone</th><th>Data do cadastro</th><th>Primeira presença / agendamento</th><th>Etapa atual</th><th>Identificador</th></tr></thead><tbody id="oppRows"></tbody></table></div><div class="foot"><span id="oppFoot"></span><button class="btn" id="oppMore" onclick="page.opps+=10;renderOpps()">Ver mais 10 ↓</button></div></div></details>
-<details class="section" id="journey"><summary><div class="sumleft"><div class="symbol">🧭</div><div><h2>Jornada dos Novos Alunos</h2><p>Cada etapa tem sua própria lista, filtros e ações.</p></div></div><div class="sumright"><span class="count">6 etapas</span><span class="chev">⌄</span></div></summary><div class="body"><div class="notice" style="margin-top:15px;margin-bottom:12px">↗ A etapa do aluno é definida pelas informações disponíveis na EVO/D1. Cada aluno ocupa uma única etapa. Contratos validados confirmam Conversão e após 90 dias passam para Análise; o tempo na etapa usa as datas de eventos disponíveis no D1.</div><div id="journeyFunnel"></div><details class="sub" id="identityAudit"><summary><span><b>Auditoria dos Novos Alunos</b> <span class="count" id="identityAuditCount">Aguardando consulta</span></span><span class="chev">⌄</span></summary><div class="inner"><p class="journey-base">Possíveis identidades duplicadas precisam ser validadas antes da mesclagem. Nomes semelhantes não comprovam que sejam a mesma pessoa.</p><div id="identityAuditBody">Carregando auditoria...</div><button type="button" onclick="loadIdentityAudit()">Atualizar auditoria D1</button></div></details><div id="journeySteps"></div></div></details>
-<details class="section" id="aggregatorJourney"><summary><div class="sumleft"><div class="symbol">🤝</div><div><h2>Jornada dos Agregadores</h2><p>Wellhub e TotalPass · acompanhamento separado e pendências comerciais independentes.</p></div></div><div class="sumright"><span class="count" id="aggregatorCount">0 alunos</span><span class="chev">⌄</span></div></summary><div class="body"><div class="notice" style="margin-top:15px">Os alunos aparecem em uma única etapa da jornada. Clientes sem contrato é uma pendência paralela e não soma no total.</div><div class="tools"><div class="field"><span>Agregador</span><select id="aggProvider" onchange="renderAggregatorJourney()"><option value="">Wellhub + TotalPass</option><option>Wellhub</option><option>TotalPass</option></select></div><div class="field search"><span>Aluno ou ID EVO</span><input id="aggSearch" oninput="renderAggregatorJourney()" placeholder="Pesquisar aluno"></div></div><div id="aggSummary" class="metricgrid"></div><details class="sub" id="aggIdentityAudit"><summary><span><b>🔎 Auditoria de Identidades · Agregadores</b> <span class="count" id="aggAuditCount">Consultar</span></span><span class="chev">⌄</span></summary><div class="inner"><p class="hint">Exibe somente exceções identificadas pelo D1. IDs legados corretamente vinculados não exigem auditoria. Nenhuma mesclagem automática é realizada nesta tela.</p><div id="aggAuditResult" role="status"></div><div id="aggAuditBody">Apenas inconsistências identificadas no D1 serão exibidas.</div><button type="button" onclick="loadAggregatorIdentityAudit()">Atualizar auditoria</button></div></details><div id="aggStages"></div><details class="sub" id="aggPending"><summary><span><b>📋 Clientes sem contrato · pendências EVO</b> <span class="count" id="aggPendingCount">0 pendências</span></span><span class="chev">⌄</span></summary><div class="inner"><p class="hint">Lista independente: o aluno permanece na etapa correspondente. Verifique e registre a venda do contrato principal no EVO; atualize a sincronização para remover a pendência.</p><div class="tablewrap"><table><thead><tr><th>Aluno</th><th>Agregador</th><th>ID EVO</th><th>Telefone</th><th>Etapa atual</th><th>Situação</th><th>Ação</th></tr></thead><tbody id="aggPendingRows"></tbody></table></div></div></details></div></details>
-<details class="section" id="conversion"><summary><div class="sumleft"><div class="symbol">📊</div><div><h2>Análise de Conversão</h2><p>Captação, presença, continuidade, abandono e desempenho por categoria.</p></div></div><div class="sumright"><span class="count">Indicadores + gráficos</span><span class="chev">⌄</span></div></summary><div class="body"><div class="tools"><div class="field"><span>Comparar por</span><select id="compare" onchange="renderConversion()"><option value="stage">Etapa da jornada</option><option value="category">Categoria</option><option value="week">Semana</option></select></div><div class="field"><span>Janela de inatividade</span><select id="inactive" onchange="renderConversion()"><option value="7">7 dias</option><option value="15">15 dias</option><option value="30">30 dias</option></select></div></div><div class="metricgrid" id="conversionKpis"></div><div class="grid2"><div class="panel"><h3 id="chartTitle">Evolução da jornada</h3><p>Comparação visual de quantidades por etapa.</p><div class="bars" id="chartBars"></div><div class="barlabels" id="chartLabels"></div></div><div class="panel"><h3>Leitura da conversão</h3><p>Como interpretar os indicadores sem misturar situações diferentes.</p><div id="insights"></div></div></div></div></details>
-<details class="section" id="retention"><summary><div class="sumleft"><div class="symbol">💬</div><div><h2>Acompanhamento de 90 Dias</h2><p>Frequência, últimos contatos, ações individuais e seleção para WhatsApp.</p></div></div><div class="sumright"><span class="count" id="retentionCount">—</span><span class="chev">⌄</span></div></summary><div class="body"><div class="tools"><div class="field search"><span>Nome ou ID EVO</span><input id="retSearch" placeholder="Pesquisar aluno..." oninput="renderRetention()"></div><div class="field"><span>Dias sem aula</span><input id="days" type="number" min="0" placeholder="Ex.: 3" oninput="renderRetention()"></div><div class="field"><span>Comparação</span><select id="daysMode" onchange="renderRetention()"><option value="atleast">Pelo menos</option><option value="exact">Exatamente</option><option value="upto">Até</option></select></div><div class="field"><span>Cadastro a partir de</span><input type="date" id="retDate" onchange="renderRetention()"></div><div class="field"><span>Última aula até</span><input type="date" id="retLast" onchange="renderRetention()"></div><div class="field"><span>Presenças mínimas</span><input type="number" min="0" id="presences" placeholder="Qualquer" oninput="renderRetention()"></div><div class="field"><span>Último contato</span><select id="contactFilter" onchange="renderRetention()"><option value="">Todos</option><option value="never">Nunca contatado</option><option value="yes">Com contato</option></select></div></div><div class="bulk"><label style="display:flex;align-items:center;gap:9px"><input class="check" type="checkbox" id="selectAll" onchange="selectFiltered(this.checked)"><strong>Selecionar todos os resultados filtrados</strong></label><div class="actions"><span class="count" id="selectedCount">0 selecionados</span><button class="btn purple" onclick="whatsapp()">Adicionar à lista do WhatsApp →</button></div></div><div class="tablewrap"><table><thead><tr><th>✓</th><th>Aluno</th><th>Cadastro</th><th>Última aula</th><th>Dias sem aula</th><th>Presenças / 90d</th><th>Último contato</th><th>Ação</th></tr></thead><tbody id="retRows"></tbody></table></div><div class="foot"><span id="retFoot"></span><button class="btn" id="retMore" onclick="page.retention+=10;renderRetention()">Ver mais 10 ↓</button></div></div></details><details class="wa-section" id="whatsappNewStudents"><summary><span>💬 WhatsApp · Listas, disparos e automações</span><span class="wa-chip" id="waCount">0 selecionados</span></summary><div class="wa-content">
-<p>Listas inteligentes vinculadas aos alunos, reservas, presenças e contratos da unidade selecionada. Os dados são consultados no D1.</p>
-<div class="wa-tools"><button class="wa-btn secondary" type="button" onclick="waRefreshFlows()">↻ Atualizar fluxos ChatPro</button><small id="waFlowStatus" class="wa-flow-status">Fluxos não consultados</small></div>
-<details class="wa-sub" id="waManualPanel"><summary>📤 Seleção e disparo manual</summary><div>
-<p class="wa-hint">Escolha a fase e combine os filtros. A lista respeita a unidade e o período de cadastro no topo da página. Selecione os alunos e revise antes de enviar.</p>
-<div id="waFilterFields" class="wa-tools">
-<label>Origem da lista<select id="waManualList" onchange="waFilterChanged()"><option value="">Todos da jornada</option><option value="selection">Selecionados no acompanhamento</option></select></label>
-<label>Fase da jornada<select id="waStage" onchange="waFilterChanged()"></select></label>
-<label>Nome ou ID EVO<input id="waSearch" placeholder="Buscar aluno" oninput="waFilterChanged()"></label>
-<label>Categoria<select id="waCategory" onchange="waFilterChanged()"></select></label>
-<label>Contrato<select id="waContract" onchange="waFilterChanged()"></select></label>
-<label>Agendamento futuro<select id="waBooking" onchange="waFilterChanged()"><option value="">Todos</option><option value="yes">Com próxima aula</option><option value="no">Sem próxima aula</option></select></label>
-<label>Presenças — mínimo<input id="waMinAttendance" type="number" min="0" step="1" oninput="waFilterChanged()" placeholder="Sem mínimo"></label>
-<label>Presenças — máximo<input id="waMaxAttendance" type="number" min="0" step="1" oninput="waFilterChanged()" placeholder="Sem máximo"></label>
-<label>Dias sem aula — mínimo<input id="waAbsentDays" type="number" min="0" step="1" oninput="waFilterChanged()" placeholder="Somente quem já compareceu"></label>
-<label>Contato registrado<select id="waContact" onchange="waFilterChanged()"><option value="">Todos</option><option value="never">Nunca contatados</option><option value="contacted">Com contato registrado</option></select></label>
-<label>Sem contato há pelo menos (dias)<input id="waContactDays" type="number" min="0" step="1" oninput="waFilterChanged()" placeholder="Inclui nunca contatados"></label>
-</div>
-<div class="wa-tools" style="margin-top:14px"><button class="wa-btn secondary" onclick="waChooseAll(true)">Selecionar todos os elegíveis do filtro</button><button class="wa-btn secondary" onclick="waChooseAll(false)">Limpar seleção</button><button class="wa-btn secondary" onclick="waClearFilters()">Limpar filtros</button></div>
-<div id="waRecipients" class="wa-scroll" aria-live="polite"></div>
-<button id="waMore" class="wa-btn secondary" onclick="waLimit+=10;waShowRecipients()" hidden>Ver mais 10 ↓</button>
-<div class="wa-tools" style="margin-top:16px"><label>Fluxo ChatPro<select id="waManualFlow" onchange="waInvalidateReview()"><option value="">Atualize os fluxos para escolher</option></select></label><button class="wa-btn" onclick="waReviewManual()">Revisar destinatários</button></div>
-<div id="waReview" class="wa-scroll" aria-live="polite"></div>
-<label style="display:flex;gap:8px;align-items:flex-start;margin:14px 0"><input id="waOptIn" type="checkbox" style="width:18px;flex:none">Confirmo que os alunos selecionados autorizaram receber mensagens pelo WhatsApp. Permitir cadastrar no ChatPro quem ainda não tiver contato.</label>
-<button id="waSend" class="wa-btn" onclick="waSendManual()" hidden>Confirmar e enviar fluxo</button>
-<button id="waStop" class="wa-btn secondary" onclick="waStopRequested=true" hidden>Parar após o contato atual</button>
-<p id="waSendStatus" class="wa-hint" role="status"></p>
-</div></details>
-<details class="wa-sub"><summary>👥 Minhas listas inteligentes</summary><div><div class="wa-tools"><label>Nome da lista<input id="waListName" placeholder="Ex.: Cadastro sem agendamento"></label><label>Tipo<select id="waListType"><option value="dynamic">Dinâmica (D1)</option><option value="manual">Manual (selecionados)</option></select></label><label>Regra<select id="waListRule"></select></label><button class="wa-btn" onclick="waSaveList()">Salvar lista</button></div><div class="wa-scroll" id="waLists"></div></div></details>
-<details class="wa-sub"><summary>⚙️ Automações da jornada</summary><div><p class="wa-hint">Eventos identificados depois do último horário do dia ficam impedidos, sem envio retroativo. No modo imediato, eventos de dias anteriores também ficam impedidos. Horários de Brasília (America/Sao_Paulo). Cada automação é salva pausada. Ao ativar, o Club Pop executa nos próximos horários, usando os dados sincronizados no D1. Aceito pelo ChatPro não significa entregue no WhatsApp.</p><div class="wa-tools"><label>Nome<input id="waAutoName" placeholder="Ex.: Cadastro sem agendamento"></label><label>Lista / condição<select id="waAutoRule"></select></label><label>Fluxo ChatPro<select id="waAutoFlow"></select></label><label>Quando disparar?<select id="waAutoTrigger" onchange="waTriggerChanged()"><option value="instant">Na hora em que o Club Pop identificar o evento</option><option value="day">No dia do evento, no horário configurado</option><option value="delay">X dias após o evento</option></select></label><label id="waDelayLabel">Dias após o evento<input type="number" min="0" max="90" id="waAutoDelay" value="0"></label></div><p id="waInstantHint" class="wa-hint" hidden>Disparo automático assim que o evento for identificado pelo Club Pop. Não é necessário escolher dias ou horários.</p><label class="wa-hint" style="display:block;margin:12px 0"><input type="checkbox" id="waAutoAuthorizeAll"> Autorizar envio aos destinatários desta automação que já consentiram no cadastro. Não enviar para quem recusou ou revogou o contato.</label><div id="waScheduleSettings"><div id="waAutoExtraRows"></div><div class="wa-tools"><button type="button" class="wa-btn secondary" onclick="waAddSchedule()">+ Adicionar combinação</button></div></div><div class="wa-tools"><button type="button" class="wa-btn" onclick="waSaveAuto()">Salvar automação</button><button type="button" class="wa-btn secondary" onclick="waResetAuto()">Nova / cancelar edição</button><button type="button" class="wa-btn secondary" onclick="waLoadAutos()">Atualizar automações do D1</button></div><p class="wa-hint">A espera conta dias de calendário em São Paulo, no horário configurado. Para agendamento, conta desde a primeira identificação pelo motor; inatividade começa após 7 dias sem presença. Apenas cadastros dos últimos 90 dias. Intervalo mínimo de 24 horas entre contatos. Faltas exigem confirmação nos dados.</p><p id="waEngine" class="wa-hint" role="status"></p><div id="waAutoPreview" class="wa-scroll"></div><details><summary>Autorizações de WhatsApp</summary><p>Use “Prévia” na automação para escolher o aluno. Registre apenas uma autorização comprovada para este telefone. Estar cadastrado no ChatPro não comprova consentimento.</p><div class="wa-tools"><label>Aluno<input id="waConsentStudent" readonly></label><label>Telefone<input id="waConsentPhone" readonly></label><label>Autorizou em (Brasília)<input type="datetime-local" id="waConsentAt"></label><label>Válida até (Brasília)<input type="datetime-local" id="waConsentUntil"></label><label>Referência da comprovação<textarea id="waConsentEvidence" maxlength="1000" placeholder="Ex.: formulário assinado, protocolo e data"></textarea></label><label><input type="checkbox" id="waConsentConfirm"> Confirmei a autorização para WhatsApp</label><button class="wa-btn" onclick="waSaveConsent()">Registrar autorização</button><button class="wa-btn secondary" onclick="waLoadConsents()">Consultar autorizações</button></div><div id="waConsents" class="wa-scroll"></div></details><h4>Visão geral · Automações WhatsApp</h4><div id="waOverview" class="wa-overview" aria-live="polite"></div><h4>Automações configuradas</h4><p class="wa-hint">Abra cada automação para consultar indicadores e configuração. Os controles principais permanecem visíveis.</p><div id="waAutomations" class="wa-scroll"></div><h4>Lista de disparos · Hoje / Futuros / Histórico</h4><p class="wa-hint">A lista é calculada a partir dos eventos da jornada no D1. Envios exigem autorização comprovada e passam por uma nova validação.</p><div id="waDispatchBoard" class="wa-scroll">Selecione “Ver lista” em uma automação.</div><h4>Histórico de execução das automações</h4><div id="waAutoRuns" class="wa-scroll">Nenhuma execução automática registrada.</div><button class="wa-btn secondary" onclick="waOlderRuns()">Carregar execuções anteriores</button><div id="waAutoDetail" class="wa-scroll"></div></div></details>
-<details class="wa-sub"><summary>📋 Histórico de disparos</summary><div id="waHistory">Nenhum disparo realizado por esta central.</div></details>
-</div></details>
-<div class="footer">CLUB POP · NOVOS ALUNOS · DADOS REAIS DO D1</div></div>
-<div class="modalbg" id="modalbg"><div class="modal"><h3 id="modalTitle">Registrar contato</h3><p id="modalDesc">Anotação vinculada ao aluno, com data, responsável e histórico.</p><div id="modalForm"><div class="field"><span>Canal de contato</span><select id="contactChannel"><option>WhatsApp</option><option>Ligação</option><option>Presencial</option><option>E-mail</option><option>Outro</option></select></div><div class="field"><span>Resultado</span><select id="contactResult"><option>Contato realizado</option><option>Sem resposta</option><option>Interessado em retornar</option><option>Retorno agendado</option><option>Não deseja contato</option></select></div><div class="field"><span>Observações</span><textarea id="contactNote" rows="3" placeholder="Escreva as informações pertinentes..."></textarea></div></div><div class="actions"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn primary" id="modalConfirm" onclick="confirmModal()">Salvar no D1</button></div></div></div><div class="toast" id="toast"></div>
-<script>
-const cats=['Wellhub','TotalPass','Cliente','Oportunidade'],contracts=['Ativo','Pendente','Cancelado','Sem contrato','Contrato não identificado','ID da plataforma não identificado'],stages=['Cadastro realizado','Aula agendada','Primeira aula realizada','Aulas adicionais','Conversão','Análise pós-90 dias','Primeira aula não realizada','Aguardando agendamento'];
-let records=[],currentUnit='bike',loading=false,pendingReload=false;const exclusionMarker='[REMOVIDO_DA_JORNADA_NOVOS_ALUNOS]';
-const dateOnly=v=>/^\d{4}-\d{2}-\d{2}/.test(String(v||''))?String(v).slice(0,10):'';
-const today=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).filter(x=>x.type!=='literal').map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day};
-function contactDay(v){if(!v)return '';const raw=String(v),d=new Date(/Z$|[+-]\d\d:\d\d$/.test(raw)?raw:raw.replace(' ','T')+'Z');if(Number.isNaN(d.getTime()))return '';const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day;}
-// Etapa atual fornecida pela classificação de contratos no D1; histórico preservado.
-const elapsedDays=(date)=>{const d=dateOnly(date);return d?Math.max(0,Math.floor((Date.parse(today()+'T12:00:00Z')-Date.parse(d+'T12:00:00Z'))/86400000)):null};
-function contractStart(s){const list=(s.contracts||[]).filter(x=>x.startDate&&dateOnly(x.startDate)<=today());list.sort((a,b)=>String(a.startDate).localeCompare(String(b.startDate)));return dateOnly(list[0]?.startDate)}
-function hasPurchasedCredit(s){
- const arrays=[s.servicePurchases,s.purchasedServices,s.serviceSales,s.services,s.purchases];
- return arrays.some(items=>Array.isArray(items)&&items.some(item=>item&&typeof item==='object'&&!/cancel|refund|estorn|reembols/i.test(String(item.status||''))))||Number(s.availableCredits||s.serviceCredits||0)>0;
-}
-function journeyPurchase(s){
- const contracts=(s.contracts||[]).filter(c=>c&&c.name);
- const services=(s.servicePurchases||[]).filter(c=>c&&!c.removed);
- const plans=contracts.filter(c=>!/massagem|adicional/i.test(String(c.name||'')));
- const items=[...plans.map(c=>clean(c.name)),...services.map(c=>clean(c.name)+(c.quantity?' · '+Number(c.quantity)+' sessão(ões)':''))];
- return items.length?items.join('<small> · </small>'):'<span class="pill gray">Não identificado</span>';
-}
-function journeyPayment(s){
- const status=s.paymentStatus||'unknown',due=Number(s.paymentDue||0);
- if(status==='pending'||status==='partial')return '<span class="pill red">'+(status==='partial'?'Parcial':'Pendente')+'</span>'+(due>0?'<small>Saldo R$ '+due.toLocaleString('pt-BR',{minimumFractionDigits:2})+'</small>':'');
- if(status==='paid')return '<span class="pill green">Pago</span>';
- return '<span class="pill gray">Não confirmado</span>';
-}
-function journeyStage(s){
- const count=Number(s.attendanceCount||0),bookings=[s.nextBooking,s.booking].filter(Boolean);
- if(s.converted)return s.conversionFollowupDay>=90?5:4;
- if(count>=2)return 3;
- if(s.firstAttendance||count>=1)return 2;
- const dates=bookings.map(b=>dateOnly(b.day)).filter(Boolean);
- if(dates.some(d=>d>=today()))return 1;
- if(dates.some(d=>d<today()))return 6;
- if(hasPurchasedCredit(s))return 7;
- return 0;
-}
-function stageEntryDate(s,stage){
- if(stage===0||stage===7)return dateOnly(s.day);
- if(stage===1)return dateOnly([s.nextBooking,s.booking].find(b=>dateOnly(b?.day)>=today())?.day)||dateOnly(s.day);
- if(stage===2)return dateOnly(s.firstAttendance)||dateOnly(s.day);
- if(stage===3)return dateOnly(s.lastAttendance)||dateOnly(s.firstAttendance)||dateOnly(s.day);
- if(stage===6)return dateOnly(s.booking?.day)||dateOnly(s.nextBooking?.day)||dateOnly(s.day);
- if(stage>=4)return dateOnly(s.conversionDay)||contractStart(s);
- return dateOnly(s.day);
-}
-function normalize(s){const contracts=Array.isArray(s.contracts)?s.contracts:[],active=contracts.some(c=>c.active),cancelled=contracts.some(c=>/cancel/i.test(String(c.status||''))),contract=s.conversionPending|| (active?'Ativo':s.contractAlert?'Pendente':cancelled?'Cancelado':'Sem contrato'),category=({wellhub:'Wellhub',totalpass:'TotalPass',other:'Cliente',opportunity:'Oportunidade'})[s.category]||'Cliente',stage=journeyStage(s),stageDays=elapsedDays(stageEntryDate(s,journeyStage(s))),logs=s.interventions||[],contact=logs.find(x=>x.kind==='contact');return {id:Number(s.id),name:s.name||'Sem nome',category,contract,identifier:s.wellhubId||s.totalpassId||'',phone:s.phoneOriginal||s.phone||'',phoneNormalized:s.phoneNormalized||'',phoneStatus:s.phoneStatus||'missing',date:dateOnly(s.day),last:dateOnly(s.lastAttendance),days:s.daysSinceAttendance??null,attendance:Number(s.attendanceCount||0),contact:contactDay(contact?.at),stage,stageDays,removed:logs.some(x=>x.kind==='followup'&&String(x.note||'').startsWith(exclusionMarker)),source:s}}
-let identityAuditSeq=0;
-let auditActionBusy=false;
-async function refreshAuditStudent(name){
- if(auditActionBusy)return;
- if(!confirm('Consultar '+name+' na EVO e atualizar o cadastro encontrado no D1? A busca exige correspondência exata e única.'))return;
- auditActionBusy=true;
- const box=$('aggIdentityAudit')?.open?$('aggAuditResult'):$('identityAuditResult');if(box)box.textContent='Consultando EVO...';
- try{
-  const r=await fetch('/api/evo-config?route=student-find-one',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({unit:$('unit').value,name}),cache:'no-store'});
-  const d=await r.json();
-  if(!r.ok||!d.ok)throw Error(d.error||'Falha na consulta EVO');
-  if(!d.found){if(box)box.textContent=d.ambiguous?'Múltiplas correspondências na EVO. Nenhum dado alterado.':'Cadastro não confirmado na EVO. Nenhum dado excluído.';return;}
-  const msg='EVO: '+(d.name||name)+' · ID '+d.idMember+' · '+(d.createdInMaster?'Criado no D1':'Atualizado no D1')+' · '+(d.matches?.length||0)+' possíveis vínculos.';
-  if(box)box.textContent=msg+' Recalculando a jornada...';
-  await loadD1();
-  if(box)box.textContent=msg+' Confira a etapa e o total recalculados. Nenhuma mesclagem automática.';if($('aggIdentityAudit')?.open)loadAggregatorIdentityAudit();
- }catch(e){if(box)box.textContent='Erro: '+e.message;}
- finally{auditActionBusy=false;}
-}
-async function mergeAuditIds(ids){
- if(auditActionBusy)return;
- const unit=$('unit').value;
- const list=[...new Set((ids||[]).map(x=>String(x).trim()).filter(x=>/^\d{1,15}$/.test(x)))];
- const extra=prompt('IDs EVO para mesclar na unidade '+unit+'. Separe por vírgula. Confira os dados na EVO antes de confirmar.',list.join(', '));
- if(extra===null)return;
- const selected=[...new Set(extra.split(/[;,\s]+/).map(x=>x.trim()).filter(Boolean))];
- if(selected.length<2||selected.length>20||selected.some(x=>!/^\d{1,15}$/.test(x))){alert('Informe entre 2 e 20 IDs EVO válidos da mesma unidade.');return;}
- const principal=prompt('Qual ID EVO deve ser o PRINCIPAL? Os demais permanecerão como legados.\nIDs: '+selected.join(', '),selected[selected.length-1]);
- if(principal===null)return;
- if(!selected.includes(principal)){alert('O principal deve estar na lista selecionada.');return;}
- const confirmText=prompt('ATENÇÃO: essa operação vincula os históricos no Club Pop. Não cria novas presenças nem apaga registros.\nPrincipal: '+principal+'\nLegados: '+selected.filter(x=>x!==principal).join(', ')+'\n\nDigite MESCLAR '+principal+' para confirmar.');
- if(confirmText!=='MESCLAR '+principal)return;
- auditActionBusy=true;const box=$('identityAuditResult');
- if(box)box.textContent='Validando CPFs e vínculos existentes no D1...';
- try{
-  const r=await fetch('/api/evo-config?route=new-students-identity-merge',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({unit,ids:selected,principal,confirm:confirmText}),cache:'no-store'});
-  const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'Mesclagem bloqueada');
-  await loadD1();
-  await loadIdentityAudit();
-  alert('Identidades vinculadas. Principal: '+d.principal+'. Legados preservados: '+d.legacy.join(', ')+'.');
- }catch(e){if(box)box.textContent='Mesclagem não realizada: '+e.message;alert('Mesclagem não realizada: '+e.message);}
- finally{auditActionBusy=false;}
-}
-async function deleteAuditStudent(id,name){
- if(auditActionBusy)return;
- const answer=prompt('Excluir o cadastro '+id+' ('+name+') da base de novos alunos no D1? Somente registros sem histórico e sem IDs vinculados podem ser excluídos. Digite EXCLUIR '+id+' para confirmar.');
- if(answer!=='EXCLUIR '+id)return;
- auditActionBusy=true;const box=$('identityAuditResult');
- try{
-  const r=await fetch('/api/evo-config?route=new-students-identity-delete',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({unit:$('unit').value,id:String(id),confirm:answer}),cache:'no-store'});
-  const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'Exclusão bloqueada');
-  await loadD1();
-  if($('identityAuditResult'))$('identityAuditResult').textContent='Cadastro '+id+' excluído da base de novos alunos. Backup de auditoria registrado; outros dados D1 preservados.';
- }catch(e){if(box)box.textContent='Exclusão não realizada: '+e.message;}
- finally{auditActionBusy=false;}
-}
-async function checkAuditIds(ids){
- if(auditActionBusy)return;
- auditActionBusy=true;
- const box=$('identityAuditResult');if(box)box.textContent='Consultando '+ids.length+' ID(s) na EVO...';
- try{
-  const r=await fetch('/api/evo-config?route=new-students-evo-id-check',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({unit:$('unit').value,ids}),cache:'no-store'});
-  const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'Consulta indisponível');
-  if(box){
-   box.replaceChildren();
-   const title=document.createElement('p');title.textContent='Resultado da EVO · '+d.results.length+' ID(s) consultado(s)';box.appendChild(title);
-   for(const item of d.results){
-    const line=document.createElement('div');line.className='notice';line.style.margin='8px 0';
-    const labels={found:'Encontrado',not_found:'Não encontrado (404 confirmado)',error:'Erro na EVO',mismatch:'ID retornado divergente',unverified:'404 não confirmado ou resposta inconclusiva'};
-    const info=document.createElement('p');info.textContent='ID '+item.id+' · '+(labels[item.status]||item.status)+(item.name?' · '+item.name:'');line.appendChild(info);
-    if(item.status==='found'){
-     const detail=document.createElement('small');
-     detail.textContent=item.d1Updated?'Perfil atualizado no D1 com a mesma resposta da EVO.':('Perfil não atualizado no D1: '+(item.d1Error||'erro'));
-     if(item.contractInfo)detail.textContent+=' · Contratos presentes na resposta: '+item.contractInfo.count+' (ativos informados: '+item.contractInfo.active+').';
-     else detail.textContent+=' · Contrato não incluído na resposta: requer sincronização de contratos.';
-     line.appendChild(detail);
-    }
-    if(item.status==='error'||item.status==='unverified'){const hint=document.createElement('small');hint.textContent='A EVO não confirmou a inexistência deste ID. Você pode conferir manualmente antes de solicitar a exclusão.';line.appendChild(hint)}
-    if(item.status==='found'){
-     const btn=document.createElement('button');btn.type='button';btn.className='tinybtn';btn.textContent=item.d1Updated?'Atualizar novamente':'Tentar atualizar este ID';
-     btn.addEventListener('click',()=>refreshAuditStudentById(item.id));line.appendChild(btn);
-    }
-    if(item.status==='not_found'||item.status==='error'||item.status==='unverified'||item.status==='mismatch'){
-     const btn=document.createElement('button');btn.type='button';btn.className='tinybtn';btn.textContent='Excluir do D1 (manual)';
-     btn.title='A exclusão depende de sua conferência na EVO e das validações de integridade do D1';
-     btn.addEventListener('click',()=>deleteAuditStudent(item.id,item.id));line.appendChild(btn);
-    }
-    box.appendChild(line);
-   }
-  }
- }catch(e){if(box)box.textContent='Falha na consulta: '+e.message}
- finally{auditActionBusy=false}
-}
-async function refreshAuditStudentById(id){
- if(auditActionBusy)return;
- if(!confirm('Atualizar no D1 o cadastro EVO ID '+id+'?'))return;
- auditActionBusy=true;
- const box=$('identityAuditResult');
- try{
-  const r=await fetch('/api/evo-config?route=student-refresh-by-id',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({unit:$('unit').value,id}),cache:'no-store'});
-  const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'Atualização indisponível');
-  await loadD1();
-  if($('identityAuditResult'))$('identityAuditResult').textContent='ID '+id+' atualizado no D1: '+(d.name||'aluno')+'. Confira a etapa recalculada da jornada.';
- }catch(e){if(box)box.textContent='Falha na atualização do ID '+id+': '+e.message}
- finally{auditActionBusy=false}
-}
-async function loadIdentityAudit(){
- const seq=++identityAuditSeq,unit=$('unit').value==='gym'?'gym':'bike',from=$('start').value,to=$('end').value;
- const body=$('identityAuditBody'),count=$('identityAuditCount');
- if(!body)return;
- body.textContent='Consultando identidades consolidadas no D1...';
- try{
-  const query=new URLSearchParams({route:'new-students-identity-audit',unit,from,to});
-  const r=await fetch('/api/evo-config?'+query,{cache:'no-store'}),d=await r.json();
-  if(seq!==identityAuditSeq)return;
-  if(!r.ok||!d.ok)throw Error(d.error||'Auditoria indisponível');
-  const a=d.audit||{},cases=a.cases||[];
-  count.textContent=cases.length+' pendências · '+a.peopleCount+' identidades consolidadas';
-  body.innerHTML='<div id="identityAuditResult" role="status" style="margin:8px 0"></div><p class="journey-base"><b>'+a.peopleCount+' identidades consolidadas</b> · '+a.linkedEvoIds+' IDs associados · '+cases.length+' pendências. '+(a.countProvisional?'Contagem provisória até validação.':'Sem suspeitas detectadas por esta auditoria.')+'</p>'+cases.slice(0,100).map(c=>'<div class="notice" style="margin:8px 0"><b>'+clean(c.records.map(x=>x.name).join(' / '))+'</b> · '+clean(c.reason)+'<p>'+clean(c.records.map(x=>x.id+' ('+x.ids.join(', ')+')').join(' | '))+'</p><small>Verifique os dados na EVO antes de vincular. Nenhuma mesclagem automática.</small><div style="margin-top:8px"><button type="button" class="tinybtn" data-audit-merge="'+clean(JSON.stringify([...new Set(c.records.flatMap(x=>x.ids||[]))]))+'">Mesclar IDs / definir principal</button> <button type="button" class="tinybtn" data-audit-delete="'+clean(String(c.records[0].id))+'" data-audit-label="'+clean(c.records[0].name)+'">Excluir do D1</button> <button type="button" class="tinybtn" data-audit-ids="'+clean(JSON.stringify([...new Set(c.records.flatMap(x=>x.ids||[]))]))+'">Consultar IDs na EVO</button></div></div>').join('');
-  body.querySelectorAll('[data-audit-name]').forEach(btn=>btn.addEventListener('click',()=>refreshAuditStudent(btn.dataset.auditName)));
-  body.querySelectorAll('[data-audit-merge]').forEach(btn=>btn.addEventListener('click',()=>mergeAuditIds(JSON.parse(btn.dataset.auditMerge))));
-  body.querySelectorAll('[data-audit-delete]').forEach(btn=>btn.addEventListener('click',()=>deleteAuditStudent(btn.dataset.auditDelete,btn.dataset.auditLabel)));
-  body.querySelectorAll('[data-audit-ids]').forEach(btn=>btn.addEventListener('click',()=>checkAuditIds(JSON.parse(btn.dataset.auditIds))));
-  body.querySelectorAll('[data-audit-delete]').forEach(btn=>btn.addEventListener('click',()=>deleteAuditStudent(btn.dataset.auditDelete,btn.dataset.auditLabel)));
- }catch(e){if(seq===identityAuditSeq){count.textContent='Consulta indisponível';body.textContent='Não foi possível auditar: '+e.message;}}
-}
-async function loadD1(){if(waBusy)return;if(loading){pendingReload=true;return;}waChosen.clear();waInvalidateReview();loading=true;currentUnit=$('unit').value==='gym'?'gym':'bike';try{const from=$('start').value,to=$('end').value;if(!from||!to||from>to)throw Error('Período inválido');const r=await fetch('/api/evo-config?route=new-students&unit='+currentUnit+'&from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to),{cache:'no-store'}),d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'Consulta D1 indisponível');if(pendingReload)return;records=(d.students||[]).map(normalize);fetch('/api/evo-config?route=journey-item-classification&unit='+currentUnit,{cache:'no-store'}).then(r=>r.json()).then(c=>{if(c.ok&&currentUnit===$('unit').value){journeyClassMap=new Map((c.items||[]).map(x=>[x.type+':'+String(x.id),x.category]));journeyCustomLabels=Object.fromEntries((c.categories||[]).map(x=>[x.id,x.label]));renderStage(3)}}).catch(()=>{});loadIdentityAudit();selected.clear();page={identified:10,opps:10,retention:10};stagePage={};renderAll();notify('Atualizado: '+records.filter(x=>!x.removed).length+' identidades do D1')}catch(e){records=[];renderAll();notify('Erro na consulta: '+e.message)}finally{loading=false;if(pendingReload){pendingReload=false;loadD1()}}}
-let page={identified:10,opps:10,retention:10},stagePage={},selected=new Set(),modalMode='',modalId=null;let journeyClassItems=[],journeyClassMap=new Map(),journeyClassUnit='',journeyClassBusy=false,journeyCustomLabels={};
-const journeyClassLabels={unclassified:'Não classificado',recurring:'Contrato recorrente',package:'Pacote de aulas',trial:'Aula experimental',single:'Aula avulsa'};
-async function loadJourneyClassification(){
- const unit=$('unit').value,type=$('classType').value;
- journeyClassUnit=unit;journeyClassBusy=true;$('classStatus').textContent='Carregando classificações e catálogo do D1...';
- try{
-  const [cr,ir]=await Promise.all([fetch('/api/evo-config?route=journey-item-classification&unit='+unit,{cache:'no-store'}),fetch('/api/evo-config?route='+(type==='contract'?'contract-catalog':'service-catalog')+'&unit='+unit,{cache:'no-store'})]);
-  const c=await cr.json(),i=await ir.json();
-  if(!cr.ok||!c.ok||!ir.ok||!i.ok)throw Error(c.error||i.error||'Catálogo indisponível');
-  if(unit!==$('unit').value||type!==$('classType').value)return;
-  journeyClassMap=new Map((c.items||[]).map(x=>[x.type+':'+String(x.id),x.category]));
-  journeyCustomLabels=Object.fromEntries((c.categories||[]).map(x=>[x.id,x.label]));
-  updateJourneyClassFilter();
-  journeyClassItems=(type==='contract'?i.contracts:i.services)||[];
-  $('classStatus').textContent=journeyClassItems.length+' itens no catálogo do D1 · alterações salvas por unidade.';
-  renderJourneyClassification();
- }catch(e){$('classStatus').textContent='Não foi possível carregar: '+e.message;$('classRows').replaceChildren()}
- finally{journeyClassBusy=false}
-}
-async function addJourneyClassification(){
- if(journeyClassBusy)return;
- const unit=$('unit').value;
- const label=prompt('Nome da nova classificação para '+(unit==='bike'?'Bike Pop':'Gym Pop')+':');
- if(label===null)return;
- const name=label.trim();
- if(name.length<2||name.length>60){$('classStatus').textContent='Informe um nome de 2 a 60 caracteres.';return}
- journeyClassBusy=true;
- try{
-  const r=await fetch('/api/evo-config?route=journey-item-classification&unit='+unit,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({label:name})});
-  const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'Falha ao criar classificação');
-  if(unit!==$('unit').value)return;
-  journeyCustomLabels[d.id]=d.label;
-  updateJourneyClassFilter();
-  renderJourneyClassification();
-  $('classStatus').textContent='Classificação "'+d.label+'" criada e salva no D1. Agora selecione-a nos contratos ou serviços.';
- }catch(e){$('classStatus').textContent='Não foi possível criar: '+e.message}
- finally{journeyClassBusy=false}
-}
-function updateJourneyClassFilter(){
- const select=$('classFilter'),previous=select.value;
- select.replaceChildren();
- const all=document.createElement('option');all.value='';all.textContent='Todas as classificações';select.appendChild(all);
- for(const [value,label] of Object.entries({...journeyClassLabels,...journeyCustomLabels})){
-  const option=document.createElement('option');option.value=value;option.textContent=label;select.appendChild(option);
- }
- select.value=[...select.options].some(o=>o.value===previous)?previous:'';
-}
-function renderJourneyClassification(){
- const body=$('classRows'),type=$('classType').value,q=$('classSearch').value.trim().toLowerCase(),classification=$('classFilter').value;body.replaceChildren();
- let shown=0;
- for(const item of journeyClassItems){
-  const id=String(item.id??''),name=String(item.name||'Sem nome');if(!id||(!name.toLowerCase().includes(q)&&!id.includes(q))||(classification&&(journeyClassMap.get(type+':'+id)||'unclassified')!==classification))continue;
-  const tr=document.createElement('tr'),idCell=document.createElement('td'),nameCell=document.createElement('td'),categoryCell=document.createElement('td'),select=document.createElement('select');
-  idCell.textContent=id;nameCell.textContent=name;
-  for(const [value,label] of Object.entries({...journeyClassLabels,...journeyCustomLabels})){const opt=document.createElement('option');opt.value=value;opt.textContent=label;select.appendChild(opt)}
-  select.value=journeyClassMap.get(type+':'+id)||'unclassified';
-  select.addEventListener('change',async()=>{
-   const previous=journeyClassMap.get(type+':'+id)||'unclassified',category=select.value,unit=$('unit').value;
-   select.disabled=true;
-   try{
-    const r=await fetch('/api/evo-config?route=journey-item-classification&unit='+unit,{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({type,id,category})});
-    const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'Falha ao salvar');
-    if(category==='unclassified')journeyClassMap.delete(type+':'+id);else journeyClassMap.set(type+':'+id,category);
-    renderJourneyClassification();
-    $('classStatus').textContent='Classificação de '+name+' salva no D1 ('+(unit==='bike'?'Bike Pop':'Gym Pop')+').';
-   }catch(e){select.value=previous;$('classStatus').textContent='Erro ao salvar: '+e.message}
-   finally{select.disabled=false}
-  });
-  categoryCell.appendChild(select);tr.append(idCell,nameCell,categoryCell);body.appendChild(tr);shown++;
- }
- $('classCount').textContent=shown+' itens';
-}
-const $=id=>document.getElementById(id);const fmt=d=>d?d.split('-').reverse().join('/'):'—';const fmtBooking=b=>{if(!b||!b.day)return '—';const time=String(b.time||'').match(/\d{1,2}:\d{2}/)?.[0];return fmt(String(b.day).slice(0,10))+(time?' às '+time:'')};const clean=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const pill=(s)=>`<span class="pill ${s==='Ativo'?'green':s==='Pendente'?'amber':s==='Cancelado'?'red':s==='Wellhub'?'blue':'gray'}">${clean(s)}</span>`;function active(){return records.filter(x=>!x.removed)}function globalData(){let a=active().filter(x=>!['Wellhub','TotalPass'].includes(x.category)),c=$('globalCat').value;if(c)a=a.filter(x=>x.category===c);const f=$('start').value,t=$('end').value;return a.filter(x=>(!f||x.date>=f)&&(!t||x.date<=t))}function notify(s){$('toast').textContent=s;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),3300)}function openAll(v){document.querySelectorAll('details.section').forEach(x=>x.open=v)}function percent(count,total){return total?(count/total*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%':'0%'}
-function metricCard(label,count,total,hint){return `<div class="journey-stat"><span>${label}</span><strong>${count} <small style="display:inline">${percent(count,total)}</small></strong><small>${hint}</small><div class="journey-meter"><i style="width:${total?count/total*100:0}%"></i></div></div>`}
-function renderKpis(){const a=globalData(),n=a.length; $('kpis').className='journey-funnel';$('kpis').innerHTML=metricCard('Total de alunos únicos',n,n,'Identidades consolidadas · pendências na auditoria')+[0,7,1,6,2,3,4,5].map(i=>metricCard(stages[i],a.filter(x=>x.stage===i).length,n,i===4?'Etapa atual · agregadores sem contrato não são conversões validadas':'Etapa atual · distribuição exclusiva')).join('');}
-function filteredId(){let a=globalData(),q=$('idSearch').value.toLowerCase(),c=$('idCat').value,co=$('idContract').value,ii=$('idIdentifier').value,ph=$('idPhone').value;return a.filter(x=>(!q||x.name.toLowerCase().includes(q)||String(x.id).includes(q))&&(!c||x.category===c)&&(!co||x.contract===co)&&(!ii||(ii==='yes'?!!x.identifier:!x.identifier))&&(!ph||(ph==='yes'?x.phoneStatus==='valid':x.phoneStatus!=='valid')))}function renderIdentified(){const a=filteredId();$('identifiedCount').textContent=`${a.length} alunos`;$('idRows').innerHTML=a.slice(0,page.identified).map(x=>`<tr><td><b>${clean(x.name)}</b></td><td>${x.id}</td><td>${x.phoneStatus==='invalid'?'<span class="pill red">Telefone inválido</span> '+clean(x.phone):x.phone?clean(x.phone):'<span class="pill gray">Sem telefone</span>'}</td><td>${fmt(x.date)}</td><td>${pill(x.category)}</td><td>${pill(x.contract)}</td><td>${x.identifier||'<span class="pill gray">Sem identificador</span>'}</td><td><button class="tinybtn" onclick="removeStudent(${x.id})">Remover</button></td></tr>`).join('')||'<tr><td colspan="8" class="empty">Nenhum aluno corresponde aos filtros.</td></tr>';$('idFoot').textContent=`Exibindo ${Math.min(page.identified,a.length)} de ${a.length}`;$('idMore').hidden=a.length<=page.identified}function filteredOpp(){let a=globalData().filter(x=>x.category==='Oportunidade'),q=$('oppSearch').value.toLowerCase(),d=$('oppDate').value;return a.filter(x=>(!q||x.name.toLowerCase().includes(q)||String(x.id).includes(q))&&(!d||x.date>=d)&&(!$('oppPhone').value||x.phoneStatus===$('oppPhone').value))}function renderOpps(){let a=filteredOpp();$('oppCount').textContent=`${a.length} oportunidades`;$('oppRows').innerHTML=a.slice(0,page.opps).map(x=>`<tr><td><b>${clean(x.name)}</b></td><td>${x.id}</td><td>${x.phoneStatus==='invalid'?'<span class="pill red">Telefone inválido</span> '+clean(x.phone):x.phone?clean(x.phone):'<span class="pill gray">Sem telefone</span>'}</td><td>${fmt(x.date)}</td><td>${x.stageDays===null?'—':x.stageDays+' dias'}</td><td>${fmtBooking(x.source?.nextBooking||x.source?.booking)}</td><td>${pill(stages[x.stage])}</td><td>${x.identifier||'—'}</td></tr>`).join('')||'<tr><td colspan="7" class="empty">Nenhuma oportunidade encontrada.</td></tr>';$('oppFoot').textContent=`Exibindo ${Math.min(page.opps,a.length)} de ${a.length}`;$('oppMore').hidden=a.length<=page.opps}function renderJourneyFunnel(){const a=globalData();$('journeyFunnel').innerHTML='<p class="journey-base">Base: <b>'+a.length+' identidades consolidadas</b>. As etapas são exclusivas. O indicador superior Conversão é histórico e inclui os convertidos que já estão na Análise pós-90 dias. IDs de plataforma sem contrato não confirmam conversão.</p>';}
-function renderJourneyAudit(){
- const a=globalData(),counts=stages.map((_,i)=>a.filter(x=>x.stage===i).length);
- const ids=a.map(x=>String(x.id)),unique=new Set(ids);
- const assigned=counts.reduce((x,y)=>x+y,0);
- const ok=assigned===a.length&&unique.size===a.length&&a.every(x=>Number.isInteger(x.stage)&&x.stage>=0&&x.stage<stages.length);
- return '<div class="notice" style="margin-bottom:12px"><b>Conferência da jornada: '+a.length+' alunos no filtro · '+assigned+' distribuídos · '+(a.length-assigned)+' sem etapa · '+(a.length-unique.size)+' IDs repetidos · '+(ok?'✓ Contagem conferida':'⚠ Verificar distribuição')+'</b></div>';
-}
-const conversionGroups=[['Cliente','Clientes Diretos']];
-function conversionBlocks(a){const converted=a.filter(x=>x.source.converted),current=a.filter(x=>x.stage===4);return `<details class="sub" id="stage4"><summary><span><b>7. Conversão</b> <span class="count">${current.length} na etapa · ${converted.length} com conversão validada</span></span><span class="chev">⌄</span></summary><div class="inner"><p class="journey-base">${current.length} na etapa atual (somente clientes diretos) · ${converted.filter(x=>x.stage===5).length} em Análise pós-90 dias. Acompanhamento contado desde o primeiro contrato validado. Contratos simultâneos: prioridade ao contrato validado ativo mais recente; histórico preservado.</p>${conversionGroups.map(([c,label],i)=>`<details class="sub" id="conversionGroup${i}"><summary><b>${label}</b><span class="count" id="conversionCount${i}"></span></summary><div class="inner"><div class="tools"><div class="field search"><span>Nome ou ID EVO</span><input id="conversionSearch${i}" oninput="renderConversionGroup(${i})" placeholder="Buscar aluno"></div><div class="field"><span>Situação</span><select id="conversionStatus${i}" onchange="renderConversionGroup(${i})"><option value="">Todas</option><option value="current">Conversão · acompanhamento</option><option value="analysis">Análise pós-90 dias</option><option value="pending">Validação pendente</option><option value="no-contract">Sem contrato</option><option value="booked">Aula agendada</option><option value="first-class">Primeira aula realizada</option><option value="additional-classes">Aulas adicionais</option><option value="missed-first-class">Primeira aula não realizada</option><option value="active">Contrato ativo</option></select></div><button class="btn" onclick="selectConversionGroup(${i})">Selecionar lista filtrada</button><button class="btn purple" onclick="conversionWhatsapp(${i})">Encaminhar seleção ao WhatsApp</button></div><div class="tablewrap"><table><thead><tr><th>Selecionar</th><th>Aluno / EVO</th><th>Telefone</th><th>ID plataforma</th><th>Cadastro</th><th>Contratos / validação</th><th>Etapa atual</th><th>Acompanhamento</th></tr></thead><tbody id="conversionRows${i}"></tbody></table></div><div class="foot"><span id="conversionFoot${i}"></span><button class="btn" id="conversionMore${i}" onclick="stagePage['c${i}']=(stagePage['c${i}']||10)+10;renderConversionGroup(${i})">Ver mais 10 ↓</button></div></div></details>`).join('')}</div></details>`;}
-function conversionGroupRows(i){const c=conversionGroups[i][0],q=$('conversionSearch'+i).value.trim().toLocaleLowerCase('pt-BR'),status=$('conversionStatus'+i).value;return globalData().filter(x=>x.category===c&&(c==='Cliente'?!!x.source.converted:(x.stage===4||x.stage===5||x.source.converted||x.source.conversionPending))&&( !q||x.name.toLocaleLowerCase('pt-BR').includes(q)||String(x.id).includes(q))&&(!status||(status==='no-contract'?x.contract==='Sem contrato':status==='booked'?journeyStage(x.source)===1:status==='first-class'?!!x.source.firstAttendance:status==='additional-classes'?Number(x.source.attendanceCount)>=2:status==='missed-first-class'?journeyStage(x.source)===6:status==='active'?x.contract==='Ativo':status==='pending'?!x.source.converted:status==='analysis'?x.stage===5:x.stage===4)));}
-function renderConversionGroups(){conversionGroups.forEach((_,i)=>renderConversionGroup(i));}
-function renderConversionGroup(i){const a=globalData(),c=conversionGroups[i][0],total=a.filter(x=>x.source.converted).length,converted=a.filter(x=>x.category===c&&x.source.converted).length,pending=a.filter(x=>x.category===c&&!x.source.converted&&(c==='Cliente'?false:(x.stage===4||x.source.conversionPending))).length,rows=conversionGroupRows(i),n=stagePage['c'+i]||10;$('conversionCount'+i).textContent=converted+' convertidos · '+percent(converted,total)+' dos convertidos'+(pending?' · '+pending+' sem conversão validada':'');$('conversionRows'+i).innerHTML=rows.slice(0,n).map(x=>`<tr><td><input type="checkbox" class="check" aria-label="Selecionar ${clean(x.name)}" ${selected.has(x.id)?'checked':''} onchange="toggleSelected(${x.id},this.checked)"></td><td><b>${clean(x.name)}</b><small>EVO ${x.id}</small></td><td>${clean(x.phone||'Sem telefone')}</td><td>${clean(x.category==='Wellhub'?x.source.wellhubId||'ID não identificado':x.category==='TotalPass'?x.source.totalpassId||'ID não identificado':'—')}</td><td>${fmt(x.date)}</td><td>${pill(x.contract)}${x.source.conversionPending?'<small>'+clean(x.source.conversionPending)+'</small>':''}<details><summary>Histórico de contratos (${(x.source.contracts||[]).length})</summary>${(x.source.contracts||[]).map(c=>'<small>'+clean(c.name||'Contrato')+' · '+fmt(dateOnly(c.startDate))+' · '+clean(c.status||'Status não informado')+'</small>').join('')||'<small>Contrato não identificado</small>'}</details></td><td>${pill(stages[x.stage])}${x.source.booking?'<small>Aula agendada · '+fmt(dateOnly(x.source.booking.day))+'</small>':''}${x.source.firstAttendance?'<small>Primeira aula · '+fmt(dateOnly(x.source.firstAttendance))+'</small>':''}</td><td>${x.source.converted?Math.min(90,x.source.conversionFollowupDay??0)+'/90 dias · desde '+fmt(x.source.conversionDay) :(x.category==='Cliente'?'Cliente direto · conversão não validada':'Agregador · contrato não validado')}</td></tr>`).join('')||'<tr><td colspan="8" class="empty">Nenhum aluno nesta seleção.</td></tr>';$('conversionFoot'+i).textContent=Math.min(n,rows.length)+' de '+rows.length+' · '+rows.filter(x=>selected.has(x.id)).length+' selecionados';$('conversionMore'+i).hidden=n>=rows.length;}
-function selectConversionGroup(i){selected.clear();conversionGroupRows(i).forEach(x=>selected.add(x.id));renderRetention();renderConversionGroups();waFilterChanged();}
-function conversionWhatsapp(i){const ids=new Set(conversionGroupRows(i).map(x=>x.id));selected=new Set([...selected].filter(id=>ids.has(id)));whatsapp();}
-function renderJourney(){const a=globalData();renderJourneyFunnel();$('journeySteps').innerHTML=renderJourneyAudit()+[0,7,1,6,2,3,4,5].map((i,position)=>i===4?conversionBlocks(a):`<details class="sub" id="stage${i}"><summary><span><b>${position+1}. ${stages[i]}</b> <span class="count">${a.filter(x=>x.stage===i).length} alunos</span></span><span class="chev">⌄</span></summary><div class="inner"><div class="tools"><div class="field search"><span>Nome ou ID EVO</span><input id="stageSearch${i}" placeholder="Buscar nesta etapa" oninput="renderStage(${i})"></div><div class="field"><span>Categoria</span><select id="stageCat${i}" onchange="renderStage(${i})"><option value="">Todas</option>${cats.map(c=>`<option>${c}</option>`).join('')}</select></div><div class="field"><span>Contrato</span><select id="stageContract${i}" onchange="renderStage(${i})"><option value="">Todos</option>${contracts.map(c=>`<option>${c}</option>`).join('')}</select></div></div><div class="tablewrap"><table><thead><tr><th>Aluno</th><th>ID EVO</th><th>Telefone</th><th>Categoria</th><th>Data do cadastro</th><th>Dias na etapa</th><th>Agendamento (data e hora)</th>${i===3?'<th>Primeira aula / serviço</th>':'<th>Contrato</th>'}<th>Compras / planos</th><th>Pagamento</th><th>Última presença</th>${i===3?'<th>Aulas adicionais</th>':''}<th>Próxima ação</th></tr></thead><tbody id="stageRows${i}"></tbody></table></div><div class="foot"><span id="stageFoot${i}"></span><button class="btn" id="stageMore${i}" onclick="stagePage[${i}]=(stagePage[${i}]||10)+10;renderStage(${i})">Ver mais 10 ↓</button></div></div></details>`).join('');[0,7,1,6,2,3,5].forEach(i=>renderStage(i));renderConversionGroups()}function additionalClassLabel(a){const c=a?.acquisition;if(!c)return 'Aquisição não identificada';return clean(c.name||'Não identificado')+'<small>Compra associada por data · confirmar vínculo com a aula</small>'}
-function additionalClassDetails(x){const items=x.source?.additionalClassHistory||[];const rows=items.length?items.map(a=>'<tr><td><b>'+a.number+'ª aula</b></td><td>'+fmt(a.day)+(a.time?' · '+clean(a.time):'')+'</td><td>'+clean(a.activity||'Aula')+'</td><td>'+additionalClassLabel(a)+'</td><td>'+clean(({...journeyClassLabels,...journeyCustomLabels})[journeyClassMap.get((a.acquisition?.type==='service'?'service:':'contract:')+String(a.acquisition?.type==='service'?a.acquisition?.serviceId:a.acquisition?.membershipId))]||'Não classificado')+'</td></tr>').join(''):'<tr><td colspan="5">Histórico detalhado ainda não disponível na API. Atualize o Worker para habilitar esta visualização.</td></tr>';return '<tr class="additional-detail-row"><td colspan="11"><div style="padding:12px;border:1px solid var(--line,#ddd);border-radius:10px"><b>Histórico de aulas e aquisições · '+x.attendance+' presenças</b><div class="tablewrap"><table><thead><tr><th>Aula</th><th>Data / horário</th><th>Atividade</th><th>Serviço ou contrato provável</th><th>Classificação</th></tr></thead><tbody>'+rows+'</tbody></table></div><small>Associação por data de aquisição; não comprova consumo de sessão ou nova compra por aula.</small></div></td></tr>'}
-function toggleAdditional(id){const tr=document.getElementById('additional-'+id);if(tr)tr.hidden=!tr.hidden}
-function renderStage(i){if(i===4)return renderConversionGroups();let q=$('stageSearch'+i).value.toLowerCase(),c=$('stageCat'+i).value,co=$('stageContract'+i).value,a=globalData().filter(x=>x.stage===i&&(!q||x.name.toLowerCase().includes(q)||String(x.id).includes(q))&&(!c||x.category===c)&&(!co||x.contract===co)),n=stagePage[i]||10;$('stageRows'+i).innerHTML=a.slice(0,n).map(x=>`<tr><td><b>${clean(x.name)}</b></td><td>${x.id}</td><td>${x.phone?clean(x.phone):'<span class="pill gray">Sem telefone</span>'}</td><td>${pill(x.category)}</td><td>${fmt(x.date)}</td><td>${x.stageDays===null?'—':x.stageDays+' dias'}</td><td>${x.attendance>0?(x.source?.firstAttendanceBooking?'<b>Primeira presença confirmada: '+fmt(x.source.firstAttendance)+'</b><small>Reserva correspondente: '+fmtBooking(x.source.firstAttendanceBooking)+'</small>':'<b>Primeira presença confirmada: '+fmt(x.source.firstAttendance||x.last)+'</b><small>Reserva original não identificada no D1</small>'):(x.source?.nextBooking||x.source?.booking?fmtBooking(x.source.nextBooking||x.source.booking):'<span class="pill gray">Sem reserva identificada</span>')}</td><td>${i===3?(x.source?.additionalClassHistory?.[0]?.acquisition?.name?clean(x.source.additionalClassHistory[0].acquisition.name):'Não identificado'):pill(x.contract)}</td><td>${journeyPurchase(x.source)}</td><td>${journeyPayment(x.source)}</td><td>${fmt(x.last)}</td>${i===3?`<td><b>${x.attendance} aulas realizadas</b><small>${Math.max(0,x.attendance-1)} adicionais</small><button class="tinybtn" onclick="toggleAdditional(${x.id})">Ver aulas e aquisições ▾</button></td>`:''}<td><button class="tinybtn" onclick="contact(${x.id})">Registrar contato</button></td></tr>${i===3?additionalClassDetails(x).replace('class="additional-detail-row"','class="additional-detail-row" id="additional-'+x.id+'" hidden'):''}`).join('')||`<tr><td colspan="${i===3?13:12}" class="empty">Nenhum registro nesta etapa.</td></tr>`;$('stageFoot'+i).textContent=`${Math.min(n,a.length)} de ${a.length}`;$('stageMore'+i).hidden=n>=a.length}function renderConversion(){const a=globalData(),arr=[['Entraram',a.length],['Agendaram',a.filter(x=>!!x.source?.booking).length],['Compareceram',a.filter(x=>x.attendance>0).length],['Ativos',a.filter(x=>x.contract==='Ativo').length],['Sem presença',a.filter(x=>x.attendance===0).length],['Inativos',a.filter(x=>x.days!==null&&x.days>=Number($('inactive').value)).length]];const metric=[['Entraram no período',a.length,'Base de cadastros'],['Mantêm contrato ativo',arr[3][1],'Status identificado'],['Sem presença registrada',arr[4][1],'Não equivale a falta'],['Compareceram e não continuam',a.filter(x=>x.attendance>0&&x.contract!=='Ativo').length,'Presença + status'],['Sem aula há '+$('inactive').value+' dias',arr[5][1],'Critério ajustável'],['Taxa de contratos ativos',a.length?Math.round(arr[3][1]/a.length*100)+'%':'—','Ativos ÷ cadastros']];$('conversionKpis').innerHTML=metric.map(([t,v,sub])=>`<div class="mini"><span>${t}</span><strong>${v}</strong><small>${sub}</small></div>`).join('');let data=arr,cmp=$('compare').value;if(cmp==='category')data=cats.map(c=>[c,a.filter(x=>x.category===c).length]);if(cmp==='week')data=[1,2,3,4,5].map(w=>['Semana '+w,a.filter(x=>Math.ceil(Number(x.date.slice(-2))/7)===w).length]);const max=Math.max(1,...data.map(x=>x[1]));$('chartTitle').textContent=cmp==='category'?'Cadastros por categoria':cmp==='week'?'Cadastros por semana':'Etapas e continuidade';$('chartBars').innerHTML=data.map(([t,v])=>`<div class="barcol"><strong>${v}</strong><div class="bar" style="height:${Math.max(2,v/max*135)}px"></div></div>`).join('');$('chartLabels').innerHTML=data.map(([t])=>`<span>${t}</span>`).join('');$('insights').innerHTML='<div class="mini" style="margin-bottom:10px"><span>Regra de contagem</span><strong style="font-size:14px">Sem duplicidade de cadastros</strong><small>Uma pessoa por identidade consolidada, quando disponível.</small></div><div class="mini" style="margin-bottom:10px"><span>Importante</span><strong style="font-size:14px">Indicadores podem se sobrepor</strong><small>Um aluno pode comparecer e posteriormente ficar inativo.</small></div><div class="mini"><span>Origem dos dados</span><strong style="font-size:14px">Somente registros confirmados</strong><small>Sem presença não significa falta ou desistência.</small></div>'}function filteredRetention(){let a=globalData(),q=$('retSearch').value.toLowerCase(),d=$('days').value,mode=$('daysMode').value,dt=$('retDate').value,lt=$('retLast').value,p=$('presences').value,c=$('contactFilter').value;return a.filter(x=>(!q||x.name.toLowerCase().includes(q)||String(x.id).includes(q))&&(d===''||x.days!==null&&(mode==='exact'?x.days===Number(d):mode==='upto'?x.days<=Number(d):x.days>=Number(d)))&&(!dt||x.date>=dt)&&(!lt||x.last&&x.last<=lt)&&(p===''||x.attendance>=Number(p))&&(!c||(c==='never'?!x.contact:!!x.contact)))}function renderRetention(){const a=filteredRetention();$('retentionCount').textContent=`${a.length} alunos`;$('retRows').innerHTML=a.slice(0,page.retention).map(x=>`<tr><td><input type="checkbox" class="check" ${selected.has(x.id)?'checked':''} onchange="toggleSelected(${x.id},this.checked)"></td><td><b>${clean(x.name)}</b><small>ID ${x.id}</small></td><td>${fmt(x.date)}</td><td>${x.last?fmt(x.last):'<span class="pill gray">Sem primeira aula</span>'}</td><td>${x.days===null?'—':`<span class="pill ${x.days>=15?'red':x.days>=7?'amber':'green'}">${x.days} dias</span>`}</td><td><b>${x.attendance}</b></td><td>${x.contact?fmt(x.contact):'<span class="pill gray">Nunca</span>'}</td><td><button class="tinybtn" onclick="contact(${x.id})">+ Contato</button></td></tr>`).join('')||'<tr><td colspan="8" class="empty">Nenhum aluno corresponde aos filtros.</td></tr>';$('retFoot').textContent=`Exibindo ${Math.min(page.retention,a.length)} de ${a.length}`;$('retMore').hidden=a.length<=page.retention;$('selectedCount').textContent=`${selected.size} selecionados`;$('selectAll').checked=a.length>0&&a.every(x=>selected.has(x.id))}function toggleSelected(id,on){on?selected.add(id):selected.delete(id);renderRetention();renderConversionGroups();waFilterChanged()}function selectFiltered(on){filteredRetention().forEach(x=>on?selected.add(x.id):selected.delete(x.id));renderRetention();waFilterChanged()}function whatsapp(){if(!selected.size)return notify('Selecione ao menos um aluno.');waClearFilters();$('waManualList').value='selection';waFilterChanged();waChooseAll(true);$('whatsappNewStudents').open=true;$('waManualPanel').open=true;$('waManualPanel').scrollIntoView({behavior:'smooth',block:'start'});}
-async function removeStudent(id){const s=records.find(x=>x.id===id);if(!s||!confirm('Remover '+s.name+' somente da jornada Novos Alunos? O cadastro na EVO será preservado.'))return;try{const r=await fetch('/api/evo-config?route=new-students-intervention',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({unit:currentUnit,id:String(id),kind:'followup',note:exclusionMarker+' Remoção administrativa'})}),d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'Falha ao registrar');s.removed=true;selected.delete(id);renderAll();notify('Removido da jornada; cadastro principal preservado')}catch(e){notify('Erro: '+e.message)}}function contact(id){modalId=id;modalMode='contact';$('modalTitle').textContent='Registrar contato';$('modalDesc').textContent=`${records.find(x=>x.id===id).name} · Histórico de contato no D1`;$('modalForm').hidden=false;$('modalConfirm').textContent='Salvar anotação';$('modalbg').classList.add('show')}function closeModal(){$('modalbg').classList.remove('show');$('contactNote').value=''}async function confirmModal(){if(modalMode!=='contact')return closeModal();const note=$('contactNote').value.trim();if(!note)return notify('Informe a observação.');const info=[$('contactChannel').value,$('contactResult').value,note].join(' · ');try{const r=await fetch('/api/evo-config?route=new-students-intervention',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({unit:currentUnit,id:String(modalId),kind:'contact',note:info})}),d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'Falha ao registrar contato');const s=records.find(x=>x.id===modalId);if(s)s.contact=today();renderAll();closeModal();notify('Contato registrado no D1')}catch(e){notify('Erro: '+e.message)}}function applyGlobal(){loadD1()}// Jornada dos Agregadores: classificação independente, sem alterar a jornada original no D1.
-const aggregatorStageLabels=['Cadastro realizado','Aula agendada','Primeira aula não realizada','Primeira aula realizada','Aulas adicionais'];
-let aggregatorAuditSeq=0;
-async function loadAggregatorIdentityAudit(){
- const seq=++aggregatorAuditSeq,body=$('aggAuditBody'),counter=$('aggAuditCount');
- if(!body)return;body.textContent='Verificando somente inconsistências registradas no D1...';
- try{
-  const query=new URLSearchParams({route:'new-students-identity-audit',unit:$('unit').value==='gym'?'gym':'bike',from:$('start').value,to:$('end').value});
-  const response=await fetch('/api/evo-config?'+query,{cache:'no-store'}),data=await response.json();
-  if(seq!==aggregatorAuditSeq)return;
-  if(!response.ok||!data.ok)throw Error(data.error||'Auditoria indisponível');
-  const members=aggregatorMembers(),ids=new Set(members.map(x=>String(x.id)));
-  const norm=s=>String(s||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-  const names=new Set(members.map(x=>norm(x.name)));
-  const cases=(data.audit?.cases||[]).filter(c=>(c.records||[]).some(z=>(z.ids||[]).some(id=>ids.has(String(id)))||names.has(norm(z.name))));
-  // Linked IDs are historical references, not errors by themselves.
-  const pending=cases.filter(c=>c.reason!=='IDS_VINCULADOS_PENDENTES');
-  counter.textContent=pending.length+' exceções';
-  body.innerHTML='<p class="hint"><b>'+members.length+' alunos acompanhados.</b> '+pending.length+' casos sinalizados pela auditoria D1. Cadastros sem alerta não exigem ação manual. A verificação não altera IDs automaticamente.</p>'+
-   (pending.length?pending.slice(0,100).map(c=>'<div class="notice" style="margin:8px 0"><b>'+clean(c.records.map(z=>z.name).join(' / '))+'</b> · '+clean(c.reason)+'<p>'+clean(c.records.map(z=>'ID '+z.id+' · associados: '+(z.ids||[]).join(', ')).join(' | '))+'</p><small>Correspondência não confirmada: verifique antes de vincular IDs.</small></div>').join(''):'<div class="notice">Nenhuma exceção identificada pela auditoria atual do D1.</div>');
- }catch(e){if(seq===aggregatorAuditSeq){counter.textContent='Consulta indisponível';body.textContent='Não foi possível consultar o D1: '+e.message}}
-}
-function aggregatorMembers(){const provider=$('aggProvider')?.value||'',q=($('aggSearch')?.value||'').toLowerCase();return active().filter(x=>['Wellhub','TotalPass'].includes(x.category)&&(!provider||x.category===provider)&&(!q||x.name.toLowerCase().includes(q)||String(x.id).includes(q))&&(!$('start').value||x.date>=$('start').value)&&(!$('end').value||x.date<=$('end').value))}
-function aggregatorExtraItems(x){const s=x.source||{},history=Array.isArray(s.additionalClassHistory)?s.additionalClassHistory:[];return history.filter(a=>{const d=dateOnly(a.day);return (!d||(!$('start').value||d>=$('start').value)&&(!$('end').value||d<=$('end').value))&&a.acquisition&&(a.acquisition.serviceId||a.acquisition.membershipId)})}
-function aggregatorHasExtras(x){return aggregatorExtraItems(x).length>0}
-function aggregatorExtraTable(x){const h=aggregatorExtraItems(x);return '<details class="sub"><summary><b>Compras e aulas adicionais identificadas</b> <span class="count">'+h.length+' registros</span></summary><div class="inner"><div class="tablewrap"><table><thead><tr><th>Aula</th><th>Data</th><th>Atividade</th><th>Serviço / contrato associado</th></tr></thead><tbody>'+h.map(a=>'<tr><td>'+clean(String(a.number||'—'))+'</td><td>'+fmt(dateOnly(a.day))+'</td><td>'+clean(a.activity||'Aula')+'</td><td>'+clean(a.acquisition?.name||'Aquisição identificada no D1')+'</td></tr>').join('')+'</tbody></table></div><p class="hint">Associação por data de aquisição. Confirme o vínculo no EVO; não representa necessariamente uma compra por aula.</p></div></details>'}
-function aggregatorStage(x){const s=x.source||{},history=Array.isArray(s.additionalClassHistory)?s.additionalClassHistory:[];const unique=new Set(history.filter(a=>dateOnly(a.day)).map(a=>[dateOnly(a.day),String(a.time||'').slice(0,5),String(a.activity||'').trim().toLowerCase()].join('|')));const count=Math.max(Number(s.attendanceCount||0),unique.size);if(count>=2)return 4;if(count===1||s.firstAttendance)return 3;const bookings=[s.nextBooking,s.booking].filter(Boolean).map(b=>dateOnly(b.day)).filter(Boolean);if(bookings.some(d=>d>=today()))return 1;if(bookings.some(d=>d<today()))return 2;return 0}
-function aggregatorMissingContract(x){const s=x.source||{};const cs=Array.isArray(s.contracts)?s.contracts:[];return !cs.some(c=>{const name=String([c.name,c.description,c.title,c.serviceName,c.contractName].filter(Boolean).join(' ')).toLowerCase();return (x.category==='Wellhub'?/wellhub|gympass|el\s*hub/:/total\s*pass|totalpass|tp\s*2/).test(name)})}
-function renderAggregatorJourney(){
-  if(!$('aggStages'))return;
-  const members=aggregatorMembers(),pending=members.filter(aggregatorMissingContract);
-  $('aggregatorCount').textContent=members.length+' alunos';
-  $('aggPendingCount').textContent=pending.length+' pendências';
-  $('aggSummary').innerHTML='<div class="mini"><span>Alunos únicos</span><strong>'+members.length+'</strong><small>Sem duplicar pendências</small></div><div class="mini"><span>Wellhub</span><strong>'+members.filter(x=>x.category==='Wellhub').length+'</strong></div><div class="mini"><span>TotalPass</span><strong>'+members.filter(x=>x.category==='TotalPass').length+'</strong></div>';
-  const previous=new Set([...document.querySelectorAll('#aggStages details[open]')].map(e=>e.id));
-  const groups=aggregatorStageLabels.map(()=>[]);
-  for(const member of members)groups[aggregatorStage(member)].push(member);
-  const headers=['Aluno','ID EVO','Telefone','Categoria','Data do cadastro','Dias na etapa','Agendamento (data e hora)','Contrato','Última presença','Presenças','Próxima ação'];
-  const row=x=>{
-    const source=x.source||{},booking=source.nextBooking||source.booking;
-    const bookingText=x.attendance>0?'<b>Primeira presença confirmada: '+fmt(source.firstAttendance||x.last)+'</b>'+(source.firstAttendanceBooking?'<small>Reserva correspondente: '+fmtBooking(source.firstAttendanceBooking)+'</small>':''):booking?fmtBooking(booking):'<span class="pill gray">Sem reserva identificada</span>';
-    const stage=aggregatorStage(x),contract=aggregatorMissingContract(x)?'<span class="pill amber">Verificar no EVO</span>':'<span class="pill green">Identificado</span>';
-    const action=aggregatorMissingContract(x)?'Verificar contrato no EVO':stage===0?'Convidar para agendar':stage===1?'Confirmar agendamento':stage===2?'Verificar ausência':stage===3?'Acompanhar segunda aula':'Acompanhar frequência';
-    return '<tr><td><b>'+clean(x.name)+'</b></td><td>'+clean(String(x.id))+'</td><td>'+clean(x.phone||'—')+'</td><td>'+pill(x.category)+'</td><td>'+fmt(x.date)+'</td><td>'+(x.stageDays==null?'—':x.stageDays+' dias')+'</td><td>'+bookingText+'</td><td>'+contract+'</td><td>'+fmt(x.last)+'</td><td><b>'+x.attendance+'</b>'+(stage===4?'<small>'+(Math.max(0,x.attendance-1))+' adicionais</small>':'')+'</td><td>'+clean(action)+(stage===4?'<details class="sub" style="margin-top:6px"><summary>Ver aulas e aquisições</summary><div class="inner">'+aggregatorExtraTable(x)+'</div></details>':'')+'</td></tr>';
-  };
-  $('aggStages').innerHTML=groups.map((group,i)=>'<details class="sub" id="aggStage'+i+'" '+(previous.has('aggStage'+i)?'open':'')+'><summary><span><b>'+(i+1)+'. '+aggregatorStageLabels[i]+'</b> <span class="count">'+group.length+' alunos</span></span><span class="chev">⌄</span></summary><div class="inner"><div class="tablewrap"><table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+group.slice(0,100).map(row).join('')+(group.length?'':'<tr><td colspan="11" class="empty">Nenhum aluno nesta etapa.</td></tr>')+'</tbody></table></div>'+(group.length>100?'<p class="hint">Exibindo 100 resultados. Refine a pesquisa para localizar o aluno.</p>':'')+'</div></details>').join('');
-  $('aggPendingRows').innerHTML=pending.map(x=>'<tr><td><b>'+clean(x.name)+'</b></td><td>'+pill(x.category)+'</td><td>'+x.id+'</td><td>'+clean(x.phone||'—')+'</td><td>'+aggregatorStageLabels[aggregatorStage(x)]+'</td><td><span class="pill amber">Contrato principal não identificado</span></td><td><button class="tinybtn" type="button" onclick="copyAggregatorTask('+x.id+')">Copiar tarefa EVO</button></td></tr>').join('')||'<tr><td colspan="7" class="empty">Nenhuma pendência identificada.</td></tr>';
-}
-function copyAggregatorTask(id){const x=aggregatorMembers().find(x=>x.id===id);if(!x)return;const msg='Regularizar contrato '+x.category+' no EVO: '+x.name+' · ID '+x.id+' · Unidade '+$('unit').value+'. Após a venda, sincronizar contratos e verificar a Jornada dos Agregadores.';if(navigator.clipboard?.writeText)navigator.clipboard.writeText(msg).then(()=>notify('Tarefa copiada para a área de transferência')).catch(()=>prompt('Copie a tarefa:',msg));else prompt('Copie a tarefa:',msg)}
-function renderAll(){renderKpis();renderIdentified();renderOpps();renderJourney();renderAggregatorJourney();renderConversion();renderRetention();waRender()}$('globalCat').onchange=()=>{selected.clear();waFilterChanged();renderAll()};$('unit').onchange=()=>{loadD1();if($('journeyClassification').open)loadJourneyClassification()};$('journeyClassification').addEventListener('toggle',()=>{if($('journeyClassification').open)loadJourneyClassification()});$('period').onchange=()=>{const p=$('period').value;if(p==='month'){$('start').value=today().slice(0,7)+'-01';$('end').value=today()}else if(p==='previous'){const d=new Date(today().slice(0,7)+'-01T12:00:00Z');d.setUTCDate(0);$('end').value=d.toISOString().slice(0,10);$('start').value=$('end').value.slice(0,7)+'-01'}loadD1()};$('start').onchange=loadD1;$('end').onchange=loadD1;$('start').value=today().slice(0,7)+'-01';$('end').value=today();
-const waRules={new:'Cadastro realizado',unbooked:'Cadastro sem agendamento',booked:'Aula agendada',awaiting_attendance:'Aguardando primeira presença',no_show:'Agendou, mas não compareceu (confirmado)',attended:'Primeira presença confirmada',converted:'Conversão identificada',inactive:'Inatividade após primeira aula'};
-let waFlows=[],waLists=[],waAutos=[],waAutoRuns=[],waBusy=false,waChosen=new Set(),waLimit=10,waReviewBatch=null,waStopRequested=false,waLastUnit=null;
-function waEligible(rule){return globalData().filter(x=>({new:()=>x.stage===0,unbooked:()=>x.stage===0,booked:()=>x.stage===1,awaiting_attendance:()=>x.stage===1&&!!x.source?.nextBooking,no_show:()=>false,attended:()=>x.stage===2,converted:()=>x.stage===4,inactive:()=>x.days!==null&&x.days>=7})[rule]?.()||false)}
-function waSelectOptions(id,items,placeholder){const el=$(id),old=el.value;el.innerHTML='<option value="">'+clean(placeholder)+'</option>'+items.map(x=>'<option value="'+clean(x[0])+'">'+clean(x[1])+'</option>').join('');el.value=items.some(x=>String(x[0])===old)?old:''}
-function waInit(){waSelectOptions('waStage',stages.map((name,i)=>[String(i),name]),'Todas as fases');waSelectOptions('waCategory',cats.map(x=>[x,x]),'Todas');waSelectOptions('waContract',contracts.map(x=>[x,x]),'Todos');for(const id of ['waListRule','waAutoRule'])waSelectOptions(id,Object.entries(waRules),'Selecione a condição');waRender()}
-function waRender(){if(!$('waCount'))return;$('waCount').textContent=selected.size+' selecionados';if(waLastUnit!==currentUnit){waChosen.clear();waLists=[];waAutos=[];waAutoRuns=[];waEditingIndex=-1;waEngineInfo=null;waPreviewPeople=[];waCurrentPlan=null;waPlanDate='';waPlanSearch='';waPlanStatus='';++waPlanRequest;$('waDispatchBoard').textContent='Selecione Ver destinatários em uma automação.';waResetAuto();for(const id of ['waAutoPreview','waAutoDetail','waConsents'])$(id).innerHTML='';for(const id of ['waConsentStudent','waConsentPhone','waConsentEvidence','waConsentAt','waConsentUntil'])$(id).value='';$('waConsentConfirm').checked=false;waLastUnit=currentUnit;waLoadAutos();$('waManualList').value='';}waSelectOptions('waManualList',[['selection','Selecionados no acompanhamento'],...waLists.map(x=>[x.id,x.name])],'Todos da jornada');$('waLists').innerHTML=waLists.length?'<table class="wa-table"><tr><th>Lista</th><th>Tipo</th><th>Alunos elegíveis</th><th>Ação</th></tr>'+waLists.map(x=>'<tr><td>'+clean(x.name)+'</td><td>'+clean(x.type)+'</td><td>'+(x.type==='manual'?x.ids.length:waEligible(x.rule).length)+'</td><td><button class="wa-btn secondary" onclick="waDeleteList('+x.id+')">Excluir</button></td></tr>').join('')+'</table>':'Nenhuma lista cadastrada';waRenderAutos();waShowRecipients()}
-async function waRefreshFlows(){const info=$('waFlowStatus');info.textContent='Consultando ChatPro…';try{const r=await fetch('/api/promo-numbers?route=whatsapp',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'flows'})}),d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'Falha na consulta');const raw=d.flows,list=Array.isArray(raw)?raw:Array.isArray(raw?.results)?raw.results:Array.isArray(raw?.data)?raw.data:Array.isArray(raw?.flows)?raw.flows:[];waFlows=list.map(f=>({id:String(f.id??f.flow_id),name:String(f.name??f.title??f.label??'Fluxo')})).filter(f=>f.id!=='undefined');for(const id of ['waManualFlow','waAutoFlow'])waSelectOptions(id,waFlows.map(x=>[x.id,x.name+' (ID '+x.id+')']),'Selecione o fluxo');info.textContent=waFlows.length+' fluxos · '+new Date().toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}catch(e){info.textContent='Falha ao consultar fluxos ChatPro: '+String(e.message||'Erro desconhecido');for(const id of ['waManualFlow','waAutoFlow'])waSelectOptions(id,[],'Fluxos indisponíveis');}}
-function waPhone(x){let p=String(x.phoneNormalized||x.phone||'').replace(/\D/g,'');if(p.length===10||p.length===11)p='55'+p;return x.phoneStatus==='valid'&&/^55\d{10,11}$/.test(p)?p:''}
-function waRecipients(){
- const origin=$('waManualList').value,list=waLists.find(x=>String(x.id)===origin);
- let a=globalData();if(origin==='selection')a=a.filter(x=>selected.has(x.id));else if(list){const ids=new Set(list.type==='manual'?list.ids:waEligible(list.rule).map(x=>x.id));a=a.filter(x=>ids.has(x.id));}
- const stage=$('waStage').value,q=$('waSearch').value.trim().toLocaleLowerCase('pt-BR'),category=$('waCategory').value,contract=$('waContract').value,booking=$('waBooking').value,min=$('waMinAttendance').value,max=$('waMaxAttendance').value,days=$('waAbsentDays').value,contact=$('waContact').value,contactDays=$('waContactDays').value;
- return a.filter(x=>(stage===''||x.stage===Number(stage))&&(!q||x.name.toLocaleLowerCase('pt-BR').includes(q)||String(x.id).includes(q))&&(!category||x.category===category)&&(!contract||x.contract===contract)&&(!booking||(booking==='yes'?!!x.source?.nextBooking:!x.source?.nextBooking))&&(min===''||x.attendance>=Number(min))&&(max===''||x.attendance<=Number(max))&&(days===''||x.days!==null&&x.days>=Number(days))&&(!contact||(contact==='never'?!x.contact:!!x.contact))&&(contactDays===''||!x.contact||(Date.parse(today()+'T12:00:00Z')-Date.parse(x.contact+'T12:00:00Z'))/86400000>=Number(contactDays)));
-}
-function waCandidates(){const seen=new Set();return waRecipients().map(x=>{const phone=waPhone(x),reason=!phone?'Telefone ausente ou inválido':seen.has(phone)?'Telefone repetido nesta lista':'';if(phone)seen.add(phone);return {x,phone,reason};});}
-function waInvalidateReview(){if(waBusy)return;waReviewBatch=null;$('waReview').innerHTML='';$('waSend').hidden=true;}
-function waFilterChanged(){if(waBusy)return;$('waOptIn').checked=false;waChosen.clear();waLimit=10;waInvalidateReview();waShowRecipients();}
-function waClearFilters(){if(waBusy)return;document.querySelectorAll('#waFilterFields input,#waFilterFields select').forEach(el=>el.value='');waFilterChanged();}
-function waChooseAll(on){if(waBusy)return;waChosen.clear();if(on)waCandidates().filter(r=>!r.reason).forEach(r=>waChosen.add(r.x.id));waInvalidateReview();waShowRecipients();}
-function waToggle(id,on){if(waBusy)return;on?waChosen.add(id):waChosen.delete(id);waInvalidateReview();waShowRecipients();}
-function waShowRecipients(){
- if(!$('waRecipients'))return;const rows=waCandidates(),eligible=new Set(rows.filter(r=>!r.reason).map(r=>r.x.id));for(const id of waChosen)if(!eligible.has(id))waChosen.delete(id);
- $('waCount').textContent=waChosen.size+' selecionados';
- $('waRecipients').innerHTML='<p class="wa-hint">'+rows.length+' encontrados · '+eligible.size+' elegíveis · '+waChosen.size+' selecionados. Ao alterar os filtros, selecione novamente.</p>'+(rows.length?'<table class="wa-table"><thead><tr><th>Selecionar</th><th>Aluno / ID EVO</th><th>Fase</th><th>Categoria / contrato</th><th>Próxima aula</th><th>Presenças</th><th>Dias sem aula</th><th>Último contato</th><th>Telefone</th></tr></thead><tbody>'+rows.slice(0,waLimit).map(({x,phone,reason})=>'<tr><td><input class="check" style="width:18px" type="checkbox" aria-label="Selecionar '+clean(x.name)+'" '+(waChosen.has(x.id)?'checked ':'')+(reason||waBusy?'disabled ':'')+'onchange="waToggle('+x.id+',this.checked)"></td><td>'+clean(x.name)+'<small>ID '+x.id+'</small></td><td>'+clean(stages[x.stage]||'—')+'</td><td>'+clean(x.category)+'<small>'+clean(x.contract)+'</small></td><td>'+clean(fmtBooking(x.source?.nextBooking))+'</td><td>'+x.attendance+'</td><td>'+(x.days===null?'Sem primeira presença':x.days)+'</td><td>'+clean(x.contact?fmt(x.contact):'Nunca')+'</td><td>'+clean(phone||x.phone||'—')+(reason?'<small>'+clean(reason)+'</small>':'')+'</td></tr>').join('')+'</tbody></table>':'Nenhum aluno corresponde aos filtros.');$('waMore').hidden=rows.length<=waLimit;
-}
-function waReviewManual(){
- if(waBusy)return;const people=waCandidates().filter(r=>!r.reason&&waChosen.has(r.x.id)),flow=$('waManualFlow').value;if(!people.length)return notify('Selecione pelo menos um aluno elegível.');if(!waFlows.some(f=>f.id===flow)||!Number.isSafeInteger(Number(flow))||Number(flow)<=0)return notify('Selecione um fluxo ChatPro.');
- const signature=JSON.stringify([currentUnit,flow,people.map(r=>[r.x.id,r.phone])]);if(!waReviewBatch||waReviewBatch.signature!==signature)waReviewBatch={id:crypto.randomUUID(),unit:currentUnit,flow:Number(flow),flowName:waFlows.find(f=>f.id===flow).name,signature,people:people.map(r=>({id:r.x.id,name:r.x.name,phone:r.phone,status:'Pendente'}))};waRenderReview();$('waSend').hidden=false;
-}
-function waRenderReview(){const b=waReviewBatch;if(!b)return;$('waReview').innerHTML='<h3>Conferência do envio</h3><p>'+clean(b.unit==='gym'?'Gym Pop':'Bike Pop')+' · Fluxo: <b>'+clean(b.flowName)+'</b> · '+b.people.length+' destinatários</p><table class="wa-table"><tr><th>Aluno</th><th>Telefone</th><th>Estado</th></tr>'+b.people.map(p=>'<tr><td>'+clean(p.name)+'</td><td>'+clean(p.phone)+'</td><td>'+clean(p.status)+'</td></tr>').join('')+'</table>';}
-async function waSendManual(){
- if(waBusy||!waReviewBatch||loading)return;const b=waReviewBatch;const current=waCandidates().filter(r=>!r.reason&&waChosen.has(r.x.id));if(b.signature!==JSON.stringify([currentUnit,$('waManualFlow').value,current.map(r=>[r.x.id,r.phone])])){waInvalidateReview();return notify('A seleção mudou. Revise os destinatários novamente.');}
- const pending=b.people.filter(p=>p.status==='Pendente');if(!pending.length)return;if(!confirm('Enviar o fluxo "'+b.flowName+'" para '+pending.length+' destinatário(s) da unidade '+(b.unit==='gym'?'Gym Pop':'Bike Pop')+'?'))return;
- const waOptInConfirmed=$('waOptIn').checked===true;waBusy=true;waStopRequested=false;const controls=[...document.querySelectorAll('.shell button,.shell input,.shell select,.shell textarea')],prior=controls.map(el=>el.disabled);controls.forEach(el=>el.disabled=true);$('waStop').disabled=false;$('waStop').hidden=false;
- try{for(const person of pending){if(waStopRequested)break;person.status='Enviando';waRenderReview();try{const response=await fetch('/api/promo-numbers?route=whatsapp',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'send',source:'student-management',journey:true,studentId:String(person.id),studentName:person.name,expectedStage:records.find(x=>x.id===person.id)?.stage,hasOptIn:waOptInConfirmed,unit:b.unit,batchId:b.id,groupName:('Novos alunos · '+b.flowName).slice(0,80),phone:person.phone,flow:b.flow,confirm:true})}),result=await response.json();if(!response.ok||!result.ok)throw Error(result.error||'Falha ChatPro');person.status=(result.contactCreated?'Contato criado · ':'')+(result.duplicate?'Já aceito pelo ChatPro':'Aceito pelo ChatPro');if(result.contactRecorded){const student=records.find(x=>x.id===person.id);if(student)student.contact=contactDay(result.contactAt)||today();person.status+=' · Contato registrado';}else if(result.contactWarning){person.status+=' · Histórico pendente de registro';}if(result.dispatchWarning)person.status+=' · Registro do lote pendente';}catch(e){const error=String(e.message||'');person.status=/CONTATO_NAO_CADASTRADO|CHATPRO_HTTP_404|CONFIRMACAO_CADASTRO.*404/.test(error)?'Contato não encontrado no ChatPro':/AUTORIZACAO_WHATSAPP_NECESSARIA/.test(error)?'Autorização WhatsApp necessária':/CADASTRO_CONTATO|CADASTRO_SEM_ID/.test(error)?'Falha ao cadastrar contato: '+error:/ENVIO_FLUXO/.test(error)?'Falha no envio do fluxo: '+error:'Falha ChatPro: '+error;}waRenderReview();}}
- finally{waBusy=false;controls.forEach((el,i)=>el.disabled=prior[i]);$('waStop').hidden=true;$('waSend').hidden=!b.people.some(p=>p.status==='Pendente');$('waSendStatus').textContent=waStopRequested?'Envio interrompido. Revise os pendentes para continuar.':'Processamento concluído. Aceito pelo ChatPro não confirma entrega.';$('waHistory').textContent=new Date().toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})+' · '+b.flowName+' · '+b.people.filter(p=>p.status.includes('aceito')||p.status.includes('Aceito')).length+' aceitos de '+b.people.length+' · Histórico desta sessão.';waShowRecipients();renderRetention();if(b.people.some(p=>p.status.includes('Contato registrado')))await loadD1();}
-}
-async function waSaveList(){const name=$('waListName').value.trim(),type=$('waListType').value,rule=$('waListRule').value;if(!name||type==='dynamic'&&!rule)return notify('Informe nome e condição');if(type==='manual'&&!selected.size)return notify('Selecione alunos na jornada');waLists.push({id:Date.now(),name,type,rule,ids:[...selected]});waRender();notify('Lista criada nesta sessão. Persistência D1 ainda não ativada.')}
-function waDeleteList(id){waLists=waLists.filter(x=>x.id!==id);waRender()}
-const waWeekNames={'0':'Dom','1':'Seg','2':'Ter','3':'Qua','4':'Qui','5':'Sex','6':'Sáb'};let waEditingIndex=-1;
-
-let waExtraSchedules=[{days:[],times:[],pending:''}],waEngineInfo=null,waPreviewPeople=[];
-const waAutoApi=()=>'/api/evo-config?route=journey-automations&unit='+encodeURIComponent(currentUnit);
-const waDate=value=>value?new Date(/(?:Z|[+-]\d\d:\d\d)$/.test(value)?value:value.replace(' ','T')+'Z').toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'—';
-function waScheduleLabel(x){return (x.schedules||[{days:x.days,time:x.time}]).map(s=>clean(s.days.map(d=>waWeekNames[d]).join(', ')+' às '+s.time)).join('<br>')}
-async function waAutoRequest(payload){const unit=currentUnit;const r=await fetch(waAutoApi(),{signal:AbortSignal.timeout(20000),method:payload?'POST':'GET',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:payload?JSON.stringify(payload):undefined}),d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'Falha na automação');if(unit!==currentUnit)return null;if(d.automations){waAutos=d.automations;waAutoRuns=d.runs||[];waEngineInfo=d.engine;waRenderAutos();if(payload)void waRefreshRecipientCounts()}return d}
-let waRecipientCounts={},waCountsRequest=0;
-async function waLoadAutos(){try{await waAutoRequest();waRefreshRecipientCounts()}catch(e){$('waEngine').textContent='Não foi possível consultar o agendador.';$('waAutomations').innerHTML='<p role="alert">Automações não carregadas: '+clean(e.message)+'</p><button class="wa-btn secondary" onclick="waLoadAutos()">Tentar novamente</button>';notify('Automações não carregadas: '+e.message)}}
-async function waRecipientRequest(action,id,timeoutMs=12000){
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
- try{
-  const response=await fetch(waAutoApi(),{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',signal:controller.signal,body:JSON.stringify({action,id})});
-  const data=await response.json();
-  if(!response.ok||!data.ok)throw Error(data.error||'Falha na consulta');
-  return data;
- }catch(e){if(e.name==='AbortError')throw Error('TEMPO_LIMITE_DA_CONSULTA');throw e;}
- finally{clearTimeout(timer)}
-}
-async function waRefreshRecipientCounts(){
- const unit=currentUnit,request=++waCountsRequest;
- waRecipientCounts={};waRenderAutos();
- for(const a of waAutos){
-  try{const data=await waRecipientRequest('dispatch-plan',a.id,20000);if(unit!==currentUnit||request!==waCountsRequest)return;waRecipientCounts[a.id]=data.summary;}
-  catch(e){if(unit===currentUnit&&request===waCountsRequest)waRecipientCounts[a.id]={error:String(e.message||e)};}
-  if(unit===currentUnit&&request===waCountsRequest)waRenderAutos();
- }
-}
-function waCountCell(x){
- const c=waRecipientCounts[x.id];if(!c)return '<p role="status" class="wa-hint">Conferindo eventos no D1…</p>';
- if(c.error)return '<p role="alert">Não foi possível conferir os destinatários: '+clean(c.error)+'</p><button class="wa-btn secondary" onclick="waRefreshRecipientCounts()">Tentar novamente</button>';
- return '<div class="wa-metrics">'+[['Na etapa',c.inStage],['Programados hoje',c.today],['Autorizados hoje',c.authorized],['Impedidos hoje',c.blocked],['Aceitos pelo ChatPro',c.sent],['Futuros',c.future]].map(([k,v])=>'<div><strong>'+v+'</strong><span>'+k+'</span></div>').join('')+'</div>';
-}
-function waRenderOverview(){
- const el=$('waOverview');if(!el)return;
- const rows=waAutos.map(a=>({a,c:waRecipientCounts[a.id]}));
- const total=k=>rows.reduce((n,r)=>n+(r.c&&!r.c.error?Number(r.c[k])||0:0),0);
- const pending=rows.filter(r=>!r.c||r.c.error).length;
- const stats=[['Ativas',waAutos.filter(a=>a.enabled).length],['Pausadas',waAutos.filter(a=>!a.enabled).length],['Programados hoje',total('today')],['Aceitos ChatPro',total('sent')],['Impedidos hoje',total('blocked')],['Futuros',total('future')]];
- el.innerHTML='<div class="wa-overview-grid">'+stats.map(([label,n])=>'<div class="wa-overview-stat"><strong>'+n+'</strong><span>'+label+'</span></div>').join('')+'</div><p class="wa-hint">'+(pending?pending+' automação(ões) ainda sem contagem atualizada. ':'Indicadores calculados a partir das automações consultadas. ')+'Os valores representam destinatários por automação, não alunos únicos. Aceito pelo ChatPro não significa entregue.</p><div class="wa-overview-actions"><button class="wa-btn secondary" onclick="waRefreshRecipientCounts()">Atualizar indicadores</button><button class="wa-btn secondary" onclick="document.getElementById(\'waDispatchBoard\').scrollIntoView({behavior:\'smooth\'})">Ver lista de disparos</button><button class="wa-btn secondary" onclick="document.getElementById(\'waAutoRuns\').scrollIntoView({behavior:\'smooth\'})">Histórico de execuções</button></div>';
-}
-function waRenderAutos(){
- waRenderOverview();
- if(!$('waAutomations'))return;
- $('waEngine').textContent=waEngineInfo?(waEngineInfo.operational?'Agendador operacional':'Agendador sem confirmação recente')+' · Última verificação: '+waDate(waEngineInfo.lastTick)+(waEngineInfo.error?' · Erro: '+waEngineInfo.error:''):'Consultando agendador…';
- const expanded=new Set([...$('waAutomations').querySelectorAll('.wa-auto-expand[open]')].map(e=>e.closest('.wa-auto-card')?.dataset.autoId));
- $('waAutomations').innerHTML=waAutos.length?'<div class="wa-auto-cards">'+waAutos.map((x,i)=>`
- <article class="wa-auto-card" data-auto-id="${clean(String(x.id))}">
- <details class="wa-auto-expand" ${expanded.has(String(x.id))?'open':''}><summary><strong>${clean(x.name)}</strong><span class="wa-auto-status">${clean(x.status)}</span><small>${clean(waRules[x.rule])} · ${x.triggerMode==='instant'?'Imediata':'Programada'}</small></summary>
- <div class="wa-auto-head"><div><strong>${clean(x.name)}</strong><div class="wa-muted">${clean(waRules[x.rule])}</div></div><span class="wa-auto-status">${clean(x.status)}</span></div>
- <div class="wa-auto-fields">
- <div><small>Fluxo ChatPro</small><span>${clean(String(x.flowId))}</span></div>
- <div><small>Disparo</small><span>${{instant:'Após identificar o evento',day:'No dia do evento',delay:x.delay+' dia(s) após o evento'}[x.triggerMode||'delay']}</span></div>
- <div><small>Programação · São Paulo</small><span>${x.triggerMode==='instant'?'Verificação a cada minuto':waScheduleLabel(x)}</span></div>
- <div><small>Última execução</small><span>${waDate(x.last?.created_at)}</span></div>
+</head>
+<body>
+<main id="app">
+ <div class="top">
+  <div>
+   <h1>Novos Alunos</h1>
+   <p class="sub" id="sub">Do cadastro ao contrato: onde cada aluno está e o que fazer.</p>
+  </div>
+  <a class="adv" href="/admin-novos-alunos-avancado.html">Configurações avançadas →</a>
  </div>
- ${waCountCell(x)}
- </details>
- <div class="wa-auto-actions">
- <button class="wa-btn" onclick="waDispatchPlan(${i})">Destinatários</button>
- <button class="wa-btn secondary" onclick="waEditAuto(${i})">Editar</button>
- <button class="wa-btn ${x.enabled?'secondary':'wa-activate'}" onclick="waAutoAction('${x.enabled?'disable':'enable'}',${i})">${x.enabled?'Pausar':'Ativar'}</button>
- ${x.enabled?`<button class="wa-btn secondary" onclick="waStartNow(${i})">Executar agora</button>`:''}
- <details class="wa-options"><summary>Mais opções</summary><div>
- <button class="wa-btn secondary" onclick="waAutoAction('duplicate',${i})">Duplicar</button>
- <button class="wa-btn secondary" onclick="waDeleteAuto(${i})">Excluir</button>
- <button class="wa-btn secondary" onclick="waDispatchPlan(${i},'history')">Histórico</button>
- <button class="wa-btn secondary" onclick="waPreviewAuto(${i})">Diagnóstico / autorizações</button>
- <span class="wa-hint">Reenvio individual disponível no histórico de execução.</span>
- </div></details>
- </div></article>`).join('')+'</div>':'Nenhuma automação configurada.';
- const status={queued:'Na fila',running:'Em execução',completed:'Concluída',error:'Erro',cancelled:'Cancelada'};
- $('waAutoRuns').innerHTML=waAutoRuns.length?'<table class="wa-table"><tr><th>Execução (Brasília)</th><th>Automação / fluxo</th><th>Status</th><th>Elegíveis</th><th>Aceitos pelo ChatPro</th><th>Falhas</th><th>Ignorados</th><th>Detalhes</th></tr>'+waAutoRuns.map(x=>'<tr><td>'+waDate(x.created_at)+'</td><td>'+clean(x.name)+' / '+clean(String(x.flowId))+'</td><td>'+clean(status[x.status]||x.status)+'</td><td>'+x.eligible+'</td><td>'+x.accepted+'</td><td>'+x.failed+'</td><td>'+x.ignored+'</td><td><button class="wa-btn secondary" onclick="waRunDetail('+x.id+',0)">Ver execução</button></td></tr>').join('')+'</table>':'Nenhuma execução registrada. O histórico será atualizado após os horários das automações ativas.';
+
+ <section class="filters" aria-label="Filtros">
+  <div class="seg" id="unitSeg" role="group" aria-label="Unidade"><button type="button" data-unit="bike">Bike Pop</button><button type="button" data-unit="gym">Gym Pop</button></div>
+  <div class="seg" id="periodSeg" role="group" aria-label="Período"><button type="button" data-p="day">Dia</button><button type="button" data-p="week">Semana</button><button type="button" data-p="month">Mês</button><button type="button" data-p="custom">Período</button></div>
+  <div class="dates" id="dates"></div>
+  <div class="plabel" id="plabel"></div>
+ </section>
+
+ <div id="error"></div>
+
+ <!-- Visão geral -->
+ <div class="view" id="vMain">
+  <div class="grid">
+   <section class="card" aria-labelledby="hStops">
+    <h2 id="hStops">Onde os alunos param <small id="stopsTotal"></small></h2>
+    <p class="hint">Alunos cadastrados no período que ainda não compraram, pela etapa em que estão agora. Toque numa barra para ver os nomes.</p>
+    <div class="stops" id="stops"></div>
+    <div id="verdict"></div>
+   </section>
+   <section class="card" aria-labelledby="hConv">
+    <h2 id="hConv">Conversão <small id="convPeriod"></small></h2>
+    <div class="conv"><div class="big" id="convPct">—</div><div class="of" id="convOf"></div><span class="trend eq" id="convTrend"></span></div>
+    <div class="kpis"><div class="kpi"><b id="kNew">—</b><span>cadastros</span></div><div class="kpi"><b id="kCame">—</b><span>vieram à aula</span></div><div class="kpi"><b id="kConv">—</b><span>viraram contrato</span></div></div>
+    <h2 style="margin-top:16px;font-size:15px">Lista de conversão <small>entra sozinho quando um contrato é vendido</small></h2>
+    <div class="list" id="convList"></div>
+   </section>
+   <section class="card span2" aria-labelledby="hStages">
+    <h2 id="hStages">Etapas e automações <small>cada fluxo vai 1 vez por aluno</small></h2>
+    <div id="stages" style="margin-top:6px"></div>
+   </section>
+   <section class="card" aria-labelledby="hTodo">
+    <h2 id="hTodo">Para agir hoje <small id="todoCount"></small></h2>
+    <div class="list" id="todo"></div>
+   </section>
+   <section class="card" aria-labelledby="hAll">
+    <h2 id="hAll">Alunos do período <small id="allCount"></small></h2>
+    <input class="search" id="q" type="search" placeholder="Buscar pelo nome" autocomplete="off">
+    <div class="chips" id="stageChips"></div>
+    <div class="list" id="all"></div>
+   </section>
+   <section class="card span2" aria-labelledby="hAgg">
+    <h2 id="hAgg">Viraram Wellhub ou TotalPass <small id="aggCount"></small></h2>
+    <p class="hint">Novos cadastros que entraram por agregador. Ficam fora da jornada e não recebem mensagens.</p>
+    <div class="chips" id="aggChips"><button type="button" data-agg="all">Todos</button><button type="button" data-agg="wellhub">Wellhub</button><button type="button" data-agg="totalpass">TotalPass</button></div>
+    <div class="list" id="agg"></div>
+   </section>
+  </div>
+ </div>
+
+ <!-- Lista de uma etapa -->
+ <div class="view" id="vList" hidden>
+  <button class="back" type="button" data-back>← Visão geral</button>
+  <section class="card"><h2 id="listTitle"></h2><p class="hint" id="listHint"></p><div class="list" id="listBody"></div></section>
+ </div>
+
+ <!-- Jornada de um aluno -->
+ <div class="view" id="vStudent" hidden>
+  <button class="back" type="button" data-back>← Voltar</button>
+  <div id="student"></div>
+ </div>
+
+ <!-- Automação de uma etapa -->
+ <div class="view" id="vAuto" hidden>
+  <button class="back" type="button" data-back>← Etapas e automações</button>
+  <div id="auto"></div>
+ </div>
+</main>
+
+<div class="sheetbg" id="sheetbg"><div class="sheet" role="dialog" aria-modal="true" id="sheet"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="/admin-common.js"></script>
+<script>
+(()=>{
+"use strict";
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const STAGE_LABEL={new:"Cadastrou",awaiting_attendance:"Agendou a 1ª aula",no_show:"Faltou",attended:"Veio na 1ª aula",returned:"Voltou (2ª aula ou mais)",inactive:"Parou de vir",converted:"Virou contrato"};
+const STAGE_SHORT={new:"Cadastro",awaiting_attendance:"Agendou",no_show:"Faltou",attended:"Veio 1x",returned:"Voltou",inactive:"Parou",converted:"Contrato"};
+// Older automations may use the previous rule names; show them in the matching stage.
+const RULE_STAGE={new:"new",unbooked:"new",booked:"awaiting_attendance",awaiting_attendance:"awaiting_attendance",no_show:"no_show",attended:"attended",returned:"returned",inactive:"inactive",converted:"converted"};
+const WD=["D","S","T","Q","Q","S","S"],WDN=["dom","seg","ter","qua","qui","sex","sáb"];
+const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo"}).format(new Date());
+const addDays=(d,n)=>{const x=new Date(d+"T12:00:00Z");x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
+const daysBetween=(a,b)=>Math.round((Date.parse(b+"T12:00:00Z")-Date.parse(a+"T12:00:00Z"))/864e5);
+const br=d=>d?String(d).slice(8,10)+"/"+String(d).slice(5,7):"—";
+const brFull=d=>d?br(d)+"/"+String(d).slice(0,4):"—";
+const dtBr=iso=>{if(!iso)return "—";const t=Date.parse(String(iso).includes("T")?iso:String(iso).replace(" ","T")+"Z");if(!Number.isFinite(t))return "—";return new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}).format(new Date(t))};
+const dayOf=iso=>{const t=Date.parse(String(iso||"").includes("T")?iso:String(iso||"").replace(" ","T")+"Z");return Number.isFinite(t)?new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo"}).format(new Date(t)):null};
+
+const scope=window.cpAdminScope?.get?.()||"club";
+const st={unit:["bike","gym"].includes(scope)?scope:(localStorage.getItem("naUnit")||"bike"),period:"month",anchor:today(),month:today().slice(0,7),from:"",to:"",data:null,flows:JSON.parse(localStorage.getItem("naFlows")||"[]"),flowsAt:localStorage.getItem("naFlowsAt")||"",stageFilter:"all",agg:"all",q:"",limitAll:15,req:0};
+
+function range(){
+ if(st.period==="day")return {from:st.anchor,to:st.anchor};
+ if(st.period==="week"){const w=new Date(st.anchor+"T12:00:00Z").getUTCDay(),from=addDays(st.anchor,-((w+6)%7));return {from,to:addDays(from,6)};}
+ if(st.period==="custom"){const f=st.from||today().slice(0,8)+"01",t=st.to||today();return f<=t?{from:f,to:t}:{from:t,to:f};}
+ const [y,m]=st.month.split("-").map(Number),last=new Date(Date.UTC(y,m,0)).getUTCDate();return {from:st.month+"-01",to:st.month+"-"+String(last).padStart(2,"0")};
+}
+function paintFilters(){
+ for(const b of $("unitSeg").children)b.setAttribute("aria-pressed",String(b.dataset.unit===st.unit));
+ for(const b of $("periodSeg").children)b.setAttribute("aria-pressed",String(b.dataset.p===st.period));
+ const d=$("dates");
+ if(st.period==="day")d.innerHTML='<input type="date" id="fDay" value="'+st.anchor+'" aria-label="Dia">';
+ else if(st.period==="week")d.innerHTML='<input type="date" id="fDay" value="'+st.anchor+'" aria-label="Qualquer dia da semana"><small>semana de seg a dom</small>';
+ else if(st.period==="month")d.innerHTML='<input type="month" id="fMonth" value="'+st.month+'" aria-label="Mês">';
+ else d.innerHTML='<input type="date" id="fFrom" value="'+(st.from||today().slice(0,8)+"01")+'" aria-label="De"><small>até</small><input type="date" id="fTo" value="'+(st.to||today())+'" aria-label="Até">';
+ const r=range();$("plabel").textContent="Cadastros de "+brFull(r.from)+" a "+brFull(r.to)+(st.period==="month"?" · ciclo mensal":"");
+ $("fDay")?.addEventListener("change",e=>{if(e.target.value){st.anchor=e.target.value;paintFilters();load()}});
+ $("fMonth")?.addEventListener("change",e=>{if(e.target.value){st.month=e.target.value;paintFilters();load()}});
+ $("fFrom")?.addEventListener("change",e=>{st.from=e.target.value;paintFilters();load()});
+ $("fTo")?.addEventListener("change",e=>{st.to=e.target.value;paintFilters();load()});
+}
+$("unitSeg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||b.dataset.unit===st.unit)return;st.unit=b.dataset.unit;localStorage.setItem("naUnit",st.unit);paintFilters();load()});
+$("periodSeg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;st.period=b.dataset.p;paintFilters();load()});
+window.addEventListener("cp:scopechange",e=>{const s=e.detail?.scope;if(s==="bike"||s==="gym"){st.unit=s;paintFilters();load()}});
+
+const toast=msg=>{const t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("show"),3200)};
+const ERR={NAO_AUTORIZADO:"Sessão expirada. Entre de novo.",SOMENTE_ADMINISTRADOR:"Só administradores podem mudar automações.",MOTIVO_OBRIGATORIO:"Escreva o motivo.",CONFIGURACAO_INVALIDA:"Confira fluxo, dias e horário.",DIAS_OU_HORARIO_INVALIDOS:"Escolha pelo menos um dia e um horário.",INFORME_ATE_12_COMBINACOES:"Escolha pelo menos um dia e um horário.",UNIDADE_NAO_AUTORIZADA:"Você não tem acesso a esta unidade."};
+const errText=e=>ERR[e]||String(e||"Falha").replace(/_/g," ").toLowerCase();
+
+async function api(url,body){
+ const r=await fetch(url,{method:body?"POST":"GET",headers:body?{"Content-Type":"application/json"}:{},credentials:"same-origin",cache:"no-store",body:body?JSON.stringify(body):undefined});
+ let d={};try{d=await r.json()}catch{}
+ if(r.status===401){location.replace("/admin-login.html");throw Error("NAO_AUTORIZADO")}
+ if(!r.ok||d.ok===false)throw Error(d.error||("HTTP_"+r.status));
+ return d;
+}
+const journeyUrl=()=>{const r=range();return "/api/evo-config?route=new-students-journey&unit="+st.unit+"&from="+r.from+"&to="+r.to};
+
+async function load(){
+ const id=++st.req;$("app").classList.add("loading");$("error").innerHTML="";
+ try{const d=await api(journeyUrl());if(id!==st.req)return;st.data=d;render()}
+ catch(e){if(id!==st.req)return;$("error").innerHTML='<div class="err">Não foi possível carregar: '+esc(errText(e.message))+' <button class="link" type="button" id="retry">Tentar de novo</button></div>';$("retry").onclick=load}
+ finally{if(id===st.req)$("app").classList.remove("loading")}
 }
 
-let waCurrentPlan=null,waPlanRequest=0,waPlanTab='today',waPlanLimit=10,waPlanSearch='',waPlanStatus='',waPlanDate='';
-async function waDispatchPlan(i,tab='today'){
- const a=waAutos[i];if(!a)return;const request=++waPlanRequest,unit=currentUnit;
- $('waDispatchBoard').textContent='Consultando destinatários no D1…';
- try{const d=await waAutoRequest({action:'dispatch-plan',id:a.id,date:waPlanDate||undefined});if(!d||request!==waPlanRequest||unit!==currentUnit)return;waCurrentPlan={a,i,...d};waPlanLimit=10;waRenderDispatchBoard(tab);$('waDispatchBoard').scrollIntoView({behavior:'smooth',block:'start'});}
- catch(e){if(request===waPlanRequest)$('waDispatchBoard').innerHTML='<p role="alert">Não foi possível consultar a lista: '+clean(e.message)+'</p><button class="wa-btn secondary" onclick="waDispatchPlan('+i+')">Tentar novamente</button>';}
+// ChatPro flows, kept on this device so names show without a request.
+const flowName=id=>{const f=st.flows.find(x=>String(x.id)===String(id));return f?f.name:"Fluxo "+id};
+async function refreshFlows(){
+ const d=await api("/api/promo-numbers?route=whatsapp",{action:"flows"});
+ const raw=d.flows,list=Array.isArray(raw)?raw:Array.isArray(raw?.results)?raw.results:Array.isArray(raw?.data)?raw.data:Array.isArray(raw?.flows)?raw.flows:[];
+ st.flows=list.map(f=>({id:String(f.id??f.flow_id),name:String(f.name??f.title??f.label??"Fluxo")})).filter(f=>f.id!=="undefined").sort((a,b)=>a.name.localeCompare(b.name,"pt-BR"));
+ st.flowsAt=new Date().toISOString();localStorage.setItem("naFlows",JSON.stringify(st.flows));localStorage.setItem("naFlowsAt",st.flowsAt);
 }
-const waReason=r=>({SEM_CONSENTIMENTO_COMPROVADO:'Sem consentimento comprovado',TELEFONE_INVALIDO:'Telefone inválido',JANELA_IMEDIATA_EXPIRADA:'Janela imediata de 15 minutos expirada; sem recuperação automática',IDENTIDADE_AMBIGUA:'Identidade ambígua',CONFLITO_IDENTIDADE_NOMES_DIVERGENTES:'CPF ou e-mail compartilhado com nomes divergentes — conferir EVO',CONFLITO_IDENTIDADE_EMAILS_DIVERGENTES:'CPF compartilhado com e-mails divergentes — conferir EVO',CONFLITO_IDENTIDADE_CPF_DIVERGENTE:'Identificadores associados a CPFs divergentes',VINCULO_HISTORICO_EM_CONFLITO:'Vínculo histórico conflitante — conferência administrativa necessária',DATA_REAL_AGENDAMENTO_AUSENTE:'Data real do agendamento não fornecida pela origem; envio bloqueado',failed_before_send:'Falha anterior ao envio — reenvio individual disponível',uncertain:'Resultado incerto — conferir ChatPro; reenvio bloqueado',MENSAGEM_JA_ACEITA:'Mensagem já aceita pelo ChatPro',EVENTO_FORA_DA_PROGRAMACAO:'Evento fora da programação atual',DIA_SEM_PROGRAMACAO:'Dia sem horário configurado',EVENTO_IDENTIFICADO_APOS_HORARIO:'Evento identificado após o horário',EVENTO_ANTERIOR_IDENTIFICADO_COM_ATRASO:'Evento de dia anterior identificado com atraso',CONTATO_NAS_ULTIMAS_24H:'Contato nas últimas 24 horas',accepted:'Aceito pelo ChatPro',pendente:'Autorizado; aguardando horário',blocked:'Impedido'}[r]||r||'—');
-function waRenderDispatchBoard(tab=waPlanTab){
- if(!waCurrentPlan)return;waPlanTab=tab;
- const {a,i,items,history}=waCurrentPlan;
- $('waDispatchBoard').innerHTML='<h4>'+clean(a.name)+'</h4><p class="wa-hint">'+clean(waCurrentPlan.note)+'</p><div class="wa-tools">'+[['today','Hoje / data'],['future','Futuros'],['history','Histórico'],['blocked','Impedidos']].map(([k,n])=>'<button class="wa-btn '+(tab===k?'':'secondary')+'" aria-pressed="'+(tab===k)+'" onclick="waPlanLimit=10;waRenderDispatchBoard(&quot;'+k+'&quot;)">'+n+'</button>').join('')+'</div><div class="wa-tools"><label>Nome ou ID<input value="'+clean(waPlanSearch)+'" oninput="waPlanSearch=this.value;waPlanLimit=10;waPaintPlanRows()"></label><label>Data programada<input type="date" value="'+clean(waPlanDate||waCurrentPlan.date)+'" onchange="waPlanDate=this.value;waDispatchPlan('+i+')"></label><label>Situação<select onchange="waPlanStatus=this.value;waPlanLimit=10;waPaintPlanRows()"><option value="">Todas</option>'+['pendente','blocked','accepted'].map(x=>'<option value="'+x+'" '+(waPlanStatus===x?'selected':'')+'>'+waReason(x)+'</option>').join('')+'</select></label><button class="wa-btn secondary" onclick="waDispatchPlan('+i+',&quot;'+tab+'&quot;)">Atualizar lista</button></div><p class="wa-hint">Etapa: '+clean(waRules[a.rule])+' · Eventos da jornada · '+(a.enabled?'Ativa':'Pausada — consulta disponível, sem execução')+'</p><div id="waPlanRows"></div>';
- waPaintPlanRows();
+
+const autoFor=rule=>{const list=(st.data?.automations||[]).filter(a=>RULE_STAGE[a.rule]===rule);return list.find(a=>a.enabled)||list[list.length-1]||null};
+const autosFor=rule=>(st.data?.automations||[]).filter(a=>RULE_STAGE[a.rule]===rule);
+function daysText(days){const s=[...new Set(days.map(String))].sort();if(s.length===7)return "todos os dias";const k=s.join("");if(k==="12345")return "seg a sex";if(k==="123456")return "seg a sáb";return s.map(d=>WDN[d]).join(", ")}
+function whenText(a){
+ if(!a)return "";
+ if(a.mode==="instant")return "assim que entrar na etapa";
+ const sc=a.schedules.filter(s=>s.days?.length&&s.time).map(s=>daysText(s.days)+" · "+s.time).join(" e ");
+ return (a.delay?"espera "+a.delay+(a.delay>1?" dias":" dia")+" · ":"")+sc;
 }
-function waPaintPlanRows(){
- const {items,history,a,conflicts=[]}=waCurrentPlan;
- const q=waPlanSearch.trim().toLocaleLowerCase('pt-BR');
- const match=p=>(!q||String(p.name||p.studentId).toLocaleLowerCase('pt-BR').includes(q)||String(p.studentId).includes(q))&&(!waPlanStatus||p.status===waPlanStatus);
- const pending=items.filter(p=>p.status!=='accepted'&&(waPlanTab==='blocked'?p.reasons.length:waPlanTab==='history'?false:p.group===waPlanTab));
- for(const h of history)if(h.status!=='accepted'&&!pending.some(p=>p.deliveryId===h.deliveryId))pending.push({...h,reasons:[h.detail],eventAt:null});
- const sent=history.filter(p=>p.status==='accepted');
- const card=p=>'<article class="wa-recipient"><strong>'+clean(p.name||p.studentId)+'</strong><small>EVO '+clean(p.studentId)+'</small><dl><div><dt>Fase</dt><dd>'+clean(waRules[a.rule])+'</dd></div><div><dt>Evento real</dt><dd>'+waDate(p.eventAt)+'</dd></div><div><dt>Identificado</dt><dd>'+waDate(p.detectedAt)+'</dd></div><div><dt>Previsto / realizado</dt><dd>'+waDate(p.scheduledAt||p.updatedAt)+'</dd></div><div><dt>Status</dt><dd>'+clean(waReason(p.status))+'</dd></div></dl><p>'+clean((p.reasons||[]).map(waReason).join(' · '))+'</p>'+(p.status==='accepted'?'<p>Fluxo '+clean(p.flowId)+' · Registro #'+clean(p.deliveryId)+'</p>'+(p.detail?'<details><summary>Ver detalhes técnicos</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+clean(p.detail)+'</pre></details>':''):'')+(p.retrySafe?'<button class="wa-btn secondary" onclick="waRetryPlan('+Number(p.deliveryId)+')">Reenviar este aluno</button>':'')+'</article>';
- const section=(title,list)=>{list=list.filter(match);return '<h4>'+title+'</h4>'+list.slice(0,waPlanLimit).map(card).join('')+(!list.length?'<p>Nenhum registro neste filtro.</p>':'')+'<p>'+Math.min(list.length,waPlanLimit)+' de '+list.length+'</p>'};
- $('waPlanRows').innerHTML=section('Pendentes e erros',pending)+section('Enviados — aceitos pelo ChatPro',sent)+(Math.max(pending.length,sent.length)>waPlanLimit?'<button class="wa-btn secondary" onclick="waPlanLimit+=10;waPaintPlanRows()">Ver mais 10</button>':'')+(conflicts.length?'<details><summary>Conflitos de identidade ('+conflicts.length+')</summary><p>Confira os cadastros no EVO. Nenhuma nova identidade ou mensagem será criada enquanto o conflito persistir.</p>'+conflicts.filter(match).map(p=>'<p>'+clean(p.name)+' · EVO '+clean(p.studentId)+' · '+clean(waReason(p.reason))+'</p>').join('')+'</details>':'');
-}
-async function waRetryPlan(deliveryId){
- if(!waCurrentPlan||!confirm('Reenviar somente este registro cuja falha ocorreu antes do envio ao ChatPro?'))return;
- try{await waAutoRequest({action:'retry',id:waCurrentPlan.a.id,deliveryId,confirm:true});await waDispatchPlan(waCurrentPlan.i)}catch(e){notify(e.message)}
-}
-async function waStartNow(i){await waDispatchPlan(i);if(waCurrentPlan?.a.id===waAutos[i]?.id)await waExecuteNow();}
-async function waExecuteNow(){
- if(!waCurrentPlan)return;const a=waCurrentPlan.a;
- if(!a.enabled)return notify('A automação está pausada.');
- if(!confirm('Executar '+a.name+'? Somente destinatários autorizados cujo horário já chegou serão considerados. Esta ação pode enviar mensagens reais.'))return;
- try{const d=await waAutoRequest({action:'execute-now',id:a.id,confirm:true});if(d)notify(d.queued?'Execução enfileirada; acompanhe o histórico.':d.note);}
- catch(e){notify('Não foi possível executar: '+e.message)}
-}
-function waCaptureScheduleInputs(){waExtraSchedules.forEach((g,i)=>{const el=$('waComboTime'+i);if(el)g.pending=el.value;})}
-function waRenderSchedules(){
- $('waAutoExtraRows').innerHTML=waExtraSchedules.map((g,i)=>'<div class="wa-combo"><div class="wa-combo-head"><b>Combinação '+(i+1)+'</b>'+(waExtraSchedules.length>1?'<button type="button" class="wa-btn secondary" onclick="waRemoveSchedule('+i+')">Excluir combinação</button>':'')+'</div><div class="wa-weekdays" role="group" aria-label="Dias da combinação '+(i+1)+'">'+Object.entries(waWeekNames).map(([v,n])=>'<button type="button" class="wa-weekday '+(g.days.includes(v)?'on':'')+'" aria-pressed="'+g.days.includes(v)+'" onclick="waToggleScheduleDay('+i+',\''+v+'\')">'+n+'</button>').join('')+'</div><div class="wa-times">'+g.times.map(t=>'<span class="wa-time-pill">'+clean(t)+' <button type="button" aria-label="Remover horário '+clean(t)+'" onclick="waRemoveScheduleTime('+i+',\''+t+'\')">×</button></span>').join('')+'</div><div class="wa-combo-time"><label for="waComboTime'+i+'">Horário (Brasília)</label><input type="time" id="waComboTime'+i+'" step="60" value="'+clean(g.pending||'')+'"><button type="button" class="wa-btn secondary" onclick="waAddScheduleTime('+i+')">+ horário</button></div></div>').join('');
-}
-function waToggleScheduleDay(i,d){waCaptureScheduleInputs();const g=waExtraSchedules[i];g.days=g.days.includes(d)?g.days.filter(x=>x!==d):[...g.days,d].sort();waRenderSchedules()}
-function waRemoveSchedule(i){waCaptureScheduleInputs();waExtraSchedules.splice(i,1);waRenderSchedules()}
-function waAddSchedule(){waCaptureScheduleInputs();if(waExtraSchedules.length>=12)return notify('Limite de 12 combinações.');waExtraSchedules.push({days:[],times:[],pending:''});waRenderSchedules()}
-function waAddScheduleTime(i){waCaptureScheduleInputs();const g=waExtraSchedules[i],t=g.pending;if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(t))return notify('Combinação '+(i+1)+': informe um horário válido.');g.times=[...new Set([...g.times,t])].sort();g.pending='';waRenderSchedules()}
-function waRemoveScheduleTime(i,t){waCaptureScheduleInputs();waExtraSchedules[i].times=waExtraSchedules[i].times.filter(x=>x!==t);waRenderSchedules()}
-function waTriggerChanged(){const mode=$('waAutoTrigger').value;$('waDelayLabel').hidden=mode!=='delay';$('waScheduleSettings').hidden=mode==='instant';$('waInstantHint').hidden=mode!=='instant';}
-function waResetAuto(){waEditingIndex=-1;waExtraSchedules=[{days:[],times:[],pending:''}];waRenderSchedules();$('waAutoName').value='';$('waAutoRule').value='';$('waAutoFlow').value='';$('waAutoDelay').value='0';$('waAutoTrigger').value='day';$('waAutoAuthorizeAll').checked=false;waTriggerChanged()}
-function waEditAuto(i){const x=waAutos[i];if(!x)return;waEditingIndex=x.id;$('waAutoName').value=x.name;$('waAutoRule').value=x.rule;$('waAutoFlow').value=x.flowId;$('waAutoDelay').value=x.delay;$('waAutoTrigger').value=x.triggerMode||'delay';$('waAutoAuthorizeAll').checked=!!x.authorizeAll;waTriggerChanged();const groups=new Map();for(const s of x.schedules||[{days:x.days,time:x.time}]){const days=s.days.map(String).sort(),key=days.join(',');if(!groups.has(key))groups.set(key,{days,times:[],pending:''});const g=groups.get(key);if(!g.times.includes(s.time))g.times.push(s.time)}waExtraSchedules=[...groups.values()];waRenderSchedules();$('waAutoName').focus();notify('Ao salvar a edição, a automação ficará pausada. Ative novamente após revisar.')}
-function waReadSchedules(){
- waCaptureScheduleInputs();const result=[];
- for(const [i,g] of waExtraSchedules.entries()){
-  if(!g.days.length)throw Error('Combinação '+(i+1)+': selecione ao menos um dia ou exclua a combinação.');
-  const times=[...new Set([...g.times,...(g.pending?[g.pending]:[])])].sort();
-  if(!times.length)throw Error('Combinação '+(i+1)+': informe ao menos um horário.');
-  if(times.some(t=>!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)))throw Error('Combinação '+(i+1)+': horário inválido.');
-  for(const time of times)result.push({days:[...g.days],time});
+const chip=(rule,text)=>'<span class="chip c-'+esc(rule)+'">'+esc(text||STAGE_SHORT[rule]||rule)+'</span>';
+const studentChip=s=>s.removed?chip("removed","Removido"):chip(s.stage,(s.manual?"✋ ":"")+STAGE_SHORT[s.stage]);
+const studentInfo=s=>{
+ const p=["cadastro "+br(s.day)];
+ if(s.converted)p.push(s.converted.contract+" em "+br(s.converted.day));
+ else if(s.attendanceCount)p.push(s.attendanceCount+(s.attendanceCount>1?" aulas":" aula")+" · última "+br(s.lastAttendance));
+ else if(s.nextBooking)p.push("aula "+br(s.nextBooking.day)+" "+s.nextBooking.time);
+ else if(s.lastPastBooking)p.push("agendou "+br(s.lastPastBooking.day)+" e não veio");
+ return p.join(" · ");
+};
+const itemBtn=(s,extra)=>'<button class="item" type="button" data-student="'+esc(s.id)+'"><span><span class="nm">'+esc(s.name)+'</span><span class="in">'+esc(studentInfo(s))+'</span>'+(extra?'<span class="act">'+esc(extra)+'</span>':'')+'</span>'+studentChip(s)+'</button>';
+
+// What the team should do now, most urgent first.
+function todoList(){
+ const t=today(),out=[];
+ for(const s of st.data.students){
+  if(s.removed||s.converted)continue;
+  const since=d=>d?daysBetween(d,t):0;
+  if(s.stage==="no_show"&&!s.nextBooking)out.push([1,s,"Faltou e não remarcou · reagendar a 1ª aula"]);
+  else if(s.stage==="attended"&&!s.nextBooking&&since(s.lastAttendance)>=3)out.push([2,s,"Veio 1 vez há "+since(s.lastAttendance)+" dias · chamar para a 2ª aula"]);
+  else if(s.stage==="returned"&&!s.nextBooking)out.push([3,s,"Já voltou "+s.attendanceCount+" vezes · hora da proposta de plano"]);
+  else if(s.stage==="inactive")out.push([4,s,"Sem aula há "+since(s.lastAttendance)+" dias · retomar contato"]);
+  else if(s.stage==="new"&&since(s.day)>=2)out.push([5,s,"Cadastrou há "+since(s.day)+" dias e não agendou"]);
  }
- if(result.length>12)throw Error('Use no máximo 12 horários no total das combinações.');
- return result;
+ return out.sort((a,b)=>a[0]-b[0]||String(b[1].day).localeCompare(String(a[1].day)));
 }
-async function waSaveAuto(){
- try{
-  const name=$('waAutoName').value.trim(),rule=$('waAutoRule').value,flowId=$('waAutoFlow').value,delay=Number($('waAutoDelay').value);
-  if(!name)throw Error('Informe o nome da automação.');
-  if(!rule)throw Error('Selecione a condição da jornada.');
-  if(!flowId)throw Error('Selecione um fluxo ChatPro.');
-  const mode=$('waAutoTrigger').value;if(mode==='delay'&&(!Number.isInteger(delay)||delay<0||delay>90))throw Error('Informe uma espera entre 0 e 90 dias.');
-  const entry={action:'save',id:waEditingIndex>=0?waEditingIndex:null,name,rule,flowId,delay:mode==='delay'?delay:0,triggerMode:mode,authorizeAll:$('waAutoAuthorizeAll').checked,schedules:mode==='instant'?[]:waReadSchedules()};
-  const d=await waAutoRequest(entry);if(!d)return;waResetAuto();notify('Salva no D1 e pausada. Use Ativar para iniciar nos próximos horários.');
- }catch(e){notify(e.message)}
-}
-async function waAutoAction(action,i){const x=waAutos[i];if(!x)return;if(action==='enable'&&!confirm('Ativar '+x.name+' em '+(currentUnit==='gym'?'Gym Pop':'Bike Pop')+'? Apenas alunos com consentimento comprovado poderão receber o fluxo.'))return;if(action==='retry'&&!confirm('Liberar somente falhas anteriores ao envio para o próximo horário? Resultados incertos continuarão bloqueados.'))return;try{await waAutoRequest({action,id:x.id});notify(action==='retry'?'Falhas seguras liberadas para o próximo horário programado.':'Automação atualizada.')}catch(e){notify(e.message)}}
-async function waDeleteAuto(i){const x=waAutos[i];if(!x||!confirm('Excluir '+x.name+'? Seu histórico será preservado.'))return;try{await waAutoRequest({action:'delete',id:x.id});if(waEditingIndex===x.id)waResetAuto();notify('Automação excluída; histórico preservado.')}catch(e){notify(e.message)}}
-async function waPreviewAuto(i){const x=waAutos[i];if(!x)return;try{const d=await waAutoRequest({action:'preview',id:x.id});if(!d)return;waPreviewPeople=d.preview;$('waAutoPreview').innerHTML='<h4>Prévia · '+clean(x.name)+'</h4><p>'+clean(d.note)+'</p>'+(d.preview.length?'<table class="wa-table"><tr><th>Aluno</th><th>Telefone</th><th>Consentimento</th><th>Ação</th></tr>'+d.preview.map((p,i)=>'<tr><td>'+clean(p.name)+' (#'+clean(p.studentId)+')</td><td>'+clean(p.phone||'—')+'</td><td>'+clean(p.reason||'Comprovação registrada')+'</td><td>'+(p.phone?'<button class="wa-btn secondary" onclick="waChooseConsent('+i+')">Registrar autorização</button>':'')+'</td></tr>').join('')+'</table>':'Nenhum aluno nessa condição.')}catch(e){notify(e.message)}}
-function waChooseConsent(i){const p=waPreviewPeople[i];if(!p)return;$('waConsentStudent').value=p.studentId;$('waConsentPhone').value=p.phone;$('waConsentEvidence').value='';$('waConsentAt').value='';$('waConsentUntil').value='';$('waConsentConfirm').checked=false;$('waConsentStudent').closest('details').open=true;$('waConsentEvidence').focus()}
-async function waSaveConsent(){try{const d=await waAutoRequest({action:'consent',studentId:$('waConsentStudent').value,phone:$('waConsentPhone').value,evidence:$('waConsentEvidence').value,consentedAt:$('waConsentAt').value+':00-03:00',expiresAt:$('waConsentUntil').value+':00-03:00',confirm:$('waConsentConfirm').checked});if(!d)return;notify('Comprovação registrada para o aluno e telefone nesta unidade.');$('waConsentConfirm').checked=false;await waLoadConsents()}catch(e){notify(e.message)}}
-async function waLoadConsents(){try{const d=await waAutoRequest({action:'consents'});if(!d)return;$('waConsents').innerHTML=d.consents.length?'<table class="wa-table"><tr><th>Aluno / telefone</th><th>Evidência</th><th>Validade</th><th>Ação</th></tr>'+d.consents.map(c=>'<tr><td>#'+clean(c.studentId)+' / '+clean(c.phone)+'</td><td>'+clean(c.evidence)+'</td><td>'+waDate(c.consentedAt)+' até '+waDate(c.expiresAt)+'</td><td>'+(c.revokedAt?'Revogada':new Date(c.expiresAt)<new Date()?'Expirada':'<button class="wa-btn secondary" onclick="waRevokeConsent('+c.id+')">Revogar</button>')+'</td></tr>').join('')+'</table>':'Nenhuma autorização registrada.'}catch(e){notify(e.message)}}
-async function waRevokeConsent(id){if(!confirm('Revogar esta autorização?'))return;try{await waAutoRequest({action:'revoke',id});await waLoadConsents()}catch(e){notify(e.message)}}
-async function waOlderRuns(){try{const d=await waAutoRequest({action:'executions',offset:waAutoRuns.length});if(!d)return;if(!d.runs.length)return notify('Todo o histórico foi carregado.');waAutoRuns.push(...d.runs);waRenderAutos()}catch(e){notify(e.message)}}
-async function waRetryStudent(automationId,deliveryId,runId){
- if(!confirm('Reenviar somente este aluno?'))return;
- try{const d=await waAutoRequest({action:'retry',id:automationId,deliveryId,confirm:true});if(!d)return;notify(d.note||'Reenvio agendado');await waRunDetail(runId,0)}catch(e){notify(e.message)}
-}
-async function waRunDetail(id,offset){
- try{
-  const d=await waAutoRequest({action:'history',runId:id,offset});if(!d)return;
-  const labels={accepted:'Aceito pelo ChatPro',blocked:'Bloqueado',ignored:'Ignorado',failed:'Falha',uncertain:'Resultado incerto — conferir ChatPro'};
-  const section=(rows,title)=>'<h5>'+title+' ('+rows.length+')</h5><table class="wa-table"><tr><th>Aluno</th><th>Resultado</th><th>Motivo</th><th>Ação</th></tr>'+rows.map(x=>{
-   let info;try{info=JSON.parse(x.detail)}catch{info={reason:x.detail}}
-   const retry=x.deliveryStatus==='failed_before_send'&&x.deliveryId;
-   return '<tr><td>'+clean(info.name||x.studentId)+'</td><td>'+clean(labels[x.status]||x.status)+'</td><td>'+clean(info.reason||'—')+'</td><td>'+(retry?'<button class="wa-btn secondary" onclick="waRetryStudent('+d.run.automation_id+','+Number(x.deliveryId)+','+id+')">Tentar novamente</button>':x.status==='uncertain'?'Conferir ChatPro':'—')+'</td></tr>';
-  }).join('')+'</table>';
-  const pending=d.history.filter(x=>x.status!=='accepted'),sent=d.history.filter(x=>x.status==='accepted');
-  $('waAutoDetail').innerHTML='<h4>Execução #'+id+'</h4><p>Unidade: '+clean(d.run.unit)+' · Programada: '+clean(d.run.slot)+'<br>Início: '+waDate(d.run.startedAt)+' · Término: '+waDate(d.run.finished_at)+'</p>'+section(pending,'Pendentes e erros')+section(sent,'Enviados — aceitos pelo ChatPro')+(offset?'<button class="wa-btn secondary" onclick="waRunDetail('+id+','+Math.max(0,offset-100)+')">Anterior</button>':'')+(d.history.length===100?'<button class="wa-btn secondary" onclick="waRunDetail('+id+','+(offset+100)+')">Próxima página</button>':'');
- }catch(e){notify(e.message)}
-}
-function syncNewStudentsScope(scope){const unit=scope==='gym'?'gym':scope==='bike'?'bike':null;if(!unit)return;const picker=$('unit');if(picker.value!==unit){picker.value=unit;loadD1();}}
-window.addEventListener('cp:scopechange',event=>syncNewStudentsScope(event.detail?.scope));
-waInit();const initialScope=window.cpAdminScope?.get?.()||new URLSearchParams(location.search).get('scope');if(initialScope==='gym'||initialScope==='bike')$('unit').value=initialScope;loadD1();
-</script></body></html>
 
+function render(){
+ const d=st.data;if(!d)return;
+ const active=d.students.filter(s=>!s.removed);
+ // Stop chart
+ const stopTotal=d.stops.reduce((n,s)=>n+s.count,0),max=Math.max(1,...d.stops.map(s=>s.count)),worst=d.stops.reduce((w,s)=>s.count>(w?.count||0)?s:w,null);
+ $("stopsTotal").textContent=stopTotal+" sem contrato";
+ $("stops").innerHTML=d.stops.map(s=>'<button type="button" class="stop'+(worst&&s.rule===worst.rule?" worst":"")+'" data-list="'+s.rule+'"><span class="row"><span>'+esc(s.label)+'</span><b>'+s.count+(stopTotal?' · '+Math.round(s.count*100/stopTotal)+'%':'')+'</b></span><span class="track"><i style="width:'+(s.count*100/max).toFixed(1)+'%"></i></span></button>').join("");
+ $("verdict").innerHTML=worst?'<div class="verdict">A maior parte para em <b>'+esc(worst.label)+'</b>: '+worst.count+' de '+stopTotal+' alunos.</div>':'';
+ // Conversion
+ const c=d.conversion,diff=Math.round((c.pct-c.previous.pct)*10)/10;
+ $("convPct").textContent=String(c.pct).replace(".",",")+"%";
+ $("convOf").textContent=c.converted+" de "+c.total+" novos alunos";
+ $("convPeriod").textContent=st.period==="month"?"do mês":"do período";
+ const tr=$("convTrend");tr.className="trend "+(diff>0?"up":diff<0?"down":"eq");tr.textContent=c.previous.total?(diff>0?"▲ ":diff<0?"▼ ":"")+String(Math.abs(diff)).replace(".",",")+" p.p. vs período anterior ("+String(c.previous.pct).replace(".",",")+"%)":"sem período anterior para comparar";
+ $("kNew").textContent=active.length;$("kCame").textContent=active.filter(s=>s.attendanceCount>0).length;$("kConv").textContent=c.converted;
+ $("convList").innerHTML=c.list.length?c.list.slice(0,8).map(x=>'<button class="item" type="button" data-student="'+esc(x.id)+'"><span><span class="nm">'+esc(x.name)+'</span><span class="in">'+esc(x.contract)+' · '+br(x.day)+' · '+x.days+(x.days===1?" dia":" dias")+' após o cadastro</span></span>'+chip("converted","Contrato")+'</button>').join("")+(c.list.length>8?'<button class="more" type="button" data-list="converted">Ver todos ('+c.list.length+')</button>':''):'<div class="empty">Nenhum contrato vendido para os cadastros do período ainda.</div>';
+ // Stages
+ $("stages").innerHTML=d.stages.map((s,i)=>{const a=autoFor(s.rule),n=autosFor(s.rule).length;
+  const flow=a?'<span class="dot '+(a.enabled?"on":"off")+'"></span><span>'+(a.enabled?"":"<b>Pausada</b> · ")+esc(flowName(a.flowId))+'</span>':'<span class="dot"></span><span>Sem mensagem automática</span>';
+  return '<div class="stage"><span class="n">'+(i+1)+'</span><div class="body"><div class="t"><span>'+esc(s.label)+'</span><button type="button" data-list="'+s.rule+'" aria-label="Ver alunos em '+esc(s.label)+'">'+s.count+' ›</button></div><div class="f">'+flow+'</div><div class="w">'+(a?esc(whenText(a))+' · 1 vez por aluno'+(a.sent?' · '+a.sent+' enviados':'')+(n>1?' · +'+(n-1)+' outra(s) nas configurações avançadas':''):esc(s.hint))+'</div></div><button class="cfg" type="button" data-auto="'+s.rule+'">Configurar</button></div>';}).join("");
+ // To do
+ const todo=todoList();$("todoCount").textContent=todo.length?todo.length+" alunos":"";
+ $("todo").innerHTML=todo.length?todo.slice(0,6).map(([,s,t])=>itemBtn(s,t)).join("")+(todo.length>6?'<button class="more" type="button" data-list="todo">Ver todos ('+todo.length+')</button>':''):'<div class="empty">Nada pendente agora. 🎉</div>';
+ paintAll();
+ // Aggregators
+ for(const b of $("aggChips").children)b.setAttribute("aria-pressed",String(b.dataset.agg===st.agg));
+ const ag=d.aggregators.filter(a=>st.agg==="all"||a.kind===st.agg),wh=d.aggregators.filter(a=>a.kind==="wellhub").length;
+ $("aggCount").textContent=wh+" Wellhub · "+(d.aggregators.length-wh)+" TotalPass";
+ $("agg").innerHTML=ag.length?ag.slice(0,30).map(a=>'<div class="item" style="cursor:default"><span><span class="nm">'+esc(a.name)+'</span><span class="in">cadastro '+br(a.day)+(a.attendanceCount?' · '+a.attendanceCount+(a.attendanceCount>1?" aulas":" aula")+' · última '+br(a.lastAttendance):' · ainda sem aula')+'</span></span>'+chip(a.kind,a.kind==="wellhub"?"Wellhub":"TotalPass")+'</div>').join("")+(ag.length>30?'<div class="empty">e mais '+(ag.length-30)+'</div>':''):'<div class="empty">Nenhum cadastro por agregador no período.</div>';
+ route();
+}
+function paintAll(){
+ const d=st.data,q=st.q.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+ const counts={all:d.students.filter(s=>!s.removed).length};for(const s of d.students)if(!s.removed)counts[s.stage]=(counts[s.stage]||0)+1;
+ const removed=d.students.filter(s=>s.removed).length;
+ $("stageChips").innerHTML=[["all","Todos"],...Object.keys(STAGE_SHORT).map(r=>[r,STAGE_SHORT[r]]),...(removed?[["removed","Removidos"]]:[])].map(([k,l])=>'<button type="button" data-sf="'+k+'" aria-pressed="'+(st.stageFilter===k)+'">'+esc(l)+' '+(k==="removed"?removed:counts[k]||0)+'</button>').join("");
+ const list=d.students.filter(s=>(st.stageFilter==="removed"?!!s.removed:!s.removed&&(st.stageFilter==="all"||s.stage===st.stageFilter))&&(!q||s.name.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").includes(q)));
+ $("allCount").textContent=counts.all+" na jornada";
+ $("all").innerHTML=list.length?list.slice(0,st.limitAll).map(s=>itemBtn(s)).join("")+(list.length>st.limitAll?'<button class="more" type="button" id="moreAll">Ver mais ('+(list.length-st.limitAll)+')</button>':''):'<div class="empty">Ninguém encontrado.</div>';
+ $("moreAll")?.addEventListener("click",()=>{st.limitAll+=30;paintAll()});
+}
+$("q").addEventListener("input",e=>{st.q=e.target.value;st.limitAll=15;paintAll()});
+$("stageChips").addEventListener("click",e=>{const b=e.target.closest("[data-sf]");if(!b)return;st.stageFilter=b.dataset.sf;st.limitAll=15;paintAll()});
+$("aggChips").addEventListener("click",e=>{const b=e.target.closest("[data-agg]");if(!b)return;st.agg=b.dataset.agg;render()});
 
+// Navigation: hash views so the phone back button works.
+document.addEventListener("click",e=>{
+ const s=e.target.closest("[data-student]");if(s){location.hash="aluno="+s.dataset.student;return}
+ const l=e.target.closest("[data-list]");if(l){location.hash="lista="+l.dataset.list;return}
+ const a=e.target.closest("[data-auto]");if(a){location.hash="etapa="+a.dataset.auto;return}
+ if(e.target.closest("[data-back]")){history.length>1?history.back():location.hash=""}
+});
+window.addEventListener("hashchange",route);
+function show(id){for(const v of ["vMain","vList","vStudent","vAuto"])$(v).hidden=v!==id;document.querySelector(".filters").hidden=id==="vStudent"||id==="vAuto"}
+function route(){
+ const h=decodeURIComponent(location.hash.slice(1)),[k,v]=h.split("=");
+ if(!st.data){show("vMain");return}
+ if(k==="aluno"){const s=st.data.students.find(x=>x.id===v);if(s){show("vStudent");paintStudent(s);scrollTo(0,0);return}}
+ if(k==="lista"){show("vList");paintList(v);scrollTo(0,0);return}
+ if(k==="etapa"&&STAGE_LABEL[v]){show("vAuto");paintAuto(v);scrollTo(0,0);return}
+ show("vMain");
+}
+function paintList(key){
+ const d=st.data;let title,hint="",items;
+ if(key==="todo"){title="Para agir hoje";items=todoList().map(([,s,t])=>itemBtn(s,t))}
+ else if(key==="converted"){title="Lista de conversão";hint="Cadastros do período que já compraram um plano.";items=d.students.filter(s=>!s.removed&&s.converted).sort((a,b)=>String(b.converted.day).localeCompare(String(a.converted.day))).map(s=>itemBtn(s))}
+ else if(STAGE_LABEL[key]){const st2=d.stages.find(s=>s.rule===key);title=STAGE_LABEL[key];hint=st2?.hint||"";items=d.students.filter(s=>!s.removed&&s.stage===key).map(s=>itemBtn(s))}
+ else{location.hash="";return}
+ $("listTitle").innerHTML=esc(title)+' <small>'+items.length+'</small>';$("listHint").textContent=hint;
+ $("listBody").innerHTML=items.join("")||'<div class="empty">Nenhum aluno aqui.</div>';
+}
+
+function timeline(s){
+ const ev=[];
+ ev.push([s.registeredAt||s.day,"Cadastro","",""]);
+ const sameMiss=s.lastPastBooking&&!s.attendanceCount&&s.firstBooking&&s.firstBooking.day===s.lastPastBooking.day&&s.firstBooking.time===s.lastPastBooking.time;
+ if(s.firstBooking&&!sameMiss)ev.push([s.firstBooking.day+"T"+(s.firstBooking.time||"00:00"),"Primeira aula agendada",brFull(s.firstBooking.day)+" "+s.firstBooking.time,"b"]);
+ if(s.lastPastBooking&&!s.attendanceCount)ev.push([s.lastPastBooking.day+"T"+(s.lastPastBooking.time||"00:00"),"Agendou e não veio",brFull(s.lastPastBooking.day)+" "+s.lastPastBooking.time,"r"]);
+ s.attendances.forEach((d,i)=>ev.push([d+"T23:00","Presença "+(i+1)+(i===0?" · 1ª aula":""),brFull(d),"g"]));
+ if(s.attendanceCount>s.attendances.length)ev.push([s.lastAttendance+"T23:01","Mais "+(s.attendanceCount-s.attendances.length)+" presença(s)","última em "+brFull(s.lastAttendance),"g"]);
+ for(const f of s.flows)ev.push([f.at,"WhatsApp: "+flowName(f.flowId),(f.status==="accepted"?"enviado ":f.status==="failed_before_send"?"falhou antes de enviar ":"conferir no ChatPro ")+dtBr(f.at),f.status==="accepted"?"w":"r"]);
+ if(s.manual)ev.push([s.manual.at,"Movido para "+STAGE_LABEL[s.manual.rule],(s.manual.note?s.manual.note+" · ":"")+dtBr(s.manual.at),"b"]);
+ if(s.converted)ev.push([s.converted.day+"T23:59","Virou contrato: "+s.converted.contract,brFull(s.converted.day),"g"]);
+ if(s.removed)ev.push([s.removed.at,"Removido da jornada",(s.removed.note?s.removed.note+" · ":"")+dtBr(s.removed.at),"r"]);
+ const key=x=>{const t=Date.parse(String(x).length===10?x+"T00:00:00-03:00":x);return Number.isFinite(t)?t:0};
+ return ev.sort((a,b)=>key(a[0])-key(b[0])).map(([at,t,sub,c],i)=>'<li class="'+c+'">'+esc(t)+(i===0?'<small>'+brFull(s.day)+'</small>':sub?'<small>'+esc(sub)+'</small>':'')+'</li>').join("");
+}
+function paintStudent(s){
+ const a=autoFor(s.stage),gotIt=a&&s.flows.some(f=>f.flowId===a.flowId&&f.status==="accepted");
+ const next=s.removed?"Fora da jornada: não recebe mensagens.":s.stage==="converted"?"Já é cliente de plano.":!a?"Esta etapa não tem mensagem automática.":!a.enabled?"A automação desta etapa está pausada.":gotIt?"Já recebeu o fluxo desta etapa; não recebe de novo.":!s.hasPhone?"Sem celular válido no cadastro: não dá para enviar.":"Vai receber “"+flowName(a.flowId)+"” ("+whenText(a)+").";
+ $("student").innerHTML='<div class="phead"><span class="k">'+esc((s.removed?"REMOVIDO · ":"")+(STAGE_LABEL[s.stage]||"").toUpperCase()+(s.manual?" · MOVIDO À MÃO":""))+'</span><h2>'+esc(s.name)+'</h2><span class="s">Cadastro em '+brFull(s.day)+' · EVO '+esc(s.id)+(s.hasPhone?'':' · sem celular válido')+'</span></div>'
+ +'<div class="facts"><div>Presenças<b>'+s.attendanceCount+'</b></div><div>Última aula<b>'+br(s.lastAttendance)+'</b></div><div>Próxima aula<b>'+(s.nextBooking?br(s.nextBooking.day)+' '+esc(s.nextBooking.time):'—')+'</b></div><div>Contrato<b>'+(s.converted?esc(s.converted.contract):'—')+'</b></div></div>'
+ +'<section class="card" style="margin-top:12px"><h2>Próxima mensagem</h2><p class="hint" style="color:var(--ink)">'+esc(next)+'</p></section>'
+ +'<section class="card" style="margin-top:12px"><h2>Jornada</h2><ul class="tl">'+timeline(s)+'</ul></section>'
+ +(s.identityIssue?'<div class="warnbox" style="margin-top:12px">Cadastro com conflito de identidade na EVO. Envios ficam bloqueados até resolver nas configurações avançadas.</div>':'')
+ +'<div class="actions">'+(s.removed?'<button class="btn" type="button" id="aRestore">Devolver à jornada</button>':(s.stage!=="converted"?'<button class="btn" type="button" id="aMove">Mudar de etapa</button>':'')+(s.manual?'<button class="btn sec" type="button" id="aAuto">Voltar para a etapa automática</button>':'')+'<button class="btn danger" type="button" id="aRemove">Remover da jornada</button>')+'</div>';
+ $("aMove")?.addEventListener("click",()=>moveSheet(s));
+ $("aRemove")?.addEventListener("click",()=>removeSheet(s));
+ $("aRestore")?.addEventListener("click",()=>act(s,{action:"restore"},"Aluno de volta à jornada."));
+ $("aAuto")?.addEventListener("click",()=>act(s,{action:"clear-move"},"Etapa voltou a seguir os dados da EVO."));
+}
+function openSheet(html){$("sheet").innerHTML=html;$("sheetbg").classList.add("open");$("sheet").querySelector("input,textarea,select,button")?.focus()}
+function closeSheet(){$("sheetbg").classList.remove("open")}
+$("sheetbg").addEventListener("click",e=>{if(e.target===$("sheetbg")||e.target.closest("[data-close]"))closeSheet()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
+async function act(s,body,msg){
+ try{await api(journeyUrl(),{...body,id:s.id});closeSheet();toast(msg);await load()}
+ catch(e){toast("Não foi possível: "+errText(e.message))}
+}
+function moveSheet(s){
+ const opts=Object.keys(STAGE_LABEL).filter(r=>r!=="converted").map(r=>{const a=autoFor(r),got=a&&s.flows.some(f=>f.flowId===a.flowId&&f.status==="accepted");
+  return '<label class="opt'+(r===s.stage?" cur":"")+'"><input type="radio" name="mv" value="'+r+'"'+(r===s.stage?" disabled":"")+'><span>'+esc(STAGE_LABEL[r])+(r===s.stage?' <small>etapa atual</small>':got?' <small>já recebeu o fluxo desta etapa · não recebe de novo</small>':a&&a.enabled?' <small>vai receber “'+esc(flowName(a.flowId))+'”</small>':'')+'</span></label>'}).join("");
+ openSheet('<h3>Mudar '+esc(s.name)+' de etapa</h3><p class="hint">Vale até acontecer algo novo na EVO (nova reserva, presença ou contrato).</p><div class="opts">'+opts+'</div><div class="form" style="margin-top:12px"><label>Observação (opcional)<textarea id="mvNote" maxlength="500" placeholder="Ex.: conversou na recepção e vai fechar plano"></textarea></label><button class="btn" type="button" id="mvGo">Mover</button><button class="btn sec" type="button" data-close>Cancelar</button></div>');
+ $("mvGo").onclick=()=>{const r=document.querySelector('input[name=mv]:checked')?.value;if(!r){toast("Escolha a etapa.");return}act(s,{action:"move",rule:r,note:$("mvNote").value},"Movido para "+STAGE_LABEL[r]+".")};
+}
+function removeSheet(s){
+ openSheet('<h3>Remover '+esc(s.name)+' da jornada</h3><p class="hint">Sai das listas e para de receber mensagens automáticas. Dá para devolver depois.</p><div class="form" style="margin-top:12px"><label>Motivo<select id="rmWhy"><option value="">Escolha</option><option>Não quer receber mensagens</option><option>Cadastro duplicado</option><option>Não é aluno novo</option><option>Mudou de cidade</option><option>Outro</option></select></label><label>Detalhes (opcional)<textarea id="rmNote" maxlength="400"></textarea></label><button class="btn danger" type="button" id="rmGo">Remover da jornada</button><button class="btn sec" type="button" data-close>Cancelar</button></div>');
+ $("rmGo").onclick=()=>{const w=$("rmWhy").value,n=$("rmNote").value.trim();if(!w){toast("Escolha o motivo.");return}act(s,{action:"remove",note:w+(n?" · "+n:"")},"Removido da jornada.")};
+}
+
+// Automation of one stage.
+function paintAuto(rule){
+ const a=autoFor(rule),stage=st.data.stages.find(s=>s.rule===rule),idx=st.data.stages.indexOf(stage)+1,sc=a?.schedules?.[0]||{days:["1","2","3","4","5"],time:"09:00"};
+ const f={on:a?a.enabled:true,flowId:a?.flowId||"",days:new Set((sc.days||[]).map(String)),time:sc.time||"09:00",when:a?(a.mode==="instant"?"instant":String(a.delay||0)):"0",authorizeAll:a?a.authorizeAll:false};
+ const inStage=st.data.students.filter(s=>!s.removed&&s.stage===rule),got=a?inStage.filter(s=>s.flows.some(x=>x.flowId===a.flowId&&x.status==="accepted")).length:0,noPhone=inStage.filter(s=>!s.hasPhone).length;
+ const sends=a?(st.data.recentSends||[]).filter(x=>x.automationId===a.id).slice(0,6):[];
+ const flowOpts=()=>{const list=[...st.flows];if(f.flowId&&!list.some(x=>x.id===f.flowId))list.unshift({id:f.flowId,name:"Fluxo "+f.flowId});return '<option value="">Escolha o fluxo</option>'+list.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===f.flowId?" selected":"")+'>'+esc(x.name)+'</option>').join("")};
+ const paint=()=>{
+  $("auto").innerHTML='<div class="phead"><span class="k">ETAPA '+idx+' DE 7 · '+(st.unit==="gym"?"GYM POP":"BIKE POP")+'</span><h2>'+esc(stage.label)+'</h2><span class="s">'+stage.count+' alunos nesta etapa no período</span></div>'
+  +'<section class="card" style="margin-top:12px;display:flex;align-items:center;gap:12px"><div style="flex:1"><b>Envio automático</b><div class="hint" id="aStatus"></div></div><button class="switch" type="button" role="switch" id="aOn" aria-checked="'+f.on+'" aria-label="Ligar ou desligar o envio automático"><span></span></button></section>'
+  +'<section class="card form" style="margin-top:12px"><label>Fluxo do ChatPro<select id="aFlow">'+flowOpts()+'</select></label><div class="row2"><span>'+(st.flowsAt?"Fluxos carregados "+dtBr(st.flowsAt):"Fluxos ainda não carregados")+'</span><button class="link" type="button" id="aRefresh">Atualizar fluxos</button></div>'
+  +'<div class="lbl">Quando enviar<select id="aWhen"><option value="0">No próximo horário escolhido</option><option value="1">Esperar 1 dia na etapa</option><option value="2">Esperar 2 dias na etapa</option><option value="3">Esperar 3 dias na etapa</option><option value="5">Esperar 5 dias na etapa</option><option value="7">Esperar 7 dias na etapa</option><option value="instant">Na hora em que entrar na etapa</option></select></div>'
+  +'<div class="lbl" id="aSched"><span>Dias da semana</span><div class="wd">'+WD.map((l,i)=>'<button type="button" data-wd="'+i+'" aria-pressed="'+f.days.has(String(i))+'" aria-label="'+WDN[i]+'">'+l+'</button>').join("")+'</div></div>'
+  +'<label id="aTimeL">Horário de envio<input type="time" id="aTime" value="'+esc(f.time)+'"></label>'
+  +'<label class="check"><input type="checkbox" id="aAuth"'+(f.authorizeAll?" checked":"")+'><span>Os alunos cadastrados autorizaram receber WhatsApp do studio. Sem isso, só recebe quem tem autorização registrada.</span></label>'
+  +'<div class="once"><b>Uma vez por aluno.</b> Quem já recebeu este fluxo não recebe de novo, mesmo continuando nesta etapa, voltando para ela ou sendo movido à mão.</div></section>'
+  +'<section class="card" style="margin-top:12px"><h2>Nesta etapa agora</h2><p class="hint" style="color:var(--ink)">'+inStage.length+' alunos'+(a?' · '+got+' já receberam':'')+(noPhone?' · '+noPhone+' sem celular válido':'')+'</p>'+(a?.nextRun?'<p class="hint">Próximo horário: <b>'+dtBr(a.nextRun)+'</b></p>':'')+'</section>'
+  +(a?'<section class="card" style="margin-top:12px"><h2>Últimos envios</h2><div class="list">'+(sends.length?sends.map(x=>'<div class="item" style="cursor:default;min-height:40px"><span class="nm" style="font-size:14px">'+esc(x.name)+'</span><span class="chip '+(x.status==="accepted"?"c-converted":"c-no_show")+'">'+(x.status==="accepted"?"enviado "+dtBr(x.at):x.status==="failed_before_send"?"não enviado":"conferir")+'</span></div>').join(""):'<div class="empty">Nenhum envio ainda.</div>')+'</div></section>':'')
+  +'<div class="actions" style="grid-template-columns:1fr"><button class="btn" type="button" id="aSave">Salvar automação</button></div>'
+  +(autosFor(rule).length>1?'<p class="hint">Há outras automações nesta etapa. Veja em <a href="/admin-novos-alunos-avancado.html">configurações avançadas</a>.</p>':'');
+  $("aWhen").value=f.when;
+  const sync=()=>{const inst=f.when==="instant";$("aSched").hidden=inst;$("aTimeL").hidden=inst;const days=[...f.days].sort();$("aStatus").textContent=f.on?"Ligado · "+(inst?"na hora em que entrar na etapa":(days.length?daysText(days):"nenhum dia")+" às "+f.time):"Desligado · ninguém recebe mensagem desta etapa"};sync();
+  $("aOn").onclick=()=>{f.on=!f.on;$("aOn").setAttribute("aria-checked",String(f.on));sync()};
+  $("aFlow").onchange=e=>f.flowId=e.target.value;
+  $("aWhen").onchange=e=>{f.when=e.target.value;sync()};
+  $("aTime").onchange=e=>{f.time=e.target.value;sync()};
+  $("aAuth").onchange=e=>f.authorizeAll=e.target.checked;
+  $("auto").querySelector(".wd").onclick=e=>{const b=e.target.closest("[data-wd]");if(!b)return;const k=b.dataset.wd;f.days.has(k)?f.days.delete(k):f.days.add(k);b.setAttribute("aria-pressed",String(f.days.has(k)));sync()};
+  $("aRefresh").onclick=async()=>{const b=$("aRefresh");b.disabled=true;b.textContent="Consultando…";try{await refreshFlows();paint()}catch(e){toast("ChatPro: "+errText(e.message));b.disabled=false;b.textContent="Atualizar fluxos"}};
+  $("aSave").onclick=()=>saveAuto(rule,a,f);
+ };
+ paint();
+ if(!st.flows.length)refreshFlows().then(()=>{if(location.hash==="#etapa="+rule)paint()}).catch(()=>{});
+}
+async function saveAuto(rule,a,f){
+ if(!f.flowId){toast("Escolha o fluxo do ChatPro.");return}
+ const inst=f.when==="instant",days=[...f.days].sort();
+ if(!inst&&(!days.length||!f.time)){toast("Escolha pelo menos um dia e o horário.");return}
+ const b=$("aSave");b.disabled=true;b.textContent="Salvando…";
+ const url="/api/evo-config?route=journey-automations&unit="+st.unit;
+ try{
+  const same=a&&a.flowId===f.flowId&&a.authorizeAll===f.authorizeAll&&(inst?a.mode==="instant":a.mode==="next"&&String(a.delay)===f.when&&a.schedules.length===1&&[...a.schedules[0].days].sort().join()===days.join()&&a.schedules[0].time===f.time);
+  let id=a?.id;
+  if(!same){
+   const r=await api(url,{action:"save",id:a?.id,name:STAGE_LABEL[rule],rule:a?.rule||rule,flowId:f.flowId,delay:inst?0:Number(f.when),triggerMode:inst?"instant":"next",schedules:inst?undefined:[{days,time:f.time}],days,time:f.time,authorizeAll:f.authorizeAll});
+   if(!id){const mine=(r.automations||[]).filter(x=>x.rule===rule).sort((x,y)=>y.id-x.id);id=mine[0]?.id}
+  }
+  // Saving pauses an automation; turn it back on only if the switch says so.
+  if(f.on&&id&&(!same||!a.enabled))await api(url,{action:"enable",id});
+  if(!f.on&&id&&a?.enabled)await api(url,{action:"disable",id});
+  toast(f.on?"Automação salva e ligada.":"Automação salva e desligada.");
+  await load();
+ }catch(e){toast("Não foi possível salvar: "+errText(e.message))}
+ finally{b.disabled=false;b.textContent="Salvar automação"}
+}
+
+// admin-common.js colors buttons by their text (e.g. "Cadastrou" would turn green);
+// this page styles its own buttons, so drop those automatic classes here.
+const strip=root=>root.querySelectorAll(".cp-positive,.cp-danger,.cp-warning").forEach(b=>b.classList.remove("cp-positive","cp-danger","cp-warning"));
+for(const root of [$("app"),$("sheet")])new MutationObserver(()=>strip(root)).observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});
+if(!st.flows.length)refreshFlows().then(()=>st.data&&render()).catch(()=>{});
+paintFilters();load();
+})();
+</script>
+</body>
+</html>
