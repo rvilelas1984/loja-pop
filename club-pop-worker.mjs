@@ -7,6 +7,7 @@ import {adminEvents,studentEvents,studentEventRoute,eventOrderValid,eventOrderSe
 import {memberUnitAccess,readAccessSettings,saveAccessSettings,accessCatalog} from './lib/unit-access.mjs';
 import {memberAttendanceIds,unitAttendanceHistory,unitAttendanceRows,unitStars} from './lib/unit-progress.mjs';
 import {serviceSalesAdmin,scheduledServiceSales,ensureServiceSalesTables} from './lib/service-sales-sync.mjs';
+import {salesDashboardRoute} from './lib/sales-dashboard.mjs';
 import {loadJourneyPeople,loadJourneyFacts,auditJourneyIdentities} from './lib/journey-data.mjs';
 import {journeyConversion,currentJourneyStage,contractCategory} from './lib/journey-conversion.mjs';
 import {captureConquestEvents} from './lib/conquest-events.mjs';
@@ -3002,6 +3003,15 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
         return json({ok:true});
       }
 
+      // Página Vendas do admin: somente leitura do D1, sem chamadas EVO.
+      if(url.pathname==="/admin/sales-dashboard"&&request.method==="GET"){
+        const ck=request.headers.get("x-clubpop-admin-cookie")||"";
+        if(!ck)return json({ok:false,error:"NAO_AUTORIZADO"},401);
+        const vr=await fetch("https://loja-pop-green.vercel.app/api/admin-auth?route=me",{headers:{Cookie:ck,Accept:"application/json"}});
+        const actor=await vr.json().catch(()=>({}));
+        if(!vr.ok||actor.role!=="admin")return json({ok:false,error:"NAO_AUTORIZADO"},403);
+        return salesDashboardRoute(env,url,actor);
+      }
       // Horários operacionais persistidos no D1. Consultar/salvar não chama a EVO.
       if(url.pathname==="/admin/evo-service-sales-sync"&&["GET","POST"].includes(request.method)){
         const ck=request.headers.get("x-clubpop-admin-cookie")||"";
