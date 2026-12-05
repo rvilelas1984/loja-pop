@@ -88,3 +88,15 @@ test('PDF report uses the current filters and the shared jsPDF loader',()=>{
   const fn=page.slice(page.indexOf('async function makePdf'),page.indexOf("document.getElementById('pdfBtn')"));
   for(const used of ['range()',"stats('contrato',r)","stats('servico',r)",'activeRows()','doc.save(fn)'])assert.ok(fn.includes(used),used);
 });
+
+test('summary PDF keeps only the filtered sales: no comparison, active contracts or student list',()=>{
+  const page=fs.readFileSync(new URL('../admin-vendas.html',import.meta.url),'utf8');
+  assert.match(page,/id="pdfSumBtn"[^>]*>PDF resumido</);
+  assert.match(page,/id="pdfBtn"[^>]*>PDF completo</);
+  assert.match(page,/getElementById\('pdfSumBtn'\)\.addEventListener\('click',e=>makePdf\(e\.currentTarget,'resumo'\)\)/);
+  const fn=page.slice(page.indexOf('async function makePdf'),page.indexOf("document.getElementById('pdfBtn')"));
+  assert.match(fn,/detail=!sum&&/);
+  assert.match(fn,/if\(!sum\)\{const A=activeRows\(\);/);
+  assert.match(fn,/\.\.\.\(sum\?\[\]:\[\['Comparado com'/);
+  assert.match(fn,/\(sum\?'-resumo':''\)\+'\.pdf'/);
+});
