@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
-import {salesDashboard,salesUnits,validateRange,isAggregator,receiptKind,payStatus,contractName,paymentType} from '../lib/sales-dashboard.mjs';
+import {salesDashboard,salesUnits,validateRange,isAggregator,receiptKind,payStatus,contractName,paymentType,receivedOf} from '../lib/sales-dashboard.mjs';
 import {receivableRow,ensureServiceSalesTables,serviceSalesPage,incrementalStart} from '../lib/service-sales-sync.mjs';
 
 // Adaptador mínimo com a mesma interface do D1 (prepare/bind/all/run) sobre SQLite em memória.
@@ -219,4 +219,19 @@ test('payment status follows the active contract when it was read after the sale
   sql.prepare("INSERT INTO evo_member_contracts(unit,evo_member_id,contract_key,membership_name,membership_status,end_date,sale_date,raw_json,synced_at) VALUES('bike','7','k900','Plano recorrente 8 aulas','1','2099-01-01','2026-12-05T10:00:00',?,'2026-12-06 12:00:00')").run(JSON.stringify({idSale:900,saleValue:169.9,receivables:[{idReceivable:5000,ammount:0,paymentType:{name:'SaldoDevedor'},receivingDate:'2026-12-06T00:00:00'},{idReceivable:5100,ammount:169.9,ammountPaid:169.9,paymentType:{name:'Pix'},receivingDate:'2026-12-06T00:00:00'}]}));
   const r=await salesDashboard(d1(sql),{units:['bike'],from:'2026-12-05',to:'2026-12-05'});
   assert.equal(r.contracts.find(x=>x.m==='Joana Luz').p,'pago');
+});
+
+test('each sold item shows how much of it was already received (until today)',async()=>{
+  const sql=seed();
+  // Venda 904: pacote 264 em 2 parcelas de cartão, uma já recebida e outra futura; junto um serviço de 36.
+  sql.prepare("INSERT INTO evo_member_contract_sales(unit,id_sale,id_sale_item,evo_member_id,membership_name,sale_date,sale_value,removed,raw_json) VALUES('bike','904','1','8','Pacote 12 Aulas','2026-12-03T10:00:00',264,0,'{}')").run();
+  sql.prepare("INSERT INTO evo_member_service_sales(unit,id_sale,id_sale_item,evo_member_id,service_name,sale_date,quantity,removed,raw_json) VALUES('bike','904','2','8','Aula Avulsa','2026-12-03T10:00:00',1,0,?)").run(JSON.stringify({item:{saleValue:36}}));
+  const rv=sql.prepare("INSERT INTO evo_sale_receivables(unit,id_receivable,id_sale,amount,amount_paid,payment_type,due_date,receiving_date,canceled,sale_removed,synced_at) VALUES('bike',?,'904',150,145,'CartaoCredito',?,?,0,0,'2026-12-05')");
+  rv.run('8001','2026-12-03T00:00:00','2026-12-04T00:00:00');rv.run('8002','2099-01-03T00:00:00','2099-01-03T00:00:00');
+  const r=await salesDashboard(d1(sql),{units:['bike'],from:'2026-12-01',to:'2026-12-05'});
+  const pac=r.contracts.find(x=>x.n==='Pacote 12 Aulas'),svc=r.services.find(x=>x.m==='Fernanda Alves'||x.n==='Aula Avulsa'&&x.d.startsWith('2026-12-03'));
+  assert.equal(pac.r,132);assert.equal(svc.r,18,'150 recebidos divididos 264/36');
+  assert.equal(r.contracts.find(x=>x.m==='Joana Luz').r,0,'saldo devedor não é recebido');
+  assert.equal(r.contracts.find(x=>x.n==='Pop Pass').r,300);
+  assert.equal(receivedOf([{pt:'CreditoVenda',v:10,d:'2026-12-01'},{pt:'Pix',v:5,d:'2026-12-01'}],'2026-12-05'),5);
 });
