@@ -93,3 +93,18 @@ test('visão geral: paradas, conversão, agregadores fora da jornada e fluxos re
  assert.equal(o.stops.some(s=>s.rule==='converted'),false);
  assert.equal(o.automations[0].sent,1);assert.equal(o.automations[0].mode,'next');assert.equal(o.automations[0].enabled,true);
 });
+
+test('última atualização: horários da Central de Automação e próxima execução',async()=>{
+ const {syncSchedule,nextSyncRun,journeySyncStatus}=await import('../lib/new-students-journey.mjs');
+ const sched=[{kind:'reservation',times_json:'["00:30"]'},{kind:'reservation_days',times_json:'[0,1,2,3,4,5]'},{kind:'client',times_json:'["05:45"]'},{kind:'client_combinations',times_json:'[{"days":[1,2,3,4,5,6],"times":["05:45","17:45"]}]'}];
+ const sat=new Date('2026-12-05T20:50:00Z');
+ assert.equal(nextSyncRun(syncSchedule(sched,'reservation'),sat),'2026-12-06T03:30:00.000Z');
+ assert.equal(nextSyncRun(syncSchedule(sched,'client'),sat),'2026-12-07T08:45:00.000Z');
+ const db={prepare:sql=>({bind:()=>({all:async()=>({results:sql.includes('evo_sync_schedules')?sched:[{kind:'client',ok:'2026-12-05 20:45:50',failed:null},{kind:'student',ok:'2026-12-05 15:45:00',failed:'2026-12-05 19:00:00'}]})}),first:async()=>({last_tick:'2026-12-05T20:49:48.925Z',last_error:null})})};
+ const s=await journeySyncStatus(db,'bike',sat);
+ const by=Object.fromEntries(s.items.map(x=>[x.kind,x]));
+ assert.equal(by.client.status,'ok');assert.equal(by.client.lastOk,'2026-12-05T20:45:50.000Z');
+ assert.equal(by.student.status,'failed');
+ assert.equal(by.contract.status,'stale');
+ assert.equal(s.engine.ok,true);
+});
