@@ -188,3 +188,14 @@ test('aggregator payouts (EVO payment type 15) get a name and receipts show what
   const dez=await salesDashboard(d1(sql),{units:['bike'],from:'2026-12-04',to:'2026-12-04'});
   assert.equal(dez.receipts.find(x=>x.v===300).n,'Pop Pass');
 });
+
+test('zero-value add-on contracts (e.g. bundled massage) do not count as contract sales',async()=>{
+  const sql=seed();
+  sql.prepare("INSERT INTO evo_member_contract_sales(unit,id_sale,id_sale_item,evo_member_id,membership_name,sale_date,sale_value,removed,raw_json) VALUES('bike','900','2','7','Contrato adicional Massagem  (1 sessões)','2026-12-05T10:00:00',0,0,?)").run(JSON.stringify({item:{additionalType:'Fixed'}}));
+  sql.prepare("INSERT INTO evo_member_contract_sales(unit,id_sale,id_sale_item,evo_member_id,membership_name,sale_date,sale_value,removed,raw_json) VALUES('bike','903','1','7','Experimental Manhã (1 sessões)','2026-12-05T08:00:00',0,0,?)").run(JSON.stringify({item:{additionalType:null}}));
+  sql.prepare("INSERT INTO evo_member_contracts(unit,evo_member_id,contract_key,membership_name,membership_status,end_date,sale_date,is_additional,raw_json) VALUES('bike','9','k9','Contrato adicional Massagem','1','2099-01-01','2026-12-03T00:00:00',1,?)").run(JSON.stringify({saleValue:0,idSale:777}));
+  sql.prepare("INSERT INTO evo_member_contracts(unit,evo_member_id,contract_key,membership_name,membership_status,end_date,sale_date,is_additional,raw_json) VALUES('bike','10','k10','Contrato adicional Massagem ','1','2099-01-01','2026-12-03T00:00:00',0,?)").run(JSON.stringify({saleValue:0,idSale:778}));
+  const r=await salesDashboard(d1(sql),{units:['bike'],from:'2026-12-01',to:'2026-12-05'});
+  assert.ok(!r.contracts.some(x=>x.n.startsWith('Contrato adicional')));
+  assert.ok(r.contracts.some(x=>x.n==='Experimental Manhã'),'contrato de R$ 0 que não é adicional continua');
+});
