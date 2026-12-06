@@ -56,3 +56,9 @@ html[data-club-unit] :is(.stat,.cp-stat) :is(small,span){color:#c7cedd}
 html[data-club-unit] :is(.cp-filter,.cp-more){background:rgba(255,255,255,.09)!important;border:1px solid rgba(255,255,255,.2)!important;color:#e4e8f2!important;border-radius:999px!important}
 html[data-club-unit] :is(.cp-filter.active,.cp-filter.on,.cp-filter[aria-pressed="true"]){background:linear-gradient(90deg,var(--cp-a1),var(--cp-a2))!important;color:var(--cp-onA)!important}
 html[data-club-unit] .logout{color:#ff9aa6!important}
+/* Contrast fixes for the dark student theme: these blocks kept a light background
+   while the theme turns text light, so the text disappeared. */
+html[data-club-unit] #catFilter button{background:rgba(255,255,255,.08)!important;border:1px solid rgba(255,255,255,.24)!important;color:#f5f7fb!important}
+html[data-club-unit] #catFilter button.on{background:#fff!important;border-color:#fff!important;color:#1b1030!important}
+html[data-club-unit] .icon{background:rgba(255,255,255,.12)!important;color:#f5f7fb!important}
+html[data-club-unit] .fit-offer{background:rgba(255,255,255,.08)!important}
