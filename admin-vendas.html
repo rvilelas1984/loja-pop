@@ -333,7 +333,7 @@ function warnings(r){
   const out=[],units=st.unit==='club'?['bike','gym']:[st.unit],cov=data.coverage||{};
   for(const u of units){
     const sv=cov.servico?.[u];
-    if(!sv)out.push('Serviços da '+(u==='bike'?'Bike Pop':'Gym Pop')+' ainda não são sincronizados — configure os horários de “vendas de serviços” em Sincronizações.');
+    if(!sv)out.push('Serviços da '+(u==='bike'?'Bike Pop':'Gym Pop')+' ainda não são sincronizados — configure os horários de “Sincronização de Vendas” em Sincronizações.');
     else if(sv.since&&ymd(r.from)<sv.since)out.push('Serviços da '+(u==='bike'?'Bike Pop':'Gym Pop')+' disponíveis a partir de '+brY(parse(sv.since))+'; antes disso o período fica incompleto.');
     const pd=cov.produto?.[u],vd=cov.venda?.[u];
     if(vd&&(!pd||(pd.since&&ymd(r.from)<pd.since)))out.push('Produtos da '+(u==='bike'?'Bike Pop':'Gym Pop')+(pd?' a partir de '+brY(parse(pd.since)):' ainda sem vendas sincronizadas')+'; para o histórico, rode de novo a importação de vendas do período em Automação.');
