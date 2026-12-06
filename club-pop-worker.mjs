@@ -23,6 +23,7 @@ import {flashClasses} from './lib/flash-mission-classes.mjs';
 import {journeyAutomationAdmin} from './lib/journey-automations.mjs';
 import {journeyAutomationTick} from './lib/journey-engine.mjs';
 import {newStudentsJourney,newStudentsJourneyAction} from './lib/new-students-journey.mjs';
+import {rescueList,rescueAction} from './lib/rescue.mjs';
 import {equipmentMaintenance} from './lib/equipment-maintenance.mjs';
 import { ensureLayoutSchema, findLayout, layoutShape, rememberSessionActivity, activityIdOf } from './lib/checkin-layout.mjs';
 import { ensureReservationSchema, startReservationSync, processReservationSync, saveReservationSnapshot, saveProspectReservationSnapshot, reservationTime, reservationParticipants } from './lib/reservation-sync.mjs';
@@ -3133,8 +3134,11 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
         if(!["bike","gym"].includes(unit))return json({ok:false,error:"UNIDADE_INVALIDA"},400);
         if(actor.units?.length&&!actor.units.includes(unit))return json({ok:false,error:"UNIDADE_NAO_AUTORIZADA"},403);
         try{
+          if(request.method==="GET"&&url.searchParams.get("view")==="rescue")return json(await rescueList(env.DB,unit,{from:url.searchParams.get("from"),to:url.searchParams.get("to"),days:url.searchParams.get("days")}));
           if(request.method==="GET")return json(await newStudentsJourney(env.DB,unit,{from:url.searchParams.get("from"),to:url.searchParams.get("to")}));
-          return json(await newStudentsJourneyAction(env.DB,unit,await request.json().catch(()=>({})),actor));
+          const body=await request.json().catch(()=>({}));
+          if(String(body.action||"").startsWith("rescue-"))return json(await rescueAction(env.DB,unit,body,String(actor.email||actor.username||actor.id||"admin")));
+          return json(await newStudentsJourneyAction(env.DB,unit,body,actor));
         }catch(e){return json({ok:false,error:String(e.message||"FALHA_JORNADA").slice(0,160)},400);}
       }
       if(url.pathname==="/admin/new-students-identity-delete"&&request.method==="POST"){
