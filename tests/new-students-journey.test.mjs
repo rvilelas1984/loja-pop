@@ -118,3 +118,26 @@ test('enviar agora: exige etapa, confirmação, até 50 alunos e automação lig
  await assert.rejects(sendStageNow(db,'bike',{rule:'attended',ids:Array.from({length:51},(_,i)=>String(i+1)),confirm:true},'x'),/LIMITE_50/);
  await assert.rejects(sendStageNow(db,'bike',{rule:'attended',ids:['1'],confirm:true},'x'),/AUTOMACAO_DEVE_ESTAR_ATIVA/);
 });
+
+test('envios com problema: último resultado por aluno, sem ruído interno e sem quem já recebeu',async()=>{
+ const {journeyProblems}=await import('../lib/new-students-journey.mjs');
+ const automations=[{id:18,flow_id:'500'},{id:17,flow_id:'400'}];
+ const runs=[ // newest first
+  {automation_id:18,student_id:'1',status:'blocked',detail:'{"name":"Ana","reason":"TELEFONE_INVALIDO"}',created_at:'2026-12-06 15:00:00'},
+  {automation_id:18,student_id:'2',status:'accepted',detail:'{"reason":"ACEITO_PELO_CHATPRO"}',created_at:'2026-12-06 15:00:00'},
+  {automation_id:18,student_id:'2',status:'blocked',detail:'{"reason":"TELEFONE_INVALIDO"}',created_at:'2026-12-05 15:00:00'},
+  {automation_id:18,student_id:'3',status:'blocked',detail:'{"reason":"EVENTO_ANTERIOR_A_ATIVACAO"}',created_at:'2026-12-06 15:00:00'},
+  {automation_id:17,student_id:'4',status:'blocked',detail:'{"reason":"SEM_CONSENTIMENTO_COMPROVADO_OU_EXPIRADO"}',created_at:'2026-12-06 15:00:00'},
+  {automation_id:17,student_id:'5',status:'blocked',detail:'{"reason":"TELEFONE_INVALIDO"}',created_at:'2026-10-01 15:00:00'},
+  {automation_id:99,student_id:'6',status:'blocked',detail:'{"reason":"TELEFONE_INVALIDO"}',created_at:'2026-12-06 15:00:00'}
+ ];
+ const deliveries=[
+  {id:7,automation_id:18,student_id:'8',flow_id:'500',status:'failed_before_send',detail:'ChatPro offline',created_at:'2026-12-06T15:01:00Z'},
+  {id:8,automation_id:17,student_id:'4',flow_id:'400',status:'accepted',detail:'{}',created_at:'2026-12-06T16:00:00Z'},
+  {id:9,automation_id:18,student_id:'9',flow_id:'500',status:'uncertain',detail:'EXECUCAO_INTERROMPIDA_CONFERIR_CHATPRO',created_at:'2026-12-06T14:00:00Z'}
+ ];
+ const p=journeyProblems({runs,deliveries,automations,removed:new Set(['1x']),now:new Date('2026-12-06T18:00:00Z')});
+ assert.deepEqual(p.map(x=>[x.studentId,x.reason]),[['8','CHATPRO_RECUSOU'],['1','TELEFONE_INVALIDO'],['9','CHATPRO_NAO_CONFIRMOU']]);
+ assert.equal(p[0].deliveryId,7);assert.equal(p[0].detail,'ChatPro offline');assert.equal(p[1].name,'Ana');
+ assert.equal(journeyProblems({runs,deliveries,automations,removed:new Set(['1']),now:new Date('2026-12-06T18:00:00Z')}).some(x=>x.studentId==='1'),false);
+});

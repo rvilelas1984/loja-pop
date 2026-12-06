@@ -124,7 +124,7 @@ h1{margin:0;font-size:28px;line-height:1.05;font-weight:900;letter-spacing:-.02e
 .opt.cur{background:var(--soft)}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;font-size:14px;z-index:1100;display:none;max-width:92vw}
 .toast.show{display:block}
-[hidden]{display:none!important}
+[hidden]{display:none!important}.prob{padding:12px 0;border-bottom:1px solid var(--line,#e5e7eb)}.prob:last-child{border-bottom:0}.prob .pt{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.prob .pt small{color:var(--muted,#6b7280);white-space:nowrap}.prob .pr{margin-top:4px;color:#b42318;font-weight:700}.prob .pr span{font-weight:400;color:var(--muted,#6b7280)}.prob .pa{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}.prob .pa .btn{flex:1;min-height:40px;padding:8px 12px;text-align:center;text-decoration:none}
 .sync{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:0}
 .sync .ssum{display:flex;align-items:center;gap:10px;padding:12px 14px;min-height:52px;font-size:14px;font-weight:700}
 .sync .dot{width:10px;height:10px}
@@ -266,7 +266,7 @@ $("periodSeg").addEventListener("click",e=>{const b=e.target.closest("button");i
 window.addEventListener("cp:scopechange",()=>{st.unit=scopeUnit();paintFilters();load()});
 
 const toast=msg=>{const t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("show"),3200)};
-const ERR={AUTOMACAO_DEVE_ESTAR_ATIVA:"ligue e salve a automação desta etapa primeiro",LIMITE_50_ALUNOS_POR_ENVIO:"no máximo 50 alunos por envio",NAO_AUTORIZADO:"Sessão expirada. Entre de novo.",SOMENTE_ADMINISTRADOR:"Só administradores podem mudar automações.",MOTIVO_OBRIGATORIO:"Escreva o motivo.",CONFIGURACAO_INVALIDA:"Confira fluxo, dias e horário.",DIAS_OU_HORARIO_INVALIDOS:"Escolha pelo menos um dia e um horário.",INFORME_ATE_12_COMBINACOES:"Escolha pelo menos um dia e um horário.",UNIDADE_NAO_AUTORIZADA:"Você não tem acesso a esta unidade."};
+const ERR={ENVIO_JA_CONFERIDO:"este envio já foi conferido",REENVIO_NAO_SEGURO:"este envio não pode ser repetido com segurança",REENVIO_JA_SOLICITADO:"reenvio já está na fila",FASE_ALTERADA:"o aluno mudou de etapa",AUTOMACAO_DEVE_ESTAR_ATIVA:"ligue e salve a automação desta etapa primeiro",LIMITE_50_ALUNOS_POR_ENVIO:"no máximo 50 alunos por envio",NAO_AUTORIZADO:"Sessão expirada. Entre de novo.",SOMENTE_ADMINISTRADOR:"Só administradores podem mudar automações.",MOTIVO_OBRIGATORIO:"Escreva o motivo.",CONFIGURACAO_INVALIDA:"Confira fluxo, dias e horário.",DIAS_OU_HORARIO_INVALIDOS:"Escolha pelo menos um dia e um horário.",INFORME_ATE_12_COMBINACOES:"Escolha pelo menos um dia e um horário.",UNIDADE_NAO_AUTORIZADA:"Você não tem acesso a esta unidade."};
 const errText=e=>ERR[e]||String(e||"Falha").replace(/_/g," ").toLowerCase();
 
 async function api(url,body){
@@ -463,12 +463,44 @@ function removeSheet(s){
  $("rmGo").onclick=()=>{const w=$("rmWhy").value,n=$("rmNote").value.trim();if(!w){toast("Escolha o motivo.");return}act(s,{action:"remove",note:w+(n?" · "+n:"")},"Removido da jornada.")};
 }
 
+// "Envios com problema": why a student did not get the message and what fixes it.
+const PROBLEM={
+ TELEFONE_INVALIDO:["Celular inválido ou sem celular na EVO","Corrija o celular no cadastro da EVO. Depois da próxima sincronização de alunos, toque em Tentar de novo.","send"],
+ SEM_CONSENTIMENTO_COMPROVADO_OU_EXPIRADO:["Sem autorização de WhatsApp registrada","Se os alunos autorizam no cadastro, marque a caixa de autorização acima, salve e toque em Tentar de novo.","send"],
+ CONSENTIMENTO_REVOGADO_OU_EXPIRADO:["Autorização de WhatsApp vencida","Marque a caixa de autorização acima, salve e toque em Tentar de novo.","send"],
+ CLIENTE_SOLICITOU_NAO_RECEBER_CONTATOS:["Pediu para não receber mensagens","O pedido do aluno é respeitado. Não há o que fazer.",""],
+ CONTATO_AUTOMATICO_RECENTE_OU_DUPLICADO:["Recebeu outro contato automático há pouco","O sistema evita mensagens em sequência. Tente de novo mais tarde.","send"],
+ EVENTO_NAO_CONFIRMADO:["Presença ainda não confirmada na EVO","Aguarde a próxima sincronização de presenças e toque em Tentar de novo.","send"],
+ DATA_REAL_EVENTO_AUSENTE:["Data do evento não encontrada na EVO","Confira o cadastro do aluno na EVO e toque em Tentar de novo.","send"],
+ CHATPRO_RECUSOU:["O ChatPro recusou o envio","A mensagem não saiu. Confira se o ChatPro está conectado e toque em Tentar de novo.","retry"],
+ CHATPRO_NAO_CONFIRMOU:["O ChatPro não confirmou o envio","Abra a conversa do aluno no ChatPro e diga se a mensagem chegou.","resolve"]
+};
+const problemInfo=p=>PROBLEM[p.reason]||(/IDENT|AMBIGU|PESSOA/.test(p.reason)?["Cadastro com conflito na EVO","Cadastro duplicado ou com dados divergentes. Resolva nas configurações avançadas.","advanced"]:[errText(p.reason).replace(/^./,c=>c.toUpperCase()),"Toque em Tentar de novo. Se repetir, avise o suporte.","send"]);
+function problemsCard(rule){
+ const ids=new Set(autosFor(rule).map(a=>a.id)),list=(st.data.problems||[]).filter(p=>ids.has(p.automationId));
+ if(!list.length)return '<section class="card" style="margin-top:12px"><h2>Envios com problema</h2><div class="empty">Nenhum problema nos últimos 30 dias.</div></section>';
+ const nameOf=p=>p.name||st.data.students.find(s=>s.id===p.studentId)?.name||"Aluno "+p.studentId;
+ return '<section class="card" style="margin-top:12px"><h2>Envios com problema <span class="chip c-no_show">'+list.length+'</span></h2><div class="list">'+list.map((p,i)=>{const [t,fix,act]=problemInfo(p),on=autosFor(rule).find(a=>a.id===p.automationId)?.enabled;
+  const btn=act==="send"&&on?'<button class="btn sec" type="button" data-pf="send" data-i="'+i+'">Tentar de novo</button>':act==="retry"&&on?'<button class="btn sec" type="button" data-pf="retry" data-i="'+i+'">Tentar de novo</button>':act==="resolve"?'<button class="btn sec" type="button" data-pf="yes" data-i="'+i+'">Chegou</button><button class="btn sec" type="button" data-pf="no" data-i="'+i+'">Não chegou</button>':act==="advanced"?'<a class="btn sec" href="/admin-novos-alunos-avancado.html">Configurações avançadas</a>':'';
+  return '<div class="prob"><div class="pt"><b>'+esc(nameOf(p))+'</b><small>'+dtBr(p.at)+'</small></div><div class="pr">'+esc(t)+(p.detail?' · <span>'+esc(p.detail)+'</span>':'')+'</div><div class="hint">'+esc(fix)+'</div>'+(btn?'<div class="pa">'+btn+'</div>':'')+'</div>'}).join("")+'</div></section>';
+}
+function bindProblems(rule){
+ const ids=new Set(autosFor(rule).map(a=>a.id)),list=(st.data.problems||[]).filter(p=>ids.has(p.automationId)),url="/api/evo-config?route=journey-automations&unit="+st.unit;
+ $("auto").querySelectorAll("[data-pf]").forEach(b=>b.onclick=async()=>{const p=list[+b.dataset.i],k=b.dataset.pf;b.disabled=true;
+  try{
+   if(k==="send"){const r=await api(journeyUrl(),{action:"send-now",rule,ids:[p.studentId],confirm:true});toast(r.count?"Na fila. Sai nos próximos minutos.":"O aluno não está mais nesta etapa.")}
+   if(k==="retry"){await api(url,{action:"retry",id:p.automationId,deliveryId:p.deliveryId,confirm:true});toast("Reenvio na fila. Sai nos próximos minutos.")}
+   if(k==="yes"||k==="no"){await api(url,{action:"resolve",id:p.automationId,deliveryId:p.deliveryId,sent:k==="yes",confirm:true});toast(k==="yes"?"Marcado como enviado.":"Marcado como não enviado. Agora dá para tentar de novo.")}
+   await load();
+  }catch(e){toast("Não foi possível: "+errText(e.message));b.disabled=false}});
+}
 // Automation of one stage.
 function paintAuto(rule){
  const a=autoFor(rule),stage=st.data.stages.find(s=>s.rule===rule),idx=st.data.stages.indexOf(stage)+1,sc=a?.schedules?.[0]||{days:["1","2","3","4","5"],time:"09:00"};
  const f={on:a?a.enabled:true,flowId:a?.flowId||"",days:new Set((sc.days||[]).map(String)),time:sc.time||"09:00",when:a?(a.mode==="instant"?"instant":String(a.delay||0)):"0",authorizeAll:a?a.authorizeAll:false};
  const inStage=st.data.students.filter(s=>!s.removed&&s.stage===rule),got=a?inStage.filter(s=>s.flows.some(x=>x.flowId===a.flowId&&x.status==="accepted")).length:0,noPhone=inStage.filter(s=>!s.hasPhone).length;
- const pending=a?inStage.filter(s=>s.hasPhone&&!s.flows.some(x=>x.flowId===a.flowId&&x.status==="accepted")).length:0;
+ const queuedIds=new Set(a?(st.data.inQueue||{})[a.id]||[]:[]),waiting=a?inStage.filter(s=>queuedIds.has(s.id)||s.flows.some(x=>x.flowId===a.flowId&&["sending","retry"].includes(x.status))).length:0;
+ const pending=a?inStage.filter(s=>s.hasPhone&&!queuedIds.has(s.id)&&!s.flows.some(x=>x.flowId===a.flowId&&["accepted","sending","retry"].includes(x.status))).length:0;
  const sends=a?(st.data.recentSends||[]).filter(x=>x.automationId===a.id).slice(0,6):[];
  const flowOpts=()=>{const list=[...st.flows];if(f.flowId&&!list.some(x=>x.id===f.flowId))list.unshift({id:f.flowId,name:"Fluxo "+f.flowId});return '<option value="">Escolha o fluxo</option>'+list.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===f.flowId?" selected":"")+'>'+esc(x.name)+'</option>').join("")};
  const paint=()=>{
@@ -480,8 +512,9 @@ function paintAuto(rule){
   +'<label id="aTimeL">Horário de envio<input type="time" id="aTime" value="'+esc(f.time)+'"></label>'
   +'<label class="check"><input type="checkbox" id="aAuth"'+(f.authorizeAll?" checked":"")+'><span>Os alunos cadastrados autorizaram receber WhatsApp do studio. Sem isso, só recebe quem tem autorização registrada.</span></label>'
   +'<div class="once"><b>Uma vez por aluno.</b> Quem já recebeu este fluxo não recebe de novo, mesmo continuando nesta etapa, voltando para ela ou sendo movido à mão.</div></section>'
-  +'<section class="card" style="margin-top:12px"><h2>Nesta etapa agora</h2><p class="hint" style="color:var(--ink)">'+inStage.length+' alunos'+(a?' · '+got+' já receberam':'')+(noPhone?' · '+noPhone+' sem celular válido':'')+'</p>'+(a?.nextRun?'<p class="hint">Próximo horário: <b>'+dtBr(a.nextRun)+'</b></p>':'')+(a&&a.enabled&&rule!=="converted"?(pending?'<button class="btn sec" type="button" id="aNow" style="margin-top:10px;width:100%">Enviar agora para '+pending+(pending===1?' aluno':' alunos')+'</button>':'<p class="hint">Todos desta etapa já receberam ou estão sem celular válido.</p>'):'')+'</section>'
+  +'<section class="card" style="margin-top:12px"><h2>Nesta etapa agora</h2><p class="hint" style="color:var(--ink)">'+inStage.length+' alunos'+(a?' · '+got+' já receberam':'')+(waiting?' · <b>'+waiting+' na fila de envio</b>':'')+(noPhone?' · '+noPhone+' sem celular válido':'')+'</p>'+(a?.nextRun?'<p class="hint">Próximo horário: <b>'+dtBr(a.nextRun)+'</b></p>':'')+(a&&a.enabled&&rule!=="converted"?(pending?'<button class="btn sec" type="button" id="aNow" style="margin-top:10px;width:100%">Enviar agora para '+pending+(pending===1?' aluno':' alunos')+'</button>':'<p class="hint">Todos desta etapa já receberam ou estão sem celular válido.</p>'):'')+'</section>'
   +(a?'<section class="card" style="margin-top:12px"><h2>Últimos envios</h2><div class="list">'+(sends.length?sends.map(x=>'<div class="item" style="cursor:default;min-height:40px"><span class="nm" style="font-size:14px">'+esc(x.name)+'</span><span class="chip '+(x.status==="accepted"?"c-converted":"c-no_show")+'">'+(x.status==="accepted"?"enviado "+dtBr(x.at):x.status==="failed_before_send"?"não enviado":"conferir")+'</span></div>').join(""):'<div class="empty">Nenhum envio ainda.</div>')+'</div></section>':'')
+  +(a?problemsCard(rule):'')
   +'<div class="actions" style="grid-template-columns:1fr"><button class="btn" type="button" id="aSave">Salvar automação</button></div>'
   +(autosFor(rule).length>1?'<p class="hint">Há outras automações nesta etapa. Veja em <a href="/admin-novos-alunos-avancado.html">configurações avançadas</a>.</p>':'');
   $("aWhen").value=f.when;
@@ -495,17 +528,18 @@ function paintAuto(rule){
   $("aRefresh").onclick=async()=>{const b=$("aRefresh");b.disabled=true;b.textContent="Consultando…";try{await refreshFlows();paint()}catch(e){toast("ChatPro: "+errText(e.message));b.disabled=false;b.textContent="Atualizar fluxos"}};
   $("aSave").onclick=()=>saveAuto(rule,a,f);
   $("aNow")?.addEventListener("click",()=>sendNowSheet(rule,a,inStage));
+  bindProblems(rule);
  };
  paint();
  if(!st.flows.length)refreshFlows().then(()=>{if(location.hash==="#etapa="+rule)paint()}).catch(()=>{});
 }
 // "Enviar agora": send this stage's flow to students who are in it now, without waiting for the schedule.
 function sendNowSheet(rule,a,inStage){
- const got=s=>s.flows.some(x=>x.flowId===a.flowId&&x.status==="accepted");
+ const q=new Set((st.data.inQueue||{})[a.id]||[]),got=s=>q.has(s.id)||s.flows.some(x=>x.flowId===a.flowId&&["accepted","sending","retry"].includes(x.status));
  const ok=inStage.filter(s=>s.hasPhone&&!got(s)),out=inStage.length-ok.length;
- if(!ok.length){toast("Ninguém para receber: todos já receberam este fluxo ou estão sem celular válido.");return}
+ if(!ok.length){toast("Ninguém para receber: todos já receberam este fluxo, estão na fila ou sem celular válido.");return}
  if(ok.length>50){toast("São "+ok.length+" alunos. O envio agora aceita até 50 por vez; desmarque alguns.")}
- openSheet('<h3>Enviar “'+esc(flowName(a.flowId))+'” agora</h3><p class="hint">Para quem está em '+esc(STAGE_LABEL[rule])+' agora. Antes de cada envio o sistema confere de novo a etapa, o celular e a autorização. Cada aluno recebe este fluxo uma vez só.'+(out?' '+out+' ficaram de fora (já receberam ou sem celular).':'')+'</p>'
+ openSheet('<h3>Enviar “'+esc(flowName(a.flowId))+'” agora</h3><p class="hint">Para quem está em '+esc(STAGE_LABEL[rule])+' agora. Antes de cada envio o sistema confere de novo a etapa, o celular e a autorização. Cada aluno recebe este fluxo uma vez só.'+(out?' '+out+' ficaram de fora (já receberam, estão na fila ou sem celular).':'')+'</p>'
   +'<div class="opts" style="max-height:45vh;overflow:auto">'+ok.map(s=>'<label class="opt"><input type="checkbox" name="sn" value="'+esc(s.id)+'"'+(ok.indexOf(s)<50?" checked":"")+'><span>'+esc(s.name)+'</span></label>').join("")+'</div>'
   +'<div class="form" style="margin-top:12px"><button class="btn" type="button" id="snGo"></button><button class="btn sec" type="button" data-close>Cancelar</button></div>');
  const count=()=>document.querySelectorAll('input[name=sn]:checked').length,label=()=>{const n=count();$("snGo").textContent=n?"Enviar para "+n+(n===1?" aluno":" alunos"):"Escolha os alunos";$("snGo").disabled=!n||n>50};
