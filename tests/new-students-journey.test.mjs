@@ -108,3 +108,13 @@ test('última atualização: horários da Central de Automação e próxima exec
  assert.equal(by.contract.status,'stale');
  assert.equal(s.engine.ok,true);
 });
+
+test('enviar agora: exige etapa, confirmação, até 50 alunos e automação ligada',async()=>{
+ const {sendStageNow}=await import('../lib/new-students-journey.mjs');
+ const db={prepare:()=>({bind:()=>({first:async()=>null,all:async()=>({results:[]}),run:async()=>({})})})};
+ await assert.rejects(sendStageNow(db,'bike',{rule:'converted',ids:['1'],confirm:true},'x'),/ETAPA_INVALIDA/);
+ await assert.rejects(sendStageNow(db,'bike',{rule:'attended',ids:['1']},'x'),/CONFIRMACAO_OBRIGATORIA/);
+ await assert.rejects(sendStageNow(db,'bike',{rule:'attended',ids:['abc'],confirm:true},'x'),/ALUNOS_INVALIDOS/);
+ await assert.rejects(sendStageNow(db,'bike',{rule:'attended',ids:Array.from({length:51},(_,i)=>String(i+1)),confirm:true},'x'),/LIMITE_50/);
+ await assert.rejects(sendStageNow(db,'bike',{rule:'attended',ids:['1'],confirm:true},'x'),/AUTOMACAO_DEVE_ESTAR_ATIVA/);
+});

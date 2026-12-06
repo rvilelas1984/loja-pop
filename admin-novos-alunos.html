@@ -266,7 +266,7 @@ $("periodSeg").addEventListener("click",e=>{const b=e.target.closest("button");i
 window.addEventListener("cp:scopechange",()=>{st.unit=scopeUnit();paintFilters();load()});
 
 const toast=msg=>{const t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("show"),3200)};
-const ERR={NAO_AUTORIZADO:"Sessão expirada. Entre de novo.",SOMENTE_ADMINISTRADOR:"Só administradores podem mudar automações.",MOTIVO_OBRIGATORIO:"Escreva o motivo.",CONFIGURACAO_INVALIDA:"Confira fluxo, dias e horário.",DIAS_OU_HORARIO_INVALIDOS:"Escolha pelo menos um dia e um horário.",INFORME_ATE_12_COMBINACOES:"Escolha pelo menos um dia e um horário.",UNIDADE_NAO_AUTORIZADA:"Você não tem acesso a esta unidade."};
+const ERR={AUTOMACAO_DEVE_ESTAR_ATIVA:"ligue e salve a automação desta etapa primeiro",LIMITE_50_ALUNOS_POR_ENVIO:"no máximo 50 alunos por envio",NAO_AUTORIZADO:"Sessão expirada. Entre de novo.",SOMENTE_ADMINISTRADOR:"Só administradores podem mudar automações.",MOTIVO_OBRIGATORIO:"Escreva o motivo.",CONFIGURACAO_INVALIDA:"Confira fluxo, dias e horário.",DIAS_OU_HORARIO_INVALIDOS:"Escolha pelo menos um dia e um horário.",INFORME_ATE_12_COMBINACOES:"Escolha pelo menos um dia e um horário.",UNIDADE_NAO_AUTORIZADA:"Você não tem acesso a esta unidade."};
 const errText=e=>ERR[e]||String(e||"Falha").replace(/_/g," ").toLowerCase();
 
 async function api(url,body){
@@ -468,6 +468,7 @@ function paintAuto(rule){
  const a=autoFor(rule),stage=st.data.stages.find(s=>s.rule===rule),idx=st.data.stages.indexOf(stage)+1,sc=a?.schedules?.[0]||{days:["1","2","3","4","5"],time:"09:00"};
  const f={on:a?a.enabled:true,flowId:a?.flowId||"",days:new Set((sc.days||[]).map(String)),time:sc.time||"09:00",when:a?(a.mode==="instant"?"instant":String(a.delay||0)):"0",authorizeAll:a?a.authorizeAll:false};
  const inStage=st.data.students.filter(s=>!s.removed&&s.stage===rule),got=a?inStage.filter(s=>s.flows.some(x=>x.flowId===a.flowId&&x.status==="accepted")).length:0,noPhone=inStage.filter(s=>!s.hasPhone).length;
+ const pending=a?inStage.filter(s=>s.hasPhone&&!s.flows.some(x=>x.flowId===a.flowId&&x.status==="accepted")).length:0;
  const sends=a?(st.data.recentSends||[]).filter(x=>x.automationId===a.id).slice(0,6):[];
  const flowOpts=()=>{const list=[...st.flows];if(f.flowId&&!list.some(x=>x.id===f.flowId))list.unshift({id:f.flowId,name:"Fluxo "+f.flowId});return '<option value="">Escolha o fluxo</option>'+list.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===f.flowId?" selected":"")+'>'+esc(x.name)+'</option>').join("")};
  const paint=()=>{
@@ -479,7 +480,7 @@ function paintAuto(rule){
   +'<label id="aTimeL">Horário de envio<input type="time" id="aTime" value="'+esc(f.time)+'"></label>'
   +'<label class="check"><input type="checkbox" id="aAuth"'+(f.authorizeAll?" checked":"")+'><span>Os alunos cadastrados autorizaram receber WhatsApp do studio. Sem isso, só recebe quem tem autorização registrada.</span></label>'
   +'<div class="once"><b>Uma vez por aluno.</b> Quem já recebeu este fluxo não recebe de novo, mesmo continuando nesta etapa, voltando para ela ou sendo movido à mão.</div></section>'
-  +'<section class="card" style="margin-top:12px"><h2>Nesta etapa agora</h2><p class="hint" style="color:var(--ink)">'+inStage.length+' alunos'+(a?' · '+got+' já receberam':'')+(noPhone?' · '+noPhone+' sem celular válido':'')+'</p>'+(a?.nextRun?'<p class="hint">Próximo horário: <b>'+dtBr(a.nextRun)+'</b></p>':'')+'</section>'
+  +'<section class="card" style="margin-top:12px"><h2>Nesta etapa agora</h2><p class="hint" style="color:var(--ink)">'+inStage.length+' alunos'+(a?' · '+got+' já receberam':'')+(noPhone?' · '+noPhone+' sem celular válido':'')+'</p>'+(a?.nextRun?'<p class="hint">Próximo horário: <b>'+dtBr(a.nextRun)+'</b></p>':'')+(a&&a.enabled&&rule!=="converted"?(pending?'<button class="btn sec" type="button" id="aNow" style="margin-top:10px;width:100%">Enviar agora para '+pending+(pending===1?' aluno':' alunos')+'</button>':'<p class="hint">Todos desta etapa já receberam ou estão sem celular válido.</p>'):'')+'</section>'
   +(a?'<section class="card" style="margin-top:12px"><h2>Últimos envios</h2><div class="list">'+(sends.length?sends.map(x=>'<div class="item" style="cursor:default;min-height:40px"><span class="nm" style="font-size:14px">'+esc(x.name)+'</span><span class="chip '+(x.status==="accepted"?"c-converted":"c-no_show")+'">'+(x.status==="accepted"?"enviado "+dtBr(x.at):x.status==="failed_before_send"?"não enviado":"conferir")+'</span></div>').join(""):'<div class="empty">Nenhum envio ainda.</div>')+'</div></section>':'')
   +'<div class="actions" style="grid-template-columns:1fr"><button class="btn" type="button" id="aSave">Salvar automação</button></div>'
   +(autosFor(rule).length>1?'<p class="hint">Há outras automações nesta etapa. Veja em <a href="/admin-novos-alunos-avancado.html">configurações avançadas</a>.</p>':'');
@@ -493,9 +494,25 @@ function paintAuto(rule){
   $("auto").querySelector(".wd").onclick=e=>{const b=e.target.closest("[data-wd]");if(!b)return;const k=b.dataset.wd;f.days.has(k)?f.days.delete(k):f.days.add(k);b.setAttribute("aria-pressed",String(f.days.has(k)));sync()};
   $("aRefresh").onclick=async()=>{const b=$("aRefresh");b.disabled=true;b.textContent="Consultando…";try{await refreshFlows();paint()}catch(e){toast("ChatPro: "+errText(e.message));b.disabled=false;b.textContent="Atualizar fluxos"}};
   $("aSave").onclick=()=>saveAuto(rule,a,f);
+  $("aNow")?.addEventListener("click",()=>sendNowSheet(rule,a,inStage));
  };
  paint();
  if(!st.flows.length)refreshFlows().then(()=>{if(location.hash==="#etapa="+rule)paint()}).catch(()=>{});
+}
+// "Enviar agora": send this stage's flow to students who are in it now, without waiting for the schedule.
+function sendNowSheet(rule,a,inStage){
+ const got=s=>s.flows.some(x=>x.flowId===a.flowId&&x.status==="accepted");
+ const ok=inStage.filter(s=>s.hasPhone&&!got(s)),out=inStage.length-ok.length;
+ if(!ok.length){toast("Ninguém para receber: todos já receberam este fluxo ou estão sem celular válido.");return}
+ if(ok.length>50){toast("São "+ok.length+" alunos. O envio agora aceita até 50 por vez; desmarque alguns.")}
+ openSheet('<h3>Enviar “'+esc(flowName(a.flowId))+'” agora</h3><p class="hint">Para quem está em '+esc(STAGE_LABEL[rule])+' agora. Antes de cada envio o sistema confere de novo a etapa, o celular e a autorização. Cada aluno recebe este fluxo uma vez só.'+(out?' '+out+' ficaram de fora (já receberam ou sem celular).':'')+'</p>'
+  +'<div class="opts" style="max-height:45vh;overflow:auto">'+ok.map(s=>'<label class="opt"><input type="checkbox" name="sn" value="'+esc(s.id)+'"'+(ok.indexOf(s)<50?" checked":"")+'><span>'+esc(s.name)+'</span></label>').join("")+'</div>'
+  +'<div class="form" style="margin-top:12px"><button class="btn" type="button" id="snGo"></button><button class="btn sec" type="button" data-close>Cancelar</button></div>');
+ const count=()=>document.querySelectorAll('input[name=sn]:checked').length,label=()=>{const n=count();$("snGo").textContent=n?"Enviar para "+n+(n===1?" aluno":" alunos"):"Escolha os alunos";$("snGo").disabled=!n||n>50};
+ label();$("sheet").querySelector(".opts").onchange=label;
+ $("snGo").onclick=async()=>{const ids=[...document.querySelectorAll('input[name=sn]:checked')].map(i=>i.value),b=$("snGo");b.disabled=true;b.textContent="Enviando…";
+  try{const r=await api(journeyUrl(),{action:"send-now",rule,ids,confirm:true});closeSheet();toast(r.count?r.count+(r.count===1?" envio na fila. Sai":" envios na fila. Saem")+" nos próximos minutos.":"Nenhum aluno estava mais nesta etapa.");setTimeout(load,1500)}
+  catch(e){toast("Não foi possível: "+errText(e.message));label()}};
 }
 async function saveAuto(rule,a,f){
  if(!f.flowId){toast("Escolha o fluxo do ChatPro.");return}
