@@ -280,11 +280,18 @@ const journeyUrl=()=>{const r=range();return "/api/evo-config?route=new-students
 
 async function load(){
  if(st.unit!==scopeUnit()){st.unit=scopeUnit();paintFilters()}const id=++st.req;$("app").classList.add("loading");$("error").innerHTML="";
- try{const d=await api(journeyUrl());if(id!==st.req)return;st.data=d;render()}
+ try{const d=await api(journeyUrl());if(id!==st.req)return;st.data=d;render();watchQueue()}
  catch(e){if(id!==st.req)return;$("error").innerHTML='<div class="err">Não foi possível carregar: '+esc(errText(e.message))+' <button class="link" type="button" id="retry">Tentar de novo</button></div>';$("retry").onclick=load}
  finally{if(id===st.req)$("app").classList.remove("loading")}
 }
 
+// While messages wait in the queue, refresh every 20 s so progress shows by itself
+// (never while a sheet is open or the automation form has unsaved changes).
+function watchQueue(){
+ clearTimeout(st.queueTimer);
+ if(!Object.values(st.data?.inQueue||{}).some(x=>x.length))return;
+ st.queueTimer=setTimeout(()=>{if(document.hidden||$("sheetbg").classList.contains("open")||st.autoDirty){watchQueue();return}load()},20000);
+}
 // ChatPro flows, kept on this device so names show without a request.
 const flowName=id=>{const f=st.flows.find(x=>String(x.id)===String(id));return f?f.name:"Fluxo "+id};
 async function refreshFlows(){
@@ -512,12 +519,12 @@ function paintAuto(rule){
   +'<label id="aTimeL">Horário de envio<input type="time" id="aTime" value="'+esc(f.time)+'"></label>'
   +'<label class="check"><input type="checkbox" id="aAuth"'+(f.authorizeAll?" checked":"")+'><span>Os alunos cadastrados autorizaram receber WhatsApp do studio. Sem isso, só recebe quem tem autorização registrada.</span></label>'
   +'<div class="once"><b>Uma vez por aluno.</b> Quem já recebeu este fluxo não recebe de novo, mesmo continuando nesta etapa, voltando para ela ou sendo movido à mão.</div></section>'
-  +'<section class="card" style="margin-top:12px"><h2>Nesta etapa agora</h2><p class="hint" style="color:var(--ink)">'+inStage.length+' alunos'+(a?' · '+got+' já receberam':'')+(waiting?' · <b>'+waiting+' na fila de envio</b>':'')+(noPhone?' · '+noPhone+' sem celular válido':'')+'</p>'+(a?.nextRun?'<p class="hint">Próximo horário: <b>'+dtBr(a.nextRun)+'</b></p>':'')+(a&&a.enabled&&rule!=="converted"?(pending?'<button class="btn sec" type="button" id="aNow" style="margin-top:10px;width:100%">Enviar agora para '+pending+(pending===1?' aluno':' alunos')+'</button>':'<p class="hint">Todos desta etapa já receberam ou estão sem celular válido.</p>'):'')+'</section>'
+  +'<section class="card" style="margin-top:12px"><h2>Nesta etapa agora</h2><p class="hint" style="color:var(--ink)">'+inStage.length+' alunos'+(a?' · '+got+' já receberam':'')+(waiting?'</p><p class="hint" style="color:var(--ink)"><b>Enviando: '+waiting+' na fila.</b> Sai 1 mensagem por minuto; a tela atualiza sozinha.':'')+(noPhone?' · '+noPhone+' sem celular válido':'')+'</p>'+(a?.nextRun?'<p class="hint">Próximo horário: <b>'+dtBr(a.nextRun)+'</b></p>':'')+(a&&a.enabled&&rule!=="converted"?(pending?'<button class="btn sec" type="button" id="aNow" style="margin-top:10px;width:100%">Enviar agora para '+pending+(pending===1?' aluno':' alunos')+'</button>':'<p class="hint">Todos desta etapa já receberam ou estão sem celular válido.</p>'):'')+'</section>'
   +(a?'<section class="card" style="margin-top:12px"><h2>Últimos envios</h2><div class="list">'+(sends.length?sends.map(x=>'<div class="item" style="cursor:default;min-height:40px"><span class="nm" style="font-size:14px">'+esc(x.name)+'</span><span class="chip '+(x.status==="accepted"?"c-converted":"c-no_show")+'">'+(x.status==="accepted"?"enviado "+dtBr(x.at):x.status==="failed_before_send"?"não enviado":"conferir")+'</span></div>').join(""):'<div class="empty">Nenhum envio ainda.</div>')+'</div></section>':'')
   +(a?problemsCard(rule):'')
   +'<div class="actions" style="grid-template-columns:1fr"><button class="btn" type="button" id="aSave">Salvar automação</button></div>'
   +(autosFor(rule).length>1?'<p class="hint">Há outras automações nesta etapa. Veja em <a href="/admin-novos-alunos-avancado.html">configurações avançadas</a>.</p>':'');
-  $("aWhen").value=f.when;
+  $("aWhen").value=f.when;st.autoDirty=false;$("auto").querySelector(".form").addEventListener("input",()=>st.autoDirty=true);$("auto").querySelector(".form").addEventListener("click",e=>{if(e.target.closest("[data-wd]"))st.autoDirty=true});$("aOn").addEventListener("click",()=>st.autoDirty=true);
   const sync=()=>{const inst=f.when==="instant";$("aSched").hidden=inst;$("aTimeL").hidden=inst;const days=[...f.days].sort();$("aStatus").textContent=f.on?"Ligado · "+(inst?"na hora em que entrar na etapa":(days.length?daysText(days):"nenhum dia")+" às "+f.time):"Desligado · ninguém recebe mensagem desta etapa"};sync();
   $("aOn").onclick=()=>{f.on=!f.on;$("aOn").setAttribute("aria-checked",String(f.on));sync()};
   $("aFlow").onchange=e=>f.flowId=e.target.value;
