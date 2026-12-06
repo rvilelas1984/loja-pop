@@ -24,6 +24,7 @@ import {journeyAutomationAdmin} from './lib/journey-automations.mjs';
 import {journeyAutomationTick} from './lib/journey-engine.mjs';
 import {newStudentsJourney,newStudentsJourneyAction} from './lib/new-students-journey.mjs';
 import {rescueList,rescueAction} from './lib/rescue.mjs';
+import {absencesView,absenceAction} from './lib/absences.mjs';
 import {equipmentMaintenance} from './lib/equipment-maintenance.mjs';
 import { ensureLayoutSchema, findLayout, layoutShape, rememberSessionActivity, activityIdOf } from './lib/checkin-layout.mjs';
 import { ensureReservationSchema, startReservationSync, processReservationSync, saveReservationSnapshot, saveProspectReservationSnapshot, reservationTime, reservationParticipants } from './lib/reservation-sync.mjs';
@@ -3140,6 +3141,20 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
           if(String(body.action||"").startsWith("rescue-"))return json(await rescueAction(env.DB,unit,body,String(actor.email||actor.username||actor.id||"admin")));
           return json(await newStudentsJourneyAction(env.DB,unit,body,actor));
         }catch(e){return json({ok:false,error:String(e.message||"FALHA_JORNADA").slice(0,160)},400);}
+      }
+      if(url.pathname==="/admin/absences"&&["GET","POST"].includes(request.method)){
+        const ck=request.headers.get("x-clubpop-admin-cookie")||"";
+        if(!ck)return json({ok:false,error:"NAO_AUTORIZADO"},401);
+        const vr=await fetch("https://loja-pop-green.vercel.app/api/admin-auth?route=me",{headers:{Cookie:ck,Accept:"application/json"}}),actor=await vr.json().catch(()=>({}));
+        if(!vr.ok||!["admin","reception"].includes(String(actor.role||"")))return json({ok:false,error:"NAO_AUTORIZADO"},403);
+        const unit=String(url.searchParams.get("unit")||"");
+        if(!["bike","gym"].includes(unit))return json({ok:false,error:"UNIDADE_INVALIDA"},400);
+        if(actor.units?.length&&!actor.units.includes(unit))return json({ok:false,error:"UNIDADE_NAO_AUTORIZADA"},403);
+        try{
+          if(request.method==="GET")return json(await absencesView(env.DB,unit,{from:url.searchParams.get("from"),to:url.searchParams.get("to")}));
+          const body=await request.json().catch(()=>({}));
+          return json(await absenceAction(env.DB,unit,body,actor,journeyChatproAdapters(env)));
+        }catch(e){return json({ok:false,error:String(e.message||"FALHA_FALTAS").slice(0,160)},e.message==="SOMENTE_ADMINISTRADOR"?403:400);}
       }
       if(url.pathname==="/admin/new-students-identity-delete"&&request.method==="POST"){
         const ck=request.headers.get("x-clubpop-admin-cookie")||"";

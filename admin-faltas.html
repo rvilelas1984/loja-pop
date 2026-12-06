@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Club Pop · Faltas</title>
+<link rel="stylesheet" href="/admin-common.css">
+<style>
+/* Faltas: estilo compartilhado com Novos Alunos. Mobile primeiro. */
+:root{color-scheme:light;--bg:#f4f6f8;--panel:#fff;--ink:#111318;--muted:#5d6570;--line:#e4e8ec;--soft:#f7f9fa;
+--blue:#0b6fa0;--blue-soft:#e8f4fb;--green:#11603f;--green-soft:#e7f6ee;--red:#a61d24;--red-soft:#fdeaea;--amber:#7a4b00;--amber-soft:#fdf1d8;--bar:#9fb3c4}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #0790c2;outline-offset:2px}
+main{max-width:1180px;margin:0 auto;padding:16px 14px 90px}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 18px}
+h1{margin:0;font-size:28px;line-height:1.05;font-weight:900;letter-spacing:-.02em}
+.sub{margin:4px 0 0;color:var(--muted);font-size:13px}
+.adv{font-size:13px;font-weight:800;color:var(--blue);text-decoration:none;min-height:40px;display:inline-flex;align-items:center}
+.seg{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px}
+.seg button{flex:1;border:0;background:transparent;border-radius:9px;min-height:40px;padding:6px 12px;font-weight:800;font-size:14px;color:var(--muted);cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.filters{margin-top:14px;display:grid;gap:10px}
+.dates{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.dates input{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:8px 10px;font-size:15px;flex:1 1 150px}
+.dates small{color:var(--muted);font-weight:700;font-size:13px}
+.plabel{font-size:13px;color:var(--muted);font-weight:700}
+.grid{display:grid;gap:14px;margin-top:14px}
+@media(min-width:900px){.filters{grid-template-columns:auto minmax(0,1fr);align-items:center}.filters .plabel{grid-column:1/-1}.filters .seg button{flex:none;padding:6px 16px}.dates input{flex:0 1 210px}.top{align-items:flex-start;padding-top:44px}}
+@media(min-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.span2{grid-column:1/-1}h1{font-size:34px}main{padding:22px 24px 60px}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.card h2{margin:0;font-size:17px;font-weight:900;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card h2 small{font-size:12px;color:var(--muted);font-weight:700}
+.hint{font-size:13px;color:var(--muted);margin:4px 0 0}
+.stops{display:grid;gap:10px;margin-top:14px}
+.stop{display:grid;gap:5px;border:0;background:none;padding:0;text-align:left;cursor:pointer;width:100%}
+.stop .row{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:700}
+.stop .row b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.track{height:12px;background:var(--soft);border-radius:8px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--bar);border-radius:8px}
+.stop.worst .row{color:var(--red)}.stop.worst .track i{background:#d6453d}
+.verdict{margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--red-soft);color:var(--red);font-size:13px;font-weight:700}
+.conv{display:flex;align-items:flex-end;gap:14px;margin-top:10px;flex-wrap:wrap}
+.conv .big{font-size:46px;font-weight:900;line-height:1;letter-spacing:-.03em}
+.conv .of{font-size:14px;color:var(--muted);font-weight:700;padding-bottom:6px}
+.trend{display:inline-block;font-size:12px;font-weight:800;border-radius:8px;padding:2px 8px;margin-bottom:8px}
+.trend.up{background:var(--green-soft);color:var(--green)}.trend.down{background:var(--red-soft);color:var(--red)}.trend.eq{background:var(--soft);color:var(--muted)}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.kpi{background:var(--soft);border-radius:12px;padding:10px}.kpi b{display:block;font-size:22px;font-weight:900}.kpi span{font-size:12px;color:var(--muted);font-weight:700}
+.list{margin-top:10px}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-top:1px solid var(--line);width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;cursor:pointer;min-height:52px}
+.item:first-child{border-top:0}
+.item .nm{font-size:15px;font-weight:800;display:block}.item .in{font-size:12px;color:var(--muted);display:block;margin-top:1px}
+.item .act{font-size:12px;color:var(--blue);font-weight:700;display:block;margin-top:2px}
+.chip{font-size:11px;font-weight:800;border-radius:8px;padding:3px 8px;white-space:nowrap;background:var(--soft);color:var(--muted);flex:none}
+.c-new{background:#eef0f3;color:#3d4550}.c-awaiting_attendance{background:var(--blue-soft);color:#0b5f88}.c-no_show{background:var(--red-soft);color:var(--red)}
+.c-attended{background:#efe9fb;color:#5b35a8}.c-returned{background:var(--amber-soft);color:var(--amber)}.c-inactive{background:#f3e8e8;color:#7d3434}.c-converted{background:var(--green-soft);color:var(--green)}
+.c-wellhub{background:#fde8f1;color:#9b1c55}.c-totalpass{background:#e7f0ff;color:#1f4fa8}.c-removed{background:#eceff2;color:#5d6570}
+.stage{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
+.stage:first-of-type{border-top:0}
+.stage .n{width:26px;height:26px;border-radius:50%;background:var(--ink);color:#fff;font-size:13px;font-weight:900;display:grid;place-items:center;flex:none}
+.stage .body{flex:1}
+.stage .t{display:flex;justify-content:space-between;gap:8px;font-weight:800;font-size:15px}
+.stage .t button{white-space:nowrap;border:0;background:none;font-weight:900;font-size:15px;color:var(--blue);cursor:pointer;padding:0;min-height:28px}
+.stage .f{font-size:13px;margin-top:3px;display:flex;gap:6px;align-items:center}
+.dot{width:9px;height:9px;border-radius:50%;flex:none;background:#c5ccd4}.dot.on{background:#159765}.dot.off{background:#d08a1f}
+.stage .w{font-size:12px;color:var(--muted);margin-top:2px}
+.stage .cfg{border:1px solid var(--line);background:#fff;border-radius:10px;min-height:40px;padding:6px 12px;font-size:13px;font-weight:800;cursor:pointer;flex:none}
+.btn{border:0;background:var(--ink);color:#fff;border-radius:12px;min-height:50px;padding:10px 16px;font-size:15px;font-weight:800;cursor:pointer;width:100%}
+.btn.sec{background:#fff;color:var(--ink);border:1px solid #d5dbe1}
+.btn.danger{background:#fff;color:var(--red);border:1px solid #efc4c6}
+.btn:disabled{opacity:.5;cursor:default}
+.more{margin-top:8px;border:1px solid var(--line);background:#fff;border-radius:10px;min-height:44px;width:100%;font-weight:800;font-size:14px;cursor:pointer}
+.search{width:100%;min-height:46px;border:1px solid #d5dbe1;border-radius:12px;padding:10px 12px;font-size:15px;margin-top:10px;background:#fff}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
+.chips button{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;min-height:36px;padding:4px 12px;font-size:13px;font-weight:800;color:var(--muted);cursor:pointer;white-space:nowrap}
+.chips button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.empty{padding:18px 8px;text-align:center;color:var(--muted);font-size:14px}
+.err{margin-top:14px;padding:14px;border-radius:14px;background:#fff1f1;border:1px solid #efaaaa;color:#8d2525;font-weight:700}
+.loading{opacity:.55;pointer-events:none}
+.back{border:0;background:none;color:var(--blue);font-weight:800;font-size:15px;min-height:44px;padding:0;cursor:pointer}
+.phead{background:var(--ink);color:#fff;border-radius:16px;padding:16px;display:grid;gap:6px}
+.phead .k{font-size:12px;font-weight:800;color:#9aa3ae;letter-spacing:.02em}
+.phead h2{margin:0;font-size:24px;font-weight:900}
+.phead .s{font-size:13px;color:#c9ced6}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.facts div{background:var(--soft);border-radius:12px;padding:10px;font-size:12px;color:var(--muted);font-weight:700}.facts b{display:block;color:var(--ink);font-size:14px;margin-top:2px}
+.tl{list-style:none;margin:12px 0 0;padding:0}
+.tl li{position:relative;padding:0 0 14px 22px;font-size:14px}
+.tl li:before{content:"";position:absolute;left:5px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--bar)}
+.tl li:after{content:"";position:absolute;left:9px;top:17px;bottom:0;width:1px;background:var(--line)}
+.tl li:last-child:after{display:none}
+.tl li.g:before{background:#159765}.tl li.r:before{background:#d6453d}.tl li.b:before{background:#0b6fa0}.tl li.w:before{background:#25a35a}
+.tl small{display:block;color:var(--muted);font-size:12px}
+.actions{display:grid;gap:8px;margin-top:14px}
+@media(min-width:600px){.actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.form{display:grid;gap:14px;margin-top:4px}
+.form label,.form .lbl{display:grid;gap:6px;font-size:13px;font-weight:800}
+.form select,.form input[type=time],.form textarea{border:1px solid #d5dbe1;border-radius:10px;padding:11px 12px;font-size:15px;background:#fff;min-height:48px;width:100%}
+.form textarea{min-height:80px;resize:vertical}
+.wd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.wd button{border:1px solid #d5dbe1;background:#fff;color:var(--muted);border-radius:10px;min-height:44px;font-size:14px;font-weight:800;cursor:pointer}
+.wd button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.switch{border:0;width:56px;height:32px;border-radius:16px;padding:3px;display:flex;background:#c5ccd4;cursor:pointer;flex:none}
+.switch span{width:26px;height:26px;border-radius:50%;background:#fff;display:block}
+.switch[aria-checked=true]{background:#159765;justify-content:flex-end}
+.once{background:#eef6fb;border:1px solid #cfe6f3;border-radius:12px;padding:12px;font-size:13px;line-height:1.45;color:#0b4a69}
+.warnbox{background:var(--amber-soft);border-radius:12px;padding:12px;font-size:13px;color:var(--amber);font-weight:600}
+.okbox{background:var(--green-soft);border-radius:12px;padding:12px;font-size:13px;color:var(--green);font-weight:700}
+.row2{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.link{border:0;background:none;color:var(--blue);font-weight:800;font-size:13px;min-height:36px;cursor:pointer;padding:0}
+.check{display:flex!important;grid-template-columns:none;align-items:flex-start;gap:10px;font-weight:600!important}
+.check input{width:20px;height:20px;flex:none;margin-top:1px;accent-color:#0790c2}
+.sheetbg{position:fixed;inset:0;background:#0007;display:none;align-items:flex-end;justify-content:center;z-index:1000}
+.sheetbg.open{display:flex}
+.sheet{background:#fff;width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
+@media(min-width:700px){.sheetbg{align-items:center}.sheet{border-radius:18px}}
+.sheet h3{margin:0 0 4px;font-size:18px;font-weight:900}
+.opts{display:grid;gap:6px;margin-top:10px}
+.opt{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:50px;cursor:pointer;font-weight:700;font-size:14px}
+.opt input{width:20px;height:20px;accent-color:#111318;flex:none}
+.opt small{display:block;font-weight:600;color:var(--muted);font-size:12px}
+.opt.cur{background:var(--soft)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;font-size:14px;z-index:1100;display:none;max-width:92vw}
+.toast.show{display:block}
+[hidden]{display:none!important}.rescuecard{border:2px solid var(--ink)}.rsrow{display:grid;grid-template-columns:28px 1fr;gap:8px;align-items:start;padding:11px 0;border-top:1px solid var(--line);cursor:pointer}.rsrow input{width:22px;height:22px;margin-top:2px}.rsrow .rb{display:grid;gap:2px}.rsrow .nm{font-weight:800}.rsrow .in{font-size:13px;color:var(--muted)}.rsrow.off{cursor:default}.rsrow.off .nm{color:var(--muted)}.rsbar{display:flex;justify-content:space-between;margin:6px 0}.prob{padding:12px 0;border-bottom:1px solid var(--line,#e5e7eb)}.prob:last-child{border-bottom:0}.prob .pt{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.prob .pt small{color:var(--muted,#6b7280);white-space:nowrap}.prob .pr{margin-top:4px;color:#b42318;font-weight:700}.prob .pr span{font-weight:400;color:var(--muted,#6b7280)}.prob .pa{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}.prob .pa .btn{flex:1;min-height:40px;padding:8px 12px;text-align:center;text-decoration:none}
+.sync{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:0}
+.sync .ssum{display:flex;align-items:center;gap:10px;padding:12px 14px;min-height:52px;font-size:14px;font-weight:700}
+.sync .dot{width:10px;height:10px}
+.sync .sm{flex:1}.sync small{display:block;font-size:12px;color:var(--muted);font-weight:600}
+.sync a{color:var(--blue);font-weight:800;font-size:13px;text-decoration:none;white-space:nowrap;min-height:40px;display:inline-flex;align-items:center}
+.sync.bad{border-color:#efc4c6;background:#fff8f8}
+.srows{padding:0 14px 12px}
+.srow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:9px 0;border-top:1px solid var(--line);font-size:13px}
+.srow b{font-weight:800}.srow .r{text-align:right;font-weight:800;white-space:nowrap}.srow small{color:var(--muted);grid-column:1/-1;font-size:12px}
+.srow.failed .r{color:var(--red)}.srow.stale .r{color:var(--amber)}.srow.ok .r{color:var(--green)}
+.slinks{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px;font-size:13px;font-weight:800}.slinks a{color:var(--blue);text-decoration:none;min-height:36px;display:inline-flex;align-items:center}
+.kp5{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+@media(min-width:700px){.kp5{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.kp5 .kpi b{font-size:24px}.kp5 .kpi.main{background:var(--red-soft)}.kp5 .kpi.main b{color:var(--red)}
+.bars{display:grid;gap:9px;margin-top:12px}
+.bar .row{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:700}
+.bar .row b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar .track i{background:#e07b72}
+.rank{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}
+.rank th{font-size:11px;color:var(--muted);font-weight:800;text-align:left;padding:6px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+.rank td{padding:10px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+.rank th.n,.rank td.n{text-align:right;font-variant-numeric:tabular-nums}
+.rank tbody tr{cursor:pointer}.rank tbody tr:hover{background:var(--soft)}
+.rank .pos{color:var(--muted);font-weight:800;width:28px}
+.rank .nm{font-weight:800}.rank small{display:block;color:var(--muted);font-size:12px}
+.rank .f{font-weight:900;color:var(--red);font-size:16px}
+@media(max-width:700px){.rank thead{display:none}.rank tr{display:grid;grid-template-columns:28px 1fr auto;gap:0 8px;padding:10px 0;border-bottom:1px solid var(--line)}.rank td{border:0;padding:1px 0}.rank td.hm{display:none}.rank td.mob{grid-column:2/4;font-size:12px;color:var(--muted)}.rank td.pos{grid-row:1/3}}
+@media(min-width:701px){.rank td.mob{display:none}}
+.auto{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.auto:first-of-type{border-top:0}.auto .body{flex:1}.auto .t{font-weight:900;font-size:15px}.auto .w{font-size:12px;color:var(--muted);margin-top:2px}
+.auto .cfg{border:1px solid var(--line);background:#fff;border-radius:10px;min-height:40px;padding:6px 12px;font-size:13px;font-weight:800;cursor:pointer;flex:none}
+.tpl{display:grid;gap:8px;margin-top:10px}@media(min-width:700px){.tpl{grid-template-columns:1fr 1fr}}
+.tpl button{text-align:left;border:1px dashed #b9c3cd;background:#fff;border-radius:12px;padding:12px;cursor:pointer;font-weight:800;font-size:14px}
+.tpl button small{display:block;font-weight:600;color:var(--muted);font-size:12px;margin-top:2px}
+.inl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;font-weight:700}
+.inl select,.inl input{border:1px solid #d5dbe1;border-radius:10px;padding:9px 10px;font-size:15px;background:#fff;min-height:44px}
+.form .inl select{width:auto;min-width:120px}.form .inl input{width:84px}
+.lrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.lrow:first-child{border-top:0}.lrow .nm{font-weight:800;font-size:14px;display:block}.lrow .in{font-size:12px;color:var(--muted);display:block}
+.c-block{background:var(--amber-soft);color:var(--amber)}.c-ok{background:var(--green-soft);color:var(--green)}.c-red{background:var(--red-soft);color:var(--red)}
+.prob{border:1px solid #efc4c6;background:#fff8f8;border-radius:12px;padding:10px 12px;margin-top:8px;font-size:13px}
+.sync.off{display:none}.prob b{display:block}.prob .acts{display:flex;gap:12px;flex-wrap:wrap;margin-top:4px}
+</style>
+</head>
+<body>
+<main id="app">
+ <div class="top">
+  <div>
+   <h1>Faltas</h1>
+   <p class="sub">Quem reservou aula e não veio: ranking, indicadores e mensagens automáticas.</p>
+   <p class="sub" id="unitNote"></p>
+  </div>
+ </div>
+ <section class="filters" aria-label="Filtros">
+  <div class="seg" id="periodSeg" role="group" aria-label="Período"><button type="button" data-p="day">Dia</button><button type="button" data-p="week">Semana</button><button type="button" data-p="month">Mês</button><button type="button" data-p="custom">Período</button></div>
+  <div class="dates" id="dates"></div>
+  <div class="plabel" id="plabel"></div>
+ </section>
+ <div class="sync" id="sync" hidden><div class="ssum"><span class="dot on" id="syncDot"></span><span class="sm" id="syncSum"></span><a href="/admin-automacao.html" aria-label="Abrir a Central de Automação">Central →</a></div></div>
+ <div id="error"></div>
+
+ <div class="view" id="vMain">
+  <div class="grid">
+   <section class="card span2" aria-labelledby="hKpi">
+    <h2 id="hKpi">Resumo do período <small id="kpiNote"></small></h2>
+    <div class="kp5" id="kpis"></div>
+   </section>
+   <section class="card span2" aria-labelledby="hAuto">
+    <h2 id="hAuto">Mensagens automáticas <small>ChatPro · 1 mensagem a cada 30 s</small></h2>
+    <p class="hint">Cada falta nova entra na lista da automação. No horário programado, a lista recebe o fluxo do ChatPro.</p>
+    <div id="autos" style="margin-top:6px"></div>
+   </section>
+   <section class="card span2" aria-labelledby="hRank">
+    <h2 id="hRank">Alunos que mais faltaram <small id="rankCount"></small></h2>
+    <input class="search" id="q" type="search" placeholder="Buscar pelo nome" autocomplete="off">
+    <div id="rank"></div>
+   </section>
+   <section class="card" aria-labelledby="hAct">
+    <h2 id="hAct">Por modalidade <small>faltas · % das reservas</small></h2>
+    <div class="bars" id="byAct"></div>
+   </section>
+   <section class="card" aria-labelledby="hHour">
+    <h2 id="hHour">Por horário <small>faltas · % das reservas</small></h2>
+    <div class="bars" id="byHour"></div>
+   </section>
+  </div>
+ </div>
+
+ <div class="view" id="vAuto" hidden>
+  <button class="back" type="button" data-back>← Faltas</button>
+  <div id="auto"></div>
+ </div>
+</main>
+
+<div class="sheetbg" id="sheetbg"><div class="sheet" role="dialog" aria-modal="true" id="sheet"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="/admin-common.js"></script>
+<script>
+(()=>{
+"use strict";
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const WD=["D","S","T","Q","Q","S","S"],WDN=["dom","seg","ter","qua","qui","sex","sáb"];
+const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo"}).format(new Date());
+const addDays=(d,n)=>{const x=new Date(d+"T12:00:00Z");x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
+const br=d=>d?String(d).slice(8,10)+"/"+String(d).slice(5,7):"—";
+const brFull=d=>d?br(d)+"/"+String(d).slice(0,4):"—";
+const pct=x=>Math.round((x||0)*100)+"%";
+const dtBr=iso=>{if(!iso)return "—";const t=Date.parse(String(iso).includes("T")?iso:String(iso).replace(" ","T")+"Z");if(!Number.isFinite(t))return "—";return new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}).format(new Date(t))};
+const scopeUnit=()=>(window.cpAdminScope?.get?.()||"club")==="gym"?"gym":"bike";
+const st={unit:scopeUnit(),period:"month",anchor:today(),month:today().slice(0,7),from:"",to:"",data:null,q:"",limit:20,req:0,flows:JSON.parse(localStorage.getItem("naFlows")||"[]"),flowsAt:localStorage.getItem("naFlowsAt")||"",dirty:false};
+
+function range(){
+ if(st.period==="day")return {from:st.anchor,to:st.anchor};
+ if(st.period==="week"){const w=new Date(st.anchor+"T12:00:00Z").getUTCDay(),from=addDays(st.anchor,-((w+6)%7));return {from,to:addDays(from,6)};}
+ if(st.period==="custom"){const f=st.from||today().slice(0,8)+"01",t=st.to||today();return f<=t?{from:f,to:t}:{from:t,to:f};}
+ const [y,m]=st.month.split("-").map(Number),last=new Date(Date.UTC(y,m,0)).getUTCDate();return {from:st.month+"-01",to:st.month+"-"+String(last).padStart(2,"0")};
+}
+function paintFilters(){
+ const sc=window.cpAdminScope?.get?.()||"club";$("unitNote").innerHTML=sc==="club"?'Em <b>Geral</b> a página mostra a <b>Bike Pop</b>. Para ver a Gym Pop, troque em <b>Unidade atual</b>, no topo.':'Mostrando <b>'+(st.unit==="gym"?"Gym Pop":"Bike Pop")+'</b> · troque em <b>Unidade atual</b>, no topo.';
+ for(const b of $("periodSeg").children)b.setAttribute("aria-pressed",String(b.dataset.p===st.period));
+ const d=$("dates");
+ if(st.period==="day")d.innerHTML='<input type="date" id="fDay" value="'+st.anchor+'" aria-label="Dia">';
+ else if(st.period==="week")d.innerHTML='<input type="date" id="fDay" value="'+st.anchor+'" aria-label="Qualquer dia da semana"><small>semana de seg a dom</small>';
+ else if(st.period==="month")d.innerHTML='<input type="month" id="fMonth" value="'+st.month+'" aria-label="Mês">';
+ else d.innerHTML='<input type="date" id="fFrom" value="'+(st.from||today().slice(0,8)+"01")+'" aria-label="De"><small>até</small><input type="date" id="fTo" value="'+(st.to||today())+'" aria-label="Até">';
+ const r=range();$("plabel").textContent="Aulas de "+brFull(r.from)+" a "+brFull(r.to);
+ $("fDay")?.addEventListener("change",e=>{if(e.target.value){st.anchor=e.target.value;paintFilters();load()}});
+ $("fMonth")?.addEventListener("change",e=>{if(e.target.value){st.month=e.target.value;paintFilters();load()}});
+ $("fFrom")?.addEventListener("change",e=>{st.from=e.target.value;paintFilters();load()});
+ $("fTo")?.addEventListener("change",e=>{st.to=e.target.value;paintFilters();load()});
+}
+$("periodSeg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;st.period=b.dataset.p;paintFilters();load()});
+window.addEventListener("cp:scopechange",()=>{st.unit=scopeUnit();paintFilters();load()});
+
+const toast=msg=>{const t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("show"),3200)};
+const ERR={NAO_AUTORIZADO:"Sessão expirada. Entre de novo.",SOMENTE_ADMINISTRADOR:"Só administradores podem mudar automações.",CONFIGURACAO_INVALIDA:"Confira nome, fluxo e números.",DIAS_OU_HORARIO_INVALIDOS:"Escolha pelo menos um dia e o horário.",FLUXO_NAO_ENCONTRADO_NO_CHATPRO:"Esse fluxo não existe no ChatPro.",AUTOMACAO_DEVE_ESTAR_ATIVA:"Ligue e salve a automação primeiro.",LIMITE_50_ALUNOS_POR_ENVIO:"No máximo 50 alunos por envio.",REENVIO_NAO_SEGURO:"Este envio não pode ser repetido (a automação está desligada ou já foi reenviado).",ENVIO_JA_CONFERIDO:"Este envio já foi conferido.",UNIDADE_NAO_AUTORIZADA:"Você não tem acesso a esta unidade."};
+const errText=e=>ERR[e]||String(e||"Falha").replace(/_/g," ").toLowerCase();
+const BLOCK={SEM_CELULAR:"sem celular",RECEBEU_RECENTE:"recebeu WhatsApp há pouco",SEM_AUTORIZACAO:"sem autorização de WhatsApp",NA_FILA:"na fila",PEDIU_PARA_NAO_RECEBER:"pediu para não receber"};
+const REASON={CHATPRO_NAO_CONFIRMOU:"O ChatPro não confirmou o envio. Confira a conversa no ChatPro.",CHATPRO_RECUSOU:"O ChatPro recusou o envio.",FALTA_JUSTIFICADA_OU_CORRIGIDA:"A falta foi justificada ou corrigida na EVO antes do envio.",JANELA_EXPIRADA:"Não deu tempo de enviar no dia programado.",AUTOMACAO_PAUSADA_OU_EDITADA:"A automação foi desligada ou trocou de fluxo antes do envio.",AUTOMACAO_EXCLUIDA:"A automação foi excluída.",RECEBEU_MENSAGEM_RECENTE:"Recebeu outro WhatsApp poucos dias antes.",SEM_CELULAR:"Sem celular válido.",SEM_AUTORIZACAO:"Sem autorização de WhatsApp registrada.",PEDIU_PARA_NAO_RECEBER:"Pediu para não receber mensagens.",TELEFONE_ALTERADO:"O celular mudou durante o envio.",EXECUCAO_INTERROMPIDA_CONFERIR_CHATPRO:"O envio foi interrompido. Confira no ChatPro."};
+
+async function api(url,body){
+ const r=await fetch(url,{method:body?"POST":"GET",headers:body?{"Content-Type":"application/json"}:{},credentials:"same-origin",cache:"no-store",body:body?JSON.stringify(body):undefined});
+ let d={};try{d=await r.json()}catch{}
+ if(r.status===401){location.replace("/admin-login.html");throw Error("NAO_AUTORIZADO")}
+ if(!r.ok||d.ok===false)throw Error(d.error||("HTTP_"+r.status));
+ return d;
+}
+const url=()=>{const r=range();return "/api/evo-config?route=absences&unit="+st.unit+"&from="+r.from+"&to="+r.to};
+async function load(){
+ if(st.unit!==scopeUnit()){st.unit=scopeUnit();paintFilters()}const id=++st.req;$("app").classList.add("loading");$("error").innerHTML="";
+ try{const d=await api(url());if(id!==st.req)return;st.data=d;route();watch()}
+ catch(e){if(id!==st.req)return;$("error").innerHTML='<div class="err">Não foi possível carregar: '+esc(errText(e.message))+' <button class="link" type="button" id="retry">Tentar de novo</button></div>';$("retry").onclick=load}
+ finally{if(id===st.req)$("app").classList.remove("loading")}
+}
+// While messages wait in a queue, refresh every 20 s (never during a sheet or unsaved form).
+function watch(){
+ clearTimeout(st.timer);if(!(st.data?.automations||[]).some(a=>a.queue.length))return;
+ st.timer=setTimeout(()=>{if(document.hidden||$("sheetbg").classList.contains("open")||st.dirty){watch();return}load()},20000);
+}
+const flowName=id=>{const f=st.flows.find(x=>String(x.id)===String(id));return f?f.name:"Fluxo "+id};
+async function refreshFlows(){
+ const d=await api("/api/promo-numbers?route=whatsapp",{action:"flows"});
+ const raw=d.flows,list=Array.isArray(raw)?raw:Array.isArray(raw?.results)?raw.results:Array.isArray(raw?.data)?raw.data:Array.isArray(raw?.flows)?raw.flows:[];
+ st.flows=list.map(f=>({id:String(f.id??f.flow_id),name:String(f.name??f.title??f.label??"Fluxo")})).filter(f=>f.id!=="undefined").sort((a,b)=>a.name.localeCompare(b.name,"pt-BR"));
+ st.flowsAt=new Date().toISOString();localStorage.setItem("naFlows",JSON.stringify(st.flows));localStorage.setItem("naFlowsAt",st.flowsAt);
+}
+function daysText(days){const s=[...new Set(days.map(String))].sort();if(s.length===7)return "todos os dias";const k=s.join("");if(k==="12345")return "seg a sex";if(k==="123456")return "seg a sáb";return s.map(d=>WDN[d]).join(", ")}
+const ruleText=a=>(a.minAbsences<=1?"1 falta":a.minAbsences+" faltas em "+a.windowDays+" dias");
+const whenText=a=>a.schedules.map(s=>daysText(s.days)+" às "+s.time).join(" e ");
+
+function show(id){for(const v of ["vMain","vAuto"])$(v).hidden=v!==id;document.querySelector(".filters").hidden=id!=="vMain";$("sync").classList.toggle("off",id!=="vMain");window.scrollTo(0,0)}
+function route(){
+ const h=location.hash.slice(1);
+ if(h.startsWith("auto=")&&st.data){show("vAuto");paintAuto(h.slice(5));return}
+ show("vMain");paintMain();
+}
+window.addEventListener("hashchange",route);
+document.addEventListener("click",e=>{if(e.target.closest("[data-back]")){st.dirty=false;location.hash=""}});
+
+function paintMain(){
+ const d=st.data,t=d.totals;
+ if(d.syncedAt){$("sync").hidden=false;$("syncSum").innerHTML='Presenças e faltas atualizadas '+esc(dtBr(d.syncedAt))+'<small>Vêm da Sincronização de Presenças (só aulas finalizadas na EVO).</small>'}
+ $("kpiNote").textContent=t.bookings+" reservas";
+ $("kpis").innerHTML=[["main",t.absences,"faltas"],["",pct(t.rate),"taxa de falta"],["",t.students,"alunos faltaram"],["",t.present,"presenças"],["",t.justified,"faltas justificadas"]].map(([c,v,l])=>'<div class="kpi '+c+'"><b>'+esc(v)+'</b><span>'+esc(l)+'</span></div>').join("");
+ const bars=(list,label)=>{const top=list.filter(g=>g.absences).slice(0,8),max=Math.max(1,...top.map(g=>g.absences));return top.length?top.map(g=>'<div class="bar"><div class="row"><span>'+esc(label(g))+'</span><b>'+g.absences+' · '+pct(g.rate)+'</b></div><div class="track"><i style="width:'+Math.round(g.absences/max*100)+'%"></i></div></div>').join(""):'<div class="empty">Nenhuma falta no período.</div>'};
+ $("byAct").innerHTML=bars(d.byActivity,g=>g.key);
+ $("byHour").innerHTML=bars([...d.byHour].sort((a,b)=>b.absences-a.absences),g=>g.key);
+ paintAutos();paintRank();
+}
+function paintAutos(){
+ const list=st.data.automations;
+ const tpl='<div class="tpl"><button type="button" data-new="1">+ Faltou na aula<small>Toda falta nova entra na lista. Mensagem leve e educativa.</small></button><button type="button" data-new="3">+ Faltas repetidas<small>3 faltas ou mais em 30 dias. Alerta mais direto.</small></button></div>';
+ $("autos").innerHTML=(list.length?list.map(a=>'<div class="auto"><span class="dot '+(a.enabled?"on":"off")+'"></span><div class="body"><div class="t">'+esc(a.name)+'</div><div class="w">'+(a.enabled?"Ligada":"Desligada")+' · '+esc(ruleText(a))+' · '+esc(whenText(a))+' · '+esc(flowName(a.flowId))+'</div><div class="w"><b style="color:var(--ink)">'+a.list.filter(c=>!c.blocked).length+' na lista</b>'+(a.queue.length?' · enviando: '+a.queue.length+' na fila':'')+(a.nextRun?' · próximo envio '+esc(dtBr(a.nextRun)):'')+(a.problems.length?' · <span style="color:var(--red)">'+a.problems.length+' com problema</span>':'')+'</div></div><button class="cfg" type="button" data-auto="'+a.id+'">Abrir</button></div>').join(""):'<div class="empty">Nenhuma automação ainda. Comece por um modelo:</div>')+tpl;
+ $("autos").onclick=e=>{const b=e.target.closest("[data-auto],[data-new]");if(!b)return;location.hash="auto="+(b.dataset.auto||"new-"+b.dataset.new)};
+}
+function paintRank(){
+ const q=st.q.trim().toLowerCase(),all=st.data.students,list=q?all.filter(s=>s.name.toLowerCase().includes(q)):all;
+ $("rankCount").textContent=all.length+(all.length===1?" aluno":" alunos");
+ if(!list.length){$("rank").innerHTML='<div class="empty">'+(q?"Ninguém com esse nome.":"Nenhuma falta no período.")+'</div>';return}
+ const rows=list.slice(0,st.limit),pos=new Map(all.map((s,i)=>[s.id,i+1]));
+ const last=s=>s.lastSend?dtBr(s.lastSend.at):"—";
+ $("rank").innerHTML='<table class="rank"><thead><tr><th>#</th><th>Aluno</th><th class="n">Faltas</th><th class="n">Presenças</th><th class="n">Justif.</th><th class="n">Taxa</th><th>Última falta</th><th>Última mensagem</th></tr></thead><tbody>'
+  +rows.map(s=>'<tr data-s="'+esc(s.id)+'"><td class="pos">'+pos.get(s.id)+'</td><td><span class="nm">'+esc(s.name)+'</span>'+(s.hasPhone?'':'<small>sem celular</small>')+'</td><td class="n f">'+s.absences+'</td><td class="n hm">'+s.present+'</td><td class="n hm">'+s.justified+'</td><td class="n hm">'+pct(s.rate)+'</td><td class="hm">'+esc(br(s.lastAbsence?.date))+' '+esc(s.lastAbsence?.time||"")+'<small>'+esc(s.lastAbsence?.activity||"")+'</small></td><td class="hm">'+esc(last(s))+'</td><td class="mob">'+s.present+' presenças · '+pct(s.rate)+' de falta · última '+esc(br(s.lastAbsence?.date))+'</td></tr>').join("")+'</tbody></table>'
+  +(list.length>st.limit?'<button class="more" type="button" id="more">Ver todos os '+list.length+'</button>':'');
+ $("more")?.addEventListener("click",()=>{st.limit=1e9;paintRank()});
+ $("rank").querySelector("tbody").onclick=e=>{const tr=e.target.closest("[data-s]");if(tr)studentSheet(all.find(s=>s.id===tr.dataset.s))};
+}
+$("q").addEventListener("input",e=>{st.q=e.target.value;st.limit=20;paintRank()});
+function studentSheet(s){
+ openSheet('<h3>'+esc(s.name)+'</h3><p class="hint">'+s.absences+(s.absences===1?" falta":" faltas")+' · '+s.present+' presenças · '+s.justified+' justificadas · '+pct(s.rate)+' de falta no período'+(s.lastSend?'<br>Último WhatsApp: '+esc(dtBr(s.lastSend.at))+' ('+esc(s.lastSend.source)+')':'')+'</p>'
+  +'<div class="list">'+s.list.map(x=>'<div class="lrow"><span><span class="nm">'+esc(brFull(x.date))+' · '+esc(x.time)+'</span><span class="in">'+esc(x.activity)+'</span></span><span class="chip c-red">faltou</span></div>').join("")+'</div>'
+  +'<div class="form" style="margin-top:12px"><a class="btn sec" style="text-align:center;text-decoration:none;display:grid;place-items:center" href="/admin-central-aluno.html?id='+encodeURIComponent(s.id)+'">Abrir na Central do Aluno</a><button class="btn sec" type="button" data-close>Fechar</button></div>');
+}
+function openSheet(html){$("sheet").innerHTML=html;$("sheetbg").classList.add("open");$("sheet").querySelector("input,textarea,select,button,a")?.focus()}
+function closeSheet(){$("sheetbg").classList.remove("open")}
+$("sheetbg").addEventListener("click",e=>{if(e.target===$("sheetbg")||e.target.closest("[data-close]"))closeSheet()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
+
+// One automation: settings, today's list, queue, last sends and problems.
+function paintAuto(key){
+ const isNew=key.startsWith("new-"),a=isNew?null:st.data.automations.find(x=>String(x.id)===key);
+ if(!isNew&&!a){location.hash="";return}
+ const min=isNew?Number(key.slice(4))||1:a.minAbsences,sc=a?.schedules?.[0]||{days:["1","2","3","4","5","6"],time:"10:00"};
+ const f={on:a?a.enabled:true,name:a?.name||(min>1?"Faltas repetidas":"Faltou na aula"),flowId:a?.flowId||"",min,win:a?.windowDays||30,spam:a?.spamDays??7,days:new Set(sc.days.map(String)),time:sc.time,authorizeAll:a?a.authorizeAll:false};
+ const flowOpts=()=>{const list=[...st.flows];if(f.flowId&&!list.some(x=>x.id===f.flowId))list.unshift({id:f.flowId,name:"Fluxo "+f.flowId});return '<option value="">Escolha o fluxo</option>'+list.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===f.flowId?" selected":"")+'>'+esc(x.name)+'</option>').join("")};
+ const list=a?.list||[],ok=list.filter(c=>!c.blocked),out=list.filter(c=>c.blocked);
+ const paint=()=>{
+  $("auto").innerHTML='<div class="phead"><span class="k">MENSAGEM DE FALTAS · '+(st.unit==="gym"?"GYM POP":"BIKE POP")+'</span><h2>'+esc(f.name)+'</h2><span class="s">'+(a?ok.length+" na lista para o próximo envio"+(a.nextRun?" · "+dtBr(a.nextRun):""):"Nova automação")+'</span></div>'
+  +'<section class="card" style="margin-top:12px;display:flex;align-items:center;gap:12px"><div style="flex:1"><b>Envio automático</b><div class="hint" id="aStatus"></div></div><button class="switch" type="button" role="switch" id="aOn" aria-checked="'+f.on+'" aria-label="Ligar ou desligar o envio automático"><span></span></button></section>'
+  +'<section class="card form" style="margin-top:12px">'
+  +'<label>Nome<input id="aName" maxlength="80" value="'+esc(f.name)+'" style="border:1px solid #d5dbe1;border-radius:10px;padding:11px 12px;font-size:15px;min-height:48px"></label>'
+  +'<label>Fluxo do ChatPro<select id="aFlow">'+flowOpts()+'</select></label><div class="row2"><span>'+(st.flowsAt?"Fluxos carregados "+dtBr(st.flowsAt):"Fluxos ainda não carregados")+'</span><button class="link" type="button" id="aRefresh">Atualizar fluxos</button></div>'
+  +'<div class="lbl">Quem entra na lista<div class="inl">Aluno com <select id="aMin">'+[1,2,3,4,5,6,8,10].map(n=>'<option value="'+n+'"'+(n===f.min?" selected":"")+'>'+n+(n===1?" falta":" faltas")+'</option>').join("")+'</select><span id="aWinL">em <select id="aWin">'+[7,15,30,60,90].map(n=>'<option value="'+n+'"'+(n===f.win?" selected":"")+'>'+n+' dias</option>').join("")+'</select></span></div><span class="hint" style="font-weight:600">Entra a cada falta nova (dos últimos 3 dias). Falta justificada não conta.</span></div>'
+  +'<div class="lbl"><span>Dias de envio</span><div class="wd">'+WD.map((l,i)=>'<button type="button" data-wd="'+i+'" aria-pressed="'+f.days.has(String(i))+'" aria-label="'+WDN[i]+'">'+l+'</button>').join("")+'</div></div>'
+  +'<label>Horário de envio<input type="time" id="aTime" value="'+esc(f.time)+'"></label>'
+  +'<div class="lbl">Evitar spam<div class="inl">Não enviar para quem recebeu qualquer WhatsApp nos últimos <input type="number" id="aSpam" min="0" max="90" value="'+f.spam+'"> dias</div></div>'
+  +'<label class="check"><input type="checkbox" id="aAuth"'+(f.authorizeAll?" checked":"")+'><span>Os alunos autorizaram receber WhatsApp do studio. Sem isso, só recebe quem tem autorização registrada.</span></label>'
+  +'<div class="once"><b>Uma mensagem por falta.</b> O aluno recebe esta mensagem uma vez para cada falta nova. Antes de cada envio, o sistema confere de novo na EVO se a falta continua (não foi justificada), o celular e o limite de spam.</div></section>'
+  +(a?'<section class="card" style="margin-top:12px"><h2>Na lista agora <small>'+ok.length+' para enviar'+(out.length?' · '+out.length+' fora':'')+'</small></h2>'
+   +(a.queue.length?'<p class="hint" style="color:var(--ink)"><b>Enviando: '+a.queue.length+' na fila.</b> Sai 1 mensagem a cada 30 s ou mais; a tela atualiza sozinha.</p>':'')
+   +'<div class="list">'+(list.length?list.map(c=>'<div class="lrow"><span><span class="nm">'+esc(c.name)+'</span><span class="in">'+c.count+(c.count===1?" falta":" faltas")+(f.min>1?" em "+a.windowDays+" dias":"")+' · última '+esc(br(c.date))+' '+esc(c.time)+' '+esc(c.activity)+'</span></span>'+(c.blocked?'<span class="chip c-block">'+esc(BLOCK[c.blocked]||c.blocked)+'</span>':'<span class="chip c-ok">vai receber</span>')+'</div>').join(""):'<div class="empty">Ninguém na lista agora.</div>')+'</div>'
+   +(a.enabled&&ok.length?'<button class="btn sec" type="button" id="aNow" style="margin-top:10px">Enviar agora para '+ok.length+(ok.length===1?" aluno":" alunos")+'</button>':'')+'</section>':'')
+  +(a?'<section class="card" style="margin-top:12px"><h2>Últimos envios</h2><div class="list">'+(a.sent.length?a.sent.map(x=>'<div class="lrow"><span><span class="nm">'+esc(x.name)+'</span><span class="in">falta de '+esc(br(x.date))+' · '+x.count+(x.count===1?" falta":" faltas")+'</span></span><span class="chip c-ok">enviado '+esc(dtBr(x.at))+'</span></div>').join(""):'<div class="empty">Nenhum envio ainda.</div>')+'</div></section>':'')
+  +(a&&a.problems.length?'<section class="card" style="margin-top:12px"><h2>Envios com problema <small>últimos 30 dias</small></h2>'+a.problems.map(p=>'<div class="prob"><b>'+esc(p.name)+' · '+esc(dtBr(p.at))+'</b>'+esc(REASON[p.reason]||p.reason)+(p.detail?' ('+esc(p.detail)+')':'')+'<div class="acts">'+(p.status==="uncertain"?'<button class="link" type="button" data-res="'+p.id+'" data-sent="1">Chegou no ChatPro</button><button class="link" type="button" data-res="'+p.id+'">Não chegou</button>':['failed_before_send','blocked'].includes(p.status)&&a.enabled&&!/JUSTIFICADA|EXCLUIDA/.test(p.reason)?'<button class="link" type="button" data-retry="'+p.id+'">Tentar de novo</button>':'')+'</div></div>').join("")+'</section>':'')
+  +'<div class="actions" style="grid-template-columns:1fr"><button class="btn" type="button" id="aSave">Salvar automação</button>'+(a?'<button class="btn danger" type="button" id="aDel">Excluir automação</button>':'')+'</div>';
+  st.dirty=false;const form=$("auto").querySelector(".form");form.addEventListener("input",()=>st.dirty=true);form.addEventListener("click",e=>{if(e.target.closest("[data-wd]"))st.dirty=true});
+  const sync=()=>{const days=[...f.days].sort();$("aWinL").hidden=f.min<=1;$("aStatus").textContent=f.on?"Ligado · "+(days.length?daysText(days):"nenhum dia")+" às "+f.time:"Desligado · ninguém recebe esta mensagem"};sync();
+  $("aOn").onclick=()=>{f.on=!f.on;st.dirty=true;$("aOn").setAttribute("aria-checked",String(f.on));sync()};
+  $("aName").oninput=e=>f.name=e.target.value;
+  $("aFlow").onchange=e=>f.flowId=e.target.value;
+  $("aMin").onchange=e=>{f.min=Number(e.target.value);sync()};
+  $("aWin").onchange=e=>f.win=Number(e.target.value);
+  $("aTime").onchange=e=>{f.time=e.target.value;sync()};
+  $("aSpam").onchange=e=>f.spam=Math.max(0,Math.min(90,Math.floor(Number(e.target.value)||0)));
+  $("aAuth").onchange=e=>f.authorizeAll=e.target.checked;
+  $("auto").querySelector(".wd").onclick=e=>{const b=e.target.closest("[data-wd]");if(!b)return;const k=b.dataset.wd;f.days.has(k)?f.days.delete(k):f.days.add(k);b.setAttribute("aria-pressed",String(f.days.has(k)));sync()};
+  $("aRefresh").onclick=async()=>{const b=$("aRefresh");b.disabled=true;b.textContent="Consultando…";try{await refreshFlows();paint()}catch(e){toast("ChatPro: "+errText(e.message));b.disabled=false;b.textContent="Atualizar fluxos"}};
+  $("aSave").onclick=()=>save(a,f);
+  $("aDel")?.addEventListener("click",()=>{
+   openSheet('<h3>Excluir “'+esc(a.name)+'”?</h3><p class="hint">A lista e a fila desta automação deixam de ser enviadas. O histórico de envios continua.</p><div class="form" style="margin-top:12px"><button class="btn danger" type="button" id="delGo">Excluir</button><button class="btn sec" type="button" data-close>Cancelar</button></div>');
+   $("delGo").onclick=async()=>{try{await api(url(),{action:"delete",id:a.id});closeSheet();toast("Automação excluída.");location.hash="";await load()}catch(e){toast("Não foi possível: "+errText(e.message))}};
+  });
+  $("aNow")?.addEventListener("click",()=>sendNow(a,ok));
+  $("auto").querySelectorAll("[data-retry]").forEach(b=>b.onclick=()=>act({action:"retry",sendId:Number(b.dataset.retry),confirm:true},"Reenvio na fila."));
+  $("auto").querySelectorAll("[data-res]").forEach(b=>b.onclick=()=>act({action:"resolve",sendId:Number(b.dataset.res),sent:b.dataset.sent==="1",confirm:true},"Envio conferido."));
+ };
+ paint();
+ if(!st.flows.length)refreshFlows().then(()=>{if(location.hash==="#auto="+key)paint()}).catch(()=>{});
+}
+async function act(body,msg){try{await api(url(),body);toast(msg);await load()}catch(e){toast("Não foi possível: "+errText(e.message))}}
+function sendNow(a,ok){
+ openSheet('<h3>Enviar “'+esc(flowName(a.flowId))+'” agora</h3><p class="hint">Para quem está na lista agora, sem esperar o horário. Antes de cada envio o sistema confere de novo a falta, o celular e o limite de spam.</p>'
+  +'<div class="opts" style="max-height:45vh;overflow:auto">'+ok.map((c,i)=>'<label class="opt"><input type="checkbox" name="sn" value="'+esc(c.id)+'"'+(i<50?" checked":"")+'><span>'+esc(c.name)+'<small>'+c.count+(c.count===1?" falta":" faltas")+' · última '+esc(br(c.date))+'</small></span></label>').join("")+'</div>'
+  +'<div class="form" style="margin-top:12px"><button class="btn" type="button" id="snGo"></button><button class="btn sec" type="button" data-close>Cancelar</button></div>');
+ const label=()=>{const n=document.querySelectorAll('input[name=sn]:checked').length;$("snGo").textContent=n?"Enviar para "+n+(n===1?" aluno":" alunos"):"Escolha os alunos";$("snGo").disabled=!n||n>50};
+ label();$("sheet").querySelector(".opts").onchange=label;
+ $("snGo").onclick=async()=>{const ids=[...document.querySelectorAll('input[name=sn]:checked')].map(i=>i.value),b=$("snGo");b.disabled=true;b.textContent="Enviando…";
+  try{const r=await api(url(),{action:"send-now",id:a.id,ids,confirm:true});closeSheet();toast(r.queued?r.queued+(r.queued===1?" envio na fila. Sai":" envios na fila. Saem")+" nos próximos minutos.":"Ninguém mais estava apto a receber.");setTimeout(load,1500)}
+  catch(e){toast("Não foi possível: "+errText(e.message));label()}};
+}
+async function save(a,f){
+ const days=[...f.days].sort();
+ if(!f.name.trim()){toast("Dê um nome à automação.");return}
+ if(!f.flowId){toast("Escolha o fluxo do ChatPro.");return}
+ if(!days.length||!f.time){toast("Escolha pelo menos um dia e o horário.");return}
+ const b=$("aSave");b.disabled=true;b.textContent="Salvando…";
+ try{
+  await api(url(),{action:"save",id:a?.id,name:f.name.trim(),flowId:f.flowId,minAbsences:f.min,windowDays:f.min>1?f.win:30,spamDays:f.spam,authorizeAll:f.authorizeAll,enabled:f.on,schedules:[{days,time:f.time}]});
+  st.dirty=false;toast(f.on?"Automação salva e ligada.":"Automação salva e desligada.");
+  await load();if(!a){const mine=st.data.automations.filter(x=>x.name===f.name.trim()).sort((x,y)=>y.id-x.id)[0];if(mine)location.hash="auto="+mine.id}
+ }catch(e){toast("Não foi possível salvar: "+errText(e.message))}
+ finally{b.disabled=false;b.textContent="Salvar automação"}
+}
+
+// admin-common.js colors buttons by their text; this page styles its own buttons.
+const strip=root=>root.querySelectorAll(".cp-positive,.cp-danger,.cp-warning").forEach(b=>b.classList.remove("cp-positive","cp-danger","cp-warning"));
+for(const root of [$("app"),$("sheet")])new MutationObserver(()=>strip(root)).observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});
+if(!st.flows.length)refreshFlows().catch(()=>{});
+paintFilters();load();
+})();
+</script>
+</body>
+</html>
