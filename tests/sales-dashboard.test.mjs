@@ -252,3 +252,23 @@ test('product sales are listed apart and receipts point to the product',async()=
   assert.equal(r.receipts.find(x=>x.v===10&&x.pt==='Dinheiro').n,'Água 500ml');
   assert.ok(!r.services.some(x=>x.n==='Água 500ml'));
 });
+
+test('Pix agendado (status open, sem recebimento) não conta como pago nem recebido',async()=>{
+  const {isUnpaid}=await import('../lib/sales-dashboard.mjs');
+  const pix=d=>({pt:'Pix',v:169.9,d,st:'open',rd:null});
+  const list=[pix('2026-12-07'),pix('2027-01-07')];
+  assert.equal(isUnpaid(list[0]),true);
+  assert.equal(receiptKind(list[0],'2026-12-06'),'previsto');
+  assert.equal(receiptKind(list[0],'2026-12-08'),'aberto');
+  assert.equal(paidOf(list),0);
+  assert.equal(receivedOf(list,'2027-02-01'),0);
+  assert.equal(payStatus(list),'pendente');
+  // Pago: a EVO muda para received e preenche a data de recebimento.
+  const paid={pt:'Pix',v:169.9,d:'2026-12-07T10:00:00',st:'received',rd:'2026-12-07T10:00:00'};
+  assert.equal(receiptKind(paid,'2026-12-08'),'recebido');
+  assert.equal(payStatus([paid,list[1]]),'parcial');
+  // Espelho de contratos (sem status): Pix sem data de recebimento ainda não foi pago; cartão segue como aprovado.
+  assert.equal(isUnpaid({pt:'Pix',v:10,rd:null}),true);
+  assert.equal(isUnpaid({pt:'CartaoCredito',v:10,rd:null}),false);
+  assert.equal(isUnpaid({pt:'Pix',v:10}),false);
+});

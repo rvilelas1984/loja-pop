@@ -295,7 +295,7 @@ function saleBadges(s){
 }
 const PT={RepasseAgregador:'Repasse Wellhub / TotalPass',Pix:'Pix',CartaoCredito:'Cartão de crédito',CartaoDebito:'Cartão de débito',TransacaoOnline:'Pagamento online',TransferenciaDeposito:'Transferência / depósito',Dinheiro:'Dinheiro',CreditoVenda:'Crédito de venda',SaldoDevedor:'Saldo em aberto',Boleto:'Boleto'};
 const ptName=p=>PT[p]||String(p||'Outro').replace(/([a-z])([A-Z])/g,'$1 $2');
-const RK={recebido:['ok','recebido'],agendado:['fut','agendado'],aberto:['wait','em aberto'],credito:['','crédito']};
+const RK={recebido:['ok','recebido'],agendado:['fut','agendado'],previsto:['wait','a cobrar'],aberto:['wait','em aberto'],credito:['','crédito']};
 function rstats(r){
   const ok=x=>okUnit(x)&&okName(x.name||'');
   const cur=RECEIPTS.filter(x=>ok(x)&&inR(x,r)),prev=RECEIPTS.filter(x=>ok(x)&&inR(x,r.prev)),rec=cur.filter(x=>x.kind==='recebido'),open=cur.filter(x=>x.kind==='aberto'),cred=cur.filter(x=>x.kind==='credito');
