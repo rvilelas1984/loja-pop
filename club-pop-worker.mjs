@@ -2493,7 +2493,7 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
             }
           }else{
             if(!["ranking","collective","distance","zone"].includes(b.goal_type))return json({ok:false,error:"META_INVALIDA"},400);
-            await env.DB.prepare("UPDATE pop_live_sessions SET goal_type=?,goal_value=?,goal_zone=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(b.goal_type,b.goal_value==null?null:Number(b.goal_value),b.goal_zone==null?null:Number(b.goal_zone),id).run();
+            await env.DB.prepare("UPDATE pop_live_sessions SET goal_type=?,goal_value=?,goal_zone=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(b.goal_type==="distance"?"collective":b.goal_type,b.goal_value==null?null:Number(b.goal_value),b.goal_zone==null?null:Number(b.goal_zone),id).run();
           }
           return json({ok:true,id});
         }catch(e){return json({ok:false,error:String(e).includes("UNIQUE")?"DISPOSITIVO_DUPLICADO":"TABELA_D1_NAO_DISPONIVEL"},500)}
