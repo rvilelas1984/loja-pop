@@ -112,6 +112,8 @@ body.compact .logo{width:78px}
 .mini{border:1.5px solid #ff3d5a77;background:#ff3d5a14;color:#ff8a9c;border-radius:99px;padding:8px 12px;font-weight:800;font-size:12px}
 .sec{font-size:12px;font-weight:900;letter-spacing:.14em;color:var(--muted);margin:18px 4px 6px}
 .offer{width:100%;text-align:left;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:14px 16px;margin:8px 0;border-radius:18px;border:1.5px solid #ffffff22;background:#ffffff08}
+.fitpill{display:inline-flex;white-space:nowrap;align-items:center;gap:6px;margin:0 0 8px;padding:5px 10px;border-radius:999px;background:linear-gradient(90deg,#39ff88,#22e4f0);color:#0b0a1f;font-size:11px;font-weight:900;letter-spacing:.6px;box-shadow:0 0 14px #39ff8877}
+.offer.fit{border-color:#39ff8888}
 .offer.on{border-color:var(--cyan);background:#22e4f014;box-shadow:0 0 16px #22e4f055}
 .offer b{font-size:16px}.offer small{display:block;color:var(--muted);margin-top:2px}.offer .v{font-size:20px;font-weight:900}
 .qrimg{display:block;width:210px;height:210px;margin:10px auto 14px;border-radius:18px;background:#fff;padding:8px;box-shadow:0 0 0 2px #22e4f0,0 0 26px #22e4f088}
@@ -154,11 +156,11 @@ body.compact .logo{width:78px}
 </section>
 
 <section class="screen" id="s-buy" hidden>
-<div class="glass card"><div class="kicker">VOCÊ NÃO TEM POP CRÉDITOS</div>
+<div class="glass card"><div class="kicker" id="buyKicker">VOCÊ NÃO TEM POP CRÉDITOS</div>
 <h2 style="margin:8px 0 2px;font-size:23px">Check-in adicional</h2>
 <div style="color:var(--muted);font-size:14px" id="buyLead">Pague com Pix e reservamos a sua bike assim que o pagamento for confirmado.</div>
 <div id="offers"></div>
-<div class="note"><span>🚲 Bike <b id="holdBike">—</b> · <span id="holdClass"></span></span></div>
+<div class="note" id="holdNote"><span>🚲 Bike <b id="holdBike">—</b> · <span id="holdClass"></span></span></div>
 </div>
 <div class="glass card" id="pixCard" hidden>
 <div style="text-align:center;font-weight:900;font-size:17px">Pague com Pix</div>
@@ -213,7 +215,7 @@ const asDate=d=>new Date(d+"T12:00:00-03:00");
 const fmtDate=d=>{const x=asDate(d);return WDL[x.getDay()]+", "+pad(x.getDate())+"/"+pad(x.getMonth()+1)};
 function setCredits(){$("creditCount").textContent=st.credits?st.credits.balance:"–"}
 function go(step){st.step=step;["s-grade","s-room","s-buy","s-done"].forEach((s,i)=>$(s).hidden=i!==step);[...$("steps").children].forEach((x,i)=>x.classList.toggle("on",i<=step));$("back").hidden=step===0||step===3;document.body.classList.toggle("compact",step>0);
- const c=st.cls,t=[['Reserva de <span>Bikes</span>',"Escolha o dia e o horário da sua aula"],['Escolha sua <span>Bike</span>',c?fmtDate(c.date)+" · "+c.time+(c.instructor?" com "+c.instructor:""):""],['Check-in <span>Adicional</span>',"Pague e sua reserva é confirmada na hora"],['Bike <span>Reservada</span>',"Tudo certo para a sua aula"]][step];
+ const c=st.cls,t=[['Reserva de <span>Bikes</span>',"Escolha o dia e o horário da sua aula"],['Escolha sua <span>Bike</span>',c?fmtDate(c.date)+" · "+c.time+(c.instructor?" com "+c.instructor:""):""],['Check-in <span>Adicional</span>',st.buyOnly?"Pague e escolha sua aula em seguida":"Pague e sua reserva é confirmada na hora"],['Bike <span>Reservada</span>',"Tudo certo para a sua aula"]][step];
  $("title").innerHTML=t[0];$("subtitle").textContent=t[1];renderBar();window.scrollTo({top:0,behavior:"smooth"})}
 async function loadCredits(){st.credits=await api("/pop-bike/credits");setCredits();renderMine();return st.credits}
 function renderMine(){const b=st.credits?.bookings||[];$("mine").innerHTML=b.length?'<div class="sec">MINHAS RESERVAS</div>'+b.map(x=>'<div class="glass mybook"><div class="bk">'+pad(x.bike)+'</div><div><b>'+esc(fmtDate(x.date))+' · '+esc(x.time)+'</b><small>'+esc(x.activity)+(x.instructor?' com '+esc(x.instructor):'')+' · '+esc(x.code)+'</small></div>'+(x.canCancel?'<button class="mini" data-cancel="'+esc(x.id)+'">Cancelar</button>':'<span></span>')+'</div>').join("")+'<div class="sec">NOVA RESERVA</div>':"";
@@ -225,7 +227,7 @@ async function loadClasses(force){const day=st.day,box=$("classes");if(!st.class
  const booked=new Set((st.credits?.bookings||[]).map(b=>b.idConfiguration+"|"+b.date));box.innerHTML="";
  list.forEach(c=>{const b=document.createElement("button");b.className="glass class";const mine=booked.has(c.idConfiguration+"|"+c.date);b.disabled=!mine&&c.free===0;const pill=mine?'<span class="pill">Reservada ✓</span>':c.free===0?'<span class="pill full">Lotada</span>':c.free<=5?'<span class="pill few">Últimas '+c.free+'</span>':'<span class="pill">'+c.free+' livres</span>';
  b.innerHTML='<div class="hr">'+esc(c.time)+'<small>'+(c.endTime?"até "+esc(c.endTime):"")+'</small></div><div class="nm">'+esc(c.name)+'<small>'+(c.instructor?"com "+esc(c.instructor):"")+'</small></div>'+pill;b.onclick=()=>openRoom(c);box.appendChild(b)});return true}
-async function openRoom(c){st.cls=c;st.bike=null;st.room=null;go(1);$("map").innerHTML='<div class="skel" style="height:300px"></div>';$("roomMsg").innerHTML="";$("roomFree").textContent="Carregando…";
+async function openRoom(c){st.buyOnly=false;st.cls=c;st.bike=null;st.room=null;go(1);$("map").innerHTML='<div class="skel" style="height:300px"></div>';$("roomMsg").innerHTML="";$("roomFree").textContent="Carregando…";
  try{st.room=await api("/pop-bike/room?idConfiguration="+c.idConfiguration+"&date="+c.date)}catch(e){$("map").innerHTML='<div class="msg err">'+esc(say(e.message))+'</div>';return}
  if(st.room.instructor)st.cls.instructor=st.room.instructor;go(1);renderMap()}
 function renderMap(){const r=st.room;if(!r)return;const m=$("map");m.innerHTML="";const w=Math.min(520,window.innerWidth)-32-20-4,free=r.bikes.filter(b=>b.state==="free").length;
@@ -240,9 +242,9 @@ function renderBar(){const bar=$("bar"),btn=$("barBtn"),sum=$("barSum"),bal=st.c
   else{sum.innerHTML='<span>Bike <b>'+pad(st.bike)+'</b> · '+esc(st.cls.time)+'</span><span class="c">0 Pop Créditos</span>';btn.innerHTML=CAL+"Comprar check-in e reservar"}}
  else if(st.step===2&&$("pixCard").hidden&&st.offer){bar.hidden=false;btn.disabled=false;sum.innerHTML='<span>'+esc(st.offer.name)+'</span><b>'+money(st.offer.price)+'</b>';btn.className="cta pix";btn.textContent=st.offer.fitcoins?"Comprar com Fitcoins":"Pagar com Pix"}
  else bar.hidden=true}
-function openBuy(){const offers=st.credits?.offers||[];$("holdBike").textContent=pad(st.bike);$("holdClass").textContent=fmtDate(st.cls.date)+" · "+st.cls.time;$("pixCard").hidden=true;$("buyMsg").innerHTML="";
+function openBuy(){const offers=st.credits?.offers||[];st.buyOnly=!st.cls;$("holdNote").hidden=st.buyOnly;if(!st.buyOnly){$("holdBike").textContent=pad(st.bike);$("holdClass").textContent=fmtDate(st.cls.date)+" · "+st.cls.time}$("buyKicker").textContent=(st.credits?.balance||0)>0?"COMPRE MAIS POP CRÉDITOS":"VOCÊ NÃO TEM POP CRÉDITOS";$("buyLead").textContent=st.buyOnly?"Pague e em seguida escolha sua aula e a sua bike.":"Pague e reservamos a sua bike assim que o pagamento for confirmado.";$("pixCard").hidden=true;$("buyMsg").innerHTML="";
  st.offer=offers[0]||null;
- $("offers").innerHTML=offers.length?offers.map((o,i)=>'<button class="offer'+(i===0?" on":"")+'" data-i="'+i+'"><span><b>'+esc(o.name)+'</b><small>'+o.credits+' Pop Crédito'+(o.credits>1?"s":"")+(o.validityDays?' · válido por '+o.validityDays+' dias':'')+(o.fitcoins?' · <b style="color:#39ff88;font-size:12px">aceita Fitcoins</b>':'')+'</small></span><span class="v">'+money(o.price)+'</span></button>').join(""):'<div class="msg err">Não há check-in adicional disponível para o seu plano. Fale com a recepção.</div>';
+ $("offers").innerHTML=offers.length?offers.map((o,i)=>'<button class="offer'+(i===0?" on":"")+(o.fitcoins?" fit":"")+'" data-i="'+i+'"><span>'+(o.fitcoins?'<span class="fitpill">🪙 ACEITA DESCONTO COM FITCOINS</span><br>':'')+'<b>'+esc(o.name)+'</b><small>'+o.credits+' Pop Crédito'+(o.credits>1?"s":"")+(o.validityDays?' · válido por '+o.validityDays+' dias':'')+'</small></span><span class="v">'+money(o.price)+'</span></button>').join(""):'<div class="msg err">Não há check-in adicional disponível para o seu plano. Fale com a recepção.</div>';
  $("offers").querySelectorAll(".offer").forEach(b=>b.onclick=()=>{st.offer=offers[Number(b.dataset.i)];$("offers").querySelectorAll(".offer").forEach(x=>x.classList.toggle("on",x===b));renderBar()});
  go(2)}
 async function payPix(){const btn=$("barBtn");btn.disabled=true;btn.textContent="Gerando Pix…";$("buyMsg").innerHTML="";
@@ -252,7 +254,7 @@ async function payPix(){const btn=$("barBtn");btn.disabled=true;btn.textContent=
 function showPix(p){if(p.qrCodeBase64)$("qrImg").src="data:image/png;base64,"+p.qrCodeBase64;$("qrImg").hidden=!p.qrCodeBase64;$("pixCode").value=p.qrCode||"";$("pixCard").hidden=false;renderBar();$("pixCard").scrollIntoView({behavior:"smooth"})}
 function startPoll(){clearInterval(st.poll);st.poll=setInterval(checkPay,4000);checkPay()}
 async function checkPay(){if(checkPay.busy||!st.order)return;checkPay.busy=true;try{const d=await api("/checkout/pix/status?orderId="+encodeURIComponent(st.order));
-  if(d.status==="approved"){clearInterval(st.poll);$("waitText").textContent="Pagamento confirmado! Reservando sua bike…";await loadCredits();sessionStorage.removeItem(PENDING_KEY);await doBook(true)}
+  if(d.status==="approved"){clearInterval(st.poll);sessionStorage.removeItem(PENDING_KEY);if(st.buyOnly||!st.cls){await loadCredits();$("pixCard").hidden=true;st.order=null;toast("Pagamento confirmado ✓ Pop Crédito liberado. Escolha sua aula.");go(0);if(!st.day)st.day=spDay(0);renderDays();if(await loadClasses(true)===false){st.day=spDay(1);renderDays();loadClasses(true)}return}$("waitText").textContent="Pagamento confirmado! Reservando sua bike…";await loadCredits();await doBook(true)}
   else if(["cancelled","expired","rejected"].includes(d.status)){clearInterval(st.poll);sessionStorage.removeItem(PENDING_KEY);$("waitBox").hidden=true;$("buyMsg").innerHTML='<div class="msg err">O Pix expirou ou foi cancelado. Gere um novo pagamento.</div>';$("pixCard").hidden=true;renderBar()}}
  catch(e){}finally{checkPay.busy=false}}
 async function doBook(afterPay){try{const r=await post("/pop-bike/book",{idConfiguration:st.cls.idConfiguration,date:st.cls.date,bike:st.bike});st.credits.balance=r.booking.balance;setCredits();showDone(r.booking,afterPay)}
@@ -268,16 +270,17 @@ let cancelId=null;function askCancel(id){cancelId=id;$("cancelSheet").hidden=fal
 $("cancelYes").onclick=async()=>{const b=$("cancelYes");b.disabled=true;try{const r=await post("/pop-bike/cancel",{bookingId:cancelId});$("cancelSheet").hidden=true;toast("Reserva cancelada. Seu Pop Crédito voltou ✓");st.classes={};await loadCredits();go(0);loadClasses(true)}catch(e){$("cancelSheet").hidden=true;toast(say(e.message,e.detail))}finally{b.disabled=false}};
 $("cancelNo").onclick=()=>$("cancelSheet").hidden=true;$("cancelBtn").onclick=()=>st.last&&askCancel(st.last.id);
 $("barBtn").onclick=()=>{if(st.step===1){if((st.credits?.balance||0)>0){$("confirmText").textContent="Você tem "+st.credits.balance+" Pop Crédito"+(st.credits.balance>1?"s":"")+".";$("confirmResume").innerHTML="<span>Aula</span><b>"+esc(st.cls.name)+(st.cls.instructor?" · "+esc(st.cls.instructor):"")+"</b><span>Dia</span><b>"+esc(fmtDate(st.cls.date))+"</b><span>Horário</span><b>"+esc(st.cls.time)+"</b><span>Bike</span><b>"+pad(st.bike)+"</b><span>Custo</span><b style=\"color:var(--cyan)\">1 Pop Crédito</b>";$("confirmSheet").hidden=false}else openBuy()}else if(st.step===2&&st.offer){if(st.offer.fitcoins)buyInStore();else payPix()}};
-function buyInStore(){sessionStorage.setItem(RESUME_KEY,JSON.stringify({cls:st.cls,bike:st.bike,at:Date.now()}));location.href="/loja?aba=servicos&servico="+encodeURIComponent(st.offer.id)}
+function buyInStore(){if(st.cls&&st.bike)sessionStorage.setItem(RESUME_KEY,JSON.stringify({cls:st.cls,bike:st.bike,at:Date.now()}));location.href="/loja?aba=servicos&servico="+encodeURIComponent(st.offer.id)}
 $("confirmYes").onclick=async()=>{const b=$("confirmYes");b.disabled=true;try{await doBook(false)}finally{b.disabled=false;$("confirmSheet").hidden=true}};$("confirmNo").onclick=()=>$("confirmSheet").hidden=true;
 $("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("pixCode").value);$("copy").textContent="Copiado ✓"}catch{$("pixCode").select()}setTimeout(()=>$("copy").textContent="Copiar",1500)};
-$("back").onclick=()=>{if(st.step===2){clearInterval(st.poll);openRoom(st.cls)}else{go(0);loadClasses()}};
+$("back").onclick=()=>{if(st.step===2&&!st.buyOnly&&st.cls){clearInterval(st.poll);openRoom(st.cls)}else{go(0);if(!st.day){st.day=spDay(0);renderDays()}loadClasses()}};
 $("again").onclick=()=>{go(0);loadClasses(true)};
 window.addEventListener("resize",()=>{if(st.step===1)renderMap()});
 (async()=>{renderDays();go(0);
  try{await loadCredits()}catch(e){$("classes").innerHTML='<div class="msg err">'+esc(say(e.message))+'</div>';return}
  const pend=JSON.parse(sessionStorage.getItem(PENDING_KEY)||"null");
- if(pend&&Date.now()-pend.at<30*60000){st.cls=pend.cls;st.bike=pend.bike;st.order=pend.orderId;$("holdBike").textContent=pad(st.bike);$("holdClass").textContent=fmtDate(st.cls.date)+" · "+st.cls.time;$("offers").innerHTML="";go(2);try{showPix(await api("/checkout/pix/details?orderId="+encodeURIComponent(st.order)))}catch{$("pixCard").hidden=false;$("qrImg").hidden=true}startPoll();return}
+ if(pend&&Date.now()-pend.at<30*60000){st.cls=pend.cls||null;st.bike=pend.bike||null;st.order=pend.orderId;st.buyOnly=!st.cls;$("holdNote").hidden=st.buyOnly;if(st.cls){$("holdBike").textContent=pad(st.bike);$("holdClass").textContent=fmtDate(st.cls.date)+" · "+st.cls.time}$("offers").innerHTML="";go(2);try{showPix(await api("/checkout/pix/details?orderId="+encodeURIComponent(st.order)))}catch{$("pixCard").hidden=false;$("qrImg").hidden=true}startPoll();return}
+ if(new URLSearchParams(location.search).get("comprar")==="1"){history.replaceState(null,"",location.pathname);st.day=spDay(0);renderDays();st.cls=null;st.bike=null;openBuy();return}
  const resume=JSON.parse(sessionStorage.getItem(RESUME_KEY)||"null");sessionStorage.removeItem(RESUME_KEY);
  if(resume&&Date.now()-resume.at<60*60000&&(st.credits?.balance||0)>0){st.day=resume.cls.date;renderDays();loadClasses();await openRoom(resume.cls);const info=st.room?.bikes?.[resume.bike-1];if(info?.state==="free"&&!st.room.alreadyBooked){st.bike=resume.bike;renderMap();renderBar();toast("Pop Crédito liberado ✓ Confirme sua bike "+pad(resume.bike))}else if(st.room)toast("A bike "+pad(resume.bike)+" foi ocupada. Escolha outra.");return}
  st.day=spDay(0);renderDays();if(await loadClasses()===false){st.day=spDay(1);renderDays();loadClasses()}})();
