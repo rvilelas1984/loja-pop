@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bike Pop • Reserva de Bikes</title>
+<meta name="theme-color" content="#0d0620">
+<style>
+:root{--bg:#0d0620;--bg2:#1a0b3a;--glass:#ffffff0d;--line:#a35cff55;--ink:#fff;--muted:#b9a9d9;--purple:#a35cff;--violet:#7b3dff;--cyan:#22e4f0;--green:#3dff8a;--red:#ff3d5a;--amber:#ffc94d;font-family:"Poppins","Montserrat",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink)}
+*{box-sizing:border-box}html{background:var(--bg)}
+body{margin:0;min-height:100vh;background:var(--bg)}body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(120% 60% at 50% -10%,#4b1d9a 0,#24105a 32%,transparent 62%),radial-gradient(60% 40% at 100% 100%,#5b1fb055 0,transparent 70%),radial-gradient(50% 35% at 0 80%,#0fd3e033 0,transparent 70%),var(--bg)}
+button{font:inherit;cursor:pointer;color:inherit}
+.proto{position:relative;z-index:5;background:#000a;backdrop-filter:blur(8px);font-size:11.5px;padding:7px 14px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid #ffffff14;color:#d9cdf2}
+.proto b{color:var(--amber);letter-spacing:.08em}.proto .sw{display:flex;gap:6px;align-items:center}.proto button{border:1px solid #ffffff30;background:transparent;border-radius:99px;padding:4px 10px;font-size:11.5px;font-weight:700}.proto button.on{background:var(--amber);color:#1a0b3a;border-color:var(--amber)}
+main{max-width:520px;margin:0 auto;padding:0 16px 150px}
+.hero{position:relative;text-align:center;padding:14px 0 4px}
+.hero .back{position:absolute;left:0;top:18px;width:46px;height:46px;border-radius:50%;border:1.5px solid var(--line);background:#ffffff0a;font-size:22px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 16px #a35cff33}
+.hero .back[hidden]{display:none}
+.hero .credits{position:absolute;right:0;top:18px;border-radius:99px;border:1.5px solid var(--line);background:#ffffff0a;padding:9px 12px;font-weight:800;font-size:14px;display:flex;gap:6px;align-items:center;box-shadow:0 0 16px #a35cff33}
+.hero .credits b{color:var(--cyan);text-shadow:0 0 10px #22e4f0aa}
+.logo{width:118px;height:auto;filter:drop-shadow(0 0 18px #a35cffaa) drop-shadow(0 0 30px #22e4f055);transition:width .25s}
+body.compact .logo{width:78px}
+.title{display:flex;align-items:center;justify-content:center;gap:12px;margin:10px 0 2px}
+.title::before,.title::after{content:"";height:3px;width:34px;border-radius:9px;background:linear-gradient(90deg,transparent,var(--purple))}
+.title::after{background:linear-gradient(90deg,var(--purple),transparent)}
+.title h1{margin:0;font-size:27px;font-weight:900;letter-spacing:-.01em;line-height:1.1}
+.title h1 span{color:var(--cyan);text-shadow:0 0 16px #22e4f088}
+.sub{color:var(--muted);font-size:14px;margin:4px 0 0}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:16px 0 14px}
+.steps i{height:4px;border-radius:9px;background:#ffffff1a}.steps i.on{background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:0 0 10px #22e4f088}
+.glass{background:linear-gradient(180deg,#ffffff12,#ffffff06);border:1.5px solid var(--line);border-radius:24px;box-shadow:0 0 0 1px #ffffff08 inset,0 10px 40px #00000055,0 0 30px #7b3dff22;backdrop-filter:blur(6px)}
+.card{padding:18px;margin:12px 0}
+.days{display:flex;gap:8px;overflow-x:auto;padding:10px 8px 16px;margin:-6px -8px 0;scrollbar-width:none}.days::-webkit-scrollbar{display:none}
+.day{flex:0 0 62px;border:1.5px solid #ffffff1c;background:#ffffff08;border-radius:18px;padding:10px 0;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--muted);font-size:12px;font-weight:700}
+.day b{font-size:21px;color:#fff}
+.day.on{border-color:transparent;background:linear-gradient(160deg,var(--violet),#3a9cff 70%,var(--cyan));color:#fff;box-shadow:0 0 18px #7b3dff88}
+.class{width:100%;margin:10px 0;padding:16px;display:grid;grid-template-columns:70px 1fr auto;gap:12px;align-items:center;text-align:left;border-radius:22px}
+.class .hr{font-size:24px;font-weight:900}.class .hr small{display:block;font-size:12px;color:var(--muted);font-weight:600}
+.class .nm{font-weight:800}.class .nm small{display:block;color:var(--muted);font-weight:500;font-size:13px;margin-top:2px}
+.pill{border-radius:99px;padding:6px 10px;font-size:12px;font-weight:800;white-space:nowrap;color:var(--green);border:1px solid #3dff8a66;background:#3dff8a14;text-shadow:0 0 8px #3dff8a88}
+.pill.few{color:var(--amber);border-color:#ffc94d66;background:#ffc94d14;text-shadow:none}.pill.full{color:#ff8a9c;border-color:#ff3d5a55;background:#ff3d5a12;text-shadow:none}
+.class:disabled{opacity:.5;cursor:not-allowed}
+.info{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;padding:12px 14px;border-radius:20px;background:linear-gradient(90deg,#7b3dff38,#ffffff08 50%,#7b3dff38);border:1.5px solid var(--line);margin-bottom:12px}
+.info div{display:flex;align-items:center;gap:10px;font-size:12px;color:#e7dcff;line-height:1.25}.info b{display:block;font-size:17px;color:#fff}
+.info i{width:1.5px;height:34px;background:#ffffff40}
+.info svg{width:34px;height:34px;flex:0 0 auto}
+.room{padding:14px 10px 14px}
+.stage{margin:0 auto 14px;width:62%;text-align:center;border-radius:0 0 18px 18px;padding:7px 0;font-size:10.5px;font-weight:900;letter-spacing:.32em;color:#fff;background:linear-gradient(90deg,var(--violet),#3a9cff,var(--cyan));box-shadow:0 0 22px #7b3dff99}
+.row{display:grid;gap:6px;margin:0 0 6px;justify-content:center}
+.row+.row{padding-top:8px;border-top:1px solid #a35cff26}
+.bike{aspect-ratio:.86;border-radius:14px;border:2px solid var(--green);background:radial-gradient(circle at 50% 30%,#3dff8a22,#08140f 75%);color:#fff;font-weight:900;font-size:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;box-shadow:0 0 12px #3dff8a66,inset 0 0 12px #3dff8a22;transition:transform .15s}
+.bike svg{width:58%;height:auto;stroke:var(--green);filter:drop-shadow(0 0 4px #3dff8a)}
+.bike:active{transform:scale(.94)}
+.bike.taken{border-color:var(--red);background:radial-gradient(circle at 50% 30%,#ff3d5a26,#1a070c 75%);box-shadow:0 0 12px #ff3d5a66,inset 0 0 12px #ff3d5a22;cursor:not-allowed}
+.bike.taken svg{stroke:var(--red);filter:drop-shadow(0 0 4px #ff3d5a)}
+.bike.sel{border-color:#fff;background:linear-gradient(160deg,var(--violet),#3a9cff 60%,var(--cyan));transform:scale(1.1);box-shadow:0 0 22px #22e4f0,0 0 40px #7b3dffaa;z-index:1}
+.bike.sel svg{stroke:#fff;filter:drop-shadow(0 0 4px #fff)}
+.roomfoot{display:flex;justify-content:space-between;color:var(--muted);font-size:10.5px;font-weight:800;letter-spacing:.14em;margin-top:12px;padding:0 6px}
+.legend{display:flex;justify-content:center;align-items:center;gap:14px;margin:14px auto 0;padding:10px 18px;border-radius:99px;border:1.5px solid var(--line);background:#ffffff08;width:max-content;max-width:100%;font-size:13px}
+.legend span{display:flex;align-items:center;gap:7px}.legend i{width:1.5px;height:18px;background:#ffffff40}
+.legend svg{width:28px;height:19px}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:4;padding:14px 16px calc(16px + env(safe-area-inset-bottom));background:linear-gradient(180deg,transparent,#0d0620e6 28%,#0d0620)}
+.bar[hidden]{display:none}.bar .in{max-width:520px;margin:0 auto}
+.bar .sum{display:flex;justify-content:space-between;align-items:center;margin:0 6px 10px;font-size:14px;color:#e7dcff}
+.bar .sum b{font-size:17px;color:#fff}.bar .sum .c{color:var(--cyan);font-weight:800;text-shadow:0 0 10px #22e4f088}
+.cta{width:100%;border:1.5px solid #ffffff55;border-radius:99px;padding:17px;font-weight:900;font-size:18px;color:#fff;background:linear-gradient(90deg,#8a2be2,#6a4dff 45%,#16d9e8);box-shadow:0 0 24px #7b3dffaa,0 0 40px #22e4f055;display:flex;align-items:center;justify-content:center;gap:10px}
+.cta svg{width:24px;height:24px}
+.cta.pix{background:linear-gradient(90deg,#0fa968,#16d9a0 55%,#22e4f0);box-shadow:0 0 24px #16d9a0aa}
+.cta.dark{background:#ffffff10;box-shadow:none;border-color:var(--line)}
+.cta:disabled{opacity:.35;cursor:not-allowed;box-shadow:none}
+.ghost{width:100%;border:0;background:transparent;color:var(--muted);font-weight:700;padding:12px;margin-top:2px}
+.resume{display:grid;grid-template-columns:auto 1fr;gap:9px 14px;font-size:15px}.resume span{color:var(--muted)}.resume b{text-align:right}
+.kicker{font-size:11.5px;font-weight:900;letter-spacing:.14em;color:var(--cyan);text-shadow:0 0 10px #22e4f088}
+.price{display:flex;justify-content:space-between;align-items:flex-end;margin:12px 0 4px}.price .v{font-size:34px;font-weight:900}
+.note{border:1px solid #ffc94d55;background:#ffc94d12;border-radius:14px;padding:12px;font-size:13.5px;color:#ffe2a0;margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.timer{font-variant-numeric:tabular-nums;font-weight:900;color:var(--amber);font-size:17px}
+.qr{width:200px;height:200px;margin:10px auto 14px;border-radius:18px;background:#fff;border:10px solid #fff;display:grid;grid-template-columns:repeat(21,1fr);box-shadow:0 0 0 2px #22e4f0,0 0 26px #22e4f088}
+.qr i{background:#fff}.qr i.k{background:#12082a}
+.pix{display:flex;gap:8px}.pix input{flex:1;min-width:0;border:1.5px solid #ffffff22;background:#ffffff08;border-radius:14px;padding:12px;font-size:12px;color:var(--muted)}.pix button{border:1.5px solid #22e4f077;border-radius:14px;background:#22e4f014;color:var(--cyan);font-weight:900;padding:0 16px}
+.wait{display:flex;align-items:center;gap:10px;justify-content:center;color:var(--muted);font-weight:700;font-size:14px;margin:16px 0 4px}
+.spin{width:18px;height:18px;border-radius:50%;border:3px solid #ffffff22;border-top-color:var(--cyan);animation:s 1s linear infinite}@keyframes s{to{transform:rotate(360deg)}}
+.ok{text-align:center;padding:24px 18px}
+.ok .check{width:84px;height:84px;border-radius:50%;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle,#3dff8a33,transparent 70%);border:2px solid var(--green);box-shadow:0 0 26px #3dff8a88,inset 0 0 18px #3dff8a44}
+.ok .check svg{width:42px;height:42px;stroke:var(--green);filter:drop-shadow(0 0 6px #3dff8a)}
+.ok h2{margin:0 0 4px;font-size:25px}.ok p{margin:0;color:var(--muted)}
+.ticket{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ticket div{background:#ffffff0a;border:1px solid #ffffff14;border-radius:16px;padding:12px}.ticket span{display:block;font-size:11.5px;color:var(--muted);font-weight:700;letter-spacing:.04em}.ticket b{font-size:18px}
+.ticket .bikebox{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(120deg,#7b3dff55,#22e4f033);border-color:#22e4f066}
+.ticket .bikebox b{font-size:44px;line-height:1;color:#fff;text-shadow:0 0 18px #22e4f0}
+.wa{margin:12px 0;padding:16px;border-radius:24px;border:1.5px solid #25d36655;background:linear-gradient(180deg,#25d3661a,#ffffff05)}
+.wa h3{margin:0 0 10px;font-size:14px;color:#6dffa3;display:flex;align-items:center;gap:8px}
+.wa h3 svg{width:20px;height:20px}
+.bubble{background:#1f2c33;color:#e9edef;border-radius:4px 16px 16px 16px;padding:12px 14px;font-size:14px;line-height:1.5;white-space:pre-line}
+.bubble small{display:block;text-align:right;color:#8696a0;font-size:11px;margin-top:4px}.bubble small em{color:#53bdeb;font-style:normal}
+.links{padding:6px 14px}.links .ghost{color:#e7dcff}.links .danger{color:#ff8a9c}
+.fine{text-align:center;font-size:12px;color:var(--muted);padding:0 6px 10px}
+.sheet{position:fixed;inset:0;z-index:20;background:#05010fcc;backdrop-filter:blur(4px);display:flex;align-items:flex-end;justify-content:center}
+.sheet[hidden]{display:none}
+.sheet .box{width:100%;max-width:520px;border-radius:28px 28px 0 0;padding:22px 18px calc(18px + env(safe-area-inset-bottom));background:linear-gradient(180deg,#24105a,#120830);border:1.5px solid var(--line);border-bottom:0;box-shadow:0 -10px 50px #7b3dff55}
+.sheet h2{margin:0 0 4px}.sheet p{margin:0 0 14px;color:var(--muted)}
+.sheet .sumbox{background:#ffffff0a;border:1px solid #ffffff14;border-radius:18px;padding:14px;margin-bottom:16px}
+.screen[hidden]{display:none}
+.empty{text-align:center;color:var(--muted);padding:26px}
+</style>
+<style>
+.bike.offline{border-color:#ffffff22;background:#ffffff06;box-shadow:none;cursor:not-allowed;opacity:.45}
+.bike.offline svg{stroke:#8f84a8;filter:none}
+.bike.mine{border-color:#fff;background:linear-gradient(160deg,#3dff8a,#16d9e8);box-shadow:0 0 18px #3dff8a}
+.bike.mine svg{stroke:#0d0620;filter:none}.bike.mine span{color:#0d0620}
+.mybook{display:grid;grid-template-columns:58px 1fr auto;gap:12px;align-items:center;padding:14px;margin:10px 0;border-radius:20px}
+.mybook .bk{width:58px;height:58px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900;background:linear-gradient(160deg,var(--violet),#3a9cff 60%,var(--cyan));box-shadow:0 0 16px #7b3dff88}
+.mybook b{display:block}.mybook small{color:var(--muted)}
+.mini{border:1.5px solid #ff3d5a77;background:#ff3d5a14;color:#ff8a9c;border-radius:99px;padding:8px 12px;font-weight:800;font-size:12px}
+.sec{font-size:12px;font-weight:900;letter-spacing:.14em;color:var(--muted);margin:18px 4px 6px}
+.offer{width:100%;text-align:left;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:14px 16px;margin:8px 0;border-radius:18px;border:1.5px solid #ffffff22;background:#ffffff08}
+.offer.on{border-color:var(--cyan);background:#22e4f014;box-shadow:0 0 16px #22e4f055}
+.offer b{font-size:16px}.offer small{display:block;color:var(--muted);margin-top:2px}.offer .v{font-size:20px;font-weight:900}
+.qrimg{display:block;width:210px;height:210px;margin:10px auto 14px;border-radius:18px;background:#fff;padding:8px;box-shadow:0 0 0 2px #22e4f0,0 0 26px #22e4f088}
+.msg{border-radius:16px;padding:12px 14px;font-size:14px;margin:10px 0;border:1px solid #ffc94d55;background:#ffc94d12;color:#ffe2a0}
+.msg.err{border-color:#ff3d5a66;background:#ff3d5a14;color:#ffb3bf}
+.msg.ok{border-color:#3dff8a55;background:#3dff8a12;color:#b9ffd4}
+.skel{height:84px;border-radius:22px;margin:10px 0;background:linear-gradient(90deg,#ffffff08,#ffffff14,#ffffff08);background-size:200% 100%;animation:sk 1.2s infinite}@keyframes sk{to{background-position:-200% 0}}
+.toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:30;background:#1a0b3aee;border:1.5px solid var(--line);border-radius:14px;padding:12px 16px;font-size:14px;max-width:90%;box-shadow:0 10px 40px #0008}
+.toast[hidden]{display:none}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="ic-bike" viewBox="0 0 48 32" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="22" r="8"/><circle cx="38" cy="22" r="8"/><path d="M10 22 18 8h12l8 14M18 8l7 14h-15M24 22 30 8M15 4h6M28 8l2-4h5"/></symbol>
+<symbol id="ic-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="m9 15 2 2 4-4"/></symbol>
+<symbol id="ic-check" viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+<symbol id="ic-wa" viewBox="0 0 24 24" fill="#25d366"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.4 14.1c-.2.6-1.3 1.2-1.8 1.3-.5.1-1 .1-3.3-.8-2.8-1.1-4.5-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.3 0 .5l-.4.6-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.2 1.4 2.5 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.4-.2.7-.1l2 1c.3.1.5.2.5.3.1.1.1.6-.1 1.2Z"/></symbol>
+</defs></svg>
+<main>
+<header class="hero">
+<button class="back" id="back" hidden aria-label="Voltar">←</button>
+<div class="credits" id="creditsChip" title="Seus Pop Créditos">🎟️ <b id="creditCount">–</b></div>
+<a href="/" aria-label="Início"><img class="logo" src="/assets/bike-pop-logo-original.png" alt="Bike Pop"></a>
+<div class="title"><h1 id="title">Reserva de <span>Bikes</span></h1></div>
+<p class="sub" id="subtitle">Escolha o dia e o horário da sua aula</p>
+</header>
+<div class="steps" id="steps"><i></i><i></i><i></i><i></i></div>
+
+<section class="screen" id="s-grade">
+<div id="mine"></div>
+<div class="days" id="days"></div>
+<div id="classes"></div>
+</section>
+
+<section class="screen" id="s-room" hidden>
+<div class="info"><div><svg viewBox="0 0 48 32" style="stroke:#fff;width:40px;height:27px"><use href="#ic-bike"/></svg><span><b id="roomTotal">34 Bikes</b>no estúdio</span></div><i></i><div><svg viewBox="0 0 24 24" style="color:#fff;width:30px;height:30px"><use href="#ic-cal"/></svg><span id="roomFree">Carregando…</span></div></div>
+<div id="roomMsg"></div>
+<div class="glass room"><div class="stage">PALCO · PROFESSOR</div><div id="map"></div><div class="roomfoot"><span>SAÍDA</span><span>ENTRADA ▸</span></div></div>
+<div class="legend"><span><svg viewBox="0 0 48 32" style="stroke:var(--green);filter:drop-shadow(0 0 4px #3dff8a)"><use href="#ic-bike"/></svg>Disponível</span><i></i><span><svg viewBox="0 0 48 32" style="stroke:var(--red);filter:drop-shadow(0 0 4px #ff3d5a)"><use href="#ic-bike"/></svg>Ocupada</span></div>
+</section>
+
+<section class="screen" id="s-buy" hidden>
+<div class="glass card"><div class="kicker">VOCÊ NÃO TEM POP CRÉDITOS</div>
+<h2 style="margin:8px 0 2px;font-size:23px">Check-in adicional</h2>
+<div style="color:var(--muted);font-size:14px" id="buyLead">Pague com Pix e reservamos a sua bike assim que o pagamento for confirmado.</div>
+<div id="offers"></div>
+<div class="note"><span>🚲 Bike <b id="holdBike">—</b> · <span id="holdClass"></span></span></div>
+</div>
+<div class="glass card" id="pixCard" hidden>
+<div style="text-align:center;font-weight:900;font-size:17px">Pague com Pix</div>
+<div style="text-align:center;color:var(--muted);font-size:13px">Abra o app do seu banco e escaneie o código</div>
+<img class="qrimg" id="qrImg" alt="QR Code Pix">
+<div class="pix"><input readonly id="pixCode"><button id="copy">Copiar</button></div>
+<div class="wait" id="waitBox"><div class="spin"></div><span id="waitText">Aguardando confirmação do pagamento…</span></div>
+<div style="text-align:center;font-size:12px;color:var(--muted);margin-top:6px">Se alguém ocupar essa bike antes da confirmação, seu Pop Crédito fica salvo para você escolher outra.</div>
+</div>
+<div id="buyMsg"></div>
+</section>
+
+<section class="screen" id="s-done" hidden>
+<div class="glass card ok"><div class="check"><svg viewBox="0 0 24 24"><use href="#ic-check"/></svg></div><h2>Reserva confirmada!</h2><p id="doneSub">Te esperamos na bike.</p></div>
+<div class="glass card"><div class="ticket" id="ticket"></div></div>
+<div class="wa" id="waBox"><h3><svg viewBox="0 0 24 24"><use href="#ic-wa"/></svg><span id="waTitle">Enviamos para o seu WhatsApp</span></h3><div class="bubble" id="waMsg"></div></div>
+<div class="glass links"><button class="ghost danger" id="cancelBtn">Cancelar reserva</button><div class="fine" id="cancelFine"></div></div>
+<button class="cta dark" id="again" style="margin-top:14px">Reservar outra aula</button>
+</section>
+</main>
+
+<div class="bar" id="bar" hidden><div class="in"><div class="sum" id="barSum"></div><button class="cta" id="barBtn"></button></div></div>
+
+<div class="sheet" id="confirmSheet" hidden><div class="box">
+<h2>Confirmar reserva?</h2><p id="confirmText"></p>
+<div class="sumbox"><div class="resume" id="confirmResume"></div></div>
+<button class="cta" id="confirmYes"><svg viewBox="0 0 24 24"><use href="#ic-cal"/></svg>Usar 1 Pop Crédito e reservar</button><button class="ghost" id="confirmNo">Voltar</button>
+</div></div>
+
+<div class="sheet" id="cancelSheet" hidden><div class="box">
+<h2>Cancelar reserva?</h2><p>Sua bike fica livre para outra pessoa e o Pop Crédito volta para sua conta.</p>
+<button class="cta" style="background:linear-gradient(90deg,#c21f3c,#ff3d5a);box-shadow:0 0 22px #ff3d5a88" id="cancelYes">Sim, cancelar</button><button class="ghost" id="cancelNo">Manter reserva</button>
+</div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const TOKEN=sessionStorage.getItem("clubpop_token");if(!TOKEN)location.replace("/");
+const ROWS=[[1,8],[9,16],[17,25],[26,34]],TOTAL=34,PENDING_KEY="clubpop_pop_bike_pending";
+const WD=["dom","seg","ter","qua","qui","sex","sáb"],WDL=["domingo","segunda","terça","quarta","quinta","sexta","sábado"];
+const BIKE='<svg viewBox="0 0 48 32"><use href="#ic-bike"/></svg>',CAL='<svg viewBox="0 0 24 24"><use href="#ic-cal"/></svg>';
+const ERR={SEM_POP_CREDITOS:"Você não tem Pop Créditos disponíveis.",BIKE_OCUPADA:"Essa bike acabou de ser ocupada. Escolha outra.",BIKE_NAO_DISPONIVEL_ONLINE:"Essa bike não está disponível para reserva online.",VOCE_JA_ESTA_NESTA_AULA:"Você já tem uma reserva nesta aula.",AULA_JA_INICIADA:"Essa aula já começou.",EVO_RECUSOU_RESERVA:"O sistema da academia não aceitou a reserva.",RESERVA_NAO_CONFIRMADA_TENTE_NOVAMENTE:"Não conseguimos confirmar a reserva. Seu crédito foi mantido; tente novamente.",CANCELAMENTO_FORA_DO_PRAZO:"O prazo para cancelar já passou.",EVO_RECUSOU_CANCELAMENTO:"O sistema da academia não aceitou o cancelamento. Fale com a recepção.",ALUNO_NAO_VINCULADO_A_UNIDADE:"Seu cadastro não está vinculado ao Bike Pop.",CONTRATO_NAO_PERMITE_COMPRA:"Seu plano não permite comprar este check-in.",PIX_PRODUCTION_DISABLED:"Pagamento Pix indisponível no momento.",EMAIL_INVALIDO:"Atualize seu e-mail no perfil para pagar com Pix.",AGENDA_INDISPONIVEL:"Não foi possível carregar a agenda agora.",AULA_INDISPONIVEL:"Aula indisponível.",NAO_AUTORIZADO:"Sua sessão expirou. Entre novamente."};
+const say=(e,d)=>(ERR[e]||"Algo deu errado ("+(e||"erro")+").")+(d?" "+d:"");
+let st={credits:null,day:null,classes:{},cls:null,room:null,bike:null,step:0,offer:null,order:null,poll:null,last:null};
+async function api(path,opts={}){const r=await fetch(path,{...opts,cache:"no-store",headers:{Authorization:"Bearer "+TOKEN,...(opts.body?{"Content-Type":"application/json"}:{})}});const d=await r.json().catch(()=>({}));if(r.status===401){sessionStorage.removeItem("clubpop_token");location.replace("/");}if(!r.ok||d.ok===false)throw Object.assign(Error(d.error||"HTTP_"+r.status),{detail:d.detail});return d}
+const post=(p,b)=>api(p,{method:"POST",body:JSON.stringify(b)});
+function toast(t){const x=$("toast");x.textContent=t;x.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>x.hidden=true,4200)}
+const pad=n=>String(n).padStart(2,"0"),money=v=>Number(v).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function spDay(plus=0){return new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(Date.now()+plus*86400000))}
+const asDate=d=>new Date(d+"T12:00:00-03:00");
+const fmtDate=d=>{const x=asDate(d);return WDL[x.getDay()]+", "+pad(x.getDate())+"/"+pad(x.getMonth()+1)};
+function setCredits(){$("creditCount").textContent=st.credits?st.credits.balance:"–"}
+function go(step){st.step=step;["s-grade","s-room","s-buy","s-done"].forEach((s,i)=>$(s).hidden=i!==step);[...$("steps").children].forEach((x,i)=>x.classList.toggle("on",i<=step));$("back").hidden=step===0||step===3;document.body.classList.toggle("compact",step>0);
+ const c=st.cls,t=[['Reserva de <span>Bikes</span>',"Escolha o dia e o horário da sua aula"],['Escolha sua <span>Bike</span>',c?fmtDate(c.date)+" · "+c.time+(c.instructor?" com "+c.instructor:""):""],['Check-in <span>Adicional</span>',"Pague e sua reserva é confirmada na hora"],['Bike <span>Reservada</span>',"Tudo certo para a sua aula"]][step];
+ $("title").innerHTML=t[0];$("subtitle").textContent=t[1];renderBar();window.scrollTo({top:0,behavior:"smooth"})}
+async function loadCredits(){st.credits=await api("/pop-bike/credits");setCredits();renderMine();return st.credits}
+function renderMine(){const b=st.credits?.bookings||[];$("mine").innerHTML=b.length?'<div class="sec">MINHAS RESERVAS</div>'+b.map(x=>'<div class="glass mybook"><div class="bk">'+pad(x.bike)+'</div><div><b>'+esc(fmtDate(x.date))+' · '+esc(x.time)+'</b><small>'+esc(x.activity)+(x.instructor?' com '+esc(x.instructor):'')+' · '+esc(x.code)+'</small></div>'+(x.canCancel?'<button class="mini" data-cancel="'+esc(x.id)+'">Cancelar</button>':'<span></span>')+'</div>').join("")+'<div class="sec">NOVA RESERVA</div>':"";
+ $("mine").querySelectorAll("[data-cancel]").forEach(b=>b.onclick=()=>askCancel(b.dataset.cancel))}
+function renderDays(){$("days").innerHTML="";for(let i=0;i<8;i++){const d=spDay(i),x=asDate(d),b=document.createElement("button");b.className="day"+(d===st.day?" on":"");b.innerHTML=(i===0?"hoje":i===1?"amanhã":WD[x.getDay()])+"<b>"+x.getDate()+"</b>";b.onclick=()=>{st.day=d;renderDays();loadClasses()};$("days").appendChild(b)}}
+async function loadClasses(force){const day=st.day,box=$("classes");if(!st.classes[day]||force){box.innerHTML='<div class="skel"></div><div class="skel"></div><div class="skel"></div>';try{st.classes[day]=(await api("/pop-bike/schedule?date="+day)).classes}catch(e){if(day===st.day)box.innerHTML='<div class="msg err">'+esc(say(e.message))+'</div>';return}}
+ if(day!==st.day)return;const list=st.classes[day];
+ if(!list.length){box.innerHTML='<div class="glass empty">Não há aulas disponíveis neste dia. Escolha outro dia.</div>';return false}
+ const booked=new Set((st.credits?.bookings||[]).map(b=>b.idConfiguration+"|"+b.date));box.innerHTML="";
+ list.forEach(c=>{const b=document.createElement("button");b.className="glass class";const mine=booked.has(c.idConfiguration+"|"+c.date);b.disabled=!mine&&c.free===0;const pill=mine?'<span class="pill">Reservada ✓</span>':c.free===0?'<span class="pill full">Lotada</span>':c.free<=5?'<span class="pill few">Últimas '+c.free+'</span>':'<span class="pill">'+c.free+' livres</span>';
+ b.innerHTML='<div class="hr">'+esc(c.time)+'<small>'+(c.endTime?"até "+esc(c.endTime):"")+'</small></div><div class="nm">'+esc(c.name)+'<small>'+(c.instructor?"com "+esc(c.instructor):"")+'</small></div>'+pill;b.onclick=()=>openRoom(c);box.appendChild(b)});return true}
+async function openRoom(c){st.cls=c;st.bike=null;st.room=null;go(1);$("map").innerHTML='<div class="skel" style="height:300px"></div>';$("roomMsg").innerHTML="";$("roomFree").textContent="Carregando…";
+ try{st.room=await api("/pop-bike/room?idConfiguration="+c.idConfiguration+"&date="+c.date)}catch(e){$("map").innerHTML='<div class="msg err">'+esc(say(e.message))+'</div>';return}
+ if(st.room.instructor)st.cls.instructor=st.room.instructor;go(1);renderMap()}
+function renderMap(){const r=st.room;if(!r)return;const m=$("map");m.innerHTML="";const w=Math.min(520,window.innerWidth)-32-20-4,free=r.bikes.filter(b=>b.state==="free").length;
+ $("roomFree").innerHTML="<b>"+free+" livres</b>"+(r.alreadyBooked?"Você já está nesta aula":"Selecione e confirme");
+ $("roomMsg").innerHTML=r.alreadyBooked?'<div class="msg ok">Você já está nesta aula'+(r.alreadyBooked!==true?' na bike <b>'+pad(r.alreadyBooked)+'</b>':'')+'.</div>':r.bikes.some(b=>b.state==="offline")?'':'';
+ ROWS.forEach(([a,z])=>{const n=z-a+1,gap=6,size=Math.floor((w-gap*8)/9);const row=document.createElement("div");row.className="row";row.style.gridTemplateColumns="repeat("+n+","+size+"px)";
+ for(let k=a;k<=z;k++){const info=r.bikes[k-1]||{state:"offline"},b=document.createElement("button");const can=info.state==="free"&&!r.alreadyBooked;b.className="bike"+(info.state==="taken"?" taken":info.state==="offline"?" offline":info.state==="mine"?" mine":"")+(st.bike===k?" sel":"");b.innerHTML=BIKE+"<span>"+pad(k)+"</span>";b.style.fontSize=Math.max(11,Math.round(size*.3))+"px";b.disabled=!can;b.setAttribute("aria-label","Bike "+k+" "+({free:"disponível",taken:"ocupada",offline:"indisponível online",mine:"sua reserva"}[info.state]));b.onclick=()=>{st.bike=k;renderMap();renderBar()};row.appendChild(b)}m.appendChild(row)})}
+function renderBar(){const bar=$("bar"),btn=$("barBtn"),sum=$("barSum"),bal=st.credits?.balance||0;
+ if(st.step===1&&st.room&&!st.room.alreadyBooked){bar.hidden=false;btn.disabled=!st.bike;btn.className="cta";
+  if(!st.bike){sum.innerHTML='<span>Toque em uma bike verde</span>';btn.innerHTML=CAL+"Confirmar Reserva"}
+  else if(bal>0){sum.innerHTML='<span>Bike <b>'+pad(st.bike)+'</b> · '+esc(st.cls.time)+'</span><span class="c">1 Pop Crédito</span>';btn.innerHTML=CAL+"Confirmar Reserva"}
+  else{sum.innerHTML='<span>Bike <b>'+pad(st.bike)+'</b> · '+esc(st.cls.time)+'</span><span class="c">0 Pop Créditos</span>';btn.innerHTML=CAL+"Comprar check-in e reservar"}}
+ else if(st.step===2&&$("pixCard").hidden&&st.offer){bar.hidden=false;btn.disabled=false;sum.innerHTML='<span>'+esc(st.offer.name)+'</span><b>'+money(st.offer.price)+'</b>';btn.className="cta pix";btn.textContent="Pagar com Pix"}
+ else bar.hidden=true}
+function openBuy(){const offers=st.credits?.offers||[];$("holdBike").textContent=pad(st.bike);$("holdClass").textContent=fmtDate(st.cls.date)+" · "+st.cls.time;$("pixCard").hidden=true;$("buyMsg").innerHTML="";
+ st.offer=offers[0]||null;
+ $("offers").innerHTML=offers.length?offers.map((o,i)=>'<button class="offer'+(i===0?" on":"")+'" data-i="'+i+'"><span><b>'+esc(o.name)+'</b><small>'+o.credits+' Pop Crédito'+(o.credits>1?"s":"")+(o.validityDays?' · válido por '+o.validityDays+' dias':'')+'</small></span><span class="v">'+money(o.price)+'</span></button>').join(""):'<div class="msg err">Não há check-in adicional disponível para o seu plano. Fale com a recepção.</div>';
+ $("offers").querySelectorAll(".offer").forEach(b=>b.onclick=()=>{st.offer=offers[Number(b.dataset.i)];$("offers").querySelectorAll(".offer").forEach(x=>x.classList.toggle("on",x===b));renderBar()});
+ go(2)}
+async function payPix(){const btn=$("barBtn");btn.disabled=true;btn.textContent="Gerando Pix…";$("buyMsg").innerHTML="";
+ try{const draft=await post("/checkout/pix/draft",{unit:"bike",itemType:"service",itemId:st.offer.id});const pay=await post("/checkout/pix/create",{orderId:draft.orderId});
+  st.order=draft.orderId;sessionStorage.setItem(PENDING_KEY,JSON.stringify({orderId:draft.orderId,cls:st.cls,bike:st.bike,at:Date.now()}));showPix(pay);startPoll()}
+ catch(e){$("buyMsg").innerHTML='<div class="msg err">'+esc(say(e.message))+'</div>';btn.disabled=false;renderBar()}}
+function showPix(p){if(p.qrCodeBase64)$("qrImg").src="data:image/png;base64,"+p.qrCodeBase64;$("qrImg").hidden=!p.qrCodeBase64;$("pixCode").value=p.qrCode||"";$("pixCard").hidden=false;renderBar();$("pixCard").scrollIntoView({behavior:"smooth"})}
+function startPoll(){clearInterval(st.poll);st.poll=setInterval(checkPay,4000);checkPay()}
+async function checkPay(){if(checkPay.busy||!st.order)return;checkPay.busy=true;try{const d=await api("/checkout/pix/status?orderId="+encodeURIComponent(st.order));
+  if(d.status==="approved"){clearInterval(st.poll);$("waitText").textContent="Pagamento confirmado! Reservando sua bike…";await loadCredits();sessionStorage.removeItem(PENDING_KEY);await doBook(true)}
+  else if(["cancelled","expired","rejected"].includes(d.status)){clearInterval(st.poll);sessionStorage.removeItem(PENDING_KEY);$("waitBox").hidden=true;$("buyMsg").innerHTML='<div class="msg err">O Pix expirou ou foi cancelado. Gere um novo pagamento.</div>';$("pixCard").hidden=true;renderBar()}}
+ catch(e){}finally{checkPay.busy=false}}
+async function doBook(afterPay){try{const r=await post("/pop-bike/book",{idConfiguration:st.cls.idConfiguration,date:st.cls.date,bike:st.bike});st.credits.balance=r.booking.balance;setCredits();showDone(r.booking,afterPay)}
+ catch(e){const m=say(e.message,e.detail);if(afterPay){$("waitBox").hidden=true;$("buyMsg").innerHTML='<div class="msg">Pagamento confirmado e Pop Crédito liberado ✓<br>'+esc(m)+'</div><button class="cta" id="pickAgain" style="margin-top:8px">Escolher outra bike</button>';$("pickAgain").onclick=()=>openRoom(st.cls)}else{toast(m);if(e.message==="BIKE_OCUPADA")openRoom(st.cls)}}}
+function showDone(b,afterPay){st.last=b;const d=asDate(b.date);
+ $("doneSub").textContent=afterPay?"Pagamento aprovado e bike reservada.":"Usamos 1 Pop Crédito. Restam "+(b.balance??st.credits?.balance??0)+".";
+ $("ticket").innerHTML='<div class="bikebox"><span>SUA BIKE</span><b>'+pad(b.bike)+'</b></div><div><span>DIA</span><b>'+pad(d.getDate())+'/'+pad(d.getMonth()+1)+'</b></div><div><span>HORÁRIO</span><b>'+esc(b.time)+'</b></div><div><span>PROFESSOR</span><b>'+esc(b.instructor||"—")+'</b></div><div><span>CÓDIGO</span><b style="font-size:15px">'+esc(b.code)+'</b></div>';
+ $("waTitle").textContent=b.whatsapp==="sent"?"Enviamos para o seu WhatsApp":"Confirmação da sua reserva";
+ $("waMsg").innerHTML="Sua aula no <b>Bike Pop</b> está confirmada:\n\n📅 "+esc(fmtDate(b.date))+"\n⏰ "+esc(b.time)+(b.instructor?" com "+esc(b.instructor):"")+"\n🚲 Bike <b>"+pad(b.bike)+"</b>\n🔖 "+esc(b.code)+"\n\nChegue 10 minutos antes para ajustar a bike. 💜";
+ $("cancelBtn").hidden=!b.canCancel;$("cancelFine").innerHTML=b.canCancel?"Cancelamento com devolução do crédito até <b>"+(st.credits?.cancelHours||2)+" horas</b> antes da aula.":"Cancelamento pelo app disponível até "+(st.credits?.cancelHours||2)+" horas antes da aula.";
+ st.classes={};go(3);loadCredits().catch(()=>{})}
+let cancelId=null;function askCancel(id){cancelId=id;$("cancelSheet").hidden=false}
+$("cancelYes").onclick=async()=>{const b=$("cancelYes");b.disabled=true;try{const r=await post("/pop-bike/cancel",{bookingId:cancelId});$("cancelSheet").hidden=true;toast("Reserva cancelada. Seu Pop Crédito voltou ✓");st.classes={};await loadCredits();go(0);loadClasses(true)}catch(e){$("cancelSheet").hidden=true;toast(say(e.message,e.detail))}finally{b.disabled=false}};
+$("cancelNo").onclick=()=>$("cancelSheet").hidden=true;$("cancelBtn").onclick=()=>st.last&&askCancel(st.last.id);
+$("barBtn").onclick=()=>{if(st.step===1){if((st.credits?.balance||0)>0){$("confirmText").textContent="Você tem "+st.credits.balance+" Pop Crédito"+(st.credits.balance>1?"s":"")+".";$("confirmResume").innerHTML="<span>Aula</span><b>"+esc(st.cls.name)+(st.cls.instructor?" · "+esc(st.cls.instructor):"")+"</b><span>Dia</span><b>"+esc(fmtDate(st.cls.date))+"</b><span>Horário</span><b>"+esc(st.cls.time)+"</b><span>Bike</span><b>"+pad(st.bike)+"</b><span>Custo</span><b style=\"color:var(--cyan)\">1 Pop Crédito</b>";$("confirmSheet").hidden=false}else openBuy()}else if(st.step===2&&st.offer)payPix()};
+$("confirmYes").onclick=async()=>{const b=$("confirmYes");b.disabled=true;try{await doBook(false)}finally{b.disabled=false;$("confirmSheet").hidden=true}};$("confirmNo").onclick=()=>$("confirmSheet").hidden=true;
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("pixCode").value);$("copy").textContent="Copiado ✓"}catch{$("pixCode").select()}setTimeout(()=>$("copy").textContent="Copiar",1500)};
+$("back").onclick=()=>{if(st.step===2){clearInterval(st.poll);openRoom(st.cls)}else{go(0);loadClasses()}};
+$("again").onclick=()=>{go(0);loadClasses(true)};
+window.addEventListener("resize",()=>{if(st.step===1)renderMap()});
+(async()=>{renderDays();go(0);
+ try{await loadCredits()}catch(e){$("classes").innerHTML='<div class="msg err">'+esc(say(e.message))+'</div>';return}
+ const pend=JSON.parse(sessionStorage.getItem(PENDING_KEY)||"null");
+ if(pend&&Date.now()-pend.at<30*60000){st.cls=pend.cls;st.bike=pend.bike;st.order=pend.orderId;$("holdBike").textContent=pad(st.bike);$("holdClass").textContent=fmtDate(st.cls.date)+" · "+st.cls.time;$("offers").innerHTML="";go(2);try{showPix(await api("/checkout/pix/details?orderId="+encodeURIComponent(st.order)))}catch{$("pixCard").hidden=false;$("qrImg").hidden=true}startPoll();return}
+ st.day=spDay(0);renderDays();if(await loadClasses()===false){st.day=spDay(1);renderDays();loadClasses()}})();
+</script>
+</body>
+</html>

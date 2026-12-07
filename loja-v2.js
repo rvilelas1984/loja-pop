@@ -125,6 +125,7 @@ async function startPix(btn,type,id,savedChoice){
   const finish=async()=>{stop();sheet.innerHTML=checkoutView(item,type,scope,coins,draft.amountCents,"Compra confirmada!","Parabéns! Seu pagamento foi concluído com sucesso.",'<div class="cx-success">✓</div><div class="cx-state" id="cxVoucherStatus">'+(type==="product"?"Seu produto está disponível para retirada na recepção do "+scope+".":"Emitindo seu voucher...")+'</div><a href="/minhas-compras.html" class="cx-btn" style="display:block;text-align:center;text-decoration:none">VER MINHAS COMPRAS</a><button id="cxClose" class="cx-btn cx-alt">VOLTAR À LOJA</button>');sheet.querySelector("#cxClose").onclick=closeDetails;render();
  if(type!=="service")return;
  const status=sheet.querySelector("#cxVoucherStatus");
+ if(Number(item?.popCredits)>0){const n=Number(item.popCredits);status.innerHTML='<strong>🎟️ '+n+' Pop Crédito'+(n>1?'s liberados':' liberado')+'!</strong><p class="cx-note">Use para reservar sua bike em qualquer aula do Bike Pop.</p><a href="/reservar-bike.html" class="cx-btn" style="display:block;text-align:center;text-decoration:none">RESERVAR MINHA BIKE</a>';return;}
  try{
   const response=await fetch(WORKER_PIX+"/checkout/service-voucher",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({orderId:draft.orderId})});
   const result=await response.json().catch(()=>({}));
