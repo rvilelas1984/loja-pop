@@ -72,6 +72,10 @@ async function syncCheckoutSale(env,orderId,options={}) {
 }
 async function settleCheckout(env,order) {
  const result=await settleFitcoins(env.DB,order,await checkoutEvo(env,order.unit));
+ if(result.status==='approved'&&order.item_type==='service'&&order.unit==='bike'){
+  // Fitcoins checkout of a Pop Credit service: release the credits right away.
+  try{const svc=((await clubContent(env)).services||[]).find(x=>String(x.id)===String(order.item_id)&&String(x.unit||'bike')==='bike');if(serviceCredits(svc)){await ensurePopBikeTables(env.DB);const fresh=await env.DB.prepare("SELECT * FROM club_pix_orders WHERE id=?").bind(order.id).first();if(fresh?.status==='approved'&&(Number(fresh.currency_quantity)===0||['confirmed','alternate_paid'].includes(fresh.external_state)))await grantForOrder(env.DB,fresh,svc);}}catch(e){console.error('POP_CREDIT_GRANT',e.message)}
+ }
  return {...result,evoSale:result.status==='approved'?await syncCheckoutSale(env,order.id):null};
 }
 async function productSalesTick(env) {
