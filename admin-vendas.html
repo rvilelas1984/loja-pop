@@ -107,6 +107,9 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 @media(min-width:601px){.utable th{font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}.utable td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle;font-size:13.5px}.utable td.dt{white-space:nowrap}.utable td small{color:var(--muted)}}
 @media(max-width:600px){.utable tr{padding-block:12px}.utable td.n{font-weight:800}}
 .badge.rev{background:#fdecea;border-color:#f5c2bc;color:#9a3412}
+.blk.prx{margin-top:18px;--c:#0e7490;--cs:#e0f4f8}
+.ptot{border:1px solid var(--line);background:var(--soft);border-radius:14px;padding:14px 16px;margin:4px 0 12px}.ptot .pmain small{display:block;font-size:12px;font-weight:700;color:var(--muted)}.ptot .pmain strong{display:block;font-size:26px;color:var(--c);margin:2px 0}.ptot .pmain span{font-size:12.5px;color:var(--muted);font-weight:600}
+.ptot .prow{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;padding-top:8px;margin-top:8px;border-top:1px dashed var(--line)}.ptot .prow:first-of-type{margin-top:12px}.pd{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:0}.pd.ok{background:var(--green)}.pd.wait{background:#e0a100}.pd.rec{background:#7c4dde}
 .blk.rcv{margin-top:18px;--c:#c26a00;--cs:#fdf1d8}.blk.rcv .kpis{max-width:980px}
 .badge{display:inline-block;font-size:10.5px;font-weight:800;border-radius:6px;padding:1px 6px;margin-left:6px;white-space:nowrap;background:var(--soft);border:1px solid var(--line);color:var(--muted)}
 .badge.ok{background:var(--green-soft);border-color:#bfe3cf;color:var(--green)}.badge.wait{background:#fdf1d8;border-color:#f1d59a;color:#7a4b00}.badge.fut{background:var(--blue-soft);border-color:#b8e3f3;color:#055f80}
@@ -169,6 +172,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
     </div>
     <section class="blk ult" id="bk-ult" aria-labelledby="t-ult"></section>
     <section class="blk rcv" id="bk-receb" aria-labelledby="t-receb"></section>
+    <section class="blk prx" id="bk-prox" aria-labelledby="t-prox"></section>
   </div>
   <p class="note">Dados do espelho da EVO no banco do Club Pop (sem consultar a EVO ao abrir a página). Vendas contam no dia da venda, mesmo que o contrato comece depois ou ainda não tenha sido pago. Recebimentos contam no dia em que o dinheiro entra (Pix, cartão, transferência…); “líquido” é o valor depois das taxas. Os horários de atualização ficam em Sincronizações.</p>
 </main>
@@ -363,11 +367,29 @@ function receiptsBlock(r){
   const list=[...R.rec,...R.open].sort((a,b)=>b.at-a.at),lim=st.open.receb?list.length:8;
   if(list.length){h+='<h3>Recebimentos do período <span>'+Math.min(lim,list.length)+' de '+list.length+'</span></h3>'+rtable(list.slice(0,lim),club);
     if(list.length>8)h+='<button type="button" class="ghost more" data-more="receb">'+(st.open.receb?'Mostrar menos':'Ver todos os '+list.length)+'</button>'}
-  h+='</div><div>';
-  const ul=st.open.prox?R.up.length:8;
-  h+='<h3>Próximos recebimentos <span>até '+esc(until)+'</span></h3>'+(R.up.length?rtable(R.up.slice(0,ul),club)+(R.up.length>8?'<button type="button" class="ghost more" data-more="prox">'+(st.open.prox?'Mostrar menos':'Ver todos os '+R.up.length)+'</button>':''):'<div class="empty">Nada agendado ou em aberto para os próximos dias.</div>');
   h+='</div></div>';
   el.innerHTML=h;return R;
+}
+// Próximos recebimentos em dois blocos: o resto deste mês e o mês que vem, cada um com o total a receber.
+const MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+function upcomingBlock(R){
+  const el=document.getElementById('bk-prox'),club=st.unit==='club';
+  const y=today.getFullYear(),m=today.getMonth(),endThis=new Date(y,m+1,0,23,59,59),startNext=new Date(y,m+1,1),endNext=new Date(y,m+2,0,23,59,59);
+  const groups=[['este','Ainda neste mês',MES[m],R.up.filter(x=>x.at<=endThis)],['proximo','Próximo mês',MES[(m+1)%12]+(m===11?' de '+(y+1):''),R.up.filter(x=>x.at>=startNext&&x.at<=endNext)]];
+  const sum=(xs,f='value')=>xs.reduce((a,x)=>a+(x[f]??x.value),0);
+  let h='<div class="bh"><span class="dot"></span><h2 id="t-prox">Próximos recebimentos</h2><span class="tag">'+groups.reduce((a,g)=>a+g[3].length,0)+' programados</span></div>'
+   +'<p class="sub" style="margin:6px 0 0;font-size:13px">O que já foi vendido e ainda vai entrar, pela data em que o dinheiro cai. <b>Confirmado</b>: pagamento já aprovado (cartão, online ou Pix já pago), só falta cair. <b>A cobrar</b>: Pix agendado, transferência ou saldo que o aluno ainda precisa pagar. Renovação recorrente que a EVO ainda não cobrou não aparece aqui.</p><div class="rcvgrid">';
+  for(const [k,title,mes,list] of groups){
+    const conf=list.filter(x=>x.kind==='agendado'),cob=list.filter(x=>x.kind!=='agendado'),rec=list.filter(x=>/recorrente/i.test(x.name||'')),lim=st.open['prox-'+k]?list.length:8;
+    h+='<div><h3>'+title+' <span>'+esc(mes)+'</span></h3>'
+     +'<div class="ptot"><div class="pmain"><small>Total a receber</small><strong>'+brl.format(sum(list))+'</strong><span>'+list.length+(list.length===1?' pagamento':' pagamentos')+(conf.some(x=>x.net!=null)?' • líquido '+brl.format(sum(conf,'net')+sum(cob)):'')+'</span></div>'
+     +'<div class="prow"><span><i class="pd ok"></i>Confirmado</span><b>'+brl.format(sum(conf))+'</b></div>'
+     +'<div class="prow"><span><i class="pd wait"></i>A cobrar</span><b>'+brl.format(sum(cob))+'</b></div>'
+     +'<div class="prow"><span><i class="pd rec"></i>Destes, planos recorrentes</span><b>'+brl.format(sum(rec))+'</b></div>'
+     +(club?'<div class="prow"><span>Bike • Gym</span><b>'+brl.format(sum(list.filter(x=>x.unit==='bike')))+' • '+brl.format(sum(list.filter(x=>x.unit==='gym')))+'</b></div>':'')+'</div>'
+     +(list.length?rtable(list.slice(0,lim),club)+(list.length>8?'<button type="button" class="ghost more" data-more="prox-'+k+'">'+(st.open['prox-'+k]?'Mostrar menos':'Ver todos os '+list.length)+'</button>':''):'<div class="empty">Nada programado para '+esc(mes)+'.</div>')+'</div>';
+  }
+  el.innerHTML=h+'</div>';
 }
 function rtable(list,club){
   return'<table class="stack"><thead><tr><th>Data</th><th>Aluno</th><th>Referente a</th><th>Forma</th><th class="n">Valor</th></tr></thead><tbody>'+list.map(x=>'<tr><td style="white-space:nowrap">'+brY(x.at)+'</td><td>'+esc(x.aluno||'—')+'</td><td>'+esc(x.name||'—')+(club?'<span class="unitb">'+UN[x.unit]+'</span>':'')+'</td><td>'+esc(ptName(x.pt))+'<span class="badge '+RK[x.kind][0]+'">'+RK[x.kind][1]+'</span></td><td class="n">'+brl.format(x.value)+(x.net!=null&&Math.abs(x.net-x.value)>.009?'<br><small style="color:var(--muted)">líq. '+brl.format(x.net)+'</small>':'')+'</td></tr>').join('')+'</tbody></table>';
@@ -403,7 +425,7 @@ async function render(){
   if(!(await load(r))&&!data){status.textContent='Sem dados para exibir.';return}
   if(!data)return;
   warnings(r);activePanel();
-  const a=block('contrato',r),b=block('servico',r),p=block('produto',r),c=receiptsBlock(r);lastSales(r);
+  const a=block('contrato',r),b=block('servico',r),p=block('produto',r),c=receiptsBlock(r);lastSales(r);upcomingBlock(c);
   status.innerHTML='<span>Período: <b>'+esc(r.label)+'</b></span><span>Comparado com: <b>'+esc(r.pl)+'</b></span>'+st.sel.map((n,i)=>'<span class="chip">'+esc(n)+'<button type="button" data-xs="'+i+'" aria-label="Remover '+esc(n)+' do filtro">×</button></span>').join('')+(st.q?'<span class="chip">Contém: '+esc(st.q)+'<button type="button" id="xq" aria-label="Remover filtro de texto">×</button></span>':'')+'<span class="grand">Vendido: <b>'+brl.format(a.tot+b.tot+p.tot)+'</b> em '+(a.qty+b.qty+p.qty)+(a.qty+b.qty+p.qty===1?' venda':' vendas')+' • Pago: <b>'+brl.format([...a.cur,...b.cur,...p.cur].reduce((t,s)=>t+(s.paid||0),0))+'</b> • Recebido: <b>'+brl.format(c.tot)+'</b></span>';
   if(!picker.hidden)paintPicker();
 }
