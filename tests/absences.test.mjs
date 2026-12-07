@@ -23,7 +23,7 @@ function seed(){
  const person=(id,name,phone)=>db.raw.prepare("INSERT INTO evo_member_master(unit,evo_member_id,personal_json,contacts_json) VALUES('bike',?,?,?)").run(id,JSON.stringify({name}),JSON.stringify(phone?[{contactType:'Cellphone',description:phone}]:[]));
  const st=(id,k,day,status,act='Bike Pop',time='07:00')=>db.raw.prepare("INSERT INTO evo_member_attendance_states(unit,evo_member_id,id_activity_session,attendance_date,start_time,activity_name,evo_status,justified_absence,raw_json) VALUES('bike',?,?,?,?,?,?,?,?)").run(id,k,day,time,act,status,status===2?1:0,JSON.stringify({name:'Nome '+id}));
  person('1','Ana Falta','11999990001');st('1','s1','2026-12-05',1);st('1','s2','2026-12-02',0);
- person('2','Bruno Muito','11999990002');for(const [k,d] of [['a','2026-11-20'],['b','2026-11-27'],['c','2026-12-01'],['d','2026-12-04']])st('2',k,d,1);st('2','e','2026-12-03',0);
+ person('2','Bruno Muito','11999990002');for(const [k,d] of [['a','2026-11-20'],['b','2026-11-27'],['c','2026-12-01'],['d','2026-12-05']])st('2',k,d,1);st('2','e','2026-12-03',0);
  person('3','Carla Justificou','11999990003');st('3','j','2026-12-05',2);
  person('4','Davi Sem Celular','');st('4','x','2026-12-05',1);
  person('5','Eva Antiga','11999990005');st('5','old','2026-11-25',1);
@@ -39,15 +39,15 @@ test('ranking: mais faltas primeiro, justificada à parte',async()=>{
  assert.equal(v.totals.absences,7);assert.equal(v.totals.justified,1);assert.equal(v.totals.present,3);
  assert.equal(v.byActivity[0].key,'Bike Pop');
  const day=await absencesView(db,'bike',{from:'2026-12-05',to:'2026-12-05'},now);
- assert.deepEqual(day.students.map(s=>s.id).sort(),['1','4']);
+ assert.deepEqual(day.students.map(s=>s.id).sort(),['1','2','4']);
 });
 
-test('lista da automação: falta recente, regra de N faltas e bloqueios',async()=>{
+test('lista da automação: faltas de ontem, regra de N faltas e bloqueios',async()=>{
  const db=seed();
  await absenceAction(db,'bike',auto(),admin,{},new Date('2026-12-05T09:00:00Z'));
  const a=await db.prepare('SELECT * FROM club_absence_automations').first();
  const list=await candidates(db,'bike',a,now);
- // Eva's absence is old; Carla's was justified.
+ // Only yesterday's absences: Eva's is old; Carla's was justified.
  assert.deepEqual(list.map(c=>c.id),['2','1','4']);
  assert.equal(list.find(c=>c.id==='4').blocked,'SEM_CELULAR');
  assert.equal(list.find(c=>c.id==='2').count,4);
@@ -112,4 +112,59 @@ test('enviar agora, pausar e horários',async()=>{
  await assert.rejects(absenceAction(db,'bike',auto(),{role:'reception'},{},now),/SOMENTE_ADMINISTRADOR/);
  assert.equal(dueSlot({schedules_json:JSON.stringify([{days:['1','2'],time:'10:00'}])},new Date('2026-12-07T13:30:00Z')),'2026-12-07 10:00');
  assert.equal(dueSlot({schedules_json:JSON.stringify([{days:['1','2'],time:'10:00'}])},now),null);
+});
+
+test('a mesma falta nunca gera duas mensagens, mesmo com duas automações',async()=>{
+ const db=seed(),sent=[];
+ const t=new Date('2026-12-05T09:00:00Z');
+ await absenceAction(db,'bike',auto({spamDays:0}),admin,{},t);
+ await absenceAction(db,'bike',auto({name:'Repetidas',minAbsences:3,windowDays:30,spamDays:0}),admin,{},t);
+ const adapters={send:async(b,before)=>{await before();sent.push(b.studentId);return {}},recordContact:async()=>({contactRecorded:true})};
+ // 10:00: both lists have Bruno for the same absence; he is queued once.
+ await absenceTick(db,adapters,new Date('2026-12-06T13:00:00Z'),{canSend:false});
+ const rows=db.raw.prepare("SELECT automation_id,status FROM club_absence_sends WHERE student_id='2'").all();
+ assert.equal(rows.length,1);
+ for(let m=1;m<5;m++)await absenceTick(db,adapters,new Date(Date.parse('2026-12-06T13:00:00Z')+m*60000));
+ assert.equal(sent.filter(x=>x==='2').length,1);
+ // Nobody is listed again for an absence that already got a message.
+ for(const a of db.raw.prepare('SELECT * FROM club_absence_automations').all())assert.equal((await candidates(db,'bike',a,new Date('2026-12-06T13:10:00Z'))).some(c=>c.id==='2'),false);
+ // Enviar agora for the same absence does nothing.
+ const a=db.raw.prepare('SELECT * FROM club_absence_automations WHERE min_absences=1').get();
+ assert.equal((await absenceAction(db,'bike',{action:'send-now',id:a.id,ids:['2'],confirm:true},admin,{},new Date('2026-12-06T13:10:00Z'))).queued,0);
+ // A new absence on the next day is a new message.
+ db.raw.prepare("INSERT INTO evo_member_attendance_states(unit,evo_member_id,id_activity_session,attendance_date,start_time,activity_name,evo_status,justified_absence,raw_json) VALUES('bike','2','z','2026-12-07','07:00','Bike Pop',1,0,'{}')").run();
+ // Listed the day after it happened.
+ assert.equal((await candidates(db,'bike',a,new Date('2026-12-07T15:00:00Z'))).some(c=>c.id==='2'),false);
+ assert.equal((await candidates(db,'bike',a,new Date('2026-12-08T15:00:00Z'))).some(c=>c.id==='2'),true);
+});
+
+test('lista automática é de ontem; outro dia só por consulta e enviar agora',async()=>{
+ const db=seed(),t=new Date('2026-12-05T09:00:00Z');
+ await absenceAction(db,'bike',auto({spamDays:0}),admin,{},t);
+ const a=db.raw.prepare('SELECT * FROM club_absence_automations').get();
+ // Eva missed on 25/11: not in yesterday's list, but found when that day is looked up.
+ const p=await absenceAction(db,'bike',{action:'preview',id:a.id,day:'2026-11-25',minAbsences:1,windowDays:30,authorizeAll:true},admin,{},now);
+ assert.equal(p.day,'2026-11-25');assert.deepEqual(p.list.map(c=>c.id),['5']);
+ // Bruno on 01/12 counts 3 absences in the 30 days up to that day.
+ const p2=await absenceAction(db,'bike',{action:'preview',day:'2026-12-01',minAbsences:1,windowDays:30,authorizeAll:true},admin,{},now);
+ assert.deepEqual(p2.list.map(c=>[c.id,c.count]),[['2',3]]);
+ await assert.rejects(absenceAction(db,'bike',{action:'preview',day:'2026-12-06',minAbsences:1,windowDays:30},admin,{},now),/DIA_INVALIDO/);
+ await assert.rejects(absenceAction(db,'bike',{action:'preview',day:'2026-09-01',minAbsences:1,windowDays:30},admin,{},now),/DIA_INVALIDO/);
+ // The scheduled run sends only yesterday's list.
+ const sent=[],adapters={send:async b=>{sent.push(b.studentId);return {}},recordContact:async()=>({})};
+ await absenceTick(db,adapters,new Date('2026-12-06T13:00:00Z'),{canSend:false});
+ assert.deepEqual(db.raw.prepare("SELECT student_id FROM club_absence_sends ORDER BY student_id").all().map(r=>r.student_id),['1','2']);
+ // Enviar agora for another day queues that day's absence, once.
+ assert.equal((await absenceAction(db,'bike',{action:'send-now',id:a.id,day:'2026-11-25',ids:['5'],confirm:true},admin,{},now)).queued,1);
+ assert.equal((await absenceAction(db,'bike',{action:'send-now',id:a.id,day:'2026-11-25',ids:['5'],confirm:true},admin,{},now)).queued,0);
+ assert.equal(db.raw.prepare("SELECT absence_key k FROM club_absence_sends WHERE student_id='5'").get().k,'old');
+});
+
+test('prévia da lista antes de salvar (também para recepção)',async()=>{
+ const db=seed();
+ const r=await absenceAction(db,'bike',{action:'preview',minAbsences:1,windowDays:30,authorizeAll:true},{role:'reception'},{},now);
+ assert.deepEqual(r.list.map(c=>c.id),['2','1','4']);
+ assert.equal('phone' in r.list[0],false);
+ const r3=await absenceAction(db,'bike',{action:'preview',minAbsences:3,windowDays:30,authorizeAll:true},admin,{},now);
+ assert.deepEqual(r3.list.map(c=>c.id),['2']);
 });
