@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Club Pop • Reservar bike (protótipo)</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--bg:#a9eaf5;--ink:#19232d;--muted:#5b6b78;--navy:#202c47;--cyan:#089dcc;--free:#16a46c;--freebg:#e7f8ef;--taken:#c9d1d8;--sel:#7a3fd0;--selbg:#f1e8ff;--card:#fff;--warn:#fff4dc;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg)}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--bg)}
+button{font:inherit;cursor:pointer}
+.proto{background:#19232d;color:#fff;font-size:12px;padding:8px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.proto b{color:#ffd76a}.proto .sw{display:flex;gap:6px}.proto button{border:1px solid #fff4;background:transparent;color:#fff;border-radius:99px;padding:5px 10px;font-size:12px;font-weight:700}.proto button.on{background:#ffd76a;color:#19232d;border-color:#ffd76a}
+main{max-width:520px;margin:0 auto;padding:0 16px 120px}
+.top{display:flex;align-items:center;gap:12px;padding:16px 0 6px}
+.back{border:0;background:#fff;border-radius:14px;width:44px;height:44px;font-size:20px;font-weight:900;box-shadow:0 3px 12px #15334812}
+.back[hidden]{display:none}
+.top h1{margin:0;font-size:22px;line-height:1.1;flex:1}.top h1 small{display:block;font-size:13px;color:var(--muted);font-weight:600;margin-top:3px}
+.credits{background:#fff;border-radius:99px;padding:8px 12px;font-weight:900;font-size:14px;white-space:nowrap;box-shadow:0 3px 12px #15334812}
+.credits span{color:var(--sel)}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0 14px}
+.steps i{height:5px;border-radius:9px;background:#ffffff80}.steps i.on{background:var(--navy)}
+.card{background:var(--card);border-radius:22px;padding:18px;margin:12px 0;box-shadow:0 6px 20px #15334810}
+.days{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}.days::-webkit-scrollbar{display:none}
+.day{flex:0 0 62px;border:0;background:#fff;border-radius:16px;padding:10px 0;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--muted);font-size:12px;font-weight:700}
+.day b{font-size:20px;color:var(--ink)}.day.on{background:var(--navy);color:#cfd8ea}.day.on b{color:#fff}
+.class{width:100%;border:0;background:#fff;border-radius:20px;padding:16px;margin:10px 0;display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:center;text-align:left;box-shadow:0 6px 20px #15334810}
+.class .hr{font-size:22px;font-weight:900}.class .hr small{display:block;font-size:12px;color:var(--muted);font-weight:700}
+.class .nm{font-weight:900}.class .nm small{display:block;color:var(--muted);font-weight:600;font-size:13px;margin-top:2px}
+.pill{border-radius:99px;padding:6px 10px;font-size:12px;font-weight:900;background:var(--freebg);color:#11744d;white-space:nowrap}
+.pill.few{background:#fff1d5;color:#8a5a00}.pill.full{background:#eef1f4;color:#7c8793}
+.class:disabled{opacity:.55}
+.room{background:#fff;border-radius:22px;padding:14px 10px 12px;box-shadow:0 6px 20px #15334810}
+.stage{margin:0 auto 12px;width:70%;text-align:center;background:var(--navy);color:#fff;border-radius:0 0 18px 18px;padding:7px 0;font-size:11px;font-weight:900;letter-spacing:.35em}
+.row{display:grid;gap:5px;margin:6px 0;justify-content:center}
+.bike{aspect-ratio:1;border:2px solid #8ee0b8;background:var(--freebg);color:#0f6e48;border-radius:12px;font-weight:900;font-size:13px;display:flex;align-items:center;justify-content:center;padding:0}
+.bike.taken{background:#f1f3f5;border-color:#e2e6ea;color:#aab4bd;cursor:not-allowed}
+.bike.taken::after{content:"";}
+.bike.sel{background:var(--sel);border-color:var(--sel);color:#fff;transform:scale(1.08);box-shadow:0 4px 14px #7a3fd066}
+.roomfoot{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;font-weight:800;margin-top:10px;padding:0 6px}
+.legend{display:flex;gap:14px;justify-content:center;margin:12px 0 0;font-size:12px;color:var(--muted);font-weight:700}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:4px;vertical-align:-2px;margin-right:5px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;box-shadow:0 -6px 24px #0002;padding:14px 16px calc(14px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0}
+.bar .in{max-width:520px;margin:0 auto}
+.bar .sum{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:14px}
+.bar .sum b{font-size:16px}
+.cta{width:100%;border:0;border-radius:16px;padding:16px;font-weight:900;font-size:16px;background:var(--navy);color:#fff}
+.cta.pop{background:var(--sel)}.cta.green{background:#128c55}.cta:disabled{opacity:.4;cursor:not-allowed}
+.ghost{width:100%;border:0;background:transparent;color:var(--muted);font-weight:800;padding:12px;margin-top:4px}
+.resume{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;font-size:15px}.resume span{color:var(--muted)}.resume b{text-align:right}
+.big{font-size:40px;font-weight:950;line-height:1;margin:6px 0}
+.price{display:flex;justify-content:space-between;align-items:flex-end;margin:10px 0 4px}.price .v{font-size:32px;font-weight:950}
+.note{background:var(--warn);border-radius:14px;padding:12px;font-size:13px;color:#6b4a00;margin-top:12px}
+.qr{width:190px;height:190px;margin:8px auto 10px;border-radius:14px;background:#fff;border:8px solid #fff;box-shadow:0 0 0 1px #e5e9ee;display:grid;grid-template-columns:repeat(21,1fr)}
+.qr i{background:#fff}.qr i.k{background:#111}
+.pix{display:flex;gap:8px}.pix input{flex:1;min-width:0;border:1px solid #dfe5ea;border-radius:12px;padding:12px;font-size:12px;color:var(--muted)}.pix button{border:0;border-radius:12px;background:#e8f8fc;color:#06789c;font-weight:900;padding:0 14px}
+.wait{display:flex;align-items:center;gap:10px;justify-content:center;color:var(--muted);font-weight:800;font-size:14px;margin:14px 0 4px}
+.spin{width:18px;height:18px;border-radius:50%;border:3px solid #d6dde3;border-top-color:var(--cyan);animation:s 1s linear infinite}@keyframes s{to{transform:rotate(360deg)}}
+.timer{font-variant-numeric:tabular-nums;font-weight:900;color:#8a5a00}
+.ok{text-align:center;padding:26px 18px}
+.ok .check{width:76px;height:76px;border-radius:50%;background:#e1f7ec;color:#128c55;font-size:42px;font-weight:900;display:flex;align-items:center;justify-content:center;margin:0 auto 12px}
+.ok h2{margin:0 0 4px;font-size:24px}.ok p{margin:0;color:var(--muted)}
+.ticket{display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:left}
+.ticket div{background:#f5f8fa;border-radius:14px;padding:12px}.ticket span{display:block;font-size:12px;color:var(--muted);font-weight:700}.ticket b{font-size:18px}
+.ticket .bikebox{grid-column:1/-1;background:var(--selbg);display:flex;justify-content:space-between;align-items:center}.ticket .bikebox b{font-size:34px;color:var(--sel)}
+.wa{background:#e9f7e1;border-radius:22px;padding:14px}
+.wa h3{margin:0 0 10px;font-size:14px;color:#1d6b35;display:flex;align-items:center;gap:8px}
+.bubble{background:#fff;border-radius:4px 16px 16px 16px;padding:12px 14px;font-size:14px;line-height:1.45;box-shadow:0 1px 2px #0001;white-space:pre-line}
+.bubble small{display:block;text-align:right;color:#8a9aa6;font-size:11px;margin-top:4px}
+.sheet{position:fixed;inset:0;background:#0007;display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet[hidden]{display:none}
+.sheet .box{background:#fff;width:100%;max-width:520px;border-radius:24px 24px 0 0;padding:22px 18px calc(18px + env(safe-area-inset-bottom))}
+.sheet h2{margin:0 0 4px}.sheet p{margin:0 0 14px;color:var(--muted)}
+.screen[hidden]{display:none}
+</style>
+</head>
+<body>
+<div class="proto"><span><b>PROTÓTIPO</b> · dados de exemplo, nada é reservado nem cobrado</span>
+<span class="sw">Simular aluno: <button id="simWith" class="on">com 2 Pop Créditos</button><button id="simWithout">sem créditos</button></span></div>
+<main>
+<div class="top"><button class="back" id="back" hidden aria-label="Voltar">‹</button><h1 id="title">Reservar aula<small id="subtitle">Bike Pop · escolha o dia e o horário</small></h1><div class="credits" title="Pop Créditos">🎟️ <span id="creditCount">2</span></div></div>
+<div class="steps" id="steps"><i></i><i></i><i></i><i></i></div>
+
+<!-- 1. GRADE -->
+<section class="screen" id="s-grade">
+<div class="days" id="days"></div>
+<div id="classes"></div>
+</section>
+
+<!-- 2. SALA -->
+<section class="screen" id="s-room" hidden>
+<div class="room"><div class="stage">PALCO · PROFESSOR</div><div id="map"></div><div class="roomfoot"><span>SAÍDA</span><span>ENTRADA ▸</span></div></div>
+<div class="legend"><span><i style="background:var(--freebg);border:2px solid #8ee0b8"></i>Livre</span><span><i style="background:#f1f3f5;border:2px solid #e2e6ea"></i>Ocupada</span><span><i style="background:var(--sel)"></i>Sua bike</span></div>
+</section>
+
+<!-- 3. COMPRA -->
+<section class="screen" id="s-buy" hidden>
+<div class="card"><div style="font-weight:900;color:var(--sel);font-size:13px">VOCÊ NÃO TEM POP CRÉDITOS</div>
+<h2 style="margin:6px 0 2px">Check-in adicional</h2><div style="color:var(--muted);font-size:14px">Vale 1 aula de Bike Pop. Sua bike fica guardada enquanto você paga.</div>
+<div class="price"><span style="color:var(--muted);font-weight:700">Total</span><span class="v" id="priceLabel">R$ 40,00</span></div>
+<div class="note">⏳ Bike <b id="holdBike">—</b> guardada para você por <span class="timer" id="timer">10:00</span></div>
+</div>
+<div class="card" id="pixCard" hidden>
+<div style="text-align:center;font-weight:900">Pague com Pix</div>
+<div class="qr" id="qr"></div>
+<div class="pix"><input readonly value="00020126580014BR.GOV.BCB.PIX0136clubpop-prototipo-check-in-adicional5204000053039865406"><button id="copy">Copiar</button></div>
+<div class="wait"><div class="spin"></div>Aguardando confirmação do pagamento…</div>
+<button class="ghost" id="simPay" style="color:#7a3fd0">▶ Simular pagamento confirmado (protótipo)</button>
+</div>
+</section>
+
+<!-- 4. CONFIRMADO -->
+<section class="screen" id="s-done" hidden>
+<div class="card ok"><div class="check">✓</div><h2>Reserva confirmada!</h2><p id="doneSub">Te esperamos na bike.</p></div>
+<div class="card"><div class="ticket" id="ticket"></div></div>
+<div class="wa"><h3>🟢 Enviamos para o seu WhatsApp</h3><div class="bubble" id="waMsg"></div></div>
+<div class="card" style="padding:10px 14px"><button class="ghost" style="color:var(--navy)">📅 Adicionar à minha agenda</button><button class="ghost" id="cancelBtn" style="color:#a12e36">Cancelar reserva</button><div style="text-align:center;font-size:12px;color:var(--muted);padding-bottom:6px">Cancelamento com devolução do crédito até <b>2 horas</b> antes da aula.</div></div>
+<button class="cta" id="again" style="margin-top:6px">Reservar outra aula</button>
+</section>
+</main>
+
+<div class="bar" id="bar" hidden><div class="in"><div class="sum" id="barSum"></div><button class="cta" id="barBtn"></button></div></div>
+
+<div class="sheet" id="confirmSheet" hidden><div class="box">
+<h2>Confirmar reserva?</h2><p id="confirmText"></p>
+<div class="card" style="box-shadow:none;background:#f5f8fa;margin:0 0 14px"><div class="resume" id="confirmResume"></div></div>
+<button class="cta pop" id="confirmYes">Usar 1 Pop Crédito e reservar</button><button class="ghost" id="confirmNo">Voltar</button>
+</div></div>
+
+<div class="sheet" id="cancelSheet" hidden><div class="box">
+<h2>Cancelar reserva?</h2><p>Sua bike fica livre para outra pessoa e o Pop Crédito volta para sua conta.</p>
+<button class="cta" style="background:#a12e36" id="cancelYes">Sim, cancelar</button><button class="ghost" id="cancelNo">Manter reserva</button>
+</div></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const PRICE=40,HOLD_SECONDS=600,STUDENT="Renato";
+const ROWS=[[1,8],[9,16],[17,25],[26,33]];
+const TIMES=[["06:15","Will"],["07:15","Ana"],["08:30","Will"],["12:15","Bia"],["17:15","Ana"],["18:15","Will"],["19:15","Bia"],["20:15","Ana"],["21:15","Will"]];
+const WD=["dom","seg","ter","qua","qui","sex","sáb"],WDL=["domingo","segunda","terça","quarta","quinta","sexta","sábado"];
+let state={credits:2,day:0,cls:null,bike:null,step:0,timer:null,left:HOLD_SECONDS};
+function rnd(seed){let x=seed%2147483647;const n=()=>((x=x*16807%2147483647)-1)/2147483646;for(let i=0;i<5;i++)n();return n}
+function dayDate(i){const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+i);return d}
+function fmtDate(d){return WDL[d.getDay()]+", "+d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})}
+function classesFor(i){const r=rnd(1000+i*97);const now=new Date();return TIMES.map(([t,prof],k)=>{const occ=Math.min(33,4+Math.floor(r()*32));const taken=new Set();const r2=rnd(5000+i*31+k*7);while(taken.size<occ)taken.add(1+Math.floor(r2()*33));const [h,m]=t.split(":").map(Number);const past=i===0&&(h*60+m)<=now.getHours()*60+now.getMinutes();return{t,prof,taken,free:33-occ,past}})}
+function money(v){return v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}
+function setCredits(){$("creditCount").textContent=state.credits}
+function go(step){state.step=step;["s-grade","s-room","s-buy","s-done"].forEach((s,i)=>$(s).hidden=i!==step);[...$("steps").children].forEach((x,i)=>x.classList.toggle("on",i<=step));$("back").hidden=step===0||step===3;
+ const d=dayDate(state.day);
+ const titles=[["Reservar aula","Bike Pop · escolha o dia e o horário"],["Escolha sua bike",state.cls?("Bike Pop · "+fmtDate(d)+" · "+state.cls.t+" com "+state.cls.prof):""],["Comprar check-in","Pague e sua reserva é confirmada na hora"],["Tudo certo!","Sua aula está reservada"]][step];
+ $("title").firstChild.textContent=titles[0];$("subtitle").textContent=titles[1];renderBar();window.scrollTo({top:0,behavior:"smooth"})}
+function renderDays(){$("days").innerHTML="";for(let i=0;i<7;i++){const d=dayDate(i);const b=document.createElement("button");b.className="day"+(i===state.day?" on":"");b.innerHTML=(i===0?"hoje":i===1?"amanhã":WD[d.getDay()])+"<b>"+d.getDate()+"</b>";b.onclick=()=>{state.day=i;renderDays();renderClasses()};$("days").appendChild(b)}}
+function renderClasses(){const box=$("classes");box.innerHTML="";const list=classesFor(state.day).filter(c=>!c.past);if(!list.length){box.innerHTML='<div class="card" style="text-align:center;color:var(--muted)">Não há mais aulas hoje. Escolha outro dia.</div>';return}
+ list.forEach(c=>{const b=document.createElement("button");b.className="class";b.disabled=c.free===0;const pill=c.free===0?'<span class="pill full">Lotada</span>':c.free<=5?'<span class="pill few">Últimas '+c.free+'</span>':'<span class="pill">'+c.free+' livres</span>';
+ b.innerHTML='<div class="hr">'+c.t+'<small>45 min</small></div><div class="nm">Bike Pop<small>com '+c.prof+'</small></div>'+pill;b.onclick=()=>{state.cls=c;state.bike=null;renderMap();go(1)};box.appendChild(b)})}
+function renderMap(){const m=$("map");m.innerHTML="";const w=Math.min(520,window.innerWidth)-32-20;ROWS.forEach(([a,z])=>{const n=z-a+1,size=Math.floor((w-5*8)/9);const row=document.createElement("div");row.className="row";row.style.gridTemplateColumns="repeat("+n+","+size+"px)";for(let k=a;k<=z;k++){const b=document.createElement("button");const taken=state.cls.taken.has(k);b.className="bike"+(taken?" taken":"")+(state.bike===k?" sel":"");b.textContent=k;b.disabled=taken;b.setAttribute("aria-label","Bike "+k+(taken?" ocupada":" livre"));b.onclick=()=>{state.bike=k;renderMap();renderBar()};row.appendChild(b)}m.appendChild(row)})}
+function renderBar(){const bar=$("bar"),btn=$("barBtn"),sum=$("barSum");
+ if(state.step===1){bar.hidden=false;btn.disabled=!state.bike;
+  if(!state.bike){sum.innerHTML='<span style="color:var(--muted)">Toque em uma bike verde</span>';btn.className="cta";btn.textContent="Escolha sua bike"}
+  else if(state.credits>0){sum.innerHTML='<span>Bike <b>'+state.bike+'</b> · '+state.cls.t+'</span><span style="color:var(--sel);font-weight:900">1 Pop Crédito</span>';btn.className="cta pop";btn.textContent="Reservar bike "+state.bike}
+  else{sum.innerHTML='<span>Bike <b>'+state.bike+'</b> · '+state.cls.t+'</span><span style="font-weight:900">'+money(PRICE)+'</span>';btn.className="cta pop";btn.textContent="Comprar check-in e reservar"}}
+ else if(state.step===2&&$("pixCard").hidden){bar.hidden=false;btn.disabled=false;sum.innerHTML='<span>Check-in adicional</span><b>'+money(PRICE)+'</b>';btn.className="cta green";btn.textContent="Pagar com Pix"}
+ else bar.hidden=true}
+function startHold(){clearInterval(state.timer);state.left=HOLD_SECONDS;tick();state.timer=setInterval(tick,1000)}
+function tick(){const m=Math.floor(state.left/60),s=state.left%60;$("timer").textContent=m+":"+String(s).padStart(2,"0");if(state.left--<=0){clearInterval(state.timer);alert("O tempo acabou e a bike foi liberada. Escolha a bike de novo.");go(1)}}
+function drawQR(){const q=$("qr");q.innerHTML="";const r=rnd(77);for(let y=0;y<21;y++)for(let x=0;x<21;x++){const f=(a,b)=>x>=a&&x<a+7&&y>=b&&y<b+7;let k;if(f(0,0)||f(14,0)||f(0,14)){const lx=x%14,ly=y%14;const ex=x<7?x:x-14,ey=y<7?y:y-14;k=ex===0||ex===6||ey===0||ey===6||(ex>=2&&ex<=4&&ey>=2&&ey<=4)}else k=r()>.52;const i=document.createElement("i");if(k)i.className="k";q.appendChild(i)}}
+function confirmBooking(viaPurchase){clearInterval(state.timer);const d=dayDate(state.day);
+ if(!viaPurchase)state.credits--;setCredits();state.cls.taken.add(state.bike);
+ const code="BP-"+String(state.bike).padStart(2,"0")+state.cls.t.replace(":","")+"-"+(d.getDate()).toString().padStart(2,"0");
+ $("doneSub").textContent=viaPurchase?"Pagamento aprovado e bike reservada.":"Usamos 1 Pop Crédito. Restam "+state.credits+".";
+ $("ticket").innerHTML='<div class="bikebox"><span>Sua bike</span><b>'+state.bike+'</b></div><div><span>Dia</span><b>'+d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})+'</b></div><div><span>Horário</span><b>'+state.cls.t+'</b></div><div><span>Professor</span><b>'+state.cls.prof+'</b></div><div><span>Código</span><b style="font-size:15px">'+code+'</b></div>';
+ $("waMsg").innerHTML="Oi, "+STUDENT+"! 🚴‍♂️ Sua aula no <b>Bike Pop</b> está confirmada:\n\n📅 "+fmtDate(d)+"\n⏰ "+state.cls.t+" com "+state.cls.prof+"\n🚲 Bike <b>"+state.bike+"</b>\n🔖 "+code+"\n\nChegue 10 min antes para ajustar a bike. Precisa cancelar? Faça pelo Club Pop até 2 h antes e o crédito volta. 💜<small>"+new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})+" ✓✓</small>";
+ go(3)}
+$("barBtn").onclick=()=>{if(state.step===1){if(state.credits>0){const d=dayDate(state.day);$("confirmText").textContent="Você tem "+state.credits+" Pop Crédito"+(state.credits>1?"s":"")+".";$("confirmResume").innerHTML="<span>Aula</span><b>Bike Pop · "+state.cls.prof+"</b><span>Dia</span><b>"+fmtDate(d)+"</b><span>Horário</span><b>"+state.cls.t+"</b><span>Bike</span><b>"+state.bike+"</b><span>Custo</span><b style=\"color:var(--sel)\">1 Pop Crédito</b>";$("confirmSheet").hidden=false}else{$("holdBike").textContent=state.bike;$("pixCard").hidden=true;go(2);startHold()}}
+ else if(state.step===2){$("pixCard").hidden=false;drawQR();renderBar();$("pixCard").scrollIntoView({behavior:"smooth"})}};
+$("confirmYes").onclick=()=>{$("confirmSheet").hidden=true;confirmBooking(false)};$("confirmNo").onclick=()=>$("confirmSheet").hidden=true;
+$("simPay").onclick=()=>{$("simPay").textContent="Pagamento confirmado! Reservando sua bike…";setTimeout(()=>{$("simPay").textContent="▶ Simular pagamento confirmado (protótipo)";confirmBooking(true)},1200)};
+$("copy").onclick=()=>{$("copy").textContent="Copiado ✓";setTimeout(()=>$("copy").textContent="Copiar",1500)};
+$("back").onclick=()=>{if(state.step===2){clearInterval(state.timer);go(1)}else go(0)};
+$("again").onclick=()=>{renderClasses();go(0)};
+$("cancelBtn").onclick=()=>$("cancelSheet").hidden=false;$("cancelNo").onclick=()=>$("cancelSheet").hidden=true;
+$("cancelYes").onclick=()=>{$("cancelSheet").hidden=true;state.cls.taken.delete(state.bike);state.credits++;setCredits();alert("Reserva cancelada. 1 Pop Crédito voltou para sua conta.");renderClasses();go(0)};
+function sim(c){state.credits=c;setCredits();$("simWith").classList.toggle("on",c>0);$("simWithout").classList.toggle("on",c===0);if(state.step===1)renderBar()}
+$("simWith").onclick=()=>sim(2);$("simWithout").onclick=()=>sim(0);
+$("priceLabel").textContent=money(PRICE);
+window.addEventListener("resize",()=>{if(state.step===1)renderMap()});
+renderDays();renderClasses();go(0);
+</script>
+</body>
+</html>
