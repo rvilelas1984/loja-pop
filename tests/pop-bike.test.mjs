@@ -94,9 +94,9 @@ await assert.rejects(book(DB,evo,member,{idConfiguration:455651,date:'2026-12-08
 {const r=await room(evo,member,455651,'2026-12-08',NOW);assert.equal(r.alreadyBooked,6);assert.equal(r.bikes[5].state,'mine');}
 
 // Cancel inside the 2 hour window is refused; outside it the EVO booking is removed and the credit returns.
-await assert.rejects(cancel(DB,evo,member,'b1',{now:Date.parse('2026-12-08T19:30:00-03:00')}),/CANCELAMENTO_FORA_DO_PRAZO/);
+await assert.rejects(cancel(DB,evo,member,'b1',{now:Date.parse('2026-12-08T19:30:00-03:00')}),/CANCELAMENTO_TARDIO/);
 // Tuesday class: the window closes 3h before (18:15), so 18:30 is already too late.
-await assert.rejects(cancel(DB,evo,member,'b1',{now:Date.parse('2026-12-08T18:30:00-03:00')}),/CANCELAMENTO_FORA_DO_PRAZO/);
+await assert.rejects(cancel(DB,evo,member,'b1',{now:Date.parse('2026-12-08T18:30:00-03:00')}),/CANCELAMENTO_TARDIO/);
 await assert.rejects(cancel(DB,evo,other,'b1',{now:NOW}),/RESERVA_NAO_ENCONTRADA/);
 calls=[];
 const c=await cancel(DB,evo,member,'b1',{now:NOW});
@@ -149,4 +149,12 @@ assert.equal(cancelHoursFor('2026-12-08'),3);assert.equal(cancelHoursFor('2026-1
 assert.equal(cancelHoursFor('2026-12-25'),12);assert.equal(cancelHoursFor('2026-11-20'),12);
 assert.ok(isHoliday('2026-04-03'));assert.ok(isHoliday('2026-02-17'));assert.ok(isHoliday('2026-06-04'));assert.ok(!isHoliday('2026-12-08'));
 const sat=Date.parse('2026-12-12T09:00:00-03:00');assert.equal(cancelInfo('2026-12-12',sat,sat-12*3600000-60000).canCancel,true);assert.equal(cancelInfo('2026-12-12',sat,sat-11*3600000).canCancel,false);
+// Late cancellation: allowed until the class starts, only with acceptLate, and the credit stays consumed.
+{const late=Date.parse('2026-12-08T19:30:00-03:00');
+ const before=(await creditBalance(DB,member,late)).balance;let text='';
+ const lc=await cancel(DB,evo,member,'b4',{now:late,acceptLate:true,notify:async t=>{text=t;return 'sent'}});
+ assert.equal(lc.late,true);assert.equal(lc.creditConsumed,true);assert.equal(lc.balance,before);
+ assert.equal(sql.prepare("SELECT status FROM pop_bike_bookings WHERE id='b4'").get().status,'late_cancelled');
+ assert.match(text,/Pop Crédito foi consumido/);
+ await assert.rejects(cancel(DB,evo,member,'b4',{now:late,acceptLate:true}),/RESERVA_NAO_ATIVA/);}
 console.log('pop-bike cancel policy tests passed');

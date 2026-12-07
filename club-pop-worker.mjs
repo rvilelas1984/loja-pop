@@ -126,7 +126,7 @@ function popBikeEvo(env){
  };
 }
 // Booking confirmation by WhatsApp (ChatPro), only to the single mobile number on the EVO profile.
-async function popBikeNotify(env,member,booking){
+async function popBikeNotify(env,member,booking,text){
  const person=await env.DB.prepare("SELECT contacts_json FROM evo_member_master WHERE unit='bike' AND evo_member_id=? LIMIT 1").bind(String(member.evo_member_id)).first();
  let contacts=[];try{contacts=JSON.parse(person?.contacts_json||"[]")}catch{}
  const phones=[...new Set(contacts.filter(x=>/cell|celular|mobile/i.test(String(x.contactType||""))).map(x=>String(x.description||"").replace(/\D/g,"")).filter(x=>/^\d{10,11}$/.test(x)))];
@@ -140,7 +140,7 @@ async function popBikeNotify(env,member,booking){
  const apiKey=new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:decode(iv),additionalData:new TextEncoder().encode("chatpro:config")},key,decode(cipher)));
  const call=(path,method,payload)=>chatproRequest(cfg.base_url,apiKey,path,method,payload);
  const sub=await resolveChatproSubscriber(call,"55"+phones[0],{allowCreate:false});
- await call("/subscriber/"+encodeURIComponent(sub.id)+"/send_message/","POST",{type:"text",value:bookingMessage(member.first_name,booking)});
+ await call("/subscriber/"+encodeURIComponent(sub.id)+"/send_message/","POST",{type:"text",value:text||bookingMessage(member.first_name,booking)});
  return "sent";
 }
 async function clubPixReconcile(env,order,result){
@@ -4793,7 +4793,7 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
           evo:popBikeEvo(env),
           services:async()=>(await clubContent(env)).services||[],
           eligible:item=>eligibleForItem(env.DB,member,"bike",item),
-          notify:(m,booking)=>popBikeNotify(env,m,booking)
+          notify:(m,booking)=>popBikeNotify(env,m,booking),notifyText:(m,text)=>popBikeNotify(env,m,null,text)
         });
       }
       if(url.pathname==="/checkout/service-voucher"&&["GET","POST"].includes(request.method)){
