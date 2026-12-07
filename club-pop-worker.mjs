@@ -585,7 +585,41 @@ async function reconcileAbandonedAutomaticRuns(db){
     await db.prepare("UPDATE evo_sync_schedule_runs SET status='failed',detail=?,updated_at=CURRENT_TIMESTAMP WHERE unit=? AND kind=? AND scheduled_minute=? AND status='pending'").bind(JSON.stringify({error:'EXECUCAO_INTERROMPIDA_SEM_CONFIRMACAO',note:'Execução sem conclusão registrada; nenhuma requisição EVO foi realizada para corrigir o histórico'}),row.unit,row.kind,row.scheduled_minute).run();
   }
 }
-async function runScheduledStudentSync(env,forceUnit=null,forceKey=null) {
+// Student sync retries: up to 3 attempts in total, 10 minutes apart, only for
+// transient failures (EVO 429/5xx, Vercel gateway errors, timeouts, network).
+const STUDENT_SYNC_MAX_ATTEMPTS=3,STUDENT_SYNC_RETRY_MINUTES=10;
+export function isTransientStudentSyncError(message){
+  const m=String(message||"");
+  if(/NAO_AUTORIZADO|UNIDADE_INVALIDA|EVO_POPULACAO_INVALIDA/.test(m))return false;
+  if(/HTTP_(429|5\d\d)/.test(m))return true;
+  return /timeout|timed out|aborted|TimeoutError|network|fetch failed|ECONNRESET|socket/i.test(m);
+}
+export async function attemptScheduledStudentSync(env,unit,dueKey,attempt=1,history=[]){
+  const attemptStarted=Date.now();
+  try{
+    let runId="",requests=0,finished=false,last=null;
+    for(let page=0;page<260;page++){
+      const response=await fetch("https://loja-pop-green.vercel.app/api/evo-config?route=auto-sync-students-batch&unit="+unit,{method:"POST",headers:{"x-auto-sync-secret":String(env.AUTO_SYNC_SECRET||""),"Content-Type":"application/json"},body:JSON.stringify({unit,runId}),signal:AbortSignal.timeout(150000)});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok||!data.ok)throw Error("ALUNOS_LOTE_HTTP_"+response.status+"_"+String(data.error||"FALHA").slice(0,120));
+      requests+=Number(data.requests||0);runId=String(data.runId||runId);last=data;
+      if(data.done){finished=true;break}
+    }
+    if(!finished)throw Error("ALUNOS_LOTES_NAO_CONCLUIDOS");
+    await env.DB.prepare("UPDATE evo_sync_schedule_runs SET status='done',detail=?,updated_at=CURRENT_TIMESTAMP WHERE unit=? AND kind='student' AND scheduled_minute=?").bind(JSON.stringify({requests,total:last?.total??null,runId,...(attempt>1?{attempts:attempt,history}:{})}),unit,dueKey).run();
+  }catch(e){
+    const after=await env.DB.prepare("SELECT last_sync_at,last_sync_status,last_sync_requests FROM evo_sync_config WHERE unit=?").bind(unit).first();
+    if(after?.last_sync_at&&Date.parse(String(after.last_sync_at).replace(" ","T")+(/Z$|[+-]\d\d:\d\d$/.test(after.last_sync_at)?"":"Z"))>=attemptStarted&&String(after.last_sync_status||"").toLowerCase()==="ok"){
+      await env.DB.prepare("UPDATE evo_sync_schedule_runs SET status='done',detail=?,updated_at=CURRENT_TIMESTAMP WHERE unit=? AND kind='student' AND scheduled_minute=?").bind(JSON.stringify({http:null,error:null,total:null,requests:Number(after.last_sync_requests||0),recoveredFromSyncState:true,transportError:String(e.message||e).slice(0,180)}),unit,dueKey).run();
+    }else{
+      const error=String(e.message||e).slice(0,300),past=[...history,{attempt,error,at:new Date().toISOString()}].slice(-STUDENT_SYNC_MAX_ATTEMPTS);
+      if(attempt<STUDENT_SYNC_MAX_ATTEMPTS&&isTransientStudentSyncError(error)){
+        await env.DB.prepare("UPDATE evo_sync_schedule_runs SET status='retry',detail=?,updated_at=CURRENT_TIMESTAMP WHERE unit=? AND kind='student' AND scheduled_minute=?").bind(JSON.stringify({error,attempt,retryAt:new Date(Date.now()+STUDENT_SYNC_RETRY_MINUTES*60000).toISOString(),history:past}),unit,dueKey).run();
+      }else await env.DB.prepare("UPDATE evo_sync_schedule_runs SET status='failed',detail=?,updated_at=CURRENT_TIMESTAMP WHERE unit=? AND kind='student' AND scheduled_minute=?").bind(attempt>1?JSON.stringify({error,attempts:attempt,history:past}):error,unit,dueKey).run();
+    }
+  }
+}
+export async function runScheduledStudentSync(env,forceUnit=null,forceKey=null) {
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS evo_sync_schedule_runs(unit TEXT NOT NULL,kind TEXT NOT NULL,scheduled_minute TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',detail TEXT,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(unit,kind,scheduled_minute))").run();
   // Reconcile orphaned scheduled runs without calling EVO. An interrupted Worker can
   // leave a run pending even if the Vercel endpoint completed successfully.
@@ -595,29 +629,23 @@ async function runScheduledStudentSync(env,forceUnit=null,forceKey=null) {
     const completed=state?.last_sync_at&&Date.parse(String(state.last_sync_at).replace(' ','T')+'Z')>=Date.parse(String(job.updated_at).replace(' ','T')+'Z')&&String(state.last_sync_status||'').toLowerCase()==='ok';
     await env.DB.prepare("UPDATE evo_sync_schedule_runs SET status=?,detail=?,updated_at=CURRENT_TIMESTAMP WHERE unit=? AND kind='student' AND scheduled_minute=? AND status='pending'").bind(completed?'done':'failed',JSON.stringify(completed?{recoveredFromSyncState:true,requests:Number(state.last_sync_requests||0),note:'Concluída segundo estado de sincronização; execução original interrompida'}:{error:'EXECUCAO_INTERROMPIDA_SEM_CONFIRMACAO',note:'Worker não registrou conclusão; não foram feitas novas chamadas EVO'}),job.unit,job.scheduled_minute).run();
   }
+  // Scheduled retries: a transient EVO/transport failure is attempted again later, same run key.
+  if(!forceUnit){
+    const retries=(await env.DB.prepare("SELECT unit,scheduled_minute,detail FROM evo_sync_schedule_runs WHERE kind='student' AND status='retry' LIMIT 10").all()).results||[];
+    for(const r of retries){
+      let d={};try{d=JSON.parse(r.detail||"{}")}catch{}
+      if(Date.parse(d.retryAt||"")>Date.now())continue;
+      const claim=await env.DB.prepare("UPDATE evo_sync_schedule_runs SET status='pending',updated_at=CURRENT_TIMESTAMP WHERE unit=? AND kind='student' AND scheduled_minute=? AND status='retry'").bind(r.unit,r.scheduled_minute).run();
+      if(!claim.meta?.changes)continue;
+      await attemptScheduledStudentSync(env,r.unit,r.scheduled_minute,Number(d.attempt||1)+1,d.history||[]);
+    }
+  }
   const now=new Date(), parts=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(now),get=t=>parts.find(x=>x.type===t)?.value||"";
   const hm=get("hour")+":"+get("minute"), minuteKey=get("year")+"-"+get("month")+"-"+get("day")+"T"+hm;
   const rows=(forceUnit?[{unit:forceUnit,times_json:'[]'}]:(await env.DB.prepare("SELECT unit,times_json FROM evo_sync_schedules WHERE kind='student'").all()).results||[]);const weekdays=await loadScheduledWeekdays(env.DB,"student");
   for(const row of rows){if(!forceUnit&&!scheduledDaysAllowed(weekdays.get(row.unit)||[1,2,3,4,5,6],now))continue;let times=[];try{times=JSON.parse(row.times_json||"[]")}catch{}const dueKey=forceKey||await dueScheduledCombination(env.DB,"student",row.unit,times,now);if(!dueKey)continue;const unit=row.unit==="gym"?"gym":"bike";
     const ins=await env.DB.prepare("INSERT OR IGNORE INTO evo_sync_schedule_runs(unit,kind,scheduled_minute,status) VALUES(?,'student',?,'pending')").bind(unit,dueKey).run();if(!ins.meta?.changes)continue;
-    const attemptStarted=Date.now();
-    try{
-      let runId="",requests=0,finished=false,last=null;
-      for(let page=0;page<260;page++){
-        const response=await fetch("https://loja-pop-green.vercel.app/api/evo-config?route=auto-sync-students-batch&unit="+unit,{method:"POST",headers:{"x-auto-sync-secret":String(env.AUTO_SYNC_SECRET||""),"Content-Type":"application/json"},body:JSON.stringify({unit,runId}),signal:AbortSignal.timeout(150000)});
-        const data=await response.json().catch(()=>({}));
-        if(!response.ok||!data.ok)throw Error("ALUNOS_LOTE_HTTP_"+response.status+"_"+String(data.error||"FALHA").slice(0,120));
-        requests+=Number(data.requests||0);runId=String(data.runId||runId);last=data;
-        if(data.done){finished=true;break}
-      }
-      if(!finished)throw Error("ALUNOS_LOTES_NAO_CONCLUIDOS");
-      await env.DB.prepare("UPDATE evo_sync_schedule_runs SET status='done',detail=?,updated_at=CURRENT_TIMESTAMP WHERE unit=? AND kind='student' AND scheduled_minute=?").bind(JSON.stringify({requests,total:last?.total??null,runId}),unit,dueKey).run();
-    }catch(e){
-      const after=await env.DB.prepare("SELECT last_sync_at,last_sync_status,last_sync_requests FROM evo_sync_config WHERE unit=?").bind(unit).first();
-      if(after?.last_sync_at&&Date.parse(String(after.last_sync_at).replace(" ","T")+(/Z$|[+-]\d\d:\d\d$/.test(after.last_sync_at)?"":"Z"))>=attemptStarted&&String(after.last_sync_status||"").toLowerCase()==="ok"){
-        await env.DB.prepare("UPDATE evo_sync_schedule_runs SET status='done',detail=?,updated_at=CURRENT_TIMESTAMP WHERE unit=? AND kind='student' AND scheduled_minute=?").bind(JSON.stringify({http:null,error:null,total:null,requests:Number(after.last_sync_requests||0),recoveredFromSyncState:true,transportError:String(e.message||e).slice(0,180)}),unit,dueKey).run();
-      }else await env.DB.prepare("UPDATE evo_sync_schedule_runs SET status='failed',detail=?,updated_at=CURRENT_TIMESTAMP WHERE unit=? AND kind='student' AND scheduled_minute=?").bind(String(e.message||e).slice(0,500),unit,dueKey).run();
-    }
+    await attemptScheduledStudentSync(env,unit,dueKey,1);
   }
 }
 
