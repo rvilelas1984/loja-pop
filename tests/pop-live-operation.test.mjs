@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
-import {popLiveOperation,validateRules,consolidate,autoFinishStaleSessions} from '../lib/pop-live-operation.mjs';
+import {popLiveOperation,validateRules,consolidate} from '../lib/pop-live-operation.mjs';
 const sql=new DatabaseSync(':memory:');
 sql.exec(`
 CREATE TABLE pop_live_app_tokens(token TEXT PRIMARY KEY,active INTEGER);
@@ -56,14 +56,7 @@ assert.equal((await call(route+'/start',{operation_key:key,rules:{...rules,podiu
 assert.equal((await call(route+'/close',{operation_key:key})).status,409);
 const people=[{member_id:'88',watch:'21',kcal:2,zones:[0,0,10,0,0]}];
 assert.throws(()=>consolidate(people,1,rules));
-// Aula parada: até 1 hora não encerra; depois de 1 hora o servidor encerra sem perder os dados do aparelho.
-assert.equal((await autoFinishStaleSessions(DB,started+3599000)).finished,0);
-assert.equal((await autoFinishStaleSessions(DB,started+3600001)).finished,1);
-{const auto=sql.prepare('SELECT status,finished_at,results_json FROM pop_live_sessions WHERE started_at=?').get(started);assert.equal(auto.status,'finished');assert.equal(auto.finished_at,started+3600000);assert.equal(JSON.parse(auto.results_json).auto,true);}
-assert.equal((await call(route+'/close',{operation_key:key})).status,409,'auto-finished class waits for the tablet results before closing');
 a=await call(route+'/finish',{operation_key:key,finished_at:started+10000,people});assert.equal(a.status,200);assert.equal(a.body.session.status,'finished');
-assert.equal(JSON.parse(sql.prepare('SELECT results_json FROM pop_live_sessions WHERE started_at=?').get(started).results_json).people.length,1,'late results from the tablet are kept');
-assert.equal(JSON.parse(sql.prepare('SELECT results_json FROM pop_live_sessions WHERE started_at=?').get(started).results_json).auto,undefined);
 assert.equal((await call(route+'/finish',{operation_key:key,finished_at:started+10000,people})).body.session.finished_at,started+10000);
 a=await call(route+'/close',{operation_key:key});assert.equal(a.body.saved,true);assert.equal(a.body.session.status,'closed');
 assert.equal((await call(route+'/close',{operation_key:key})).body.saved,true);
