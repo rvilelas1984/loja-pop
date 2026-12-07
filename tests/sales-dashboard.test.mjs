@@ -272,3 +272,26 @@ test('Pix agendado (status open, sem recebimento) não conta como pago nem receb
   assert.equal(isUnpaid({pt:'CartaoCredito',v:10,rd:null}),false);
   assert.equal(isUnpaid({pt:'Pix',v:10}),false);
 });
+
+test('estorno: a cobrança que a EVO tira da venda vira cancelada e a venda sai dos totais',async()=>{
+  const sql=seed();sql.exec("CREATE TABLE evo_request_log(unit TEXT,purpose TEXT,method TEXT,endpoint TEXT,status INTEGER,ok INTEGER)");
+  const env={DB:d1(sql)};await ensureServiceSalesTables(env.DB);
+  // Renovação automática paga no cartão, e uma venda com duas cobranças (uma delas trocada depois).
+  sql.prepare("INSERT INTO evo_member_contract_sales(unit,id_sale,id_sale_item,evo_member_id,id_membership,membership_name,sale_date,start_date,sale_value,removed,synced_at) VALUES('bike','960','1','7','55','Plano recorrente 8 aulas','2026-12-05T00:00:00','2026-12-06T00:00:00',169.9,0,'2026-12-05 10:00:00')").run();
+  sql.prepare("INSERT INTO evo_sale_receivables(unit,id_receivable,id_sale,evo_member_id,amount,amount_paid,payment_type,due_date,receiving_date,canceled,sale_removed,synced_at) VALUES('bike','8000','960','7',169.9,165.3,'CartaoCredito','2027-01-04T00:00:00','2027-01-04T00:00:00',0,0,'2026-12-05 10:00:00')").run();
+  const before=await salesDashboard(d1(sql),{units:['bike'],from:'2026-12-05',to:'2026-12-05'});
+  assert.equal(before.contracts.filter(x=>x.d.startsWith('2026-12-05T00')).length,1);
+  const page=[{idSale:960,idMember:7,saleDate:'2026-12-05T00:00:00',removed:false,saleItens:[{idSaleItem:1,item:'Plano recorrente 8 aulas',idMembership:55,saleValue:169.9}],receivables:[]},
+    {idSale:901,idMember:8,saleDate:'2026-12-04T09:00:00',removed:false,saleItens:[{idSaleItem:1,item:'Pop Pass',idMembership:56,saleValue:300}],receivables:[{idReceivable:5001,ammount:300,ammountPaid:300,paymentType:{name:'Pix'},receivingDate:'2026-12-04T00:00:00'}]}];
+  const real=globalThis.fetch;globalThis.fetch=async()=>new Response(JSON.stringify(page),{status:200});
+  try{await serviceSalesPage(env,async()=>({dns:'x',token:'y'}),{unit:'bike',from:'2026-12-04',to:'2026-12-05'})}finally{globalThis.fetch=real}
+  assert.equal(sql.prepare("SELECT canceled c FROM evo_sale_receivables WHERE id_receivable='8000'").get().c,1);
+  assert.equal(sql.prepare("SELECT canceled c FROM evo_sale_receivables WHERE id_receivable='5001'").get().c,0);
+  const after=await salesDashboard(d1(sql),{units:['bike'],from:'2026-12-04',to:'2026-12-05'});
+  assert.equal(after.contracts.some(x=>x.d.startsWith('2026-12-05T00')),false);
+  assert.deepEqual(after.reversed.map(x=>[x.k,x.n,x.v,x.m]),[['contrato','Plano recorrente 8 aulas',169.9,'Joana Luz']]);
+  assert.equal(after.upcoming.some(x=>x.v===169.9&&x.pt==='CartaoCredito'),false);
+  assert.ok(after.contracts.some(x=>x.n==='Pop Pass'),'venda com cobrança válida continua');
+  // Sale with no receivables ever (zero value) is not treated as reversed.
+  assert.equal(after.reversed.length,1);
+});

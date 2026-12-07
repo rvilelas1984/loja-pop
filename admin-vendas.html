@@ -198,7 +198,7 @@ function range(){
 }
 
 /* Dados reais: um pedido cobre período atual + anterior; respostas guardadas por intervalo */
-let data=null,loadedKey='',SALES=[],RECEIPTS=[],UPCOMING=[],reqId=0;
+let data=null,loadedKey='',SALES=[],REVERSED=[],RECEIPTS=[],UPCOMING=[],reqId=0;
 async function load(r){
   const from=ymd(r.prev.from<r.from?r.prev.from:r.from),to=ymd(r.to),key=st.unit+'|'+from+'|'+to;
   if(key===loadedKey&&data)return true;
@@ -209,10 +209,11 @@ async function load(r){
     if(my!==reqId)return false;
     if(!res.ok||!d.ok)throw Error(d.error||('HTTP '+res.status));
     data=d;loadedKey=key;
+    REVERSED=(d.reversed||[]).map(x=>({kind:x.k,name:x.n,unit:x.u,value:x.v,at:parseDT(x.d),dateOnly:/T00:00(:00)?$/.test(x.d)||x.d.length<=10,aluno:x.m,agg:x.agg||0})).filter(s=>s.at);
     SALES=[...d.contracts.map(x=>({kind:'contrato',name:x.n,unit:x.u,value:x.v,at:parseDT(x.d),dateOnly:/T00:00(:00)?$/.test(x.d)||x.d.length<=10,aluno:x.m,agg:x.agg,start:x.s?parse(x.s):null,pay:x.p||null,rec:x.r||0,paid:x.pg||0})),
            ...d.services.map(x=>({kind:'servico',name:x.n,unit:x.u,value:x.v,at:parseDT(x.d),dateOnly:false,aluno:x.m,agg:0,rec:x.r||0,paid:x.pg||0})),
            ...(d.products||[]).map(x=>({kind:'produto',name:x.n,unit:x.u,value:x.v,qty:x.q,at:parseDT(x.d),dateOnly:false,aluno:x.m,agg:0,rec:x.r||0,paid:x.pg||0}))].filter(s=>s.at);
-    for(const s of SALES)s.day=new Date(s.at.getFullYear(),s.at.getMonth(),s.at.getDate());
+    for(const s of [...SALES,...REVERSED])s.day=new Date(s.at.getFullYear(),s.at.getMonth(),s.at.getDate());
     SALES.sort((a,b)=>b.at-a.at);
     const rc=x=>({kind:x.k,name:x.n||'',unit:x.u,value:x.v,net:x.l,pt:x.pt,at:parseDT(x.d),aluno:x.m});
     RECEIPTS=(d.receipts||[]).map(rc).filter(x=>x.at);UPCOMING=(d.upcoming||[]).map(rc).filter(x=>x.at);
@@ -266,7 +267,10 @@ function block(kind,r){
   const tot=cur.reduce((a,s)=>a+s.value,0),ptot=prev.reduce((a,s)=>a+s.value,0),qty=cur.length,tk=qty?tot/qty:0,ptk=prev.length?ptot/prev.length:0;
   const dl=(a,b)=>{if(!b)return a?'<span class="delta up">novo no período</span>':'<span class="delta flat">sem vendas antes</span>';const p=(a-b)/b*100,c=Math.abs(p)<.5?'flat':p>0?'up':'down';return'<span class="delta '+c+'">'+(p>0?'▲ ':p<0?'▼ ':'')+Math.abs(p).toFixed(0)+'% vs anterior</span>'};
   let h='<div class="bh"><span class="dot"></span><h2 id="t-'+kind+'">'+title+'</h2><span class="tag">'+qty+(qty===1?' venda':' vendas')+'</span></div>';
-  if(!qty){el.innerHTML=h+'<div class="empty">Nenhum '+col.toLowerCase()+' vendido neste período'+(hasName()?' com o filtro '+esc(nameLabel()):'')+'.</div>';return{tot,qty,cur:[]}}
+  // Estornadas/canceladas na EVO: aparecem à parte e não entram nos totais.
+  const rev=REVERSED.filter(s=>s.kind===kind&&okUnit(s)&&okQ(s)&&okAgg(s)&&inR(s,r)).sort((a,b)=>b.at-a.at);
+  const revH=rev.length?'<h3>Estornadas ou canceladas <span>'+rev.length+' • fora dos totais</span></h3><p class="sub" style="margin:0 0 6px;font-size:13px">A venda continua na EVO, mas a cobrança foi estornada ou cancelada.</p><table class="stack"><thead><tr><th>Data</th><th>Aluno</th><th>'+col+'</th><th class="n">Valor</th></tr></thead><tbody>'+rev.map(s=>'<tr><td style="white-space:nowrap">'+br(s.at)+(s.dateOnly?'':' '+pad(s.at.getHours())+':'+pad(s.at.getMinutes()))+'</td><td>'+esc(s.aluno||'Visitante / sem cadastro')+'</td><td>'+esc(s.name)+(club?'<span class="unitb">'+UN[s.unit]+'</span>':'')+'</td><td class="n" style="text-decoration:line-through;color:var(--muted,#888)">'+brl.format(s.value)+'</td></tr>').join('')+'</tbody></table>':'';
+  if(!qty){el.innerHTML=h+'<div class="empty">Nenhum '+col.toLowerCase()+' vendido neste período'+(hasName()?' com o filtro '+esc(nameLabel()):'')+'.</div>'+revH;return{tot,qty,cur:[]}}
   const sumU=u=>cur.filter(s=>s.unit===u).reduce((a,s)=>a+s.value,0),rtot=cur.reduce((a,s)=>a+(s.rec||0),0),ptot2=cur.reduce((a,s)=>a+(s.paid||0),0);
   h+='<div class="kpis"><div class="k main"><small>Total vendido'+(club?' (Bike + Gym)':st.unit==='bike'?' • Bike Pop':' • Gym Pop')+'</small><strong>'+brl.format(tot)+'</strong>'+dl(tot,ptot)+'<span class="delta flat" title="Quanto destas vendas os alunos já pagaram, inclusive cartão aprovado que ainda vai cair">pago '+brl.format(ptot2)+(tot?' ('+(ptot2/tot*100).toFixed(0)+'%)':'')+'</span><span class="delta flat" title="Quanto destas vendas já entrou em dinheiro até hoje">recebido até hoje '+brl.format(rtot)+(tot?' ('+(rtot/tot*100).toFixed(0)+'%)':'')+'</span>'+(club?'<span class="split"><span class="nw"><i class="sw bk"></i>Bike '+brl.format(sumU('bike'))+'</span> <span class="nw"><i class="sw gy"></i>Gym '+brl.format(sumU('gym'))+'</span></span>':'')+'</div><div class="k"><small>Quantidade</small><strong>'+qty+'</strong>'+dl(qty,prev.length)+'</div><div class="k"><small>Ticket médio</small><strong>'+brl.format(tk)+'</strong>'+dl(tk,ptk)+'</div></div>';
   if(kind==='contrato'){const fut=cur.filter(s=>s.start&&s.start>s.day).length,pend=cur.filter(s=>s.pay==='pendente'||s.pay==='parcial').length;
@@ -281,7 +285,7 @@ function block(kind,r){
   const lim=st.open[kind]?cur.length:8;
   h+='<h3>Últimas vendas <span>'+Math.min(lim,cur.length)+' de '+cur.length+'</span></h3><table class="stack"><thead><tr><th>Data</th><th>Aluno</th><th>'+col+'</th><th class="n">Valor</th></tr></thead><tbody>'+cur.slice(0,lim).map(s=>'<tr><td style="white-space:nowrap">'+br(s.at)+(s.dateOnly?'':' '+pad(s.at.getHours())+':'+pad(s.at.getMinutes()))+'</td><td>'+esc(s.aluno||'Visitante / sem cadastro')+'</td><td>'+esc(s.name)+(club?'<span class="unitb">'+UN[s.unit]+'</span>':'')+saleBadges(s)+'</td><td class="n">'+brl.format(s.value)+'</td></tr>').join('')+'</tbody></table>';
   if(cur.length>8)h+='<button type="button" class="ghost more" data-more="'+kind+'">'+(st.open[kind]?'Mostrar menos':'Ver todas as '+cur.length+' vendas')+'</button>';
-  el.innerHTML=h;return{tot,qty,cur};
+  el.innerHTML=h+revH;return{tot,qty,cur};
 }
 
 /* Venda x recebimento: a venda conta no dia em que foi feita; início e pagamento aparecem como selos */
