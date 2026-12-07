@@ -118,6 +118,11 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 .rcvgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}@media(max-width:1000px){.rcvgrid{grid-template-columns:1fr}}
 .head>div:first-child{flex:1 1 420px}.pdfbox{flex:0 0 auto;display:grid;justify-items:end;gap:2px}.toggle.small{font-size:12px;min-height:32px;color:var(--muted)}
 @media(max-width:850px){.pdfbox{justify-items:start;flex:1 1 100%;max-width:100%}.pdfbox .toggle{align-items:flex-start}.pdfbox .toggle input{flex:none;margin-top:1px}}
+.addbox{margin-top:12px;border:1px dashed var(--line);border-radius:12px;background:var(--soft)}
+.addhead{all:unset;box-sizing:border-box;width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:10px 14px;cursor:pointer}
+.addhead small{display:block;font-size:12px;font-weight:700;color:var(--muted)}.addhead strong{font-size:20px;font-weight:800}
+.addnote{flex:1 1 220px;font-size:13px;color:var(--muted)}.addlink{font-size:13px;font-weight:800;text-decoration:underline}
+.addt{width:calc(100% - 28px);margin:0 14px 12px;border-collapse:collapse;font-size:14px}.addt th{text-align:left;font-size:12px;color:var(--muted);padding:6px 4px;border-bottom:1px solid var(--line)}.addt td{padding:7px 4px;border-bottom:1px solid var(--line)}
 .ptabs{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 0;padding:6px;background:#fff;border:1px solid var(--line);border-radius:14px;position:sticky;top:0;z-index:5}
 .ptabs button{flex:1 1 auto;border:0;background:transparent;border-radius:10px;padding:10px 14px;font:inherit;font-size:14px;font-weight:800;color:var(--muted);cursor:pointer}
 .ptabs button:hover{background:var(--soft);color:var(--ink)}
@@ -276,14 +281,16 @@ function colsChart(list,club){
 }
 
 function activePanel(){
-  const club=st.unit==='club',el=document.getElementById('ativos'),m=new Map();let hidden=0;
-  for(const a of data.active){if(!club&&a.u!==st.unit)continue;if(a.agg&&!st.agg){hidden+=a.c;continue}const o=m.get(a.n)||{name:a.n,bike:0,gym:0};o[a.u]+=a.c;m.set(a.n,o)}
+  const club=st.unit==='club',el=document.getElementById('ativos'),m=new Map(),ad=new Map();let hidden=0;
+  for(const a of data.active){if(!club&&a.u!==st.unit)continue;if(a.add){const o=ad.get(a.n)||{name:a.n,bike:0,gym:0};o[a.u]+=a.c;ad.set(a.n,o);continue}if(a.agg&&!st.agg){hidden+=a.c;continue}const o=m.get(a.n)||{name:a.n,bike:0,gym:0};o[a.u]+=a.c;m.set(a.n,o)}
   const list=[...m.values()].map(o=>({...o,q:o.bike+o.gym})).filter(o=>o.q).sort((a,b)=>b.q-a.q||a.name.localeCompare(b.name));
   const tb=list.reduce((a,o)=>a+o.bike,0),tg=list.reduce((a,o)=>a+o.gym,0),uname=club?'Geral (Bike + Gym)':st.unit==='bike'?'Bike Pop':'Gym Pop';
-  let h='<div class="bh"><span class="dot"></span><h2 id="t-ativos">Contratos ativos hoje</h2><span class="tag">'+esc(uname)+'</span></div><p class="sub">Todos os contratos vigentes na unidade. Não muda com o período nem com o filtro de nome — o nome filtrado fica destacado.'+(hidden?' '+hidden+' contratos de agregadores ocultos.':'')+'</p>';
-  if(!list.length){el.innerHTML=h+'<div class="empty">Nenhum contrato ativo encontrado.</div>';return}
+  let h='<div class="bh"><span class="dot"></span><h2 id="t-ativos">Contratos ativos hoje</h2><span class="tag">'+esc(uname)+'</span></div><p class="sub">Todos os contratos vigentes na unidade, sem os adicionais. Não muda com o período nem com o filtro de nome — o nome filtrado fica destacado.'+(hidden?' '+hidden+' contratos de agregadores ocultos.':'')+'</p>';
+  const adds=[...ad.values()].map(o=>({...o,q:o.bike+o.gym})).filter(o=>o.q).sort((a,b)=>b.q-a.q||a.name.localeCompare(b.name)),adq=adds.reduce((a,o)=>a+o.q,0);
+  const addBox=adq?'<div class="addbox"><button type="button" class="addhead" data-more="adicionais" aria-expanded="'+(st.open.adicionais?'true':'false')+'"><span><small>Adicionais ativos</small><strong>'+adq+'</strong></span><span class="addnote">Acompanham um contrato ativo e não entram no total acima.</span><span class="addlink">'+(st.open.adicionais?'Ocultar ▲':'Ver quais são ▼')+'</span></button>'+(st.open.adicionais?'<table class="addt"><thead><tr><th>Adicional</th>'+(club?'<th>Bike</th><th>Gym</th>':'')+'<th>Ativos</th></tr></thead><tbody>'+adds.map(o=>'<tr><td>'+esc(o.name)+'</td>'+(club?'<td>'+o.bike+'</td><td>'+o.gym+'</td>':'')+'<td><b>'+o.q+'</b></td></tr>').join('')+'</tbody></table>':'')+'</div>':'';
+  if(!list.length){el.innerHTML=h+'<div class="empty">Nenhum contrato ativo encontrado.</div>'+addBox;return}
   h+='<div class="kpis"><div class="k main"><small>Total de contratos ativos</small><strong>'+(tb+tg)+'</strong>'+(club?'<span class="split"><span class="nw"><i class="sw bk"></i>Bike '+tb+'</span> <span class="nw"><i class="sw gy"></i>Gym '+tg+'</span></span>':'')+'</div><div class="k"><small>Tipos de contrato</small><strong>'+list.length+'</strong></div><div class="k"><small>Mais comum</small><strong style="font-size:17px;white-space:normal">'+esc(list[0].name)+'</strong></div></div>';
-  h+='<h3>Ativos por contrato <span>toque para marcar ou desmarcar</span></h3>'+colsChart(list,club);
+  h+=addBox+'<h3>Ativos por contrato <span>toque para marcar ou desmarcar</span></h3>'+colsChart(list,club);
   el.innerHTML=h;
 }
 
@@ -512,9 +519,9 @@ function stats(kind,r){
   return{cur,prev,tot,ptot,rtot:cur.reduce((a,s)=>a+(s.rec||0),0),pgtot:cur.reduce((a,s)=>a+(s.paid||0),0),qty:cur.length,pq:prev.length,rows:[...by.values()].sort((a,b)=>b.v-a.v||b.q-a.q)};
 }
 function activeRows(){
-  const club=st.unit==='club',m=new Map();let hidden=0;
-  for(const a of data.active){if(!club&&a.u!==st.unit)continue;if(a.agg&&!st.agg){hidden+=a.c;continue}const o=m.get(a.n)||{name:a.n,bike:0,gym:0};o[a.u]+=a.c;m.set(a.n,o)}
-  return{rows:[...m.values()].map(o=>({...o,q:o.bike+o.gym})).filter(o=>o.q).sort((a,b)=>b.q-a.q||a.name.localeCompare(b.name)),hidden};
+  const club=st.unit==='club',m=new Map();let hidden=0,adds=0;
+  for(const a of data.active){if(!club&&a.u!==st.unit)continue;if(a.add){adds+=a.c;continue}if(a.agg&&!st.agg){hidden+=a.c;continue}const o=m.get(a.n)||{name:a.n,bike:0,gym:0};o[a.u]+=a.c;m.set(a.n,o)}
+  return{rows:[...m.values()].map(o=>({...o,q:o.bike+o.gym})).filter(o=>o.q).sort((a,b)=>b.q-a.q||a.name.localeCompare(b.name)),hidden,adds};
 }
 /* mode: 'completo' (padrão) ou 'resumo' = só as vendas do filtro, sem comparação, ativos ou lista de alunos */
 async function makePdf(btn,mode='completo'){
@@ -568,7 +575,7 @@ async function makePdf(btn,mode='completo'){
     if(!sum){const A=activeRows();
     section('Contratos ativos hoje',BLUE);
     const atot=A.rows.reduce((a,o)=>a+o.q,0);
-    txt('Total: '+atot+' contratos ativos'+(club?' (Bike '+A.rows.reduce((a,o)=>a+o.bike,0)+' | Gym '+A.rows.reduce((a,o)=>a+o.gym,0)+')':'')+(A.hidden?'  -  '+A.hidden+' de agregadores não incluídos':''),M,y,{size:9,color:MUT});y+=6;
+    txt('Total: '+atot+' contratos ativos'+(club?' (Bike '+A.rows.reduce((a,o)=>a+o.bike,0)+' | Gym '+A.rows.reduce((a,o)=>a+o.gym,0)+')':'')+(A.hidden?'  -  '+A.hidden+' de agregadores não incluídos':'')+(A.adds?'  -  adicionais ativos (fora do total): '+A.adds:''),M,y,{size:9,color:MUT});y+=6;
     if(A.rows.length)table(club?[{h:'Contrato',w:108},{h:'Bike',w:24,a:'right'},{h:'Gym',w:24,a:'right'},{h:'Total',w:26,a:'right'}]:[{h:'Contrato',w:150},{h:'Ativos',w:32,a:'right'}],A.rows.map(o=>({share:o.q/(A.rows[0].q||1),cells:club?[o.name,o.bike,o.gym,o.q]:[o.name,o.q]})),{bar:true,color:BLUE});}
 
     for(const [kind,X,color,title,col] of [['contrato',C,BLUE,'Contratos vendidos no período','Contrato'],['servico',S,GREEN,'Serviços vendidos no período','Serviço'],['produto',P,TEAL,'Produtos vendidos no período','Produto']]){

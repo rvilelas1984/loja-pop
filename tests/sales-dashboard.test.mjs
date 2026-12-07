@@ -320,3 +320,20 @@ test('previsão de cobranças recorrentes: próxima cobrança da EVO, cancelamen
   const out=await renewalForecast(d1(sql),['bike'],'2026-12-07','2027-01-31');
   assert.deepEqual(out.map(x=>[x.d,x.m,x.n,x.v]),[['2026-12-20','Ana Teste','Plano recorrente 8 aulas',169.9],['2027-01-07','Duda Teste','Plano recorrente 12 aulas',216],['2027-01-20','Ana Teste','Plano recorrente 8 aulas',169.9]]);
 });
+
+test('contratos adicionais (ex.: massagem) vêm marcados à parte e não se confundem com contrato ativo',async()=>{
+  const sql=seed();
+  sql.exec("CREATE TABLE evo_member_master(unit TEXT,evo_member_id TEXT,is_current INTEGER,personal_json TEXT,memberships_json TEXT)");
+  sql.prepare("INSERT INTO evo_member_master VALUES('bike','1',1,'{}',?)").run(JSON.stringify([{name:'Cadeira de massagem ',flAdditionalMembership:true,membershipStatus:'active'},{name:'Plano recorrente 12 aulas',flAdditionalMembership:false,membershipStatus:'active'}]));
+  const c=sql.prepare("INSERT INTO evo_member_contracts(unit,evo_member_id,contract_key,category_id,membership_name,membership_status,end_date,sale_date,raw_json,synced_at) VALUES(?,?,?,?,?,?,?,?,?,'2026-12-05 08:00:00')");
+  c.run('bike','1','a1',null,'Cadeira de massagem','1','2099-01-01','2026-12-02T00:00:00','{}');
+  c.run('bike','2','a2',null,'Contrato adicional Massagem ','1','2099-01-01','2026-12-02T00:00:00','{}');
+  const r=await salesDashboard(d1(sql),{units:['bike','gym'],from:'2026-12-01',to:'2026-12-05'});
+  const by=n=>r.active.find(a=>a.n===n);
+  assert.equal(by('Cadeira de massagem').add,1,'marcado pela EVO');
+  assert.equal(by('Contrato adicional Massagem').add,1,'pelo nome, mesmo sem o espelho de alunos');
+  assert.equal(by('Plano recorrente 12 aulas').add,undefined);
+  // Sem a tabela do espelho de alunos a página continua abrindo.
+  const r2=await salesDashboard(d1(seed()),{units:['bike'],from:'2026-12-01',to:'2026-12-05'});
+  assert.ok(r2.active.every(a=>!a.add));
+});
