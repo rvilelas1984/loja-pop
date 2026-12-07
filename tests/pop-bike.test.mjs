@@ -1,6 +1,6 @@
 import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
-import {hhmm,syncGrants,grantForOrder,creditBalance,book,cancel,schedule,room,popBikeRoute,ensurePopBikeTables,serviceCredits,startsAt,bookingMessage} from '../lib/pop-bike.mjs';
+import {cancelHoursFor,cancelInfo,isHoliday,hhmm,syncGrants,grantForOrder,creditBalance,book,cancel,schedule,room,popBikeRoute,ensurePopBikeTables,serviceCredits,startsAt,bookingMessage} from '../lib/pop-bike.mjs';
 
 const sql=new DatabaseSync(':memory:');
 sql.exec(`CREATE TABLE club_pix_orders(id TEXT PRIMARY KEY,member_id INTEGER,unit TEXT,item_type TEXT,item_id TEXT,item_name TEXT,status TEXT,currency_quantity INTEGER DEFAULT 0,external_state TEXT DEFAULT 'none',created_at TEXT DEFAULT CURRENT_TIMESTAMP,updated_at TEXT DEFAULT CURRENT_TIMESTAMP);`);
@@ -41,7 +41,7 @@ assert.equal(startsAt('2026-12-08','21:15'),Date.parse('2026-12-09T00:15:00Z'));
 
 // No paid order yet: no credits, booking is refused before touching the EVO enroll.
 calls=[];
-await assert.rejects(book(DB,evo,member,{idConfiguration:455651,date:'2026-12-08',bike:6},{now:NOW}),/SEM_POP_CREDITOS/);
+await assert.rejects(book(DB,evo,member,{idConfiguration:455651,date:'2026-12-08',bike:6,acceptedPolicy:true},{now:NOW}),/SEM_POP_CREDITOS/);
 assert.ok(!calls.some(c=>c.includes('/enroll')));
 
 // Paid orders become grants (credit services only, idempotent). Unpaid and other members are ignored.
@@ -70,18 +70,18 @@ sql.exec(`UPDATE club_pix_orders SET status='approved' WHERE id='o5'`);
 {const r=await room(evo,member,455651,'2026-12-08',NOW);assert.equal(r.bikes.length,34);assert.equal(r.bikes[2].state,'taken');assert.equal(r.bikes[5].state,'free');assert.equal(r.bikes[33].state,'offline');assert.equal(r.alreadyBooked,false);}
 
 // Taken and offline bikes are refused without spending credit.
-await assert.rejects(book(DB,evo,member,{idConfiguration:455651,date:'2026-12-08',bike:3},{now:NOW}),/BIKE_OCUPADA/);
-await assert.rejects(book(DB,evo,member,{idConfiguration:455651,date:'2026-12-08',bike:34},{now:NOW}),/BIKE_NAO_DISPONIVEL_ONLINE/);
-await assert.rejects(book(DB,evo,member,{idConfiguration:455651,date:'2026-12-08',bike:0},{now:NOW}),/PARAMETROS_INVALIDOS/);
+await assert.rejects(book(DB,evo,member,{idConfiguration:455651,date:'2026-12-08',bike:3,acceptedPolicy:true},{now:NOW}),/BIKE_OCUPADA/);
+await assert.rejects(book(DB,evo,member,{idConfiguration:455651,date:'2026-12-08',bike:34,acceptedPolicy:true},{now:NOW}),/BIKE_NAO_DISPONIVEL_ONLINE/);
+await assert.rejects(book(DB,evo,member,{idConfiguration:455651,date:'2026-12-08',bike:0,acceptedPolicy:true},{now:NOW}),/PARAMETROS_INVALIDOS/);
 
 // EVO refusal: booking failed, credit back.
 mode='refuse';
-await assert.rejects(book(DB,evo,member,{idConfiguration:455651,date:'2026-12-08',bike:6},{now:NOW}),e=>e.message==='EVO_RECUSOU_RESERVA'&&e.detail==='Aluno sem permissão');
+await assert.rejects(book(DB,evo,member,{idConfiguration:455651,date:'2026-12-08',bike:6,acceptedPolicy:true},{now:NOW}),e=>e.message==='EVO_RECUSOU_RESERVA'&&e.detail==='Aluno sem permissão');
 assert.equal((await creditBalance(DB,member,NOW)).balance,4);
 
 // Success: enroll with the right parameters, the expiring credit is spent, WhatsApp is attempted.
 mode='ok';calls=[];let sent=null;
-const ok=await book(DB,evo,member,{idConfiguration:455651,date:'2026-12-08',bike:6},{now:NOW,id:'b1',notify:async b=>{sent=b;return 'sent'}});
+const ok=await book(DB,evo,member,{idConfiguration:455651,date:'2026-12-08',bike:6,acceptedPolicy:true},{now:NOW,id:'b1',notify:async b=>{sent=b;return 'sent'}});
 assert.ok(calls.includes('POST /api/v1/activities/schedule/enroll?idConfiguration=455651&activityDate=2026-12-08&slotNumber=6&idMember=965062'));
 assert.equal(ok.bike,6);assert.equal(ok.code,'BP-062115-0812');assert.equal(ok.whatsapp,'sent');assert.equal(ok.balance,3);assert.equal(ok.canCancel,true);
 assert.equal(sent.instructor,'Will');
@@ -90,11 +90,13 @@ assert.equal(sql.prepare("SELECT id_activity_session FROM pop_bike_bookings WHER
 assert.match(bookingMessage('Renato de Jesus',ok),/Oi, Renato!.*\n[\s\S]*Bike \*06\*/);
 
 // Same class again: refused (already in the EVO list).
-await assert.rejects(book(DB,evo,member,{idConfiguration:455651,date:'2026-12-08',bike:7},{now:NOW}),/VOCE_JA_ESTA_NESTA_AULA/);
+await assert.rejects(book(DB,evo,member,{idConfiguration:455651,date:'2026-12-08',bike:7,acceptedPolicy:true},{now:NOW}),/VOCE_JA_ESTA_NESTA_AULA/);
 {const r=await room(evo,member,455651,'2026-12-08',NOW);assert.equal(r.alreadyBooked,6);assert.equal(r.bikes[5].state,'mine');}
 
 // Cancel inside the 2 hour window is refused; outside it the EVO booking is removed and the credit returns.
 await assert.rejects(cancel(DB,evo,member,'b1',{now:Date.parse('2026-12-08T19:30:00-03:00')}),/CANCELAMENTO_FORA_DO_PRAZO/);
+// Tuesday class: the window closes 3h before (18:15), so 18:30 is already too late.
+await assert.rejects(cancel(DB,evo,member,'b1',{now:Date.parse('2026-12-08T18:30:00-03:00')}),/CANCELAMENTO_FORA_DO_PRAZO/);
 await assert.rejects(cancel(DB,evo,other,'b1',{now:NOW}),/RESERVA_NAO_ENCONTRADA/);
 calls=[];
 const c=await cancel(DB,evo,member,'b1',{now:NOW});
@@ -103,22 +105,22 @@ assert.equal(c.balance,4);await assert.rejects(cancel(DB,evo,member,'b1',{now:NO
 
 // Unknown EVO outcome: the EVO list decides.
 mode='throw-after';
-const amb=await book(DB,evo,member,{idConfiguration:455651,date:'2026-12-08',bike:8},{now:NOW,id:'b2'});
+const amb=await book(DB,evo,member,{idConfiguration:455651,date:'2026-12-08',bike:8,acceptedPolicy:true},{now:NOW,id:'b2'});
 assert.equal(amb.bike,8);assert.equal(amb.whatsapp,'skipped');assert.equal(amb.balance,3);
 mode='ok';enrollments=enrollments.filter(e=>e.idMember!==965062);sql.exec("UPDATE pop_bike_bookings SET status='cancelled' WHERE id='b2'");
 mode='throw-enroll';
 const evoThrow=async(p,m)=>{if(p.includes('/enroll'))throw Error('timeout');return evo(p,m)};
-await assert.rejects(book(DB,evoThrow,member,{idConfiguration:455651,date:'2026-12-08',bike:9},{now:NOW,id:'b3'}),/RESERVA_NAO_CONFIRMADA/);
+await assert.rejects(book(DB,evoThrow,member,{idConfiguration:455651,date:'2026-12-08',bike:9,acceptedPolicy:true},{now:NOW,id:'b3'}),/RESERVA_NAO_CONFIRMADA/);
 assert.equal(sql.prepare("SELECT status FROM pop_bike_bookings WHERE id='b3'").get().status,'failed');
 assert.equal((await creditBalance(DB,member,NOW)).balance,4);
 mode='ok';
 
 // Started classes and expired credits.
-await assert.rejects(book(DB,evo,member,{idConfiguration:455651,date:'2026-12-08',bike:10},{now:Date.parse('2026-12-08T21:20:00-03:00')}),/AULA_JA_INICIADA/);
+await assert.rejects(book(DB,evo,member,{idConfiguration:455651,date:'2026-12-08',bike:10,acceptedPolicy:true},{now:Date.parse('2026-12-08T21:20:00-03:00')}),/AULA_JA_INICIADA/);
 assert.equal((await creditBalance(DB,member,Date.parse('2027-02-01T10:00:00-03:00'))).balance,3,'30 day credit expired, pack has no expiry');
 
 // A failing WhatsApp never undoes a confirmed booking.
-const w=await book(DB,evo,member,{idConfiguration:455651,date:'2026-12-08',bike:11},{now:NOW,id:'b4',notify:async()=>{throw Error('chatpro down')}});
+const w=await book(DB,evo,member,{idConfiguration:455651,date:'2026-12-08',bike:11,acceptedPolicy:true},{now:NOW,id:'b4',notify:async()=>{throw Error('chatpro down')}});
 assert.equal(w.whatsapp,'failed');assert.equal(sql.prepare("SELECT status FROM pop_bike_bookings WHERE id='b4'").get().status,'booked');
 
 // HTTP route: credits lists only eligible credit offers for the bike unit.
@@ -131,7 +133,7 @@ assert.equal(w.whatsapp,'failed');assert.equal(sql.prepare("SELECT status FROM p
  assert.deepEqual(o.map(x=>[x.id,x.pix,x.fitcoins]),[['svc-tp',true,false],['svc-40',true,true]]);
  assert.equal((await popBikeRoute(req('GET'),DB,new URL('https://x/pop-bike/credits'),null,json,{})).status,401);
  assert.equal((await popBikeRoute(req('GET'),DB,new URL('https://x/pop-bike/credits'),{id:9},json,{})).status,403);
- const bad=await popBikeRoute(req('POST',{idConfiguration:455651,date:'2026-12-08',bike:3}),DB,new URL('https://x/pop-bike/book'),member,json,{evo});
+ const bad=await popBikeRoute(req('POST',{idConfiguration:455651,date:'2026-12-08',bike:3,acceptedPolicy:true}),DB,new URL('https://x/pop-bike/book'),member,json,{evo});
  assert.equal(bad.status,409);assert.equal(bad.d.error,'VOCE_JA_ESTA_NESTA_AULA');}
 
 console.log('pop-bike tests passed');
@@ -139,3 +141,12 @@ console.log('pop-bike tests passed');
 // EVO time formats (the class detail uses 12h with AM/PM).
 assert.equal(hhmm('09:15 PM'),'21:15');assert.equal(hhmm('12:05 AM'),'00:05');assert.equal(hhmm('12:30 PM'),'12:30');assert.equal(hhmm('06:15:00'),'06:15');assert.equal(hhmm('2026-12-07T21:15:00'),'21:15');assert.equal(hhmm(''),'');
 console.log('pop-bike time format tests passed');
+
+// Booking requires the cancellation policy to be accepted.
+await assert.rejects(book(DB,evo,member,{idConfiguration:455651,date:'2026-12-08',bike:12},{now:NOW}),/ACEITE_A_POLITICA_DE_CANCELAMENTO/);
+// Cancellation policy: 3h on weekdays, 12h on weekends and holidays.
+assert.equal(cancelHoursFor('2026-12-08'),3);assert.equal(cancelHoursFor('2026-12-12'),12);assert.equal(cancelHoursFor('2026-12-13'),12);
+assert.equal(cancelHoursFor('2026-12-25'),12);assert.equal(cancelHoursFor('2026-11-20'),12);
+assert.ok(isHoliday('2026-04-03'));assert.ok(isHoliday('2026-02-17'));assert.ok(isHoliday('2026-06-04'));assert.ok(!isHoliday('2026-12-08'));
+const sat=Date.parse('2026-12-12T09:00:00-03:00');assert.equal(cancelInfo('2026-12-12',sat,sat-12*3600000-60000).canCancel,true);assert.equal(cancelInfo('2026-12-12',sat,sat-11*3600000).canCancel,false);
+console.log('pop-bike cancel policy tests passed');
