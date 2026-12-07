@@ -295,3 +295,26 @@ test('estorno: a cobrança que a EVO tira da venda vira cancelada e a venda sai 
   // Sale with no receivables ever (zero value) is not treated as reversed.
   assert.equal(after.reversed.length,1);
 });
+
+test('previsão de renovações recorrentes: próximo mês, sem estornadas, canceladas ou paradas',async()=>{
+  const {renewalForecast,addMonths}=await import('../lib/sales-dashboard.mjs');
+  assert.equal(addMonths('2026-01-31',1),'2026-02-28');assert.equal(addMonths('2026-12-08',1),'2027-01-08');
+  const sql=seed();
+  const v=sql.prepare("INSERT INTO evo_member_contract_sales(unit,id_sale,id_sale_item,evo_member_id,id_membership,id_member_membership,membership_name,sale_date,start_date,sale_value,removed,raw_json,synced_at) VALUES('bike',?,'1',?,'55',?,?,?,?,?,0,?,'2026-12-07')");
+  const it=vn=>JSON.stringify({item:{valueNextMonth:vn}});
+  // Renovou em 07/12 (início 08/12): próxima em 07/01.
+  v.run('a1','21','m1','Plano recorrente 8 aulas','2026-12-07T00:00:00','2026-12-08T00:00:00',169.9,it(169.9));
+  v.run('a0','21','m0','Plano recorrente 8 aulas','2026-11-07T00:00:00','2026-11-08T00:00:00',169.9,it(169.9));
+  // Início 20/11: renova em 19/12 (este mês) e 19/01.
+  v.run('b1','22','m2','Plano recorrente 12 aulas (12 sessões)','2026-11-19T10:00:00','2026-11-20T00:00:00',216,it(216));
+  // Devia ter renovado em 01/12 e não renovou: parou.
+  v.run('c1','23','m3','Plano recorrente 8 aulas','2026-11-01T00:00:00','2026-11-02T00:00:00',169.9,it(169.9));
+  // Última renovação estornada.
+  v.run('d1','24','m4','Plano recorrente 8 aulas','2026-12-07T00:00:00','2026-12-08T00:00:00',169.9,it(169.9));
+  sql.prepare("INSERT INTO evo_sale_receivables(unit,id_receivable,id_sale,evo_member_id,amount,payment_type,canceled,sale_removed,synced_at) VALUES('bike','r4','d1','24',169.9,'CartaoCredito',1,0,'2026-12-07')").run();
+  // Contrato cancelado no espelho de contratos.
+  v.run('e1','25','m5','Plano recorrente 8 aulas','2026-12-01T00:00:00','2026-12-02T00:00:00',169.9,it(169.9));
+  sql.prepare("INSERT INTO evo_member_contracts(unit,evo_member_id,contract_key,id_member_membership,membership_name,membership_status,cancel_date) VALUES('bike','25','k25','m5','Plano recorrente 8 aulas','canceled','2026-12-05')").run();
+  const out=await renewalForecast(d1(sql),['bike'],'2026-12-07','2027-01-31');
+  assert.deepEqual(out.map(x=>[x.d,x.n,x.v]),[['2026-12-19','Plano recorrente 12 aulas',216],['2027-01-07','Plano recorrente 8 aulas',169.9],['2027-01-19','Plano recorrente 12 aulas',216]]);
+});
