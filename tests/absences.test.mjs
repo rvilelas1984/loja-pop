@@ -113,3 +113,34 @@ test('enviar agora, pausar e horários',async()=>{
  assert.equal(dueSlot({schedules_json:JSON.stringify([{days:['1','2'],time:'10:00'}])},new Date('2026-12-07T13:30:00Z')),'2026-12-07 10:00');
  assert.equal(dueSlot({schedules_json:JSON.stringify([{days:['1','2'],time:'10:00'}])},now),null);
 });
+
+test('a mesma falta nunca gera duas mensagens, mesmo com duas automações',async()=>{
+ const db=seed(),sent=[];
+ const t=new Date('2026-12-05T09:00:00Z');
+ await absenceAction(db,'bike',auto({spamDays:0}),admin,{},t);
+ await absenceAction(db,'bike',auto({name:'Repetidas',minAbsences:3,windowDays:30,spamDays:0}),admin,{},t);
+ const adapters={send:async(b,before)=>{await before();sent.push(b.studentId);return {}},recordContact:async()=>({contactRecorded:true})};
+ // 10:00: both lists have Bruno for the same absence; he is queued once.
+ await absenceTick(db,adapters,new Date('2026-12-06T13:00:00Z'),{canSend:false});
+ const rows=db.raw.prepare("SELECT automation_id,status FROM club_absence_sends WHERE student_id='2'").all();
+ assert.equal(rows.length,1);
+ for(let m=1;m<5;m++)await absenceTick(db,adapters,new Date(Date.parse('2026-12-06T13:00:00Z')+m*60000));
+ assert.equal(sent.filter(x=>x==='2').length,1);
+ // Nobody is listed again for an absence that already got a message.
+ for(const a of db.raw.prepare('SELECT * FROM club_absence_automations').all())assert.equal((await candidates(db,'bike',a,new Date('2026-12-06T13:10:00Z'))).some(c=>c.id==='2'),false);
+ // Enviar agora for the same absence does nothing.
+ const a=db.raw.prepare('SELECT * FROM club_absence_automations WHERE min_absences=1').get();
+ assert.equal((await absenceAction(db,'bike',{action:'send-now',id:a.id,ids:['2'],confirm:true},admin,{},new Date('2026-12-06T13:10:00Z'))).queued,0);
+ // A new absence on the next day is a new message.
+ db.raw.prepare("INSERT INTO evo_member_attendance_states(unit,evo_member_id,id_activity_session,attendance_date,start_time,activity_name,evo_status,justified_absence,raw_json) VALUES('bike','2','z','2026-12-07','07:00','Bike Pop',1,0,'{}')").run();
+ assert.equal((await candidates(db,'bike',a,new Date('2026-12-07T15:00:00Z'))).some(c=>c.id==='2'),true);
+});
+
+test('prévia da lista antes de salvar (também para recepção)',async()=>{
+ const db=seed();
+ const r=await absenceAction(db,'bike',{action:'preview',minAbsences:1,windowDays:30,authorizeAll:true},{role:'reception'},{},now);
+ assert.deepEqual(r.list.map(c=>c.id),['2','1','4']);
+ assert.equal('phone' in r.list[0],false);
+ const r3=await absenceAction(db,'bike',{action:'preview',minAbsences:3,windowDays:30,authorizeAll:true},admin,{},now);
+ assert.deepEqual(r3.list.map(c=>c.id),['2']);
+});

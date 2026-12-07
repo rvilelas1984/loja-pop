@@ -265,7 +265,7 @@ const toast=msg=>{const t=$("toast");t.textContent=msg;t.classList.add("show");c
 const ERR={NAO_AUTORIZADO:"Sessão expirada. Entre de novo.",SOMENTE_ADMINISTRADOR:"Só administradores podem mudar automações.",CONFIGURACAO_INVALIDA:"Confira nome, fluxo e números.",DIAS_OU_HORARIO_INVALIDOS:"Escolha pelo menos um dia e o horário.",FLUXO_NAO_ENCONTRADO_NO_CHATPRO:"Esse fluxo não existe no ChatPro.",AUTOMACAO_DEVE_ESTAR_ATIVA:"Ligue e salve a automação primeiro.",LIMITE_50_ALUNOS_POR_ENVIO:"No máximo 50 alunos por envio.",REENVIO_NAO_SEGURO:"Este envio não pode ser repetido (a automação está desligada ou já foi reenviado).",ENVIO_JA_CONFERIDO:"Este envio já foi conferido.",UNIDADE_NAO_AUTORIZADA:"Você não tem acesso a esta unidade."};
 const errText=e=>ERR[e]||String(e||"Falha").replace(/_/g," ").toLowerCase();
 const BLOCK={SEM_CELULAR:"sem celular",RECEBEU_RECENTE:"recebeu WhatsApp há pouco",SEM_AUTORIZACAO:"sem autorização de WhatsApp",NA_FILA:"na fila",PEDIU_PARA_NAO_RECEBER:"pediu para não receber"};
-const REASON={CHATPRO_NAO_CONFIRMOU:"O ChatPro não confirmou o envio. Confira a conversa no ChatPro.",CHATPRO_RECUSOU:"O ChatPro recusou o envio.",FALTA_JUSTIFICADA_OU_CORRIGIDA:"A falta foi justificada ou corrigida na EVO antes do envio.",JANELA_EXPIRADA:"Não deu tempo de enviar no dia programado.",AUTOMACAO_PAUSADA_OU_EDITADA:"A automação foi desligada ou trocou de fluxo antes do envio.",AUTOMACAO_EXCLUIDA:"A automação foi excluída.",RECEBEU_MENSAGEM_RECENTE:"Recebeu outro WhatsApp poucos dias antes.",SEM_CELULAR:"Sem celular válido.",SEM_AUTORIZACAO:"Sem autorização de WhatsApp registrada.",PEDIU_PARA_NAO_RECEBER:"Pediu para não receber mensagens.",TELEFONE_ALTERADO:"O celular mudou durante o envio.",EXECUCAO_INTERROMPIDA_CONFERIR_CHATPRO:"O envio foi interrompido. Confira no ChatPro."};
+const REASON={CHATPRO_NAO_CONFIRMOU:"O ChatPro não confirmou o envio. Confira a conversa no ChatPro.",CHATPRO_RECUSOU:"O ChatPro recusou o envio.",FALTA_JUSTIFICADA_OU_CORRIGIDA:"A falta foi justificada ou corrigida na EVO antes do envio.",JANELA_EXPIRADA:"Não deu tempo de enviar no dia programado.",AUTOMACAO_PAUSADA_OU_EDITADA:"A automação foi desligada ou trocou de fluxo antes do envio.",AUTOMACAO_EXCLUIDA:"A automação foi excluída.",RECEBEU_MENSAGEM_RECENTE:"Recebeu outro WhatsApp poucos dias antes.",FALTA_JA_AVISADA:"Esta falta já tinha recebido mensagem.",SEM_CELULAR:"Sem celular válido.",SEM_AUTORIZACAO:"Sem autorização de WhatsApp registrada.",PEDIU_PARA_NAO_RECEBER:"Pediu para não receber mensagens.",TELEFONE_ALTERADO:"O celular mudou durante o envio.",EXECUCAO_INTERROMPIDA_CONFERIR_CHATPRO:"O envio foi interrompido. Confira no ChatPro."};
 
 async function api(url,body){
  const r=await fetch(url,{method:body?"POST":"GET",headers:body?{"Content-Type":"application/json"}:{},credentials:"same-origin",cache:"no-store",body:body?JSON.stringify(body):undefined});
@@ -350,25 +350,35 @@ function paintAuto(key){
  const isNew=key.startsWith("new-"),a=isNew?null:st.data.automations.find(x=>String(x.id)===key);
  if(!isNew&&!a){location.hash="";return}
  const min=isNew?Number(key.slice(4))||1:a.minAbsences,sc=a?.schedules?.[0]||{days:["1","2","3","4","5","6"],time:"10:00"};
- const f={on:a?a.enabled:true,name:a?.name||(min>1?"Faltas repetidas":"Faltou na aula"),flowId:a?.flowId||"",min,win:a?.windowDays||30,spam:a?.spamDays??7,days:new Set(sc.days.map(String)),time:sc.time,authorizeAll:a?a.authorizeAll:false};
+ const f={on:a?a.enabled:true,name:a?.name||(min>1?"Faltas repetidas":"Faltou na aula"),flowId:a?.flowId||"",min,win:a?.windowDays||30,days:new Set(sc.days.map(String)),time:sc.time,authorizeAll:a?a.authorizeAll:false};
  const flowOpts=()=>{const list=[...st.flows];if(f.flowId&&!list.some(x=>x.id===f.flowId))list.unshift({id:f.flowId,name:"Fluxo "+f.flowId});return '<option value="">Escolha o fluxo</option>'+list.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===f.flowId?" selected":"")+'>'+esc(x.name)+'</option>').join("")};
- const list=a?.list||[],ok=list.filter(c=>!c.blocked),out=list.filter(c=>c.blocked);
+ let list=a?.list||null,listReq=0;
+ // Same rule as saved: "Enviar agora" uses the saved automation; a changed rule is only a preview until saved.
+ const sameRule=()=>!!a&&f.min===a.minAbsences&&(f.min<=1||f.win===a.windowDays)&&f.authorizeAll===a.authorizeAll;
+ const paintList=()=>{
+  const el=$("aList");if(!el)return;
+  if(!list){el.innerHTML='<h2>Próximos envios</h2><div class="empty">Calculando quem vai receber…</div>';return}
+  const ok=list.filter(c=>!c.blocked),out=list.filter(c=>c.blocked),next=a?.nextRun&&sameRule()&&a.enabled?' · '+dtBr(a.nextRun):'';
+  el.innerHTML='<h2>Próximos envios <small>'+ok.length+' vão receber'+next+(out.length?' · '+out.length+' fora':'')+'</small></h2>'
+   +(a?.queue?.length?'<p class="hint" style="color:var(--ink)"><b>Enviando: '+a.queue.length+' na fila.</b> Sai 1 mensagem a cada 30 s ou mais; a tela atualiza sozinha.</p>':'')
+   +'<p class="hint">Quem faltou e ainda não recebeu mensagem por essa falta. No horário programado, todos desta lista recebem o fluxo.</p>'
+   +'<div class="list">'+(list.length?list.map(c=>'<div class="lrow"><span><span class="nm">'+esc(c.name)+'</span><span class="in">'+c.count+(c.count===1?" falta":" faltas")+(f.min>1?" em "+f.win+" dias":"")+' · última '+esc(br(c.date))+' '+esc(c.time)+' '+esc(c.activity)+'</span></span>'+(c.blocked?'<span class="chip c-block">'+esc(BLOCK[c.blocked]||c.blocked)+'</span>':'<span class="chip c-ok">vai receber</span>')+'</div>').join(""):'<div class="empty">Ninguém na lista agora.</div>')+'</div>'
+   +(ok.length?(a&&a.enabled&&sameRule()?'<button class="btn" type="button" id="aNow" style="margin-top:10px">Enviar agora para '+ok.length+(ok.length===1?" aluno":" alunos")+'</button>':'<button class="btn" type="button" disabled style="margin-top:10px">Enviar agora</button><p class="hint">Salve a automação com o envio ligado para liberar o envio agora.</p>'):'');
+  $("aNow")?.addEventListener("click",()=>sendNow(a,ok));
+ };
+ const preview=async()=>{const my=++listReq;try{const r=await api(url(),{action:"preview",id:a?.id,minAbsences:f.min,windowDays:f.win,authorizeAll:f.authorizeAll});if(my===listReq){list=r.list;paintList()}}catch(e){if(my===listReq){$("aList").innerHTML='<h2>Próximos envios</h2><div class="empty">Não foi possível calcular: '+esc(errText(e.message))+'</div>'}}};
  const paint=()=>{
   $("auto").innerHTML='<div class="phead"><span class="k">MENSAGEM DE FALTAS · '+(st.unit==="gym"?"GYM POP":"BIKE POP")+'</span><h2>'+esc(f.name)+'</h2><span class="s">'+(a?ok.length+" na lista para o próximo envio"+(a.nextRun?" · "+dtBr(a.nextRun):""):"Nova automação")+'</span></div>'
   +'<section class="card" style="margin-top:12px;display:flex;align-items:center;gap:12px"><div style="flex:1"><b>Envio automático</b><div class="hint" id="aStatus"></div></div><button class="switch" type="button" role="switch" id="aOn" aria-checked="'+f.on+'" aria-label="Ligar ou desligar o envio automático"><span></span></button></section>'
+  +'<section class="card" style="margin-top:12px" id="aList"></section>'
   +'<section class="card form" style="margin-top:12px">'
   +'<label>Nome<input id="aName" maxlength="80" value="'+esc(f.name)+'" style="border:1px solid #d5dbe1;border-radius:10px;padding:11px 12px;font-size:15px;min-height:48px"></label>'
   +'<label>Fluxo do ChatPro<select id="aFlow">'+flowOpts()+'</select></label><div class="row2"><span>'+(st.flowsAt?"Fluxos carregados "+dtBr(st.flowsAt):"Fluxos ainda não carregados")+'</span><button class="link" type="button" id="aRefresh">Atualizar fluxos</button></div>'
   +'<div class="lbl">Quem entra na lista<div class="inl">Aluno com <select id="aMin">'+[1,2,3,4,5,6,8,10].map(n=>'<option value="'+n+'"'+(n===f.min?" selected":"")+'>'+n+(n===1?" falta":" faltas")+'</option>').join("")+'</select><span id="aWinL">em <select id="aWin">'+[7,15,30,60,90].map(n=>'<option value="'+n+'"'+(n===f.win?" selected":"")+'>'+n+' dias</option>').join("")+'</select></span></div><span class="hint" style="font-weight:600">Entra a cada falta nova (dos últimos 3 dias). Falta justificada não conta.</span></div>'
   +'<div class="lbl"><span>Dias de envio</span><div class="wd">'+WD.map((l,i)=>'<button type="button" data-wd="'+i+'" aria-pressed="'+f.days.has(String(i))+'" aria-label="'+WDN[i]+'">'+l+'</button>').join("")+'</div></div>'
   +'<label>Horário de envio<input type="time" id="aTime" value="'+esc(f.time)+'"></label>'
-  +'<div class="lbl">Evitar spam<div class="inl">Não enviar para quem recebeu qualquer WhatsApp nos últimos <input type="number" id="aSpam" min="0" max="90" value="'+f.spam+'"> dias</div></div>'
   +'<label class="check"><input type="checkbox" id="aAuth"'+(f.authorizeAll?" checked":"")+'><span>Os alunos autorizaram receber WhatsApp do studio. Sem isso, só recebe quem tem autorização registrada.</span></label>'
-  +'<div class="once"><b>Uma mensagem por falta.</b> O aluno recebe esta mensagem uma vez para cada falta nova. Antes de cada envio, o sistema confere de novo na EVO se a falta continua (não foi justificada), o celular e o limite de spam.</div></section>'
-  +(a?'<section class="card" style="margin-top:12px"><h2>Na lista agora <small>'+ok.length+' para enviar'+(out.length?' · '+out.length+' fora':'')+'</small></h2>'
-   +(a.queue.length?'<p class="hint" style="color:var(--ink)"><b>Enviando: '+a.queue.length+' na fila.</b> Sai 1 mensagem a cada 30 s ou mais; a tela atualiza sozinha.</p>':'')
-   +'<div class="list">'+(list.length?list.map(c=>'<div class="lrow"><span><span class="nm">'+esc(c.name)+'</span><span class="in">'+c.count+(c.count===1?" falta":" faltas")+(f.min>1?" em "+a.windowDays+" dias":"")+' · última '+esc(br(c.date))+' '+esc(c.time)+' '+esc(c.activity)+'</span></span>'+(c.blocked?'<span class="chip c-block">'+esc(BLOCK[c.blocked]||c.blocked)+'</span>':'<span class="chip c-ok">vai receber</span>')+'</div>').join(""):'<div class="empty">Ninguém na lista agora.</div>')+'</div>'
-   +(a.enabled&&ok.length?'<button class="btn sec" type="button" id="aNow" style="margin-top:10px">Enviar agora para '+ok.length+(ok.length===1?" aluno":" alunos")+'</button>':'')+'</section>':'')
+  +'<div class="once"><b>Uma mensagem por falta.</b> Cada falta gera no máximo uma mensagem, mesmo com mais de uma automação ligada. Quem falta em dias seguidos recebe uma mensagem por falta. Antes de cada envio, o sistema confere de novo na EVO se a falta continua (não foi justificada) e o celular.</div></section>'
   +(a?'<section class="card" style="margin-top:12px"><h2>Últimos envios</h2><div class="list">'+(a.sent.length?a.sent.map(x=>'<div class="lrow"><span><span class="nm">'+esc(x.name)+'</span><span class="in">falta de '+esc(br(x.date))+' · '+x.count+(x.count===1?" falta":" faltas")+'</span></span><span class="chip c-ok">enviado '+esc(dtBr(x.at))+'</span></div>').join(""):'<div class="empty">Nenhum envio ainda.</div>')+'</div></section>':'')
   +(a&&a.problems.length?'<section class="card" style="margin-top:12px"><h2>Envios com problema <small>últimos 30 dias</small></h2>'+a.problems.map(p=>'<div class="prob"><b>'+esc(p.name)+' · '+esc(dtBr(p.at))+'</b>'+esc(REASON[p.reason]||p.reason)+(p.detail?' ('+esc(p.detail)+')':'')+'<div class="acts">'+(p.status==="uncertain"?'<button class="link" type="button" data-res="'+p.id+'" data-sent="1">Chegou no ChatPro</button><button class="link" type="button" data-res="'+p.id+'">Não chegou</button>':['failed_before_send','blocked'].includes(p.status)&&a.enabled&&!/JUSTIFICADA|EXCLUIDA/.test(p.reason)?'<button class="link" type="button" data-retry="'+p.id+'">Tentar de novo</button>':'')+'</div></div>').join("")+'</section>':'')
   +'<div class="actions" style="grid-template-columns:1fr"><button class="btn" type="button" id="aSave">Salvar automação</button>'+(a?'<button class="btn danger" type="button" id="aDel">Excluir automação</button>':'')+'</div>';
@@ -377,11 +387,10 @@ function paintAuto(key){
   $("aOn").onclick=()=>{f.on=!f.on;st.dirty=true;$("aOn").setAttribute("aria-checked",String(f.on));sync()};
   $("aName").oninput=e=>f.name=e.target.value;
   $("aFlow").onchange=e=>f.flowId=e.target.value;
-  $("aMin").onchange=e=>{f.min=Number(e.target.value);sync()};
-  $("aWin").onchange=e=>f.win=Number(e.target.value);
+  $("aMin").onchange=e=>{f.min=Number(e.target.value);sync();list=sameRule()?a.list:null;paintList();if(!list)preview()};
+  $("aWin").onchange=e=>{f.win=Number(e.target.value);list=sameRule()?a.list:null;paintList();if(!list)preview()};
   $("aTime").onchange=e=>{f.time=e.target.value;sync()};
-  $("aSpam").onchange=e=>f.spam=Math.max(0,Math.min(90,Math.floor(Number(e.target.value)||0)));
-  $("aAuth").onchange=e=>f.authorizeAll=e.target.checked;
+  $("aAuth").onchange=e=>{f.authorizeAll=e.target.checked;list=sameRule()?a.list:null;paintList();if(!list)preview()};
   $("auto").querySelector(".wd").onclick=e=>{const b=e.target.closest("[data-wd]");if(!b)return;const k=b.dataset.wd;f.days.has(k)?f.days.delete(k):f.days.add(k);b.setAttribute("aria-pressed",String(f.days.has(k)));sync()};
   $("aRefresh").onclick=async()=>{const b=$("aRefresh");b.disabled=true;b.textContent="Consultando…";try{await refreshFlows();paint()}catch(e){toast("ChatPro: "+errText(e.message));b.disabled=false;b.textContent="Atualizar fluxos"}};
   $("aSave").onclick=()=>save(a,f);
@@ -389,7 +398,7 @@ function paintAuto(key){
    openSheet('<h3>Excluir “'+esc(a.name)+'”?</h3><p class="hint">A lista e a fila desta automação deixam de ser enviadas. O histórico de envios continua.</p><div class="form" style="margin-top:12px"><button class="btn danger" type="button" id="delGo">Excluir</button><button class="btn sec" type="button" data-close>Cancelar</button></div>');
    $("delGo").onclick=async()=>{try{await api(url(),{action:"delete",id:a.id});closeSheet();toast("Automação excluída.");location.hash="";await load()}catch(e){toast("Não foi possível: "+errText(e.message))}};
   });
-  $("aNow")?.addEventListener("click",()=>sendNow(a,ok));
+  paintList();if(!a||!sameRule())preview();
   $("auto").querySelectorAll("[data-retry]").forEach(b=>b.onclick=()=>act({action:"retry",sendId:Number(b.dataset.retry),confirm:true},"Reenvio na fila."));
   $("auto").querySelectorAll("[data-res]").forEach(b=>b.onclick=()=>act({action:"resolve",sendId:Number(b.dataset.res),sent:b.dataset.sent==="1",confirm:true},"Envio conferido."));
  };
@@ -414,7 +423,7 @@ async function save(a,f){
  if(!days.length||!f.time){toast("Escolha pelo menos um dia e o horário.");return}
  const b=$("aSave");b.disabled=true;b.textContent="Salvando…";
  try{
-  await api(url(),{action:"save",id:a?.id,name:f.name.trim(),flowId:f.flowId,minAbsences:f.min,windowDays:f.min>1?f.win:30,spamDays:f.spam,authorizeAll:f.authorizeAll,enabled:f.on,schedules:[{days,time:f.time}]});
+  await api(url(),{action:"save",id:a?.id,name:f.name.trim(),flowId:f.flowId,minAbsences:f.min,windowDays:f.min>1?f.win:30,spamDays:0,authorizeAll:f.authorizeAll,enabled:f.on,schedules:[{days,time:f.time}]});
   st.dirty=false;toast(f.on?"Automação salva e ligada.":"Automação salva e desligada.");
   await load();if(!a){const mine=st.data.automations.filter(x=>x.name===f.name.trim()).sort((x,y)=>y.id-x.id)[0];if(mine)location.hash="auto="+mine.id}
  }catch(e){toast("Não foi possível salvar: "+errText(e.message))}
