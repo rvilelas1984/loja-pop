@@ -377,7 +377,7 @@ function paintAuto(key){
  }
  const preview=async()=>{const my=++listReq;try{const r=await api(url(),{action:"preview",id:a?.id,day:day||undefined,minAbsences:f.min,windowDays:f.win,authorizeAll:f.authorizeAll});if(my===listReq){yday??=r.day;list=r.list;paintList()}}catch(e){if(my===listReq){$("aList").innerHTML='<h2>Próximos envios</h2><div class="empty">Não foi possível calcular: '+esc(errText(e.message))+'</div>'}}};
  const paint=()=>{
-  $("auto").innerHTML='<div class="phead"><span class="k">MENSAGEM DE FALTAS · '+(st.unit==="gym"?"GYM POP":"BIKE POP")+'</span><h2>'+esc(f.name)+'</h2><span class="s">'+(a?ok.length+" na lista para o próximo envio"+(a.nextRun?" · "+dtBr(a.nextRun):""):"Nova automação")+'</span></div>'
+  $("auto").innerHTML='<div class="phead"><span class="k">MENSAGEM DE FALTAS · '+(st.unit==="gym"?"GYM POP":"BIKE POP")+'</span><h2>'+esc(f.name)+'</h2><span class="s">'+(a?a.list.filter(c=>!c.blocked).length+" na lista para o próximo envio"+(a.nextRun?" · "+dtBr(a.nextRun):""):"Nova automação")+'</span></div>'
   +'<section class="card" style="margin-top:12px;display:flex;align-items:center;gap:12px"><div style="flex:1"><b>Envio automático</b><div class="hint" id="aStatus"></div></div><button class="switch" type="button" role="switch" id="aOn" aria-checked="'+f.on+'" aria-label="Ligar ou desligar o envio automático"><span></span></button></section>'
   +'<section class="card" style="margin-top:12px" id="aList"></section>'
   +'<section class="card form" style="margin-top:12px">'
