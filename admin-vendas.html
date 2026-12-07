@@ -123,6 +123,9 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 .addhead small{display:block;font-size:12px;font-weight:700;color:var(--muted)}.addhead strong{font-size:20px;font-weight:800}
 .addnote{flex:1 1 220px;font-size:13px;color:var(--muted)}.addlink{font-size:13px;font-weight:800;text-decoration:underline}
 .addt{width:calc(100% - 28px);margin:0 14px 12px;border-collapse:collapse;font-size:14px}.addt th{text-align:left;font-size:12px;color:var(--muted);padding:6px 4px;border-bottom:1px solid var(--line)}.addt td{padding:7px 4px;border-bottom:1px solid var(--line)}
+.cnbrate{margin-top:12px;padding:10px 14px;border-radius:12px;background:var(--soft);font-size:14px}
+.cnbk{display:inline-block;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--muted);font-size:12px;font-weight:800;white-space:nowrap}.cnbk.rec{background:#dcfce7;color:#166534}.cnbk.pac{background:#e0f2fe;color:#075985}
+.cnbtag{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:999px;background:#ede9fe;color:#5b21b6;font-size:11px;font-weight:800}
 .ptabs{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 0;padding:6px;background:#fff;border:1px solid var(--line);border-radius:14px;position:sticky;top:0;z-index:5}
 .ptabs button{flex:1 1 auto;border:0;background:transparent;border-radius:10px;padding:10px 14px;font:inherit;font-size:14px;font-weight:800;color:var(--muted);cursor:pointer}
 .ptabs button:hover{background:var(--soft);color:var(--ink)}
@@ -183,6 +186,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
     <button type="button" role="tab" data-ptab="ult">Últimas vendas</button>
     <button type="button" role="tab" data-ptab="receb">Recebimentos</button>
     <button type="button" role="tab" data-ptab="prox">Próximos recebimentos</button>
+    <button type="button" role="tab" data-ptab="canib">Canibalismo</button>
   </nav>
   <div id="content">
     <section class="blk act" id="ativos" aria-labelledby="t-ativos" data-pane="resumo"></section>
@@ -194,6 +198,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
     <section class="blk ult" id="bk-ult" aria-labelledby="t-ult" data-pane="ult"></section>
     <section class="blk rcv" id="bk-receb" aria-labelledby="t-receb" data-pane="receb"></section>
     <section class="blk prx" id="bk-prox" aria-labelledby="t-prox" data-pane="prox"></section>
+    <section class="blk cnb" id="bk-canib" aria-labelledby="t-canib" data-pane="canib"></section>
   </div>
   <p class="note">Dados do espelho da EVO no banco do Club Pop (sem consultar a EVO ao abrir a página). Vendas contam no dia da venda, mesmo que o contrato comece depois ou ainda não tenha sido pago. Recebimentos contam no dia em que o dinheiro entra (Pix, cartão, transferência…); “líquido” é o valor depois das taxas. Os horários de atualização ficam em Sincronizações.</p>
 </main>
@@ -395,6 +400,29 @@ function receiptsBlock(r){
 }
 // Próximos recebimentos em dois blocos: o resto deste mês e o mês que vem, cada um com o total a receber.
 const MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+function canibBlock(r){
+  const el=document.getElementById('bk-canib'),club=st.unit==='club',C=data.conversions||{list:[],users:{},onlyAvulsa:{}};
+  const okU=x=>club||x.u===st.unit,all=(C.list||[]).filter(okU).map(x=>({...x,day:parse(x.d.slice(0,10))}));
+  const cur=all.filter(x=>inR(x,r)),prev=all.filter(x=>inR(x,r.prev));
+  const ucount=o=>club?(+(o?.bike)||0)+(+(o?.gym)||0):+(o?.[st.unit])||0,users=ucount(C.users),avul=ucount(C.onlyAvulsa);
+  const rate=users?all.length/users*100:0,val=cur.reduce((a,x)=>a+x.v,0),avg=cur.length?Math.round(cur.reduce((a,x)=>a+x.days,0)/cur.length):0;
+  const by=o=>cur.filter(x=>x.o===o).length,dt=s=>{const d=parse(s.slice(0,10));return brY(d)};
+  let h='<div class="bh"><span class="dot"></span><h2 id="t-canib">Canibalismo</h2><span class="tag">'+cur.length+(cur.length===1?' conversão':' conversões')+'</span></div>'
+   +'<p class="sub" style="margin:6px 0 0;font-size:13px">Alunos que usavam <b>TotalPass</b> ou <b>Wellhub (Gympass)</b> e depois compraram um plano ou pacote pago nosso. Conta a <b>primeira compra</b> depois do primeiro uso pelo agregador, na data da venda e no período escolhido. Aula avulsa, experimental, evento, massagem e adicionais não contam como virar cliente. <b>Recorrente</b> ou <b>pacote</b> vem da EVO (contrato com valor da próxima mensalidade), não do nome.</p>';
+  h+='<div class="kpis"><div class="k main"><small>Viraram clientes no período</small><strong>'+cur.length+'</strong>'
+   +(prev.length||cur.length?'<span class="delta '+(cur.length>prev.length?'up':cur.length<prev.length?'down':'flat')+'">'+prev.length+' no '+esc(r.pl)+'</span>':'')+'</div>'
+   +'<div class="k"><small>Vieram do TotalPass</small><strong>'+by('TotalPass')+'</strong></div>'
+   +'<div class="k"><small>Vieram do Wellhub</small><strong>'+by('Wellhub')+'</strong></div>'
+   +'<div class="k"><small>Viraram recorrente</small><strong>'+cur.filter(x=>x.t==='recorrente').length+'</strong><span class="delta flat">'+cur.filter(x=>x.t==='pacote').length+' compraram pacote'+(cur.some(x=>!x.t)?' • '+cur.filter(x=>!x.t).length+' sem tipo':'')+'</span></div>'
+   +'<div class="k"><small>1ª compra (soma)</small><strong>'+brl.format(val)+'</strong>'+(cur.length?'<span class="delta flat">média de '+avg+' dias até virar cliente</span>':'')+'</div></div>';
+  h+='<div class="cnbrate"><b>Conversão desde o início do histórico:</b> '+all.length+' de '+users+' alunos que já usaram agregador viraram clientes ('+rate.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%).'+(avul?' Outros '+avul+' compraram só aula avulsa ou experimental.':'')+'</div>';
+  if(!cur.length){el.innerHTML=h+'<div class="empty">Nenhum aluno de agregador virou cliente neste período.</div>';return}
+  const open=!!st.open.canib,show=open?cur:cur.slice(0,15);
+  h+='<div class="uwrap"><table class="stack utable"><thead><tr><th>Data da compra</th><th>Aluno</th>'+(club?'<th>Unidade</th>':'')+'<th>Veio de</th><th>Agregador desde</th><th>Comprou</th><th>Tipo</th><th class="n">Valor</th><th class="n">Dias até converter</th></tr></thead><tbody>'
+   +show.map(x=>'<tr><td>'+dt(x.d)+'</td><td><b>'+esc(x.m||'—')+'</b>'+(x.back?' <span class="cnbtag" title="Já tinha comprado plano nosso antes de usar o agregador">voltou</span>':'')+'</td>'+(club?'<td>'+UN[x.u]+'</td>':'')+'<td>'+esc(x.o)+'</td><td>'+dt(x.fa)+'</td><td>'+esc(x.n)+'</td><td>'+(x.t==='recorrente'?'<span class="cnbk rec">Recorrente</span>':x.t==='pacote'?'<span class="cnbk pac">Pacote</span>':'<span class="cnbk" title="Contrato que não aparece na ficha de nenhum aluno atual">Não identificado</span>')+'</td><td class="n">'+brl.format(x.v)+'</td><td class="n">'+x.days+'</td></tr>').join('')+'</tbody></table></div>';
+  if(cur.length>15)h+='<button type="button" class="ghost more" data-more="canib">'+(open?'Mostrar menos':'Ver todos os '+cur.length)+'</button>';
+  el.innerHTML=h;
+}
 function upcomingBlock(R){
   const el=document.getElementById('bk-prox'),club=st.unit==='club';
   const y=today.getFullYear(),m=today.getMonth(),endThis=new Date(y,m+1,0,23,59,59),startNext=new Date(y,m+1,1),endNext=new Date(y,m+2,0,23,59,59);
@@ -453,7 +481,7 @@ async function render(){
   if(!(await load(r))&&!data){status.textContent='Sem dados para exibir.';return}
   if(!data)return;
   warnings(r);activePanel();
-  const a=block('contrato',r),b=block('servico',r),p=block('produto',r),c=receiptsBlock(r);lastSales(r);upcomingBlock(c);
+  const a=block('contrato',r),b=block('servico',r),p=block('produto',r),c=receiptsBlock(r);lastSales(r);upcomingBlock(c);canibBlock(r);
   status.innerHTML='<span>Período: <b>'+esc(r.label)+'</b></span><span>Comparado com: <b>'+esc(r.pl)+'</b></span>'+st.sel.map((n,i)=>'<span class="chip">'+esc(n)+'<button type="button" data-xs="'+i+'" aria-label="Remover '+esc(n)+' do filtro">×</button></span>').join('')+(st.q?'<span class="chip">Contém: '+esc(st.q)+'<button type="button" id="xq" aria-label="Remover filtro de texto">×</button></span>':'')+'<span class="grand">Vendido: <b>'+brl.format(a.tot+b.tot+p.tot)+'</b> em '+(a.qty+b.qty+p.qty)+(a.qty+b.qty+p.qty===1?' venda':' vendas')+' • Pago: <b>'+brl.format([...a.cur,...b.cur,...p.cur].reduce((t,s)=>t+(s.paid||0),0))+'</b> • Recebido: <b>'+brl.format(c.tot)+'</b></span>';
   if(!picker.hidden)paintPicker();
 }
@@ -495,7 +523,7 @@ agg.addEventListener('change',()=>{st.agg=agg.checked;render()});
 document.getElementById('clear').addEventListener('click',()=>{st.q='';st.sel=[];st.p='mes';paintDates();render()});
 status.addEventListener('click',e=>{if(e.target.id==='xq'){st.q='';render()}const x=e.target.dataset?.xs;if(x!=null){st.sel=st.sel.filter((_,i)=>i!==+x);render()}});
 const pickRow=tr=>{const n=tr.dataset.name;st.sel=isSel(n)?st.sel.filter(x=>norm(x)!==norm(n)):[...st.sel,n];render()};
-const PANES=['resumo','ult','receb','prox'];
+const PANES=['resumo','ult','receb','prox','canib'];
 function showPane(k){if(!PANES.includes(k))k='resumo';document.querySelectorAll('#content [data-pane]').forEach(el=>el.classList.toggle('on',el.dataset.pane===k));document.querySelectorAll('[data-ptab]').forEach(b=>{b.setAttribute('aria-selected',String(b.dataset.ptab===k))});try{localStorage.setItem('vendasPane',k)}catch{}if(location.hash!=='#'+k)history.replaceState(null,'','#'+k)}
 document.querySelector('.ptabs').addEventListener('click',e=>{const b=e.target.closest('[data-ptab]');if(b)showPane(b.dataset.ptab)});
 showPane((location.hash||'').slice(1)||(()=>{try{return localStorage.getItem('vendasPane')}catch{return ''}})());
