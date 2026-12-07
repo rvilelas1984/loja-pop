@@ -100,16 +100,28 @@ async function clubPixCredentials(env,unit){
 }
 // Bike booking EVO transport: short in-memory cache for schedule reads, request log for every call.
 const popBikeCache=new Map();
+// EVO reads for the bike booking. GETs with cacheSeconds are cached in memory and in D1
+// (shared by every worker isolate). If EVO refuses with 429/5xx, the last good copy
+// (up to 30 min old) is served so the schedule and room stay usable.
+async function popBikeCacheTable(db){await db.prepare("CREATE TABLE IF NOT EXISTS pop_bike_evo_cache(path TEXT PRIMARY KEY,data TEXT NOT NULL,fetched_at INTEGER NOT NULL)").run()}
 function popBikeEvo(env){
  return async(path,method="GET",opts={})=>{
-  const ttl=method==="GET"?Number(opts.cacheSeconds||0):0;
-  if(ttl>0){const hit=popBikeCache.get(path);if(hit&&hit.until>Date.now())return {ok:true,status:200,data:hit.data};}
+  const ttl=method==="GET"?Number(opts.cacheSeconds||0):0,now=Date.now();
+  let stored=null;
+  if(ttl>0){
+   const hit=popBikeCache.get(path);if(hit&&hit.until>now)return {ok:true,status:200,data:hit.data};
+   try{await popBikeCacheTable(env.DB);stored=await env.DB.prepare("SELECT data,fetched_at FROM pop_bike_evo_cache WHERE path=?").bind(path).first()}catch{}
+   if(stored&&now-Number(stored.fetched_at)<ttl*1000){try{const data=JSON.parse(stored.data);popBikeCache.set(path,{until:Number(stored.fetched_at)+ttl*1000,data});return {ok:true,status:200,data}}catch{}}
+  }
+  const stale=()=>{if(!stored||now-Number(stored.fetched_at)>30*60000)return null;try{return {ok:true,status:200,data:JSON.parse(stored.data),stale:true}}catch{return null}};
   const cfg=await getEvoConfig(env,"bike");
   let response;
   try{response=await fetch("https://evo-integracao-api.w12app.com.br"+path,{method,headers:{Authorization:"Basic "+btoa(cfg.dns+":"+cfg.token),Accept:"application/json",...(method==="GET"?{"Cache-Control":"no-cache"}:{})},cache:"no-store",signal:AbortSignal.timeout(15000)});}
+  catch(e){const old=stale();if(old)return old;throw e}
   finally{try{await env.DB.prepare("INSERT INTO evo_request_log(unit,purpose,method,endpoint,status,ok) VALUES(?,?,?,?,?,?)").bind("bike","pop_bike",method,path.split("?")[0],response?.status||0,response?.ok?1:0).run()}catch{}}
   const text=await response.text();let data=null;try{data=text?JSON.parse(text):null}catch{data={raw:text.slice(0,300)}}
-  if(ttl>0&&response.ok){if(popBikeCache.size>200)popBikeCache.clear();popBikeCache.set(path,{until:Date.now()+ttl*1000,data});}
+  if(ttl>0&&response.ok){if(popBikeCache.size>200)popBikeCache.clear();popBikeCache.set(path,{until:now+ttl*1000,data});try{await env.DB.prepare("INSERT INTO pop_bike_evo_cache(path,data,fetched_at) VALUES(?,?,?) ON CONFLICT(path) DO UPDATE SET data=excluded.data,fetched_at=excluded.fetched_at").bind(path,text||"null",now).run()}catch{}}
+  if(ttl>0&&!response.ok&&(response.status===429||response.status>=500)){const old=stale();if(old)return old}
   return {ok:response.ok,status:response.status,data};
  };
 }
