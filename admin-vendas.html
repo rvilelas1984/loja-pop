@@ -118,6 +118,14 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 .rcvgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}@media(max-width:1000px){.rcvgrid{grid-template-columns:1fr}}
 .head>div:first-child{flex:1 1 420px}.pdfbox{flex:0 0 auto;display:grid;justify-items:end;gap:2px}.toggle.small{font-size:12px;min-height:32px;color:var(--muted)}
 @media(max-width:850px){.pdfbox{justify-items:start;flex:1 1 100%;max-width:100%}.pdfbox .toggle{align-items:flex-start}.pdfbox .toggle input{flex:none;margin-top:1px}}
+.ptabs{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 0;padding:6px;background:#fff;border:1px solid var(--line);border-radius:14px;position:sticky;top:0;z-index:5}
+.ptabs button{flex:1 1 auto;border:0;background:transparent;border-radius:10px;padding:10px 14px;font:inherit;font-size:14px;font-weight:800;color:var(--muted);cursor:pointer}
+.ptabs button:hover{background:var(--soft);color:var(--ink)}
+.ptabs button[aria-selected=true]{background:var(--ink);color:#fff}
+#content [data-pane]:not(.on){display:none!important}
+#content>[data-pane]:first-child,#content>.on{margin-top:18px}
+@media(max-width:900px){.ptabs{position:static}}
+@media(max-width:640px){.ptabs button{flex:1 1 45%;padding:9px 8px;font-size:13px}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -126,7 +134,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
   <div class="head">
     <div>
       <h1>Vendas</h1>
-      <p class="sub">Vendas de contratos, serviços e produtos (pela data da venda) e recebimentos (pela data em que o dinheiro entra), em blocos separados. Use o seletor <b>Unidade atual</b> no topo: Bike Pop, Gym Pop ou Geral (soma das duas).</p>
+      <p class="sub">Vendas de contratos, serviços e produtos (pela data da venda) e recebimentos (pela data em que o dinheiro entra), separados em abas. Use o seletor <b>Unidade atual</b> no topo: Bike Pop, Gym Pop ou Geral (soma das duas).</p>
     </div>
     <div class="pdfbox">
       <div class="cp-btn-row">
@@ -165,16 +173,22 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
   <div class="warn" id="warn"></div>
   <div id="err"></div>
 
+  <nav class="ptabs" role="tablist" aria-label="Blocos da página">
+    <button type="button" role="tab" data-ptab="resumo">Resumo de vendas</button>
+    <button type="button" role="tab" data-ptab="ult">Últimas vendas</button>
+    <button type="button" role="tab" data-ptab="receb">Recebimentos</button>
+    <button type="button" role="tab" data-ptab="prox">Próximos recebimentos</button>
+  </nav>
   <div id="content">
-    <section class="blk act" id="ativos" aria-labelledby="t-ativos"></section>
-    <div class="blocks">
+    <section class="blk act" id="ativos" aria-labelledby="t-ativos" data-pane="resumo"></section>
+    <div class="blocks" data-pane="resumo">
       <section class="blk" id="bk-contrato" aria-labelledby="t-contrato"></section>
       <section class="blk svc" id="bk-servico" aria-labelledby="t-servico"></section>
       <section class="blk prd" id="bk-produto" aria-labelledby="t-produto"></section>
     </div>
-    <section class="blk ult" id="bk-ult" aria-labelledby="t-ult"></section>
-    <section class="blk rcv" id="bk-receb" aria-labelledby="t-receb"></section>
-    <section class="blk prx" id="bk-prox" aria-labelledby="t-prox"></section>
+    <section class="blk ult" id="bk-ult" aria-labelledby="t-ult" data-pane="ult"></section>
+    <section class="blk rcv" id="bk-receb" aria-labelledby="t-receb" data-pane="receb"></section>
+    <section class="blk prx" id="bk-prox" aria-labelledby="t-prox" data-pane="prox"></section>
   </div>
   <p class="note">Dados do espelho da EVO no banco do Club Pop (sem consultar a EVO ao abrir a página). Vendas contam no dia da venda, mesmo que o contrato comece depois ou ainda não tenha sido pago. Recebimentos contam no dia em que o dinheiro entra (Pix, cartão, transferência…); “líquido” é o valor depois das taxas. Os horários de atualização ficam em Sincronizações.</p>
 </main>
@@ -474,7 +488,11 @@ agg.addEventListener('change',()=>{st.agg=agg.checked;render()});
 document.getElementById('clear').addEventListener('click',()=>{st.q='';st.sel=[];st.p='mes';paintDates();render()});
 status.addEventListener('click',e=>{if(e.target.id==='xq'){st.q='';render()}const x=e.target.dataset?.xs;if(x!=null){st.sel=st.sel.filter((_,i)=>i!==+x);render()}});
 const pickRow=tr=>{const n=tr.dataset.name;st.sel=isSel(n)?st.sel.filter(x=>norm(x)!==norm(n)):[...st.sel,n];render()};
-document.getElementById('content').addEventListener('click',e=>{const t=e.target.closest('[data-ultab],[data-ult]');if(t){if(t.dataset.ult){e.preventDefault();document.getElementById('bk-ult').scrollIntoView({behavior:'smooth',block:'start'})}st.ult=t.dataset.ultab||t.dataset.ult;st.open.ult=false;render();return}const m=e.target.closest('[data-more]');if(m){st.open[m.dataset.more]=!st.open[m.dataset.more];render();return}const tr=e.target.closest('tr.pick,.col');if(tr)pickRow(tr)});
+const PANES=['resumo','ult','receb','prox'];
+function showPane(k){if(!PANES.includes(k))k='resumo';document.querySelectorAll('#content [data-pane]').forEach(el=>el.classList.toggle('on',el.dataset.pane===k));document.querySelectorAll('[data-ptab]').forEach(b=>{b.setAttribute('aria-selected',String(b.dataset.ptab===k))});try{localStorage.setItem('vendasPane',k)}catch{}if(location.hash!=='#'+k)history.replaceState(null,'','#'+k)}
+document.querySelector('.ptabs').addEventListener('click',e=>{const b=e.target.closest('[data-ptab]');if(b)showPane(b.dataset.ptab)});
+showPane((location.hash||'').slice(1)||(()=>{try{return localStorage.getItem('vendasPane')}catch{return ''}})());
+document.getElementById('content').addEventListener('click',e=>{const t=e.target.closest('[data-ultab],[data-ult]');if(t){if(t.dataset.ult){e.preventDefault();showPane('ult');window.scrollTo({top:0,behavior:'smooth'})}st.ult=t.dataset.ultab||t.dataset.ult;st.open.ult=false;render();return}const m=e.target.closest('[data-more]');if(m){st.open[m.dataset.more]=!st.open[m.dataset.more];render();return}const tr=e.target.closest('tr.pick,.col');if(tr)pickRow(tr)});
 document.getElementById('content').addEventListener('keydown',e=>{const tr=e.target.closest('tr.pick');if(tr&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pickRow(tr)}});
 paintDates();render();
 
