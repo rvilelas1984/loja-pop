@@ -125,6 +125,10 @@ assert.equal(w.whatsapp,'failed');assert.equal(sql.prepare("SELECT status FROM p
 {const json=(d,s=200)=>({status:s,d});const req=(m,b)=>({method:m,json:async()=>b});
  const r=await popBikeRoute(req('GET'),DB,new URL('https://x/pop-bike/credits'),member,json,{evo,services:async()=>services,eligible:async s=>s.id!=='svc-pack'});
  assert.equal(r.status,200);assert.deepEqual(r.d.offers.map(o=>o.id),['svc-tp']);assert.equal(r.d.bookings.length,1);assert.equal(r.d.bikesInRoom,34);
+ // Pix-only and Fitcoins-capable check-ins are both offered, flagged by how they can be paid.
+ const pay=[...services,{id:'svc-40',name:'Check-in 40',unit:'bike',status:'Ativo',price:40,paymentMethod:'mixed',currencyPayment:{enabled:true,maxDiscountPercent:50},popCredits:1},{id:'svc-coins-off',name:'Moedas sem moeda ativa',unit:'bike',status:'Ativo',price:40,paymentMethod:'fitcoins',currencyPayment:{enabled:false},popCredits:1}];
+ const o=(await popBikeRoute(req('GET'),DB,new URL('https://x/pop-bike/credits'),member,json,{evo,services:async()=>pay,eligible:async s=>s.id!=='svc-pack'})).d.offers;
+ assert.deepEqual(o.map(x=>[x.id,x.pix,x.fitcoins]),[['svc-tp',true,false],['svc-40',true,true]]);
  assert.equal((await popBikeRoute(req('GET'),DB,new URL('https://x/pop-bike/credits'),null,json,{})).status,401);
  assert.equal((await popBikeRoute(req('GET'),DB,new URL('https://x/pop-bike/credits'),{id:9},json,{})).status,403);
  const bad=await popBikeRoute(req('POST',{idConfiguration:455651,date:'2026-12-08',bike:3}),DB,new URL('https://x/pop-bike/book'),member,json,{evo});
