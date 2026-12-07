@@ -351,15 +351,32 @@ test('canibalismo: aluno de TotalPass/Wellhub que depois comprou plano pago noss
   add('bike','52',null,'Pacote 12 Aulas','2026-05-01T10:00:00',264);add('bike','52','5','TOTALPASS','2026-06-01T10:00:00',0);
   // 53: Wellhub, plano de valor zero (parceria) não conta; depois Pop Pass pago => converte, origem Wellhub.
   add('gym','53','4','WELLHUB (GYMPASS)','2026-08-01T10:00:00',0);add('gym','53','1','Pacote 8 Aulas (Parceria)','2026-08-15T10:00:00',0);add('gym','53',null,'Pop Pass (Agregadores)','2026-09-01T10:00:00',149.9);
+  // Tipo pela ficha EVO dos alunos atuais: valor da próxima mensalidade => recorrente (mesmo sem "recorrente" no nome).
+  sql.exec("CREATE TABLE evo_member_master(unit TEXT,evo_member_id TEXT,is_current INTEGER,personal_json TEXT,memberships_json TEXT)");
+  sql.prepare("INSERT INTO evo_member_master VALUES('bike','99',1,'{}',?)").run(JSON.stringify([{name:'Plano recorrente 8 aulas',valueNextMonth:0,membershipStatus:'expired'},{name:'Plano recorrente 8 aulas ',valueNextMonth:169.9,membershipStatus:'active'},{name:'Pacote 12 Aulas',valueNextMonth:0,membershipStatus:'active'}]));
+  sql.prepare("INSERT INTO evo_member_master VALUES('gym','98',1,'{}',?)").run(JSON.stringify([{name:'Pop Pass (Agregadores)',valueNextMonth:149.9,membershipStatus:'active'}]));
   const r=await aggregatorConversions(d1(sql),['bike','gym']);
   const ids=r.list.map(x=>x.m).sort();
   assert.deepEqual(ids,['Aluno 50','Aluno 53']);
   const a=r.list.find(x=>x.m==='Aluno 50');
   assert.equal(a.o,'TotalPass');assert.equal(a.n,'Plano recorrente 8 aulas');assert.equal(a.v,169.9);assert.equal(a.d.slice(0,10),'2026-11-20');assert.equal(a.days,80);assert.equal(a.back,0);
   assert.equal(r.list.find(x=>x.m==='Aluno 53').o,'Wellhub');
+  assert.equal(a.t,'recorrente');assert.equal(r.list.find(x=>x.m==='Aluno 53').t,'recorrente','Pop Pass é recorrente pelo dado da EVO');
   assert.equal(r.onlyAvulsa.bike,1);assert.ok(r.users.bike>=3);
   assert.equal(aggregatorOrigin(null,'Pop Pass (Agregadores)'),null);assert.equal(aggregatorOrigin(null,'Aula Avulsa Totalpass'),'TotalPass');
   assert.equal(isOwnPlan('Experimental Manhã'),false);assert.equal(isOwnPlan('Plano recorrente Pop Pass'),true);
   const d=await salesDashboard(d1(sql),{units:['bike','gym'],from:'2026-11-01',to:'2026-11-30'});
   assert.equal(d.conversions.list.length,2);
+});
+
+test('tipo do contrato: pacote quando a EVO nunca traz próxima mensalidade; sem ficha, sem tipo',async()=>{
+  const sql=seed();
+  const c=sql.prepare("INSERT INTO evo_member_contracts(unit,evo_member_id,contract_key,category_id,membership_name,membership_status,end_date,sale_date,raw_json,synced_at) VALUES('bike',?,?,?,?,'expired',NULL,?,?,'2026-12-05 08:00:00')");
+  c.run('60','t1','5','TOTALPASS','2026-01-01T10:00:00','{}');c.run('60','t2',null,'Pacote 12 Aulas','2026-02-01T10:00:00',JSON.stringify({saleValue:264,name:'Aluno 60'}));
+  c.run('61','t3','4','WELLHUB (GYMPASS)','2026-01-01T10:00:00','{}');c.run('61','t4',null,'Pacote Especial Inverno','2026-02-01T10:00:00',JSON.stringify({saleValue:200,name:'Aluno 61'}));
+  sql.exec("CREATE TABLE evo_member_master(unit TEXT,evo_member_id TEXT,is_current INTEGER,personal_json TEXT,memberships_json TEXT)");
+  sql.prepare("INSERT INTO evo_member_master VALUES('bike','99',1,'{}',?)").run(JSON.stringify([{name:'Pacote 12 Aulas',valueNextMonth:0}]));
+  const r=await aggregatorConversions(d1(sql),['bike']);
+  assert.equal(r.list.find(x=>x.m==='Aluno 60').t,'pacote');
+  assert.equal(r.list.find(x=>x.m==='Aluno 61').t,null);
 });
