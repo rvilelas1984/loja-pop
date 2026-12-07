@@ -256,10 +256,37 @@ html:has(#login[style*="display: block"]),body:has(#login[style*="display: block
 </section>
 <style>#dashboard.gym-view #popCheckinEntry{display:none}</style>
 <section id="popCheckinEntry" style="margin:0 0 18px;padding:18px;border-radius:20px;background:linear-gradient(125deg,#12102e,#2a1760 60%,#0f3b3a);color:white;box-shadow:0 7px 24px #27103c25">
-<div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><div style="font-size:11px;letter-spacing:1.5px;font-weight:900;color:#39ff88">● BIKE POP</div><h2 style="margin:6px 0;font-size:22px">Check-in Adicional</h2><p style="margin:0 0 12px;color:#ddd6f3;font-size:13px;line-height:1.5">Compre o check-in adicional usando seus Fitcoins diretamente aqui no Club Pop.</p></div><div style="font-size:35px">🚴</div></div>
-<a href="/loja?aba=servicos" style="display:block;text-align:center;background:#39ff88;color:#12102e;text-decoration:none;border-radius:12px;padding:13px;font-weight:900">COMPRAR CHECK-IN →</a>
-<a href="/reservar-bike.html" style="display:block;text-align:center;color:#c9f9dc;text-decoration:none;padding:11px 0 0;font-size:13px;font-weight:800">Já tenho Pop Crédito · Reservar minha bike ›</a>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><div style="font-size:11px;letter-spacing:1.5px;font-weight:900;color:#39ff88">● BIKE POP</div><h2 style="margin:6px 0;font-size:22px">Check-in Adicional</h2><p id="popCheckinText" style="margin:0 0 12px;color:#ddd6f3;font-size:13px;line-height:1.5">Compre o check-in adicional usando seus Fitcoins diretamente aqui no Club Pop.</p></div><div style="font-size:35px">🚴</div></div>
+<div id="popCheckinBalance" hidden style="display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:10px 12px;border-radius:12px;background:#39ff8818;border:1px solid #39ff8866;color:#c9f9dc;font-size:13px;font-weight:800"><span style="font-size:20px">🎟️</span><span id="popCheckinBalanceText"></span></div>
+<a id="popCheckinPrimary" href="/loja?checkin=1" style="display:block;text-align:center;background:#39ff88;color:#12102e;text-decoration:none;border-radius:12px;padding:13px;font-weight:900">COMPRAR CHECK-IN →</a>
+<a id="popCheckinSecondary" href="/reservar-bike.html" style="display:block;text-align:center;margin-top:10px;border:1.5px solid #39ff88;color:#39ff88;text-decoration:none;border-radius:12px;padding:12px;font-weight:900">JÁ TENHO POP CRÉDITO · RESERVAR BIKE</a>
 </section>
+<script>
+(function(){
+ // Adapt the Check-in block to the student's Pop Credits: with credits, booking is the main action.
+ async function load(){
+  const token=sessionStorage.getItem("clubpop_token");if(!token)return;
+  try{
+   const r=await fetch("/pop-bike/credits",{headers:{Authorization:"Bearer "+token},cache:"no-store"});const d=await r.json();if(!r.ok||!d.ok)return;
+   const box=document.getElementById("popCheckinEntry"),bal=Number(d.balance)||0,offers=(d.offers||[]).length;
+   if(!bal&&!offers){box.style.display="none";return}
+   box.style.display="";
+   const p=document.getElementById("popCheckinPrimary"),s=document.getElementById("popCheckinSecondary");
+   if(bal>0){
+    document.getElementById("popCheckinBalanceText").textContent="Você tem "+bal+" Pop Crédito"+(bal>1?"s":"")+" para reservar sua bike";
+    document.getElementById("popCheckinBalance").hidden=false;document.getElementById("popCheckinBalance").style.display="flex";
+    document.getElementById("popCheckinText").textContent="Escolha a aula e a sua bike em poucos toques.";
+    p.href="/reservar-bike.html";p.textContent="RESERVAR MINHA BIKE →";
+    if(offers){s.href="/loja?checkin=1";s.textContent="COMPRAR MAIS CHECK-IN";}else s.remove();
+   }else{
+    document.getElementById("popCheckinBalance").style.display="none";
+   }
+  }catch{}
+ }
+ document.getElementById("popCheckinBalance").style.display="none";
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",load);else load();
+})();
+</script>
 <section id="popThemedCard" hidden aria-label="Playlists especiais" style="margin:0 0 18px;padding:18px;border-radius:20px;background:#fff;border:1px solid #eadcf7;box-shadow:0 7px 24px #27103c12;color:#1b1430">
  <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><h2 style="margin:0;font-size:20px">🎧 Playlists especiais</h2><span id="popThemedCount" style="font-size:12px;font-weight:800;color:#5b23a8"></span></div>
  <p style="margin:2px 0 6px;color:#625a78;font-size:13px">As próximas aulas temáticas do Bike Pop, criadas com as escolhas da turma.</p>
