@@ -42,7 +42,8 @@ import { ensureTeacherLinks, validateTeacherLinks, teacherView } from "./lib/tea
 function favoriteEquipmentFromRows(rows,unit,activity){const type=unit==="bike"?"B":/step/i.test(activity||"")?"S":/jump/i.test(activity||"")?"J":null;if(!type)return "Livre";const selected=rows.filter(r=>unit==="bike"||(type==="S"?/step/i.test(r.activity||""):/jump/i.test(r.activity||"")));const nums=selected.map(r=>Number(r.slotNumber)).filter(n=>Number.isInteger(n)&&n>0);if(!nums.length)return "—";const counts={};for(const n of nums)counts[n]=(counts[n]||0)+1;const [num,count]=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0];return count/nums.length>=0.55?type+num:"—"}
 import {benefitVouchers} from './lib/benefit-vouchers.mjs';
 import {settleFitcoins,receptionRecord,receptionAction} from './lib/checkout-fitcoins.mjs';
-import { options as checkoutOptions, quote as checkoutQuote, validateChoice, checkoutError, customerOrderStatus, storeEligibility } from './lib/checkout.mjs';
+import { popBikeRoute, grantForOrder, serviceCredits, ensurePopBikeTables, bookingMessage } from './lib/pop-bike.mjs';
+import { options as checkoutOptions, quote as checkoutQuote, validateChoice, checkoutError, customerOrderStatus, storeEligibility, eligibleForItem } from './lib/checkout.mjs';
 import { currencyAdmin, currencyStudent, currencyRewardTick, currencyMissionProgress, activeCurrency, ledgerStatements, localToday } from './lib/currency-ledger.mjs';
 
 // Same unit credentials, endpoint and request accounting as the existing Fitcoins transport.
@@ -71,6 +72,10 @@ async function syncCheckoutSale(env,orderId,options={}) {
 }
 async function settleCheckout(env,order) {
  const result=await settleFitcoins(env.DB,order,await checkoutEvo(env,order.unit));
+ if(result.status==='approved'&&order.item_type==='service'&&order.unit==='bike'){
+  // Fitcoins checkout of a Pop Credit service: release the credits right away.
+  try{const svc=((await clubContent(env)).services||[]).find(x=>String(x.id)===String(order.item_id)&&String(x.unit||'bike')==='bike');if(serviceCredits(svc)){await ensurePopBikeTables(env.DB);const fresh=await env.DB.prepare("SELECT * FROM club_pix_orders WHERE id=?").bind(order.id).first();if(fresh?.status==='approved'&&(Number(fresh.currency_quantity)===0||['confirmed','alternate_paid'].includes(fresh.external_state)))await grantForOrder(env.DB,fresh,svc);}}catch(e){console.error('POP_CREDIT_GRANT',e.message)}
+ }
  return {...result,evoSale:result.status==='approved'?await syncCheckoutSale(env,order.id):null};
 }
 async function productSalesTick(env) {
@@ -92,6 +97,39 @@ async function clubPixCredentials(env,unit){
  const decode=v=>Uint8Array.from(atob(v),c=>c.charCodeAt(0));
  const decrypt=async v=>{const [iv,cipher]=v.split(".");return new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:decode(iv),additionalData:new TextEncoder().encode(unit+":production")},key,decode(cipher)))};
  return {token:await decrypt(row.access_token_cipher),secret:await decrypt(row.webhook_secret_cipher)};
+}
+// Bike booking EVO transport: short in-memory cache for schedule reads, request log for every call.
+const popBikeCache=new Map();
+function popBikeEvo(env){
+ return async(path,method="GET",opts={})=>{
+  const ttl=method==="GET"?Number(opts.cacheSeconds||0):0;
+  if(ttl>0){const hit=popBikeCache.get(path);if(hit&&hit.until>Date.now())return {ok:true,status:200,data:hit.data};}
+  const cfg=await getEvoConfig(env,"bike");
+  let response;
+  try{response=await fetch("https://evo-integracao-api.w12app.com.br"+path,{method,headers:{Authorization:"Basic "+btoa(cfg.dns+":"+cfg.token),Accept:"application/json",...(method==="GET"?{"Cache-Control":"no-cache"}:{})},cache:"no-store",signal:AbortSignal.timeout(15000)});}
+  finally{try{await env.DB.prepare("INSERT INTO evo_request_log(unit,purpose,method,endpoint,status,ok) VALUES(?,?,?,?,?,?)").bind("bike","pop_bike",method,path.split("?")[0],response?.status||0,response?.ok?1:0).run()}catch{}}
+  const text=await response.text();let data=null;try{data=text?JSON.parse(text):null}catch{data={raw:text.slice(0,300)}}
+  if(ttl>0&&response.ok){if(popBikeCache.size>200)popBikeCache.clear();popBikeCache.set(path,{until:Date.now()+ttl*1000,data});}
+  return {ok:response.ok,status:response.status,data};
+ };
+}
+// Booking confirmation by WhatsApp (ChatPro), only to the single mobile number on the EVO profile.
+async function popBikeNotify(env,member,booking){
+ const person=await env.DB.prepare("SELECT contacts_json FROM evo_member_master WHERE unit='bike' AND evo_member_id=? LIMIT 1").bind(String(member.evo_member_id)).first();
+ let contacts=[];try{contacts=JSON.parse(person?.contacts_json||"[]")}catch{}
+ const phones=[...new Set(contacts.filter(x=>/cell|celular|mobile/i.test(String(x.contactType||""))).map(x=>String(x.description||"").replace(/\D/g,"")).filter(x=>/^\d{10,11}$/.test(x)))];
+ if(phones.length!==1)return "no_phone";
+ const cfg=await env.DB.prepare("SELECT * FROM club_chatpro_config WHERE id=1").first();
+ let enabled=[];try{enabled=JSON.parse(cfg?.enabled_units||"[]")}catch{}
+ if(!cfg?.enabled||!enabled.includes("bike")||!chatproSafeApiUrl(cfg.base_url)||!env.MERCADOPAGO_CONFIG_ENCRYPTION_KEY)return "not_configured";
+ const decode=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
+ const key=await crypto.subtle.importKey("raw",decode(env.MERCADOPAGO_CONFIG_ENCRYPTION_KEY),"AES-GCM",false,["decrypt"]);
+ const [iv,cipher]=cfg.api_key_cipher.split(".");
+ const apiKey=new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:decode(iv),additionalData:new TextEncoder().encode("chatpro:config")},key,decode(cipher)));
+ const call=(path,method,payload)=>chatproRequest(cfg.base_url,apiKey,path,method,payload);
+ const sub=await resolveChatproSubscriber(call,"55"+phones[0],{allowCreate:false});
+ await call("/subscriber/"+encodeURIComponent(sub.id)+"/send_message/","POST",{type:"text",value:bookingMessage(member.first_name,booking)});
+ return "sent";
 }
 async function clubPixReconcile(env,order,result){
  if(String(result.id)!==String(order.provider_order_id)||String(result.external_reference)!==String(order.id)||Math.round(Number(result.total_amount)*100)!==Number(order.amount_cents))throw Error("PIX_PROVIDER_MISMATCH");
@@ -122,11 +160,15 @@ async function clubPixReconcile(env,order,result){
  if(next==="approved"){
    // Atomic, idempotent fulfillment: a single pending redemption per paid order.
    // Existing Central de Resgates handles physical delivery after payment.
+   // Pop Credit services are delivered automatically (no reception step).
+   const creditService=order.item_type==="service"?((await clubContent(env)).services||[]).find(x=>String(x.id)===String(order.item_id)&&String(x.unit||"bike")===order.unit):null;
+   const popCredits=serviceCredits(creditService);
    await env.DB.batch([
     env.DB.prepare("UPDATE club_pix_orders SET status='approved',updated_at=CURRENT_TIMESTAMP WHERE id=? AND status!='approved'").bind(order.id),
     env.DB.prepare("INSERT OR IGNORE INTO club_pix_fulfillment(order_id,member_id,unit,delivery_state) VALUES(?,?,?,'ready')").bind(order.id,order.member_id,order.unit),
-    env.DB.prepare("INSERT INTO redemptions(member_id,redemption_type,reference_id,fitcoins,status,source_type,source_id,title,details,cash_amount,unit,dedupe_key) SELECT ?,?,?,0,'PENDING','PIX',?,?,?, ?,?,? WHERE NOT EXISTS (SELECT 1 FROM redemptions WHERE dedupe_key=?)").bind(order.member_id,order.item_type,order.item_id,order.item_id,"Compra Pix "+order.item_type,"Pagamento confirmado • Pedido "+order.id,Number(order.amount_cents)/100,order.unit,"pix:"+order.id,"pix:"+order.id)
+    env.DB.prepare("INSERT INTO redemptions(member_id,redemption_type,reference_id,fitcoins,status,source_type,source_id,title,details,cash_amount,unit,dedupe_key) SELECT ?,?,?,0,?,'PIX',?,?,?, ?,?,? WHERE NOT EXISTS (SELECT 1 FROM redemptions WHERE dedupe_key=?)").bind(order.member_id,order.item_type,order.item_id,popCredits?"COMPLETED":"PENDING",order.item_id,popCredits?"Pop Créditos":"Compra Pix "+order.item_type,popCredits?popCredits+" Pop Crédito(s) liberado(s) • Pedido "+order.id:"Pagamento confirmado • Pedido "+order.id,Number(order.amount_cents)/100,order.unit,"pix:"+order.id,"pix:"+order.id)
    ]);
+   if(popCredits){try{await ensurePopBikeTables(env.DB);await grantForOrder(env.DB,{...order,status:"approved"},creditService);}catch(e){console.error("POP_CREDIT_GRANT",e.message)}}
  }else{
    await env.DB.prepare("UPDATE club_pix_orders SET status=?,reservation_state=CASE WHEN ? IN ('cancelled','expired','rejected') THEN 'released' ELSE reservation_state END,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status NOT IN ('approved')").bind(next,next,order.id).run();
  }
@@ -4733,6 +4775,15 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
         try{return json(await receptionAction(env.DB,o,String(b.action||''),['refund','coins_check','coins_retry'].includes(String(b.action||''))?await checkoutEvo(env,o.unit):null,{...b,actor:String(auth.id||auth.email||auth.name||'recepcao')}));}catch(e){return json({ok:false,error:e.checkoutError?e.message:"FITCOINS_REQUER_CONFERENCIA"},409)}
       }
 
+      if(url.pathname.startsWith("/pop-bike/")){
+        const member=await authenticatedMember(request,env);
+        return await popBikeRoute(request,env.DB,url,member,json,{
+          evo:popBikeEvo(env),
+          services:async()=>(await clubContent(env)).services||[],
+          eligible:item=>eligibleForItem(env.DB,member,"bike",item),
+          notify:(m,booking)=>popBikeNotify(env,m,booking)
+        });
+      }
       if(url.pathname==="/checkout/service-voucher"&&["GET","POST"].includes(request.method)){
         const member=await authenticatedMember(request,env);
         if(!member)return json({ok:false,error:"NAO_AUTORIZADO"},401);
