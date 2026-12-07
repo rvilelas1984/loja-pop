@@ -109,7 +109,9 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 .badge.rev{background:#fdecea;border-color:#f5c2bc;color:#9a3412}
 .blk.prx{margin-top:18px;--c:#0e7490;--cs:#e0f4f8}
 .ptot{border:1px solid var(--line);background:var(--soft);border-radius:14px;padding:14px 16px;margin:4px 0 12px}.ptot .pmain small{display:block;font-size:12px;font-weight:700;color:var(--muted)}.ptot .pmain strong{display:block;font-size:26px;color:var(--c);margin:2px 0}.ptot .pmain span{font-size:12.5px;color:var(--muted);font-weight:600}
-.ptot .prow{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;padding-top:8px;margin-top:8px;border-top:1px dashed var(--line)}.ptot .prow:first-of-type{margin-top:12px}.pd{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:0}.pd.ok{background:var(--green)}.pd.wait{background:#e0a100}.pd.rec{background:#7c4dde}
+.ptot .prow{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;padding-top:8px;margin-top:8px;border-top:1px dashed var(--line)}.ptot .prow:first-of-type{margin-top:12px}.pd{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:0}.pd.ok{background:var(--green)}.pd.wait{background:#e0a100}.pd.rec{background:#7c4dde}.pd.est{background:transparent;border:2px dashed #0e7490;width:7px;height:7px}
+.pren .prow{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;padding-top:8px;margin-top:8px;border-top:1px dashed var(--line)}
+.pren{border:1px dashed #9fd3de;background:#f3fafc;border-radius:14px;padding:4px 16px 12px;margin:0 0 12px}.pren .prow:first-child{border-top:0;margin-top:8px}.pren small{font-size:11px;font-weight:800;color:#0e7490;background:#dff2f7;border-radius:6px;padding:1px 6px;margin-left:4px}.pren p{margin:6px 0 0;font-size:12.5px;color:var(--muted)}.pren .prow.tot{font-weight:800}.linkb{border:0!important;background:none!important;box-shadow:none!important;color:#0e7490!important;min-height:0!important;width:auto!important;font:inherit;font-size:13px;font-weight:800;padding:8px 0 0;cursor:pointer}.pren table{margin-top:8px;width:100%}
 .blk.rcv{margin-top:18px;--c:#c26a00;--cs:#fdf1d8}.blk.rcv .kpis{max-width:980px}
 .badge{display:inline-block;font-size:10.5px;font-weight:800;border-radius:6px;padding:1px 6px;margin-left:6px;white-space:nowrap;background:var(--soft);border:1px solid var(--line);color:var(--muted)}
 .badge.ok{background:var(--green-soft);border-color:#bfe3cf;color:var(--green)}.badge.wait{background:#fdf1d8;border-color:#f1d59a;color:#7a4b00}.badge.fut{background:var(--blue-soft);border-color:#b8e3f3;color:#055f80}
@@ -209,7 +211,7 @@ function range(){
 }
 
 /* Dados reais: um pedido cobre período atual + anterior; respostas guardadas por intervalo */
-let data=null,loadedKey='',SALES=[],REVERSED=[],RECEIPTS=[],UPCOMING=[],reqId=0;
+let data=null,loadedKey='',SALES=[],REVERSED=[],RECEIPTS=[],UPCOMING=[],RENEW=[],reqId=0;
 async function load(r){
   const from=ymd(r.prev.from<r.from?r.prev.from:r.from),to=ymd(r.to),key=st.unit+'|'+from+'|'+to;
   if(key===loadedKey&&data)return true;
@@ -227,7 +229,7 @@ async function load(r){
     for(const s of [...SALES,...REVERSED])s.day=new Date(s.at.getFullYear(),s.at.getMonth(),s.at.getDate());
     SALES.sort((a,b)=>b.at-a.at);
     const rc=x=>({kind:x.k,name:x.n||'',unit:x.u,value:x.v,net:x.l,pt:x.pt,at:parseDT(x.d),aluno:x.m});
-    RECEIPTS=(d.receipts||[]).map(rc).filter(x=>x.at);UPCOMING=(d.upcoming||[]).map(rc).filter(x=>x.at);
+    RECEIPTS=(d.receipts||[]).map(rc).filter(x=>x.at);UPCOMING=(d.upcoming||[]).map(rc).filter(x=>x.at);RENEW=(d.renewals||[]).map(x=>({unit:x.u,name:x.n,aluno:x.m,value:x.v,at:parse(x.d)})).filter(x=>x.at);
     for(const x of RECEIPTS)x.day=new Date(x.at.getFullYear(),x.at.getMonth(),x.at.getDate());
     return true;
   }catch(e){
@@ -378,15 +380,20 @@ function upcomingBlock(R){
   const groups=[['este','Ainda neste mês',MES[m],R.up.filter(x=>x.at<=endThis)],['proximo','Próximo mês',MES[(m+1)%12]+(m===11?' de '+(y+1):''),R.up.filter(x=>x.at>=startNext&&x.at<=endNext)]];
   const sum=(xs,f='value')=>xs.reduce((a,x)=>a+(x[f]??x.value),0);
   let h='<div class="bh"><span class="dot"></span><h2 id="t-prox">Próximos recebimentos</h2><span class="tag">'+groups.reduce((a,g)=>a+g[3].length,0)+' programados</span></div>'
-   +'<p class="sub" style="margin:6px 0 0;font-size:13px">O que já foi vendido e ainda vai entrar, pela data em que o dinheiro cai. <b>Confirmado</b>: pagamento já aprovado (cartão, online ou Pix já pago), só falta cair. <b>A cobrar</b>: Pix agendado, transferência ou saldo que o aluno ainda precisa pagar. Renovação recorrente que a EVO ainda não cobrou não aparece aqui.</p><div class="rcvgrid">';
+   +'<p class="sub" style="margin:6px 0 0;font-size:13px">O que já foi vendido e ainda vai entrar, pela data em que o dinheiro cai. <b>Confirmado</b>: pagamento já aprovado (cartão, online ou Pix já pago), só falta cair. <b>A cobrar</b>: Pix agendado, transferência ou saldo que o aluno ainda precisa pagar. Renovação recorrente que a EVO ainda não cobrou fica à parte, como previsão.</p><div class="rcvgrid">';
   for(const [k,title,mes,list] of groups){
     const conf=list.filter(x=>x.kind==='agendado'),cob=list.filter(x=>x.kind!=='agendado'),rec=list.filter(x=>/recorrente/i.test(x.name||'')),lim=st.open['prox-'+k]?list.length:8;
+    const ren=RENEW.filter(x=>okUnit(x)&&okName(x.name)&&(k==='este'?x.at<=endThis:x.at>=startNext&&x.at<=endNext)),rl=st.open['ren-'+k];
     h+='<div><h3>'+title+' <span>'+esc(mes)+'</span></h3>'
      +'<div class="ptot"><div class="pmain"><small>Total a receber</small><strong>'+brl.format(sum(list))+'</strong><span>'+list.length+(list.length===1?' pagamento':' pagamentos')+(conf.some(x=>x.net!=null)?' • líquido '+brl.format(sum(conf,'net')+sum(cob)):'')+'</span></div>'
      +'<div class="prow"><span><i class="pd ok"></i>Confirmado</span><b>'+brl.format(sum(conf))+'</b></div>'
      +'<div class="prow"><span><i class="pd wait"></i>A cobrar</span><b>'+brl.format(sum(cob))+'</b></div>'
      +'<div class="prow"><span><i class="pd rec"></i>Destes, planos recorrentes</span><b>'+brl.format(sum(rec))+'</b></div>'
      +(club?'<div class="prow"><span>Bike • Gym</span><b>'+brl.format(sum(list.filter(x=>x.unit==='bike')))+' • '+brl.format(sum(list.filter(x=>x.unit==='gym')))+'</b></div>':'')+'</div>'
+     +'<div class="pren"><div class="prow"><span><i class="pd est"></i>Renovações previstas <small>estimativa</small></span><b>'+brl.format(sum(ren))+'</b></div>'
+     +'<p>'+(ren.length?ren.length+(ren.length===1?' plano recorrente deve renovar':' planos recorrentes devem renovar')+' até o fim de '+esc(mes)+', pelo valor da mensalidade. Ainda não foram cobrados pela EVO e ficam fora do total acima. No cartão, o dinheiro cai cerca de 30 dias depois da renovação.':'Nenhuma renovação recorrente prevista até o fim de '+esc(mes)+'.')+'</p>'
+     +'<div class="prow tot"><span>Total a receber + previsão</span><b>'+brl.format(sum(list)+sum(ren))+'</b></div>'
+     +(ren.length?'<button type="button" class="linkb" data-more="ren-'+k+'">'+(rl?'Esconder renovações previstas':(ren.length===1?'Ver a renovação prevista':'Ver as '+ren.length+' renovações previstas'))+'</button>'+(rl?'<table class="stack"><thead><tr><th>Renova em</th><th>Aluno</th><th>Plano</th>'+(club?'<th>Unidade</th>':'')+'<th class="n">Valor</th></tr></thead><tbody>'+ren.map(x=>'<tr><td style="white-space:nowrap">'+brY(x.at)+'</td><td>'+esc(x.aluno||'—')+'</td><td>'+esc(x.name)+'</td>'+(club?'<td>'+UN[x.unit]+'</td>':'')+'<td class="n">'+brl.format(x.value)+'</td></tr>').join('')+'</tbody></table>':''):'')+'</div>'
      +(list.length?rtable(list.slice(0,lim),club)+(list.length>8?'<button type="button" class="ghost more" data-more="prox-'+k+'">'+(st.open['prox-'+k]?'Mostrar menos':'Ver todos os '+list.length)+'</button>':''):'<div class="empty">Nada programado para '+esc(mes)+'.</div>')+'</div>';
   }
   el.innerHTML=h+'</div>';
