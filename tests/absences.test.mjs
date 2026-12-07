@@ -168,3 +168,27 @@ test('prévia da lista antes de salvar (também para recepção)',async()=>{
  const r3=await absenceAction(db,'bike',{action:'preview',minAbsences:3,windowDays:30,authorizeAll:true},admin,{},now);
  assert.deepEqual(r3.list.map(c=>c.id),['2']);
 });
+
+test('atrasou, levou falta e fez a aula seguinte no mesmo dia: sai da lista',async()=>{
+ const db=seed(),t=new Date('2026-12-05T09:00:00Z');
+ // Ana: falta às 07:00, presente às 08:00 no mesmo dia.
+ db.raw.prepare("INSERT INTO evo_member_attendance_states(unit,evo_member_id,id_activity_session,attendance_date,start_time,activity_name,evo_status,justified_absence,raw_json) VALUES('bike','1','s1b','2026-12-05','08:00','Bike Pop',0,0,'{}')").run();
+ // Bruno: presente às 06:00, falta às 07:00 — falta de verdade.
+ db.raw.prepare("INSERT INTO evo_member_attendance_states(unit,evo_member_id,id_activity_session,attendance_date,start_time,activity_name,evo_status,justified_absence,raw_json) VALUES('bike','2','early','2026-12-05','06:00','Bike Pop',0,0,'{}')").run();
+ await absenceAction(db,'bike',auto({spamDays:0}),admin,{},t);
+ const a=db.raw.prepare('SELECT * FROM club_absence_automations').get();
+ const list=await candidates(db,'bike',a,now),ana=list.find(c=>c.id==='1');
+ assert.equal(ana.blocked,'VEIO_EM_OUTRA_AULA');assert.equal(ana.cameLater.time,'08:00');
+ assert.equal(list.find(c=>c.id==='2').blocked,null);
+ const sent=[],adapters={send:async(b,before)=>{await before();sent.push(b.studentId);return {}},recordContact:async()=>({})};
+ await absenceTick(db,adapters,new Date('2026-12-06T13:00:00Z'));
+ assert.deepEqual(sent,['2']);
+ assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM club_absence_sends WHERE student_id='1'").get().n,0);
+ // Check-in arrives after the list was queued: checked again right before sending.
+ const db2=seed();await absenceAction(db2,'bike',auto({spamDays:0}),admin,{},t);
+ await absenceTick(db2,adapters,new Date('2026-12-06T13:00:00Z'),{canSend:false});
+ db2.raw.prepare("INSERT INTO evo_member_attendance_states(unit,evo_member_id,id_activity_session,attendance_date,start_time,activity_name,evo_status,justified_absence,raw_json) VALUES('bike','2','late','2026-12-05','08:00','Bike Pop',0,0,'{}')").run();
+ const sent2=[];await absenceTick(db2,{...adapters,send:async(b,before)=>{await before();sent2.push(b.studentId);return {}}},new Date('2026-12-06T13:01:00Z'));
+ assert.equal(sent2.includes('2'),false);
+ assert.equal(db2.raw.prepare("SELECT detail FROM club_absence_sends WHERE student_id='2'").get().detail,'VEIO_EM_OUTRA_AULA');
+});
