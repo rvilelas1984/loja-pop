@@ -1,6 +1,6 @@
 import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
-import {syncGrants,grantForOrder,creditBalance,book,cancel,schedule,room,popBikeRoute,ensurePopBikeTables,serviceCredits,startsAt,bookingMessage} from '../lib/pop-bike.mjs';
+import {hhmm,syncGrants,grantForOrder,creditBalance,book,cancel,schedule,room,popBikeRoute,ensurePopBikeTables,serviceCredits,startsAt,bookingMessage} from '../lib/pop-bike.mjs';
 
 const sql=new DatabaseSync(':memory:');
 sql.exec(`CREATE TABLE club_pix_orders(id TEXT PRIMARY KEY,member_id INTEGER,unit TEXT,item_type TEXT,item_id TEXT,item_name TEXT,status TEXT,currency_quantity INTEGER DEFAULT 0,external_state TEXT DEFAULT 'none',created_at TEXT DEFAULT CURRENT_TIMESTAMP,updated_at TEXT DEFAULT CURRENT_TIMESTAMP);`);
@@ -22,7 +22,7 @@ const spots=()=>Array.from({length:33},(_,i)=>({number:i+1,available:!enrollment
 async function evo(path,method='GET'){
  calls.push(method+' '+path);const u=new URL('https://x'+path);
  if(path.startsWith('/api/v1/activities/schedule?'))return {ok:true,status:200,data:[{...cls,spots:spots()},{...cls,idConfiguration:1,startTime:'06:15',spots:spots()},{...cls,idConfiguration:2,name:'Funcional',area:'Sala 2',startTime:'19:00',spots:[]}]};
- if(path.startsWith('/api/v1/activities/schedule/detail'))return Number(u.searchParams.get('idConfiguration'))===cls.idConfiguration?{ok:true,status:200,data:{...cls,spots:spots(),enrollments:enrollments.map(e=>({...e}))}}:{ok:false,status:404,data:null};
+ if(path.startsWith('/api/v1/activities/schedule/detail'))return Number(u.searchParams.get('idConfiguration'))===cls.idConfiguration?{ok:true,status:200,data:{...cls,startTime:'09:15 PM',endTime:'10:00 PM',spots:spots(),enrollments:enrollments.map(e=>({...e}))}}:{ok:false,status:404,data:null};
  if(path.startsWith('/api/v1/activities/schedule/enroll')){
   if(mode==='refuse')return {ok:false,status:400,data:{mensagens:['Aluno sem permissão']}};
   enrollments.push({idMember:Number(u.searchParams.get('idMember')),slotNumber:Number(u.searchParams.get('slotNumber')),removed:false});
@@ -135,3 +135,7 @@ assert.equal(w.whatsapp,'failed');assert.equal(sql.prepare("SELECT status FROM p
  assert.equal(bad.status,409);assert.equal(bad.d.error,'VOCE_JA_ESTA_NESTA_AULA');}
 
 console.log('pop-bike tests passed');
+
+// EVO time formats (the class detail uses 12h with AM/PM).
+assert.equal(hhmm('09:15 PM'),'21:15');assert.equal(hhmm('12:05 AM'),'00:05');assert.equal(hhmm('12:30 PM'),'12:30');assert.equal(hhmm('06:15:00'),'06:15');assert.equal(hhmm('2026-12-07T21:15:00'),'21:15');assert.equal(hhmm(''),'');
+console.log('pop-bike time format tests passed');
