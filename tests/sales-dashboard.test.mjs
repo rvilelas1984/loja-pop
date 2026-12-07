@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
-import {salesDashboard,salesUnits,validateRange,isAggregator,receiptKind,payStatus,contractName,paymentType,receivedOf,paidOf} from '../lib/sales-dashboard.mjs';
+import {aggregatorConversions,aggregatorOrigin,isOwnPlan,salesDashboard,salesUnits,validateRange,isAggregator,receiptKind,payStatus,contractName,paymentType,receivedOf,paidOf} from '../lib/sales-dashboard.mjs';
 import {receivableRow,ensureServiceSalesTables,serviceSalesPage,incrementalStart} from '../lib/service-sales-sync.mjs';
 
 // Adaptador mínimo com a mesma interface do D1 (prepare/bind/all/run) sobre SQLite em memória.
@@ -336,4 +336,30 @@ test('contratos adicionais (ex.: massagem) vêm marcados à parte e não se conf
   // Sem a tabela do espelho de alunos a página continua abrindo.
   const r2=await salesDashboard(d1(seed()),{units:['bike'],from:'2026-12-01',to:'2026-12-05'});
   assert.ok(r2.active.every(a=>!a.add));
+});
+
+test('canibalismo: aluno de TotalPass/Wellhub que depois comprou plano pago nosso',async()=>{
+  const sql=seed();
+  const c=sql.prepare("INSERT INTO evo_member_contracts(unit,evo_member_id,contract_key,category_id,membership_name,membership_status,end_date,sale_date,raw_json,synced_at) VALUES(?,?,?,?,?,'expired',NULL,?,?,'2026-12-05 08:00:00')");
+  let k=0;const add=(u,id,cat,n,d,v)=>c.run(u,id,'cv'+(k++),cat,n,d,JSON.stringify({saleValue:v,name:'Aluno '+id}));
+  // 50: TotalPass, aula avulsa paga (não conta), depois plano recorrente pago => converte.
+  add('bike','50','5','TOTALPASS','2026-09-01T10:00:00',0);add('bike','50',null,'Aula Avulsa (Período especial)','2026-09-10T10:00:00',30);
+  add('bike','50',null,'Plano recorrente 8 aulas','2026-11-20T10:00:00',169.9);add('bike','50',null,'Plano recorrente 8 aulas','2026-12-20T10:00:00',169.9);
+  // 51: Wellhub e só aula avulsa paga => não converte, mas entra em "só avulsa".
+  add('bike','51','4','WELLHUB (GYMPASS)','2026-10-01T10:00:00',0);add('bike','51',null,'Aula Avulsa','2026-10-02T10:00:00',60);
+  // 52: plano nosso antes do agregador, nada depois => não converte.
+  add('bike','52',null,'Pacote 12 Aulas','2026-05-01T10:00:00',264);add('bike','52','5','TOTALPASS','2026-06-01T10:00:00',0);
+  // 53: Wellhub, plano de valor zero (parceria) não conta; depois Pop Pass pago => converte, origem Wellhub.
+  add('gym','53','4','WELLHUB (GYMPASS)','2026-08-01T10:00:00',0);add('gym','53','1','Pacote 8 Aulas (Parceria)','2026-08-15T10:00:00',0);add('gym','53',null,'Pop Pass (Agregadores)','2026-09-01T10:00:00',149.9);
+  const r=await aggregatorConversions(d1(sql),['bike','gym']);
+  const ids=r.list.map(x=>x.m).sort();
+  assert.deepEqual(ids,['Aluno 50','Aluno 53']);
+  const a=r.list.find(x=>x.m==='Aluno 50');
+  assert.equal(a.o,'TotalPass');assert.equal(a.n,'Plano recorrente 8 aulas');assert.equal(a.v,169.9);assert.equal(a.d.slice(0,10),'2026-11-20');assert.equal(a.days,80);assert.equal(a.back,0);
+  assert.equal(r.list.find(x=>x.m==='Aluno 53').o,'Wellhub');
+  assert.equal(r.onlyAvulsa.bike,1);assert.ok(r.users.bike>=3);
+  assert.equal(aggregatorOrigin(null,'Pop Pass (Agregadores)'),null);assert.equal(aggregatorOrigin(null,'Aula Avulsa Totalpass'),'TotalPass');
+  assert.equal(isOwnPlan('Experimental Manhã'),false);assert.equal(isOwnPlan('Plano recorrente Pop Pass'),true);
+  const d=await salesDashboard(d1(sql),{units:['bike','gym'],from:'2026-11-01',to:'2026-11-30'});
+  assert.equal(d.conversions.list.length,2);
 });
