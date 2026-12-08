@@ -43,7 +43,8 @@ import { ensureTeacherLinks, validateTeacherLinks, teacherView } from "./lib/tea
 function favoriteEquipmentFromRows(rows,unit,activity){const type=unit==="bike"?"B":/step/i.test(activity||"")?"S":/jump/i.test(activity||"")?"J":null;if(!type)return "Livre";const selected=rows.filter(r=>unit==="bike"||(type==="S"?/step/i.test(r.activity||""):/jump/i.test(r.activity||"")));const nums=selected.map(r=>Number(r.slotNumber)).filter(n=>Number.isInteger(n)&&n>0);if(!nums.length)return "—";const counts={};for(const n of nums)counts[n]=(counts[n]||0)+1;const [num,count]=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0];return count/nums.length>=0.55?type+num:"—"}
 import {benefitVouchers} from './lib/benefit-vouchers.mjs';
 import {settleFitcoins,receptionRecord,receptionAction} from './lib/checkout-fitcoins.mjs';
-import { popBikeRoute, grantForOrder, sellGrantAtEvo, listEvoSales, cancelEvoSale, markEvoSaleDeleted, creditOrders, adminCancelBooking, serviceCredits, ensurePopBikeTables, bookingMessage } from './lib/pop-bike.mjs';
+import { popBikeRoute, schedule as popBikeSchedule, room as popBikeRoom, book as popBikeBook, grantForOrder, sellGrantAtEvo, listEvoSales, cancelEvoSale, markEvoSaleDeleted, creditOrders, adminCancelBooking, serviceCredits, ensurePopBikeTables, bookingMessage } from './lib/pop-bike.mjs';
+import { ensureTrialTables, startTrial, verifyTrial, prepareTrial, afterTrialPayment, trialStatus, isTrialService, localPhone } from './lib/trial-class.mjs';
 import { options as checkoutOptions, quote as checkoutQuote, validateChoice, checkoutError, customerOrderStatus, storeEligibility, eligibleForItem } from './lib/checkout.mjs';
 import { currencyAdmin, currencyStudent, currencyRewardTick, currencyMissionProgress, activeCurrency, ledgerStatements, localToday } from './lib/currency-ledger.mjs';
 
@@ -153,10 +154,53 @@ function popBikeEvo(env,ref){
  };
 }
 // Booking confirmation by WhatsApp (ChatPro), only to the single mobile number on the EVO profile.
+// WhatsApp text to any phone (creates the ChatPro contact when the person opted in on the trial page).
+async function chatproSendText(env,phone11,text,name){
+ const cfg=await env.DB.prepare("SELECT * FROM club_chatpro_config WHERE id=1").first();
+ let enabled=[];try{enabled=JSON.parse(cfg?.enabled_units||"[]")}catch{}
+ if(!cfg?.enabled||!enabled.includes("bike")||!chatproSafeApiUrl(cfg.base_url)||!env.MERCADOPAGO_CONFIG_ENCRYPTION_KEY)throw Error("WHATSAPP_NAO_CONFIGURADO");
+ const decode=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
+ const key=await crypto.subtle.importKey("raw",decode(env.MERCADOPAGO_CONFIG_ENCRYPTION_KEY),"AES-GCM",false,["decrypt"]);
+ const [iv,cipher]=cfg.api_key_cipher.split(".");
+ const apiKey=new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:decode(iv),additionalData:new TextEncoder().encode("chatpro:config")},key,decode(cipher)));
+ const call=(path,method,payload)=>chatproRequest(cfg.base_url,apiKey,path,method,payload);
+ const sub=await resolveChatproSubscriber(call,"55"+phone11,{allowCreate:true,hasOptIn:true,name});
+ await call("/subscriber/"+encodeURIComponent(sub.id)+"/send_message/","POST",{type:"text",value:text});
+}
+const TRIAL_LINK="https://clubpopfit.com.br/aula-experimental/";
+async function trialDeps(env,ref){
+ return {
+  sha256,now:()=>Date.now(),evo:popBikeEvo(env,ref),
+  sendText:(phone,text,name)=>chatproSendText(env,phone,text,name),
+  services:async()=>(await clubContent(env)).services||[],
+  createSession:id=>createSession(env,id,true,"trial"),
+  activeBike:async m=>(await memberUnitAccess(env.DB,m.evo_member_id,m.gym_client_id)).activeUnits.includes("bike"),
+  knownPhones:async m=>{
+   const out=[];
+   for(const [unit,id] of [["bike",m.evo_member_id],["gym",m.gym_client_id]]){if(!id)continue;const r=await env.DB.prepare("SELECT contacts_json FROM evo_member_master WHERE unit=? AND evo_member_id=? LIMIT 1").bind(unit,String(id)).first();let c=[];try{c=JSON.parse(r?.contacts_json||"[]")}catch{}for(const x of c)if(/cell|celular|mobile/i.test(String(x.contactType||"")))out.push(String(x.description||""))}
+   try{const p=await env.DB.prepare("SELECT phone FROM pop_live_accounts WHERE member_id=?").bind(m.id).first();if(p?.phone)out.push(p.phone)}catch{}
+   const t=await env.DB.prepare("SELECT phone FROM trial_leads WHERE member_id=? AND verified_at IS NOT NULL").bind(m.id).all();for(const x of t.results||[])out.push(x.phone);
+   return out;
+  },
+  priorProspect:async cpfHash=>(await env.DB.prepare("SELECT evo_prospect_id FROM trial_leads WHERE cpf_hash=? AND evo_prospect_id IS NOT NULL ORDER BY created_at DESC LIMIT 1").bind(cpfHash).first())?.evo_prospect_id||null
+ };
+}
+// Pix approved for a trial service: book the saved bike and send the confirmation with a personal link.
+async function trialAfterPayment(env,order){
+ try{
+  const deps=await trialDeps(env,"trial_book:"+order.id.slice(0,8));
+  const s=await createSession(env,order.member_id,true,"trial");
+  await afterTrialPayment(env.DB,{...deps,link:TRIAL_LINK+"?acesso="+encodeURIComponent(s.token),
+   book:async(member,body)=>{const m=normalizeMemberIds(member);return popBikeBook(env.DB,deps.evo,m,body,{evoServiceFor:async sid=>evoServiceIdOfService(((await clubContent(env)).services||[]).find(x=>String(x.id)===String(sid)))})}},order);
+ }catch(e){console.error("TRIAL_AFTER_PAYMENT",order.id,String(e.message||e).slice(0,100))}
+}
+function evoServiceIdOfService(s){const n=Number(s?.evoServiceId||s?.evo_service_id||0);return Number.isSafeInteger(n)&&n>0?n:null}
 async function popBikeNotify(env,member,booking,text){
  const person=await env.DB.prepare("SELECT contacts_json FROM evo_member_master WHERE unit='bike' AND evo_member_id=? LIMIT 1").bind(String(member.evo_member_id)).first();
  let contacts=[];try{contacts=JSON.parse(person?.contacts_json||"[]")}catch{}
- const phones=[...new Set(contacts.filter(x=>/cell|celular|mobile/i.test(String(x.contactType||""))).map(x=>String(x.description||"").replace(/\D/g,"")).filter(x=>/^\d{10,11}$/.test(x)))];
+ let phones=[...new Set(contacts.filter(x=>/cell|celular|mobile/i.test(String(x.contactType||""))).map(x=>String(x.description||"").replace(/\D/g,"")).filter(x=>/^\d{10,11}$/.test(x)))];
+ // New trial students are not in the EVO sync yet: use the phone confirmed by code on the trial link.
+ if(!phones.length&&member.id){try{const t=await env.DB.prepare("SELECT phone FROM trial_leads WHERE member_id=? AND verified_at IS NOT NULL ORDER BY created_at DESC LIMIT 1").bind(member.id).first();if(t?.phone)return await chatproSendText(env,t.phone,text||bookingMessage(member.first_name,booking),member.first_name).then(()=>"sent")}catch{}}
  if(phones.length!==1)return "no_phone";
  const cfg=await env.DB.prepare("SELECT * FROM club_chatpro_config WHERE id=1").first();
  let enabled=[];try{enabled=JSON.parse(cfg?.enabled_units||"[]")}catch{}
@@ -207,7 +251,7 @@ async function clubPixReconcile(env,order,result){
     env.DB.prepare("INSERT OR IGNORE INTO club_pix_fulfillment(order_id,member_id,unit,delivery_state) VALUES(?,?,?,'ready')").bind(order.id,order.member_id,order.unit),
     env.DB.prepare("INSERT INTO redemptions(member_id,redemption_type,reference_id,fitcoins,status,source_type,source_id,title,details,cash_amount,unit,dedupe_key) SELECT ?,?,?,0,?,'PIX',?,?,?, ?,?,? WHERE NOT EXISTS (SELECT 1 FROM redemptions WHERE dedupe_key=?)").bind(order.member_id,order.item_type,order.item_id,popCredits?"COMPLETED":"PENDING",order.item_id,popCredits?"Pop Créditos":"Compra Pix "+order.item_type,popCredits?popCredits+" Pop Crédito(s) liberado(s) • Pedido "+order.id:"Pagamento confirmado • Pedido "+order.id,Number(order.amount_cents)/100,order.unit,"pix:"+order.id,"pix:"+order.id)
    ]);
-   if(popCredits){try{await ensurePopBikeTables(env.DB);await grantForOrder(env.DB,{...order,status:"approved"},creditService);}catch(e){console.error("POP_CREDIT_GRANT",e.message)}await popCreditEvoSale(env,{...order,status:"approved"},creditService);}
+   if(popCredits){try{await ensurePopBikeTables(env.DB);await grantForOrder(env.DB,{...order,status:"approved"},creditService);}catch(e){console.error("POP_CREDIT_GRANT",e.message)}await popCreditEvoSale(env,{...order,status:"approved"},creditService);if(isTrialService(creditService))await trialAfterPayment(env,{...order,status:"approved"});}
  }else{
    await env.DB.prepare("UPDATE club_pix_orders SET status=?,reservation_state=CASE WHEN ? IN ('cancelled','expired','rejected') THEN 'released' ELSE reservation_state END,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status NOT IN ('approved')").bind(next,next,order.id).run();
  }
@@ -4343,6 +4387,27 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
       // Recuperação pública: verifica cadastro, limita tentativas e só troca PIN após aceite do WhatsApp.
       // Pop Live account for people who are not students (visitors). Same CPF + 6-digit PIN login; the session
       // reaches only Pop Live and Pop Fit. Students found in EVO are sent to the first access instead.
+      if(url.pathname.startsWith("/trial/")){
+        const ip=String(request.headers.get("x-real-ip")||String(request.headers.get("x-forwarded-for")||"").split(",")[0].trim()||request.headers.get("CF-Connecting-IP")||"unknown");
+        try{
+          await ensureTrialTables(env.DB);
+          if(request.method==="POST"&&url.pathname==="/trial/start"){const b=await readJson(request);const r=await startTrial(env.DB,await trialDeps(env,null),b,await sha256(ip));return json({ok:true,leadId:r.leadId,phoneEnd:r.phoneEnd});}
+          if(request.method==="POST"&&url.pathname==="/trial/verify"){const b=await readJson(request);return json({ok:true,...await verifyTrial(env.DB,await trialDeps(env,"trial_signup:"+String(b.leadId||"").slice(0,8)),b,b.cpf)});}
+          const member=await authenticatedMember(request,env);
+          if(!member)return json({ok:false,error:"NAO_AUTORIZADO"},401);
+          const deps=await trialDeps(env,url.pathname==="/trial/prepare"?evoRef("trial_pay"):"view:"+localToday());
+          if(request.method==="GET"&&url.pathname==="/trial/offers"){const list=(await deps.services()).filter(x=>isTrialService(x)&&x.status==="Ativo"&&String(x.unit||"bike")==="bike"&&serviceCredits(x)&&["pix","both","mixed"].includes(String(x.paymentMethod||"")));return json({ok:true,firstName:member.first_name||"",offers:list.map(x=>({id:String(x.id),name:x.name,price:Number(x.price)||0,credits:serviceCredits(x),validityDays:Number(x.validity)||0}))});}
+          if(request.method==="GET"&&url.pathname==="/trial/schedule")return json({ok:true,classes:await popBikeSchedule(deps.evo,String(url.searchParams.get("date")||""))});
+          if(request.method==="GET"&&url.pathname==="/trial/room")return json({ok:true,...await popBikeRoom(deps.evo,{evo_member_id:member.evo_member_id||0},Number(url.searchParams.get("idConfiguration")),String(url.searchParams.get("date")||""))});
+          if(request.method==="POST"&&url.pathname==="/trial/prepare"){const b=await readJson(request);return json(await prepareTrial(env.DB,deps,member,b));}
+          if(request.method==="GET"&&url.pathname==="/trial/status")return json({ok:true,firstName:member.first_name||"",...await trialStatus(env.DB,member)});
+          return json({ok:false,error:"ROTA_INVALIDA"},404);
+        }catch(e){
+          if(e.trial||e.popBike)return json({ok:false,error:e.message,...(e.triesLeft!==undefined?{triesLeft:e.triesLeft}:{}),...(e.detail?{detail:e.detail}:{})},e.status||409);
+          if(e.name==="EvoConfigError")return json({ok:false,error:"EVO_INDISPONIVEL"},503);
+          console.error("TRIAL_ROUTE",url.pathname,String(e.message||e).slice(0,120));return json({ok:false,error:"FALHA_TEMPORARIA"},500);
+        }
+      }
       if(request.method==="POST" && url.pathname==="/auth/pop-live-signup"){
         await ensurePopLiveAccountTables(env);
         const b=await readJson(request);
@@ -6385,6 +6450,9 @@ async function findGymEvoMember(env, cpf) {
 // Pop Live is open to everyone: visitors (and former students) get a "live" session that reaches only Pop Live,
 // Pop Fit and the profile. Club Pop sessions (active contract) are unchanged.
 const POP_LIVE_PATHS=new Set(["/auth/me","/auth/logout","/auth/change-pin","/pop-live/student","/member/pop-fit","/member/profile-photo","/member/app-analytics","/student-next-class","/checkout/pix/create","/checkout/pix/status","/checkout/pix/details"]);
+// Aula experimental: the public link gets a session that reaches only the trial routes, the bike
+// booking and its own Pix. No PIN and no Club Pop access.
+const TRIAL_PATHS=new Set(["/trial/prepare","/trial/status","/trial/offers","/trial/schedule","/trial/room","/pop-bike/credits","/pop-bike/book","/pop-bike/cancel","/checkout/pix/draft","/checkout/pix/create","/checkout/pix/status"]);
 let popLiveTablesReady=false;
 async function ensurePopLiveAccountTables(env){
   if(popLiveTablesReady)return;
@@ -6425,6 +6493,7 @@ async function authenticatedMember(request, env) {
     const path=new URL(request.url).pathname;
     if(!POP_LIVE_PATHS.has(path))return null;
   }
+  if(member&&member.session_scope==="trial"&&!TRIAL_PATHS.has(new URL(request.url).pathname))return null;
   return normalizeMemberIds(await resolveLoginUnits(env, member));
 }
 
