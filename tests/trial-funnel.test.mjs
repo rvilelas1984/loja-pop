@@ -5,10 +5,11 @@ import {trialFunnel,trialFunnelSend,recordProgress} from '../lib/trial-funnel.mj
 const sql=new DatabaseSync(':memory:');
 const stmt=q=>{let p=[];return {bind(...x){p=x;return this},async first(){return sql.prepare(q).get(...p)||null},async all(){return {results:sql.prepare(q).all(...p)}},async run(){const r=sql.prepare(q).run(...p);return {meta:{changes:Number(r.changes)}}}}};
 const db={prepare:stmt,batch:async l=>{const out=[];for(const s of l)out.push(await s.run());return out}};
-sql.exec(`CREATE TABLE trial_leads(id TEXT PRIMARY KEY,cpf_hash TEXT,first_name TEXT,last_name TEXT,phone TEXT,verified_at TEXT,member_id INTEGER,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+sql.exec(`CREATE TABLE trial_leads(id TEXT PRIMARY KEY,cpf_hash TEXT,evo_member_id TEXT,evo_prospect_id TEXT,first_name TEXT,last_name TEXT,phone TEXT,verified_at TEXT,member_id INTEGER,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE trial_holds(id TEXT,member_id INTEGER,id_configuration INTEGER,activity_date TEXT,bike INTEGER,state TEXT,created_at INTEGER);
 CREATE TABLE club_pix_orders(id TEXT,member_id INTEGER,item_name TEXT,status TEXT,amount_cents INTEGER,created_at TEXT DEFAULT CURRENT_TIMESTAMP,updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
-CREATE TABLE trial_lookups(cpf_hash TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE members(id INTEGER PRIMARY KEY,cpf_hash TEXT,evo_member_id INTEGER);
+CREATE TABLE trial_lookups(cpf_hash TEXT,evo_member_id TEXT,evo_prospect_id TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE useful_link_sessions(link_slug TEXT,session_id TEXT,variant TEXT);
 CREATE TABLE useful_link_tracking_v2(id INTEGER PRIMARY KEY,link_slug TEXT,session_id TEXT,event_type TEXT,step TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP);`);
 const lead=(id,cpf,name,verified,member)=>sql.prepare("INSERT INTO trial_leads(id,cpf_hash,first_name,last_name,phone,verified_at,member_id) VALUES(?,?,?,?,?,?,?)").run(id,cpf,name,'Silva','11987654321',verified?'2026-12-08 10:00:00':null,member);
@@ -71,3 +72,29 @@ r=await trialFunnelSend(db,{sendText:async()=>{},sendFlow:async()=>{throw Error(
 assert.equal(r.partial,1);assert.equal(r.failed,0);
 assert.ok((await trialFunnel(db,'30')).groups.signed[0].contacted);
 console.log('trial-funnel ok');
+
+const {saveRule,recordReply}=await import('../lib/trial-followup.mjs');
+const {tickTrialFollowup,LOST_STAGES,SEND_MODES}=await import('../lib/trial-funnel.mjs');
+await saveRule(db,{stage:'started',enabled:true,mode:'text',text:'Teste de mensagem'},LOST_STAGES,SEND_MODES);
+sql.exec("UPDATE trial_rules SET enabled_at=unixepoch()-7200");
+lead('new','new','Nova',false,null);
+sql.exec("UPDATE trial_leads SET created_at=datetime('now','-31 minutes'),evo_prospect_id='91' WHERE id='new'");
+const due=()=>sql.exec("UPDATE trial_followup SET due=unixepoch()-1 WHERE cpf='new'");
+const get=()=>sql.prepare("SELECT * FROM trial_followup WHERE cpf='new'").get();
+let delivered=0;
+for(let i=1;i<=3;i++){
+  due();await tickTrialFollowup(db,async()=>{delivered++});assert.equal(get().attempt,i);
+  await tickTrialFollowup(db,async()=>{delivered++});assert.equal(delivered,i);
+}
+due();await tickTrialFollowup(db,async()=>{delivered++});assert.equal(get().state,'rescue');
+const reception=(unit,date,status)=>sql.prepare("INSERT OR REPLACE INTO evo_prospect_reservations(unit,session_id,prospect_id,activity_date,start_time,status) VALUES(?,'session','91',?,'18:00',?)").run(unit,date,status);
+const future='2099-01-01';
+reception('gym',future,'');reception('bike','2020-01-01','');reception('bike',future,'cancelada');assert.equal(get().state,'rescue');
+reception('bike',future,'');assert.equal(get().state,'booked');
+f=await trialFunnel(db);assert.ok(f.completed.some(p=>p.id==='new'));assert.ok(!f.rescue.some(p=>p.id==='new'));
+lead('resp','reply','Resposta',false,null);
+await recordReply(db,'5511987654321');
+assert.equal(sql.prepare("SELECT state FROM trial_followup WHERE cpf='reply'").get().state,'replied');
+sql.exec("UPDATE trial_leads SET verified_at=CURRENT_TIMESTAMP,member_id=88 WHERE id='resp'");
+assert.equal(sql.prepare("SELECT stage FROM trial_followup WHERE cpf='reply'").get().stage,'signed');
+console.log('trial-followup ok');
