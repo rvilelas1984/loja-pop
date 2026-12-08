@@ -158,3 +158,36 @@ const sat=Date.parse('2026-12-12T09:00:00-03:00');assert.equal(cancelInfo('2026-
  assert.match(text,/Pop Crédito foi consumido/);
  await assert.rejects(cancel(DB,evo,member,'b4',{now:late,acceptLate:true}),/RESERVA_NAO_ATIVA/);}
 console.log('pop-bike cancel policy tests passed');
+// Check-in sold at the EVO: each booking holds one zero-value sale of the configured service,
+// a cancelled booking releases it for reuse, and a refused sale never books.
+{sql.prepare("INSERT INTO pop_credit_grants(id,member_id,unit,order_id,service_id,service_name,credits) VALUES('g-evo',?,'bike','o-evo','svc-ci','Check-in',3)").run(member.id);
+ let sales=[],saleMode='ok';
+ const evo2=async(path,method='GET',opts={})=>{
+  if(path==='/api/v2/sales'&&method==='POST'){calls.push('POST /api/v2/sales');if(saleMode==='refuse')return {ok:false,status:400,data:{errors:[{message:'Serviço inativo'}]}};sales.push(opts.body);return {ok:true,status:200,data:{idVenda:7000+sales.length}}}
+  return evo(path,method,opts);};
+ const svcFor=async sid=>sid?25519:null; // every grant here comes from a configured check-in
+ mode='ok';enrollments=enrollments.filter(e=>String(e.idMember)!=='965062');
+ const b=await book(DB,evo2,member,{idConfiguration:455651,date:'2026-12-08',bike:20,acceptedPolicy:true},{now:NOW,id:'e1',evoServiceFor:svcFor});
+ assert.equal(b.bike,20);assert.equal(sales.length,1);
+ assert.deepEqual(sales[0],{idService:25519,serviceValue:0,memberData:{idMember:965062},payment:15,totalInstallments:1,sessionId:sales[0].sessionId});
+ assert.match(sales[0].sessionId,/^clubpop-/);
+ const enrollAt=calls.lastIndexOf('POST /api/v1/activities/schedule/enroll?idConfiguration=455651&activityDate=2026-12-08&slotNumber=20&idMember=965062');
+ assert.ok(calls.lastIndexOf('POST /api/v2/sales')<enrollAt,'sale before enroll');
+ let row=sql.prepare("SELECT state,evo_sale_id,booking_id FROM pop_bike_evo_sales").get();assert.deepEqual({...row},{state:'sold',evo_sale_id:7001,booking_id:'e1'});
+ await cancel(DB,evo2,member,'e1',{now:NOW});
+ assert.equal(sql.prepare("SELECT booking_id FROM pop_bike_evo_sales").get().booking_id,null);
+ await book(DB,evo2,member,{idConfiguration:455651,date:'2026-12-08',bike:21,acceptedPolicy:true},{now:NOW,id:'e2',evoServiceFor:svcFor});
+ assert.equal(sales.length,1,'released sale is reused, no new sale');
+ assert.equal(sql.prepare("SELECT booking_id FROM pop_bike_evo_sales").get().booking_id,'e2');
+ await cancel(DB,evo2,member,'e2',{now:NOW});
+ // Service without an EVO id: no sale at all.
+ await book(DB,evo2,member,{idConfiguration:455651,date:'2026-12-08',bike:22,acceptedPolicy:true},{now:NOW,id:'e3',evoServiceFor:async()=>null});
+ assert.equal(sales.length,1);await cancel(DB,evo2,member,'e3',{now:NOW});
+ // A refused sale fails the booking before the enroll and returns the credit.
+ sql.prepare("UPDATE pop_bike_evo_sales SET booking_id='x'").run();saleMode='refuse';
+ const enrollsBefore=calls.filter(c=>c.includes('/enroll')).length,bal=(await creditBalance(DB,member,NOW)).balance;
+ await assert.rejects(book(DB,evo2,member,{idConfiguration:455651,date:'2026-12-08',bike:23,acceptedPolicy:true},{now:NOW,id:'e4',evoServiceFor:svcFor}),e=>e.message==='VENDA_EVO_RECUSADA'&&/inativo/.test(e.detail));
+ assert.equal(calls.filter(c=>c.includes('/enroll')).length,enrollsBefore);
+ assert.equal(sql.prepare("SELECT status FROM pop_bike_bookings WHERE id='e4'").get().status,'failed');
+ assert.equal((await creditBalance(DB,member,NOW)).balance,bal);}
+console.log('pop-bike evo sale tests passed');

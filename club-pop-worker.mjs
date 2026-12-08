@@ -117,7 +117,7 @@ function popBikeEvo(env){
   const stale=()=>{if(!stored||now-Number(stored.fetched_at)>30*60000)return null;try{return {ok:true,status:200,data:JSON.parse(stored.data),stale:true}}catch{return null}};
   const cfg=await getEvoConfig(env,"bike");
   let response;
-  try{response=await fetch("https://evo-integracao-api.w12app.com.br"+path,{method,headers:{Authorization:"Basic "+btoa(cfg.dns+":"+cfg.token),Accept:"application/json",...(method==="GET"?{"Cache-Control":"no-cache"}:{})},cache:"no-store",signal:AbortSignal.timeout(15000)});}
+  try{response=await fetch("https://evo-integracao-api.w12app.com.br"+path,{method,headers:{Authorization:"Basic "+btoa(cfg.dns+":"+cfg.token),Accept:"application/json",...(method==="GET"?{"Cache-Control":"no-cache"}:{}),...(opts.body?{"Content-Type":"application/json"}:{})},...(opts.body?{body:JSON.stringify(opts.body)}:{}),cache:"no-store",signal:AbortSignal.timeout(15000)});}
   catch(e){const old=stale();if(old)return old;throw e}
   finally{try{await env.DB.prepare("INSERT INTO evo_request_log(unit,purpose,method,endpoint,status,ok) VALUES(?,?,?,?,?,?)").bind("bike","pop_bike",method,path.split("?")[0],response?.status||0,response?.ok?1:0).run()}catch{}}
   const text=await response.text();let data=null;try{data=text?JSON.parse(text):null}catch{data={raw:text.slice(0,300)}}
