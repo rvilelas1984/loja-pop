@@ -226,10 +226,30 @@ async function popBikeNotify(env,member,booking,text){
  await call("/subscriber/"+encodeURIComponent(sub.id)+"/send_message/","POST",{type:"text",value:text||bookingMessage(member.first_name,booking)});
  return "sent";
 }
+// Pix refund confirmed by Mercado Pago (from the Central or done straight in Mercado Pago, arriving by webhook):
+// blocks delivery and closes the order, without any new money movement.
+async function pixRefundSettle(env,order){
+ const id=order.id;
+ await env.DB.batch([env.DB.prepare("UPDATE club_pix_orders SET status='refunded',reservation_state='released',updated_at=CURRENT_TIMESTAMP WHERE id=? AND external_state IN ('none','failed','refunded')").bind(id),env.DB.prepare("UPDATE club_pix_fulfillment SET delivery_state='blocked',updated_at=CURRENT_TIMESTAMP WHERE order_id=?").bind(id)]);
+ const coinsDone=Number(order.currency_quantity)===0||order.external_state==="refunded";
+ const finalStatus=coinsDone?"cancelled":"refunded";
+ await env.DB.prepare("UPDATE club_pix_orders SET status=?,reservation_state='released',updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='refunded' AND external_state IN ('none','failed','refunded')").bind(finalStatus,id).run();
+ if(coinsDone){
+  await env.DB.prepare("UPDATE vouchers SET status='CANCELLED',cancelled_at=CURRENT_TIMESTAMP WHERE member_id=? AND source_type='SHOP' AND source_id=? AND status NOT IN ('CANCELLED','REDEEMED')").bind(order.member_id,id).run();
+  await env.DB.prepare("INSERT INTO audit_log(actor_type,actor_id,action,entity_type,entity_id,metadata_json) VALUES('SYSTEM','checkout','CHECKOUT_CANCELADO_APOS_ESTORNOS','club_pix_orders',?,?)").bind(id,JSON.stringify({pixCents:order.amount_cents,fitcoins:Number(order.currency_quantity)})).run();
+ }
+ return finalStatus;
+}
 async function clubPixReconcile(env,order,result){
  if(String(result.id)!==String(order.provider_order_id)||String(result.external_reference)!==String(order.id)||Math.round(Number(result.total_amount)*100)!==Number(order.amount_cents))throw Error("PIX_PROVIDER_MISMATCH");
  if(order.status==="refunded")return {status:"refunded",fulfilled:false};
  const raw=String(result.status||"").toLowerCase();
+ // Refunded straight in Mercado Pago: closes the order like the Central's refund (it used to fall back to "pending" and vanish from the Central).
+ if(raw==="refunded"||String(result.status_detail||"").toLowerCase()==="refunded"){
+  if(["cancelled","expired","rejected"].includes(order.status))return {status:order.status,fulfilled:false};
+  if(order.external_state&&!["none","failed","refunded"].includes(order.external_state))return {status:order.status,fulfilled:false,review:"FITCOINS_EM_CONFERENCIA"};
+  return {status:await pixRefundSettle(env,order),fulfilled:false,refunded:true};
+ }
  const next=raw==="processed"?"approved":raw==="cancelled"?"cancelled":raw==="expired"?"expired":raw==="failed"?"rejected":"pending";
  // Pop Live event ticket: the paid order confirms the ticket (no store delivery, no EVO sale).
  if(order.item_type===EVENT_ITEM||order.item_type===TICKET_ITEM){
@@ -265,7 +285,7 @@ async function clubPixReconcile(env,order,result){
    ]);
    if(popCredits){try{await ensurePopBikeTables(env.DB);await grantForOrder(env.DB,{...order,status:"approved"},creditService);}catch(e){console.error("POP_CREDIT_GRANT",e.message)}await popCreditEvoSale(env,{...order,status:"approved"},creditService);if(isTrialService(creditService))await trialAfterPayment(env,{...order,status:"approved"});}
  }else{
-   await env.DB.prepare("UPDATE club_pix_orders SET status=?,reservation_state=CASE WHEN ? IN ('cancelled','expired','rejected') THEN 'released' ELSE reservation_state END,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status NOT IN ('approved')").bind(next,next,order.id).run();
+   await env.DB.prepare("UPDATE club_pix_orders SET status=?,reservation_state=CASE WHEN ? IN ('cancelled','expired','rejected') THEN 'released' ELSE reservation_state END,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status NOT IN ('approved','refund_pending','refunded','cancelled')").bind(next,next,order.id).run();
  }
  return {status:next,fulfilled:false,deliveryQueued:next==="approved",evoSale:next==="approved"?await syncCheckoutSale(env,order.id):null};
 }
@@ -5967,15 +5987,7 @@ if(url.pathname==="/admin/pix-refund"&&request.method==="POST"){
   refunded=refunded||result.status==="refunded"||result.status_detail==="refunded"||result.transactions?.refunds?.some(x=>x.status==="processed");
  }
  if(!refunded)return json({ok:true,status:"refund_pending",message:"Mercado Pago está processando o estorno; aguarde a confirmação."});
- await env.DB.batch([env.DB.prepare("UPDATE club_pix_orders SET status='refunded',reservation_state='released',updated_at=CURRENT_TIMESTAMP WHERE id=? AND external_state IN ('none','failed','refunded')").bind(id),env.DB.prepare("UPDATE club_pix_fulfillment SET delivery_state='blocked',updated_at=CURRENT_TIMESTAMP WHERE order_id=?").bind(id)]);
- // Após confirmação remota do Pix, finalizar a venda sem nova movimentação financeira.
- const coinsDone=Number(order.currency_quantity)===0||order.external_state==="refunded";
- const finalStatus=coinsDone?"cancelled":"refunded";
- await env.DB.prepare("UPDATE club_pix_orders SET status=?,reservation_state='released',updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='refunded' AND external_state IN ('none','failed','refunded')").bind(finalStatus,id).run();
- if(coinsDone){
-  await env.DB.prepare("UPDATE vouchers SET status='CANCELLED',cancelled_at=CURRENT_TIMESTAMP WHERE member_id=? AND source_type='SHOP' AND source_id=? AND status NOT IN ('CANCELLED','REDEEMED')").bind(order.member_id,id).run();
-  await env.DB.prepare("INSERT INTO audit_log(actor_type,actor_id,action,entity_type,entity_id,metadata_json) VALUES('SYSTEM','checkout','CHECKOUT_CANCELADO_APOS_ESTORNOS','club_pix_orders',?,?)").bind(id,JSON.stringify({pixCents:order.amount_cents,fitcoins:Number(order.currency_quantity)})).run();
- }
+ const finalStatus=await pixRefundSettle(env,order);
  return json({ok:true,status:finalStatus,amountCents:order.amount_cents});
 }
       if(url.pathname==="/admin/shop-sales-import") {
