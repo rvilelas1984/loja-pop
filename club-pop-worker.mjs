@@ -44,7 +44,7 @@ function favoriteEquipmentFromRows(rows,unit,activity){const type=unit==="bike"?
 import {benefitVouchers} from './lib/benefit-vouchers.mjs';
 import {settleFitcoins,receptionRecord,receptionAction} from './lib/checkout-fitcoins.mjs';
 import { popBikeRoute, schedule as popBikeSchedule, room as popBikeRoom, book as popBikeBook, grantForOrder, sellGrantAtEvo, listEvoSales, cancelEvoSale, markEvoSaleDeleted, creditOrders, adminCancelBooking, serviceCredits, ensurePopBikeTables, bookingMessage } from './lib/pop-bike.mjs';
-import { ensureTrialTables, startTrial, startTrialReturning, verifyTrial, prepareTrial, afterTrialPayment, trialStatus, trialUsed, isTrialService, localPhone } from './lib/trial-class.mjs';
+import { ensureTrialTables, lookupTrial, startTrial, startTrialReturning, verifyTrial, prepareTrial, afterTrialPayment, trialStatus, trialUsed, isTrialService, localPhone } from './lib/trial-class.mjs';
 import { options as checkoutOptions, quote as checkoutQuote, validateChoice, checkoutError, customerOrderStatus, storeEligibility, eligibleForItem } from './lib/checkout.mjs';
 import { currencyAdmin, currencyStudent, currencyRewardTick, currencyMissionProgress, activeCurrency, ledgerStatements, localToday } from './lib/currency-ledger.mjs';
 
@@ -167,6 +167,7 @@ async function chatproSendText(env,phone11,text,name){
  const sub=await resolveChatproSubscriber(call,"55"+phone11,{allowCreate:true,hasOptIn:true,name});
  await call("/subscriber/"+encodeURIComponent(sub.id)+"/send_message/","POST",{type:"text",value:text});
 }
+let trialMasterIndex=false;
 const TRIAL_LINK="https://clubpopfit.com.br/aula-experimental/";
 async function trialDeps(env,ref){
  return {
@@ -181,6 +182,17 @@ async function trialDeps(env,ref){
    try{const p=await env.DB.prepare("SELECT phone FROM pop_live_accounts WHERE member_id=?").bind(m.id).first();if(p?.phone)out.push(p.phone)}catch{}
    const t=await env.DB.prepare("SELECT phone FROM trial_leads WHERE member_id=? AND verified_at IS NOT NULL").bind(m.id).all();for(const x of t.results||[])out.push(x.phone);
    return out;
+  },
+  // Person by CPF in the D1 copy of EVO (former students included), no EVO request.
+  findPerson:async cpf=>{
+   if(!trialMasterIndex){trialMasterIndex=true;try{await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_evo_master_document_any ON evo_member_master(replace(replace(trim(json_extract(personal_json,'$.document')),'.',''),'-',''))").run()}catch(e){console.error("TRIAL_MASTER_INDEX",e.message)}}
+   const r=await env.DB.prepare("SELECT evo_member_id,personal_json,contacts_json,address_json FROM evo_member_master WHERE replace(replace(trim(json_extract(personal_json,'$.document')),'.',''),'-','')=? AND unit='bike' ORDER BY is_current DESC LIMIT 1").bind(cpf).first();
+   if(!r)return null;
+   const j=v=>{try{return JSON.parse(v||"null")}catch{return null}};
+   const p=j(r.personal_json)||{},c=Array.isArray(j(r.contacts_json))?j(r.contacts_json):[],a=j(r.address_json)||{};
+   const phone=c.filter(x=>x&&/cell|celular|mobile/i.test(String(x.contactType||""))).map(x=>localPhone(x.description)).find(Boolean)||c.filter(x=>x&&!/mail/i.test(String(x.contactType||""))).map(x=>localPhone(x.description)).find(x=>x&&x.length===11)||"";
+   const email=String(c.find(x=>x&&/mail/i.test(String(x.contactType||"")))?.description||"");
+   return {evoMemberId:String(r.evo_member_id),firstName:p.firstName||"",lastName:p.lastName||"",birthDate:String(p.birthDate||"").slice(0,10),phone,email,address:{zip:String(a.zipCode||"").replace(/\D/g,""),street:a.address||"",number:a.number||"",complement:a.complement||"",district:a.neighborhood||"",city:a.city||"",uf:a.state||""}};
   },
   priorProspect:async cpfHash=>(await env.DB.prepare("SELECT evo_prospect_id FROM trial_leads WHERE cpf_hash=? AND evo_prospect_id IS NOT NULL ORDER BY created_at DESC LIMIT 1").bind(cpfHash).first())?.evo_prospect_id||null
  };
@@ -4391,7 +4403,8 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
         const ip=String(request.headers.get("x-real-ip")||String(request.headers.get("x-forwarded-for")||"").split(",")[0].trim()||request.headers.get("CF-Connecting-IP")||"unknown");
         try{
           await ensureTrialTables(env.DB);
-          if(request.method==="POST"&&url.pathname==="/trial/start"){const b=await readJson(request);const r=await startTrial(env.DB,await trialDeps(env,null),b,await sha256(ip));return json({ok:true,leadId:r.leadId,phoneEnd:r.phoneEnd});}
+          if(request.method==="POST"&&url.pathname==="/trial/start"){const b=await readJson(request);const r=await startTrial(env.DB,await trialDeps(env,"trial_lookup"),b,await sha256(ip));return json({ok:true,leadId:r.leadId,phoneEnd:r.phoneEnd});}
+          if(request.method==="POST"&&url.pathname==="/trial/lookup"){const b=await readJson(request);return json({ok:true,...await lookupTrial(env.DB,await trialDeps(env,"trial_lookup"),b,await sha256(ip))});}
           if(request.method==="POST"&&url.pathname==="/trial/return"){const b=await readJson(request);return json({ok:true,...await startTrialReturning(env.DB,await trialDeps(env,null),b,await sha256(ip))});}
           if(request.method==="POST"&&url.pathname==="/trial/verify"){const b=await readJson(request);return json({ok:true,...await verifyTrial(env.DB,await trialDeps(env,"trial_signup:"+String(b.leadId||"").slice(0,8)),b,b.cpf)});}
           const member=await authenticatedMember(request,env);

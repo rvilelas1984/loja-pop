@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
-import {startTrial,startTrialReturning,trialUsed,EVO_STATE,PARQ_LINK,verifyTrial,prepareTrial,afterTrialPayment,trialStatus,isTrialService,localPhone,cpfValid,trialBookedText} from '../lib/trial-class.mjs';
+import {lookupTrial,startTrial,startTrialReturning,trialUsed,EVO_STATE,PARQ_LINK,verifyTrial,prepareTrial,afterTrialPayment,trialStatus,isTrialService,localPhone,cpfValid,trialBookedText} from '../lib/trial-class.mjs';
 import {eligibleForItem} from '../lib/checkout.mjs';
 const sql=new DatabaseSync(':memory:');
 sql.exec("CREATE TABLE members(id INTEGER PRIMARY KEY AUTOINCREMENT,evo_member_id INTEGER UNIQUE,gym_client_id TEXT UNIQUE,cpf_hash TEXT NOT NULL UNIQUE,cpf_last4 TEXT,first_name TEXT,last_name TEXT,email TEXT,birth_date TEXT,pin_hash TEXT,status TEXT NOT NULL DEFAULT 'ACTIVE',updated_at TEXT)");
@@ -37,7 +37,7 @@ assert.equal(sent.at(-1).phone,'11988887777');assert.match(sent.at(-1).text,/có
 await expectErr(verifyTrial(db,deps,{leadId:s1.leadId,code:'0000'},body.cpf),'CODIGO_INCORRETO');
 const v1=await verifyTrial(db,deps,{leadId:s1.leadId,code:code()},body.cpf);
 assert.equal(v1.firstName,'Mariana');
-assert.deepEqual(evoCalls,['GET /api/v2/members','GET /api/v1/prospects','POST /api/v1/prospects']);
+assert.deepEqual(evoCalls,['GET /api/v1/prospects','GET /api/v2/members','POST /api/v1/prospects'],'prospect searched once (CPF screen), not again on the code');
 const m1=sql.prepare('SELECT * FROM members').get();assert.equal(m1.evo_member_id,null);assert.equal(m1.pin_hash,null,'no PIN, no Club Pop access');assert.equal(m1.email,'mari@email.com');
 await expectErr(verifyTrial(db,deps,{leadId:s1.leadId,code:code()},body.cpf),'CODIGO_EXPIRADO_PECA_OUTRO');
 
@@ -90,10 +90,58 @@ evoCalls=[];await verifyTrial(db,deps,{leadId:s3.leadId,code:code()},'1689953500
 evoMembers=[{idMember:4321,document:'153.509.460-56'}];evoCalls=[];
 const s4=await startTrial(db,deps,{...body,cpf:'153.509.460-56',phone:'11966665555'},'ip3');
 await verifyTrial(db,deps,{leadId:s4.leadId,code:code()},'15350946056');
-assert.deepEqual(evoCalls,['GET /api/v2/members']);assert.equal(sql.prepare("SELECT evo_member_id FROM members WHERE cpf_last4='6056'").get().evo_member_id,4321);
+assert.deepEqual(evoCalls,['GET /api/v1/prospects','GET /api/v2/members'],'not in the D1 copy yet (synced later): prospect on the CPF screen, member on the code');assert.equal(sql.prepare("SELECT evo_member_id FROM members WHERE cpf_last4='6056'").get().evo_member_id,4321);
 // Limits per CPF in one hour.
-for(let i=0;i<3;i++)await startTrial(db,deps,{...body,cpf:'153.509.460-56',phone:'11966665555'},'ip'+i+9);
-await expectErr(startTrial(db,deps,{...body,cpf:'153.509.460-56',phone:'11966665555'},'ipz'),'MUITAS_TENTATIVAS_TENTE_MAIS_TARDE');
+for(let i=0;i<3;i++)await startTrial(db,deps,{cpf:'153.509.460-56',existing:true,whatsappOptIn:true},'ip'+i+9);
+await expectErr(startTrial(db,deps,{cpf:'153.509.460-56',existing:true,whatsappOptIn:true},'ipz'),'MUITAS_TENTATIVAS_TENTE_MAIS_TARDE');
+
+// CPF first: D1 decides (EVO copy, earlier signups, EVO trial sales); personal data only after the code.
+{
+ sql.exec("CREATE TABLE IF NOT EXISTS evo_member_service_sales(unit TEXT,id_sale TEXT,id_sale_item TEXT,evo_member_id TEXT,id_prospect TEXT,id_service TEXT,service_name TEXT,sale_date TEXT,quantity INTEGER DEFAULT 1,removed INTEGER DEFAULT 0)");
+ const people={'45317828791':{evoMemberId:'5001',firstName:'Carla',lastName:'Dias',birthDate:'1990-01-02',phone:'11955554444',email:'c@d.com',address:{zip:'04538132',street:'Rua X',number:'10',complement:'',district:'Itaim',city:'São Paulo',uf:'SP'}},
+  '71428793860':{evoMemberId:'5002',firstName:'Davi',lastName:'Lima',birthDate:'1988-05-06',phone:'11944443333',email:'',address:{}},
+  '86288366757':{evoMemberId:'5003',firstName:'Eva',lastName:'Reis',birthDate:'1992-02-03',phone:'',email:'',address:{}}};
+ const d2={...deps,findPerson:async c=>people[c]||null};
+ sql.exec("INSERT INTO evo_member_service_sales(unit,id_sale,id_sale_item,evo_member_id,service_name) VALUES('bike','s1','1','5002','Experimental horário Livre'),('bike','s2','1','5001','Experimental massagem (5 minutos)'),('gym','s3','1','5001','Experimental')");
+ sql.exec("INSERT INTO evo_member_service_sales(unit,id_sale,id_sale_item,id_prospect,service_name) VALUES('bike','s4','1','8801','Experimental Pacote')");
+ evoCalls=[];
+ // Former student in the EVO copy, no bike trial (massage and gym do not count): first name + phone end only.
+ const c=await lookupTrial(db,d2,{cpf:'453.178.287-91'},'ipL');
+ assert.deepEqual(c,{status:'found',firstName:'Carla',phoneEnd:'4444',needAddress:false,returning:false});
+ assert.deepEqual(evoCalls,[],'found in D1: no EVO request');
+ // Trial bought at the reception (EVO sale in D1) → contact the gym.
+ assert.deepEqual(await lookupTrial(db,d2,{cpf:'714.287.938-60'},'ipL'),{status:'used'});
+ await expectErr(startTrial(db,d2,{cpf:'714.287.938-60',existing:true,whatsappOptIn:true},'ipL'),'AULA_EXPERIMENTAL_JA_FEITA');
+ // No phone on file → contact the gym. Active student → Club Pop.
+ assert.deepEqual(await lookupTrial(db,d2,{cpf:'862.883.667-57'},'ipL'),{status:'no_phone'});
+ assert.deepEqual(await lookupTrial(db,{...d2,activeBike:async m=>m.evo_member_id==='5001'},{cpf:'453.178.287-91'},'ipL'),{status:'student'});
+ // Prospect who did the trial at the reception: one EVO request to find the prospect, then the D1 sale.
+ evoProspects=[{idProspect:8801}];evoCalls=[];
+ assert.deepEqual(await lookupTrial(db,d2,{cpf:'935.411.347-80'},'ipL'),{status:'used'});assert.deepEqual(evoCalls,['GET /api/v1/prospects']);
+ evoCalls=[];assert.deepEqual(await lookupTrial(db,d2,{cpf:'935.411.347-80'},'ipL'),{status:'used'});assert.deepEqual(evoCalls,[],'prospect remembered');
+ evoProspects=[];
+ // Unknown CPF → full signup form.
+ assert.deepEqual(await lookupTrial(db,d2,{cpf:'111.444.777-35'},'ipL'),{status:'new'});
+ // Known person typing another phone on the full form → reception (the code only goes to the phone on file).
+ await expectErr(startTrial(db,d2,{...body,cpf:'453.178.287-91',phone:'11911112222'},'ipL'),'FALE_COM_A_RECEPCAO');
+ // Known person: code to the phone on file, data from the record, EVO member reused (no EVO request).
+ evoCalls=[];const k=await startTrial(db,d2,{cpf:'453.178.287-91',existing:true,whatsappOptIn:true,phone:'11900000000',name:'Outro Nome'},'ipL');
+ assert.equal(k.phoneEnd,'4444');assert.equal(sent.at(-1).phone,'11955554444');
+ const lead=sql.prepare('SELECT * FROM trial_leads WHERE id=?').get(k.leadId);assert.equal(lead.first_name,'Carla');assert.equal(lead.zip_code,'04538132');assert.equal(lead.evo_member_id,'5001');
+ await verifyTrial(db,d2,{leadId:k.leadId,code:code()},'45317828791');assert.deepEqual(evoCalls,[]);
+ assert.equal(sql.prepare("SELECT evo_member_id FROM members WHERE cpf_last4='8791'").get().evo_member_id,5001);
+ // Missing address on file → the CEP is required on that screen.
+ sql.exec("DELETE FROM evo_member_service_sales WHERE evo_member_id='5002'");
+ assert.equal((await lookupTrial(db,d2,{cpf:'714.287.938-60'},'ipM')).needAddress,true);
+ await expectErr(startTrial(db,d2,{cpf:'714.287.938-60',existing:true,whatsappOptIn:true},'ipM'),'CEP_INVALIDO');
+ // Bought on this link: returning → code → "Minhas aulas" (not the reception message).
+ sql.exec("INSERT INTO pop_credit_grants VALUES('order:x',"+m1.id+",'Experimental (Horário Livre)')");
+ assert.equal((await lookupTrial(db,d2,{cpf:body.cpf},'ipN')).returning,true);
+ sql.exec("DELETE FROM pop_credit_grants");
+ // Rate limit per IP.
+ for(let i=0;i<20;i++)await lookupTrial(db,d2,{cpf:'111.444.777-35'},'ipFlood').catch(()=>{});
+ await expectErr(lookupTrial(db,d2,{cpf:'111.444.777-35'},'ipFlood'),'MUITAS_TENTATIVAS_TENTE_MAIS_TARDE');
+}
 
 // Store: trial services only for the trial session, and that session buys nothing else.
 const fakeDb={prepare:()=>({bind:()=>({first:async()=>null})})};
@@ -104,7 +152,7 @@ assert.match(trialBookedText('Ana',{date:'2026-12-09',time:'07:00',bike:7},'L'),
 // Page and link: /aula-experimental opens the new journey; the previous pages stay for rollback.
 {const fs=await import('node:fs');const read=f=>fs.readFileSync(new URL('../'+f,import.meta.url),'utf8');
  const page=read('aula-experimental/index.html');for(const m of page.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(m[1]);
- for(const r of ['/trial/return','/trial/start','/trial/verify','/trial/prepare','/checkout/pix/draft','/checkout/pix/create','/trial/status','/pop-bike/book','/pop-bike/cancel'])assert.ok(page.includes("'"+r),r);
+ for(const r of ['/trial/lookup','/trial/start','/trial/verify','/trial/prepare','/checkout/pix/draft','/checkout/pix/create','/trial/status','/pop-bike/book','/pop-bike/cancel'])assert.ok(page.includes("'"+r),r);
  const v=JSON.parse(read('vercel.json')).rewrites;assert.equal(v.find(x=>x.source==='/aula-experimental').destination,'/aula-experimental/index.html');
  assert.ok(v.some(x=>x.source==='/trial/:path*'));assert.ok(page.includes('evo/8347/site/parq'));assert.ok(page.includes('viacep.com.br'));assert.ok(fs.existsSync(new URL('../aula-experimental/guia.html',import.meta.url))&&fs.existsSync(new URL('../aula-experimental/antiga.html',import.meta.url)));}
 console.log('PASS trial class: code, EVO prospect/convert, package, auto booking, limits');
