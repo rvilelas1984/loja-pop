@@ -156,7 +156,7 @@ function popBikeEvo(env,ref){
 }
 // Booking confirmation by WhatsApp (ChatPro), only to the single mobile number on the EVO profile.
 // WhatsApp text to any phone (creates the ChatPro contact when the person opted in on the trial page).
-async function chatproSendText(env,phone11,text,name){
+async function chatproSendText(env,phone11,text,name,flow){
  const cfg=await env.DB.prepare("SELECT * FROM club_chatpro_config WHERE id=1").first();
  let enabled=[];try{enabled=JSON.parse(cfg?.enabled_units||"[]")}catch{}
  if(!cfg?.enabled||!enabled.includes("bike")||!chatproSafeApiUrl(cfg.base_url)||!env.MERCADOPAGO_CONFIG_ENCRYPTION_KEY)throw Error("WHATSAPP_NAO_CONFIGURADO");
@@ -166,6 +166,8 @@ async function chatproSendText(env,phone11,text,name){
  const apiKey=new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:decode(iv),additionalData:new TextEncoder().encode("chatpro:config")},key,decode(cipher)));
  const call=(path,method,payload)=>chatproRequest(cfg.base_url,apiKey,path,method,payload);
  const sub=await resolveChatproSubscriber(call,"55"+phone11,{allowCreate:true,hasOptIn:true,name});
+ // flow: ChatPro flow id (same send_flow the journey uses); otherwise a free text.
+ if(flow)return call("/subscriber/"+encodeURIComponent(sub.id)+"/send_flow/","POST",{flow:Number(flow)});
  await call("/subscriber/"+encodeURIComponent(sub.id)+"/send_message/","POST",{type:"text",value:text});
 }
 let trialMasterIndex=false;
@@ -3323,7 +3325,7 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
           await ensureTrialTables(env.DB);
           if(request.method==="GET")return json(await trialFunnel(env.DB,String(url.searchParams.get("days")||"30")));
           const body=await request.json().catch(()=>({}));
-          return json(await trialFunnelSend(env.DB,{sendText:(phone,text,name)=>chatproSendText(env,phone,text,name),now:()=>Date.now()},body,String(actor.email||actor.username||actor.id||"admin")));
+          return json(await trialFunnelSend(env.DB,{sendText:(phone,text,name)=>chatproSendText(env,phone,text,name),sendFlow:(phone,flow,name)=>chatproSendText(env,phone,"",name,flow),now:()=>Date.now()},body,String(actor.email||actor.username||actor.id||"admin")));
         }catch(e){return json({ok:false,error:String(e.message||"FALHA_FUNIL").slice(0,160)},400);}
       }
       if(url.pathname==="/admin/new-students-journey"&&["GET","POST"].includes(request.method)){

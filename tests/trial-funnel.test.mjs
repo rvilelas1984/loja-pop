@@ -54,4 +54,20 @@ assert.ok(f.groups.pix[0].contacted);
 r=await trialFunnelSend(db,{sendText:async()=>{throw Error('off')}},{stage:'signed',ids:['b'],text:'Oi {nome}!!!!',confirm:true},'adm');
 assert.equal(r.failed,1);
 assert.equal((await trialFunnel(db,'30')).groups.signed[0].contacted,null);
+
+// Fluxo do ChatPro, sozinho ou depois do texto.
+const calls=[];const fdeps={sendText:async(ph,t)=>calls.push(['text',t]),sendFlow:async(ph,f)=>calls.push(['flow',f]),now:()=>Date.now()};
+await assert.rejects(trialFunnelSend(db,fdeps,{stage:'bike',ids:['c'],mode:'flow',flowId:'abc',confirm:true},'adm'),/FLUXO_INVALIDO/);
+r=await trialFunnelSend(db,fdeps,{stage:'bike',ids:['c'],mode:'flow',flowId:'123',confirm:true},'adm');
+assert.equal(r.sent,1);assert.deepEqual(calls,[['flow',123]]);
+calls.length=0;
+r=await trialFunnelSend(db,fdeps,{stage:'started',ids:['a'],mode:'both',flowId:'77',text:'Oi {nome}, bora?',confirm:true},'adm');
+assert.deepEqual(calls,[['text','Oi Ana, bora?'],['flow',77]]);
+f=await trialFunnel(db,'30');
+assert.equal(f.groups.started[0].contacted.mode,'both');assert.equal(f.groups.started[0].contacted.flowId,'77');
+// Texto entregue e fluxo com falha: conta como contato (não repete) e aparece como parcial.
+const sql2=sql;sql2.prepare("DELETE FROM trial_contacts WHERE stage='signed'").run();
+r=await trialFunnelSend(db,{sendText:async()=>{},sendFlow:async()=>{throw Error('x')}},{stage:'signed',ids:['b'],mode:'both',flowId:'5',text:'Oi {nome} tudo bem?',confirm:true},'adm');
+assert.equal(r.partial,1);assert.equal(r.failed,0);
+assert.ok((await trialFunnel(db,'30')).groups.signed[0].contacted);
 console.log('trial-funnel ok');
