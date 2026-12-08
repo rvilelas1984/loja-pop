@@ -9,7 +9,7 @@
 .sday>button b{min-width:92px}.sday>button span{color:#737b86;font-size:13px}.sday>button strong{margin-left:auto;font-size:15px}.sday>button i{font-style:normal;color:#9aa1ab;width:14px;text-align:center}
 .sday.today>button b::after{content:" hoje";font-size:10px;font-weight:900;color:#fff;background:var(--green);border-radius:6px;padding:2px 6px;margin-left:6px;vertical-align:2px}
 .sitems{padding:0 4px 10px 28px}.sitem{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 14px;align-items:center;padding:5px 0;font-size:13px}
-.sitem span{min-width:0;overflow:hidden;text-overflow:ellipsis}.sitem small{color:#737b86;font-weight:700;text-align:right}.sitem b{text-align:right;min-width:84px}
+.sitem span{min-width:0;overflow:hidden;text-overflow:ellipsis}.sitem small{color:#737b86;font-weight:700;text-align:right}.sitem b{text-align:right;min-width:84px}.ssold{display:block;color:#8a929c!important;font-size:11px;font-weight:600}
 .sales-opts{display:flex;align-items:center;gap:6px;font-size:12px;color:#737b86;margin:-4px 0 6px}
 .sales-link{font-size:12px;font-weight:800;color:#176b46;text-decoration:none}
 #salesContractsDay .daily-stats,#salesServicesDay .daily-stats{grid-template-columns:repeat(2,minmax(0,1fr))}#salesContractsDay .daily-stat strong,#salesServicesDay .daily-stat strong{font-size:19px;white-space:nowrap}
@@ -256,7 +256,7 @@ async function loadSalesBlock(b){
  if(!b.el)return;const req=++b.req,monthIn=b.el.querySelector("[data-sales-month]"),rows=b.el.querySelector("[data-sales-rows]");
  if(!monthIn.value)monthIn.value=sToday().slice(0,7);
  const [y,m]=monthIn.value.split("-").map(Number),from=monthIn.value+"-01",last=new Date(y,m,0).getDate(),end=monthIn.value+"-"+sPad(last),to=end<sToday()?end:sToday();
- b.el.querySelector("[data-sales-label]").textContent=salesUnitLabel()+" · pela data da venda";
+ b.el.querySelector("[data-sales-label]").textContent=salesUnitLabel()+(b.key==="contracts"?" · valor já pago, pela data da venda":" · pela data da venda");
  if(from>sToday()){rows.innerHTML='<div class="empty">Mês ainda não começou.</div>';b.el.querySelector("[data-sales-stats]").innerHTML="";return}
  rows.innerHTML='<div class="empty">Carregando vendas…</div>';
  try{const unit=["bike","gym"].includes(salesScope())?salesScope():"club";
@@ -267,15 +267,17 @@ async function loadSalesBlock(b){
 }
 function renderSalesBlock(b){
  const agg=b.el.querySelector("[data-sales-agg]"),withAgg=!agg||agg.checked,list=(b.data||[]).filter(x=>withAgg||!x.agg);
- const days=new Map();for(const x of list){const k=String(x.d).slice(0,10),o=days.get(k)||{k,q:0,v:0,items:new Map()};const qn=b.key==="services"?(Number(x.q)||1):1,n=sName(x.n),it=o.items.get(n)||{n,q:0,v:0};it.q+=qn;it.v+=Number(x.v)||0;o.items.set(n,it);o.q+=qn;o.v+=Number(x.v)||0;days.set(k,o)}
- const sorted=[...days.values()].sort((a,c)=>c.k.localeCompare(a.k)),tot=sorted.reduce((a,o)=>a+o.v,0),qty=sorted.reduce((a,o)=>a+o.q,0),td=days.get(sToday()),best=[...sorted].sort((a,c)=>c.v-a.v)[0];
+ // Contratos: soma o que o aluno já pagou (recorrente cobra mês a mês; Pix agendado e saldo devedor ainda não entraram). O valor do contrato fica como referência.
+ const paidMode=b.key==="contracts",val=x=>paidMode?(Number(x.pg)||0):(Number(x.v)||0);
+ const days=new Map();for(const x of list){const k=String(x.d).slice(0,10),o=days.get(k)||{k,q:0,v:0,s:0,items:new Map()};const qn=b.key==="services"?(Number(x.q)||1):1,n=sName(x.n),it=o.items.get(n)||{n,q:0,v:0,s:0};it.q+=qn;it.v+=val(x);it.s+=Number(x.v)||0;o.items.set(n,it);o.q+=qn;o.v+=val(x);o.s+=Number(x.v)||0;days.set(k,o)}
+ const sorted=[...days.values()].sort((a,c)=>c.k.localeCompare(a.k)),tot=sorted.reduce((a,o)=>a+o.v,0),sold=sorted.reduce((a,o)=>a+o.s,0),soldTxt=v=>paidMode&&Math.abs(v)>0.009?" · vendido "+sBRL.format(v):"",qty=sorted.reduce((a,o)=>a+o.q,0),td=days.get(sToday()),best=[...sorted].sort((a,c)=>c.v-a.v)[0];
  const st=(l,v,s)=>'<div class="daily-stat"><small>'+l+'</small><strong>'+v+'</strong>'+(s?'<small>'+s+'</small>':'')+'</div>';
- b.el.querySelector("[data-sales-stats]").innerHTML=st("HOJE",td?sBRL.format(td.v):sBRL.format(0),(td?td.q:0)+" "+b.word+((td?td.q:0)===1?"":"s"))+st("TOTAL NO MÊS",sBRL.format(tot),qty+" "+b.word+(qty===1?"":"s"))+st("MÉDIA POR DIA COM VENDA",sBRL.format(sorted.length?tot/sorted.length:0),sorted.length+" dia"+(sorted.length===1?"":"s"))+st("🏆 MELHOR DIA",best?sBRL.format(best.v):"—",best?sDayLabel(best.k):"");
+ b.el.querySelector("[data-sales-stats]").innerHTML=st(paidMode?"PAGO HOJE":"HOJE",td?sBRL.format(td.v):sBRL.format(0),(td?td.q:0)+" "+b.word+((td?td.q:0)===1?"":"s")+soldTxt(td?td.s:0))+st(paidMode?"PAGO NO MÊS":"TOTAL NO MÊS",sBRL.format(tot),qty+" "+b.word+(qty===1?"":"s")+soldTxt(sold))+st("MÉDIA POR DIA COM VENDA",sBRL.format(sorted.length?tot/sorted.length:0),sorted.length+" dia"+(sorted.length===1?"":"s"))+st("🏆 MELHOR DIA",best?sBRL.format(best.v):"—",best?sDayLabel(best.k):"");
  const rows=b.el.querySelector("[data-sales-rows]"),more=b.el.querySelector("[data-sales-more]");
  if(!sorted.length){rows.innerHTML='<div class="empty">Nenhum '+b.word+' vendido neste mês'+(withAgg?"":" (sem agregadores)")+'.</div>';more.hidden=true;return}
  if(!b.open.size&&sorted[0])b.open.add(sorted[0].k);
  rows.innerHTML=sorted.slice(0,b.visible).map(o=>{const op=b.open.has(o.k),its=[...o.items.values()].sort((a,c)=>c.v-a.v||c.q-a.q||a.n.localeCompare(c.n));
-  return'<div class="sday'+(o.k===sToday()?" today":"")+'"><button type="button" data-day="'+o.k+'" aria-expanded="'+op+'"><i>'+(op?"▾":"▸")+'</i><b>'+sDayLabel(o.k)+'</b><span>'+o.q+" "+b.word+(o.q===1?"":"s")+'</span><strong>'+sBRL.format(o.v)+'</strong></button>'+(op?'<div class="sitems">'+its.map(it=>'<div class="sitem"><span>'+esc(it.n)+'</span><small>'+it.q+'×</small><b>'+sBRL.format(it.v)+'</b></div>').join("")+'</div>':"")+'</div>'}).join("");
+  return'<div class="sday'+(o.k===sToday()?" today":"")+'"><button type="button" data-day="'+o.k+'" aria-expanded="'+op+'"><i>'+(op?"▾":"▸")+'</i><b>'+sDayLabel(o.k)+'</b><span>'+o.q+" "+b.word+(o.q===1?"":"s")+'</span><strong>'+sBRL.format(o.v)+(paidMode&&Math.abs(o.s-o.v)>0.009?'<small class="ssold">de '+sBRL.format(o.s)+'</small>':'')+'</strong></button>'+(op?'<div class="sitems">'+its.map(it=>'<div class="sitem"><span>'+esc(it.n)+'</span><small>'+it.q+'×</small><b>'+sBRL.format(it.v)+(paidMode&&Math.abs(it.s-it.v)>0.009?'<small class="ssold">de '+sBRL.format(it.s)+'</small>':'')+'</b></div>').join("")+'</div>':"")+'</div>'}).join("");
  more.hidden=sorted.length<=b.visible;
 }
 for(const b of SALES_BLOCKS){if(!b.el)continue;
