@@ -37,7 +37,9 @@
     const isCredit = !!credit, delivered = o.deliveryState === 'completed';
     const closed = ['cancelled', 'refunded'].includes(o.status) || o.deliveryState === 'cancelled';
     const coinsBack = o.externalState === 'refunded';
-    const cancelling = !closed && (o.status === 'refund_pending' || (coins && coinsBack && o.status === 'approved') || sales.some(s => ['cancelling', 'cancelled', 'cancel_pending'].includes(s.state)));
+    // Sale already out of EVO (or Fitcoins back) but the order still holds the student's money.
+    const refundMissing = !closed && o.status !== 'refund_pending' && (allSales.some(s => ['cancelled', 'cancel_pending', 'deleted'].includes(s.state)) || (coins && coinsBack));
+    const cancelling = !closed && (refundMissing || o.status === 'refund_pending' || (coins && coinsBack && o.status === 'approved') || sales.some(s => ['cancelling', 'cancelled', 'cancel_pending'].includes(s.state)));
     const attention = o.status === 'paid_pending_coins' || ['review', 'failed', 'running', 'refunding'].includes(o.externalState) || sales.some(s => ['failed', 'uncertain', 'cancel_pending'].includes(s.state));
     const evoOpen = allSales.some(s => ['cancelled', 'cancel_pending'].includes(s.state));
     let q = 'feito';
@@ -46,8 +48,8 @@
     else if (o.status === 'approved' && !isCredit && !delivered) q = 'entregar';
     else if (o.status === 'approved' && !o.fiscalRegisteredAt) q = 'nota';
     const payTxt = [pix ? money(o.amountCents) + ' no Pix' : '', coins ? o.currencyQuantity + ' Fitcoins' : ''].filter(Boolean).join(' + ') || 'Sem valor';
-    const tag = { atencao: ['Precisa de atenção', 'red'], cancelar: ['Cancelamento em andamento', 'amber'], entregar: ['Aguardando entrega', 'blue'], nota: ['Falta lançar a venda', 'blue'], feito: [closed ? 'Cancelado' : 'Concluído', 'green'] }[q];
-    return { o, credit, sales, allSales, pix, coins, isCredit, delivered, closed, coinsBack, q, payTxt, tag, cancelMode: q === 'cancelar' || (closed && evoOpen) };
+    const tag = { atencao: ['Precisa de atenção', 'red'], cancelar: refundMissing ? ['Falta estornar', 'amber'] : ['Cancelamento em andamento', 'amber'], entregar: ['Aguardando entrega', 'blue'], nota: ['Falta lançar a venda', 'blue'], feito: [closed ? 'Cancelado' : 'Concluído', 'green'] }[q];
+    return { o, credit, sales, allSales, pix, coins, refundMissing, isCredit, delivered, closed, coinsBack, q, payTxt, tag, cancelMode: q === 'cancelar' || (closed && evoOpen) };
   }
 
   function stepsNormal(v) {
@@ -123,7 +125,7 @@
     for (const s of v.allSales) facts.push(['Venda na EVO', (s.evoSaleId || 'sem número') + ' • ' + money(s.value * 100)]);
     const canCancel = !v.closed || v.cancelMode;
     $('cpfDetail').innerHTML = '<div class="cpf-card"><div class="cpf-head"><div><div class="cpf-muted">' + when(v.o.createdAt) + ' • ' + (v.o.unit === 'gym' ? 'Gym Pop' : 'Bike Pop') + '</div><h2>' + esc(v.o.memberName || 'Aluno ' + v.o.memberId) + '</h2><div>' + esc(v.o.itemName || v.o.itemId) + '</div></div><span class="cpf-tag cpf-t-' + v.tag[1] + '">' + v.tag[0] + '</span></div>' +
-      '<div class="cpf-facts">' + facts.map(f => '<div><b>' + esc(f[0]) + '</b><span>' + esc(f[1]) + '</span></div>').join('') + '</div>' +
+      (v.refundMissing ? '<div class="cpf-warn">Falta estornar: a venda já saiu da EVO' + (v.coinsBack ? ' ou os Fitcoins já voltaram' : '') + ', mas o pedido ainda não foi devolvido ao aluno. Siga os passos de "Cancelar e devolver".</div>' : '') + '<div class="cpf-facts">' + facts.map(f => '<div><b>' + esc(f[0]) + '</b><span>' + esc(f[1]) + '</span></div>').join('') + '</div>' +
       '<div class="cpf-modes"><button type="button" class="cpf-mode' + (m === 'normal' ? ' on' : '') + '" data-mode="normal">' + (v.isCredit ? 'Ver andamento' : 'Entregar') + '</button>' + (canCancel ? '<button type="button" class="cpf-mode cpf-mode-red' + (m === 'cancelar' ? ' on' : '') + '" data-mode="cancelar">Cancelar e devolver</button>' : '') + '</div></div>' +
       '<div class="cpf-card"><div class="cpf-head"><h3>' + (m === 'cancelar' ? 'Cancelar e devolver' : v.isCredit ? 'Andamento do Pop Crédito' : 'Entrega do produto') + '</h3><span class="cpf-muted">' + doneN + ' de ' + steps.length + ' concluídos</span></div><p class="cpf-muted">' + (m === 'cancelar' ? 'Siga na ordem: primeiro a reserva, depois o dinheiro (Fitcoins e Pix), por último a EVO. Cada passo só libera depois do anterior.' : 'Os passos automáticos já vêm marcados. Faça só o que estiver em destaque.') + '</p><ol class="cpf-steps">' + steps.map((s, i) => stepHtml(s, i, cur)).join('') + '</ol>' +
       (cur === -1 ? '<div class="cpf-ok">' + (m === 'cancelar' ? 'Cancelamento concluído.' : 'Pedido concluído.') + ' Ele sai da fila e fica em "Concluídos".</div>' : '') + '</div>';
