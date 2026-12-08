@@ -51,6 +51,11 @@ html,body{overflow-x:hidden;max-width:100%}
 .cta{height:56px;border-radius:28px;border:0;background:linear-gradient(90deg,#39ff88,#22d3ee);color:#0b0a1f;font-size:17px;font-weight:900;width:100%}
 .cta:disabled{opacity:.45;cursor:default}
 .muted{color:#b9b4d8;font-size:13px}.center{text-align:center}
+.pick{display:flex;flex-direction:column;gap:6px;text-align:left;padding:18px;border-radius:20px;border:2px solid #3b3570;background:#17153a;width:100%;color:#f4f2ff;text-decoration:none}
+.pick .t{display:flex;justify-content:space-between;align-items:center;gap:10px}.pick b{font-size:19px}.pick small{color:#b9b4d8;font-size:13.5px}
+.pick .tag{font-size:12px;font-weight:900;letter-spacing:.08em;border-radius:999px;padding:5px 10px;white-space:nowrap}
+.pick.free{border-color:#39ff8866}.pick.free .tag{background:#39ff88;color:#0b0a1f}.pick.paid{border-color:#22d3ee66}.pick.paid .tag{background:#22d3ee;color:#0b0a1f}
+.pick .go{color:#22d3ee;font-weight:800;font-size:14px;margin-top:4px}.pick.free .go{color:#39ff88}
 .cpfline{display:flex;justify-content:space-between;align-items:center;background:#17153a;border-radius:12px;padding:8px 14px;font-size:14px;color:#b9b4d8}.cpfline b{color:#f4f2ff}.cpfline .link{padding:0}
 .link{background:none;border:0;color:#22d3ee;font-weight:800;font-size:14px;padding:6px 0;text-decoration:underline;align-self:flex-start}
 .addr{font-size:12.5px;color:#39ff88;margin-top:-4px}.addr.bad{color:#ffb4b4}
@@ -82,7 +87,7 @@ const money=v=>'R$ '+Number(v||0).toFixed(2).replace('.',',');
 const pad=n=>String(n).padStart(2,'0');
 const KEY='ae_trial_token',ROWS=[[1,8],[9,16],[17,25],[26,34]],WD=['DOM','SEG','TER','QUA','QUI','SEX','SÁB'];
 const MSG={NOME_COMPLETO_OBRIGATORIO:'Escreva seu nome e sobrenome.',CPF_INVALIDO:'Confira o CPF.',CELULAR_INVALIDO:'Confira o celular com DDD.',EMAIL_INVALIDO:'Confira o e-mail.',DATA_NASCIMENTO_INVALIDA:'Confira a data de nascimento (dd/mm/aaaa).',ACEITE_O_WHATSAPP:'Marque que aceita receber a confirmação no WhatsApp.',MUITAS_TENTATIVAS_TENTE_MAIS_TARDE:'Muitas tentativas. Tente de novo em 1 hora ou fale com a gente.',VOCE_JA_E_ALUNO_USE_O_CLUB_POP:'Você já é aluno! Reserve suas aulas pelo app Club Pop.',FALE_COM_A_RECEPCAO:'Já existe um cadastro com esse CPF e outro celular. Fale com a gente no WhatsApp para liberar.',WHATSAPP_INDISPONIVEL:'Não conseguimos enviar o código agora. Tente de novo em instantes.',CODIGO_INCORRETO:'Código incorreto.',CODIGO_EXPIRADO_PECA_OUTRO:'O código expirou. Volte e peça outro.',EVO_CADASTRO_FALHOU:'Não conseguimos concluir seu cadastro agora. Tente de novo em instantes.',SERVICO_INDISPONIVEL:'Essa opção não está disponível.',ACEITE_A_POLITICA_DE_CANCELAMENTO:'Marque que está ciente da regra de cancelamento.',BIKE_OCUPADA:'Essa bike acabou de ser ocupada. Escolha outra.',VOCE_JA_ESTA_NESTA_AULA:'Você já está nesta aula.',AULA_JA_INICIADA:'Essa aula já começou.',SEM_POP_CREDITOS:'Você não tem aulas disponíveis.',CANCELAMENTO_TARDIO:'Fora do prazo de cancelamento.',AGENDA_INDISPONIVEL:'A grade não carregou. Tente de novo.',EVO_INDISPONIVEL:'Sistema da academia indisponível. Tente em instantes.',PIX_PRODUCTION_DISABLED:'Pagamento indisponível no momento.',NAO_AUTORIZADO:'Sua sessão expirou. Comece de novo.',CEP_INVALIDO:'Confira o CEP.',NUMERO_OBRIGATORIO:'Informe o número do endereço.',CADASTRO_NAO_ENCONTRADO:'Não encontramos uma aula experimental com esse CPF. Faça seu cadastro.',AULA_EXPERIMENTAL_JA_FEITA:'Você já fez uma aula experimental. Fale com a academia.',AULA_EXPERIMENTAL_JA_UTILIZADA:'Você já comprou sua aula experimental. Veja abaixo as suas aulas.'};
-const PARQ='https://evo-totem.w12app.com.br/evo/8347/site/parq',WA='https://wa.me/551130521378?text=Oi!%20Quero%20falar%20sobre%20a%20aula%20experimental';
+const FREE_LINK='https://www.studiobikepop.com.br/evo/8347/page/landing-page/agenda/1/false',PARQ='https://evo-totem.w12app.com.br/evo/8347/site/parq',WA='https://wa.me/551130521378?text=Oi!%20Quero%20falar%20sobre%20a%20aula%20experimental';
 const say=e=>MSG[e]||'Algo deu errado. Tente de novo.';
 let st={lookup:null,used:false,addr:null,step:0,mode:'buy',token:null,lead:null,form:{},day:null,classes:[],cls:null,room:null,bike:null,offers:[],offer:null,accepted:false,order:null,poll:null,booking:null,credits:null,err:''};
 try{const u=new URL(location.href),a=u.searchParams.get('acesso');if(a){localStorage.setItem(KEY,a);u.searchParams.delete('acesso');history.replaceState(null,'',u.pathname+u.search)}st.token=localStorage.getItem(KEY)}catch{}
@@ -122,8 +127,8 @@ async function lookupCep(d){const el=$('fAddr');try{const r=await fetch('https:/
 function render(){
  const s=st.step,m=$('main');
  $('prog').innerHTML=STEPS.map((_,i)=>'<i class="'+(i<=s?'on':'')+'"></i>').join('');
- $('cnt').textContent=st.mode==='buy'&&s<7?(s+1)+'/7':'';if(s===8||st.mode==='return')$('prog').innerHTML='';
- $('back').hidden=!([1,3,4,8].includes(s)||(s===2&&st.mode==='credit'));
+ $('cnt').textContent=st.mode==='buy'&&s<7?(s+1)+'/7':'';if(s===8||s===9||st.mode==='return')$('prog').innerHTML='';
+ $('back').hidden=!([0,1,3,4,8].includes(s)||(s===2&&st.mode==='credit'));
  $('sum').hidden=true;$('cta').hidden=false;$('cta').disabled=false;
  const err=st.err?'<div class="err" role="alert">'+esc(st.err)+'</div>':'';
  if(s===0){
@@ -171,11 +176,13 @@ function render(){
  if(s===2){
   if(!st.day)st.day=spDay(0);
   const days=[0,1,2,3,4,5,6].map(spDay);
+  const all=st.classes,hidden=st.mode==='buy'&&all?all.filter(c=>c.freeMorning).length:0;
+  const list=st.mode==='buy'&&all?all.filter(c=>!c.freeMorning):all;
   m.innerHTML=(st.mode==='credit'?'<h1>Reserve sua próxima aula</h1><p class="lead">Você tem '+(st.credits?.balance||0)+' aula(s) para usar.</p>':'<h1>Escolha sua aula</h1>')+
   '<div class="days">'+days.map(d=>'<button type="button" class="day'+(d===st.day?' on':'')+'" data-day="'+d+'">'+WD[new Date(d+'T12:00:00-03:00').getDay()]+'<b>'+d.slice(8)+'</b></button>').join('')+'</div>'+
-  '<div id="clsList" style="display:flex;flex-direction:column;gap:10px">'+(st.classes===null?'<p class="muted">Carregando a grade…</p>':st.classes.length?st.classes.map((c,i)=>'<button type="button" class="cls'+(c.free?'':' full')+(st.cls&&st.cls.idConfiguration===c.idConfiguration&&st.cls.date===c.date?' on':'')+'" data-c="'+i+'"'+(c.free?'':' disabled')+'><span><b>'+esc(c.time)+' · '+esc(c.name)+'</b><small>'+(c.instructor?'com '+esc(c.instructor):'')+'</small></span><span class="fr">'+(c.free?c.free+' bikes livres':'Lotada')+'</span></button>').join(''):'<p class="muted">Sem aulas com bikes livres neste dia. Escolha outro dia.</p>')+'</div>'+err;
+  '<div id="clsList" style="display:flex;flex-direction:column;gap:10px">'+(list===null?'<p class="muted">Carregando a grade…</p>':list.length?list.map((c,i)=>'<button type="button" class="cls'+(c.free?'':' full')+(st.cls&&st.cls.idConfiguration===c.idConfiguration&&st.cls.date===c.date?' on':'')+'" data-c="'+i+'"'+(c.free?'':' disabled')+'><span><b>'+esc(c.time)+' · '+esc(c.name)+'</b><small>'+(c.instructor?'com '+esc(c.instructor):'')+'</small></span><span class="fr">'+(c.free?c.free+' bikes livres':'Lotada')+'</span></button>').join(''):'<p class="muted">Sem aulas pagas com bikes livres neste dia. Escolha outro dia.</p>')+'</div>'+(hidden?'<div class="info">As aulas da manhã de segunda a sexta são gratuitas e não aparecem aqui. <a href="'+FREE_LINK+'" style="color:#39ff88;font-weight:800">Agendar aula gratuita ›</a></div>':'')+err;
   m.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{st.day=b.dataset.day;st.cls=null;loadClasses()});
-  m.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{st.cls=st.classes[Number(b.dataset.c)];st.bike=null;st.room=null;go(3);loadRoom()});
+  m.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{st.cls=list[Number(b.dataset.c)];st.bike=null;st.room=null;go(3);loadRoom()});
   $('cta').hidden=true;
  }
  if(s===3){
@@ -201,6 +208,14 @@ function render(){
   (p.qrCodeBase64?'<img class="qr" alt="QR Code do Pix" src="data:image/png;base64,'+esc(p.qrCodeBase64)+'">':'')+
   '<button type="button" class="btn2" id="copy">Copiar código Pix</button><p class="muted center" id="payState">'+(st.waitBooking?'Pagamento confirmado! Reservando sua bike…':'Aguardando o pagamento. Assim que o Pix cair, reservamos a bike '+pad(st.bike)+' e você recebe a confirmação no WhatsApp.')+'</p>'+err;
   $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(p.qrCode||'');$('copy').textContent='Código copiado ✓'}catch{prompt('Copie o código Pix:',p.qrCode||'')}};
+  $('cta').hidden=true;
+ }
+ if(s===9){
+  m.innerHTML='<h1>Sua aula experimental na <em>Bike Pop</em></h1><p class="lead">Quando você quer pedalar com a gente?</p>'+
+  '<a class="pick free" id="pickFree" href="'+FREE_LINK+'"><span class="t"><b>Manhã</b><span class="tag">GRATUITA</span></span><small>Segunda a sexta, aulas da manhã. O agendamento é feito na agenda da academia.</small><span class="go">Agendar aula gratuita ›</span></a>'+
+  '<button type="button" class="pick paid" id="pickPaid"><span class="t"><b>Tarde, sábado ou feriado</b><span class="tag">PAGA</span></span><small>Aulas da tarde e da noite de segunda a sexta, sábados, domingos e feriados. Pagamento com Pix e reserva da bike na hora.</small><span class="go">Escolher aula e bike ›</span></button>';
+  $('pickFree').onclick=()=>track('period_choice',{choice:'morning_free'});
+  $('pickPaid').onclick=()=>{track('period_choice',{choice:'paid'});go(0)};
   $('cta').hidden=true;
  }
  if(s===8){
@@ -291,8 +306,8 @@ function poll(){clearInterval(st.poll);let n=0;st.poll=setInterval(async()=>{n++
  else if(n>40){clearInterval(st.poll);await loadCredits();go(7)}
 }catch{}},3000)}
 $('cta').onclick=next;
-$('back').onclick=()=>{const s=st.step;if(s===1&&st.mode==='return'){go(8);return}if(s===1)go(0);else if(s===3){go(2)}else if(s===4)go(3);else if(s===2&&st.mode==='credit')go(7)};
+$('back').onclick=()=>{const s=st.step;if(s===0){st.lookup=null;go(9);return}if(s===1&&st.mode==='return'){go(8);return}if(s===1)go(0);else if(s===3){go(2)}else if(s===4)go(3);else if(s===2&&st.mode==='credit')go(7)};
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(st.step===0||st.step===8)&&e.target.tagName==='INPUT')next()});
 // Returning (link from WhatsApp or the same phone): straight to "Minhas aulas".
-(async()=>{track('page_view');if(st.token&&await loadCredits()){let t={};try{t=await api('/trial/status')}catch{}st.used=!!t.trialUsed;if(st.used||st.credits.bookings.length||st.credits.balance){try{const h=t.hold;const b=h&&h.state==='booked'&&st.credits.bookings.find(x=>x.id===h.bookingId);if(b&&!localStorage.getItem('ae_seen_'+b.id)){st.booking=b;go(6);return}}catch{}go(7);return}st.mode='buy';go(2);loadClasses();return}go(0)})();
+(async()=>{track('page_view');if(st.token&&await loadCredits()){let t={};try{t=await api('/trial/status')}catch{}st.used=!!t.trialUsed;if(st.used||st.credits.bookings.length||st.credits.balance){try{const h=t.hold;const b=h&&h.state==='booked'&&st.credits.bookings.find(x=>x.id===h.bookingId);if(b&&!localStorage.getItem('ae_seen_'+b.id)){st.booking=b;go(6);return}}catch{}go(7);return}st.mode='buy';go(2);loadClasses();return}go(9)})();
 </script></body></html>
