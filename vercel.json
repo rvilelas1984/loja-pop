@@ -44,11 +44,11 @@
     },
     {
       "source": "/aula-experimental",
-      "destination": "/aula-experimental/index.html"
+      "destination": "/aula-experimental/reserva.html"
     },
     {
       "source": "/aula-experimental/",
-      "destination": "/aula-experimental/index.html"
+      "destination": "/aula-experimental/reserva.html"
     },
     {
       "source": "/api/community-challenges",
@@ -91,6 +91,10 @@
         }
       ],
       "destination": "/minhas-compras.html"
+    },
+    {
+      "source": "/trial/:path*",
+      "destination": "https://club-pop-api.renato-vilelas-personal.workers.dev/trial/:path*"
     },
     {
       "source": "/pop-bike/:path*",
