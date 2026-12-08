@@ -11,7 +11,7 @@ body{margin:0;min-height:100vh;background:var(--bg)}body::before{content:"";posi
 button{font:inherit;cursor:pointer;color:inherit}
 .proto{position:relative;z-index:5;background:#000a;backdrop-filter:blur(8px);font-size:11.5px;padding:7px 14px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid #ffffff14;color:#d9cdf2}
 .proto b{color:var(--amber);letter-spacing:.08em}.proto .sw{display:flex;gap:6px;align-items:center}.proto button{border:1px solid #ffffff30;background:transparent;border-radius:99px;padding:4px 10px;font-size:11.5px;font-weight:700}.proto button.on{background:var(--amber);color:#1a0b3a;border-color:var(--amber)}
-main{max-width:520px;margin:0 auto;padding:0 16px 150px}
+main{max-width:520px;margin:0 auto;padding:0 16px 190px}
 .hero{position:relative;text-align:center;padding:14px 0 4px}
 .hero .back{position:absolute;left:0;top:18px;width:46px;height:46px;border-radius:50%;border:1.5px solid var(--line);background:#ffffff0a;font-size:22px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 16px #a35cff33}
 .hero .back[hidden]{display:none}
@@ -61,7 +61,10 @@ body.compact .logo{width:78px}
 .bar{position:fixed;left:0;right:0;bottom:0;z-index:4;padding:14px 16px calc(16px + env(safe-area-inset-bottom));background:linear-gradient(180deg,transparent,#0d0620e6 28%,#0d0620)}
 .bar[hidden]{display:none}.bar .in{max-width:520px;margin:0 auto}
 .bar .sum{display:flex;justify-content:space-between;align-items:center;margin:0 6px 10px;font-size:14px;color:#e7dcff}
-.bar .sum b{font-size:17px;color:#fff}.bar .sum .c{color:var(--cyan);font-weight:800;text-shadow:0 0 10px #22e4f088}
+.bar .sum b{font-size:17px;color:#fff}
+.bar .sum.sel{margin:0 0 10px;padding:11px 14px;border-radius:16px;border:1.5px solid var(--cyan);background:#151034;box-shadow:0 0 16px #22e4f040;gap:12px}
+.bar .sum.sel .lb{display:flex;flex-direction:column;min-width:0}.bar .sum.sel .lb small{font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--cyan);text-transform:uppercase}
+.bar .sum.sel .lb span{color:#fff;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bar .sum .c{color:var(--cyan);font-weight:800;text-shadow:0 0 10px #22e4f088}
 .cta{width:100%;border:1.5px solid #ffffff55;border-radius:99px;padding:17px;font-weight:900;font-size:18px;color:#fff;background:linear-gradient(90deg,#8a2be2,#6a4dff 45%,#16d9e8);box-shadow:0 0 24px #7b3dffaa,0 0 40px #22e4f055;display:flex;align-items:center;justify-content:center;gap:10px}
 .cta svg{width:24px;height:24px}
 .cta.pix{background:linear-gradient(90deg,#0fa968,#16d9a0 55%,#22e4f0);box-shadow:0 0 24px #16d9a0aa}
@@ -112,11 +115,11 @@ body.compact .logo{width:78px}
 .mybook b{display:block}.mybook small{color:var(--muted)}
 .mini{border:1.5px solid #ff3d5a77;background:#ff3d5a14;color:#ff8a9c;border-radius:99px;padding:8px 12px;font-weight:800;font-size:12px}
 .sec{font-size:12px;font-weight:900;letter-spacing:.14em;color:var(--muted);margin:18px 4px 6px}
-.offer{width:100%;text-align:left;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:14px 16px;margin:8px 0;border-radius:18px;border:1.5px solid #ffffff22;background:#ffffff08}
+.offer{width:100%;text-align:left;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:14px 16px;margin:8px 0;border-radius:18px;border:1.5px solid #ffffff22;background:#ffffff08}
 .fitpill{display:inline-flex;white-space:nowrap;align-items:center;gap:6px;margin:0 0 8px;padding:5px 10px;border-radius:999px;background:linear-gradient(90deg,#39ff88,#22e4f0);color:#0b0a1f;font-size:11px;font-weight:900;letter-spacing:.6px;box-shadow:0 0 14px #39ff8877}
-.offer.fit{border-color:#39ff8888}
+.offer.fit{border-color:#39ff8888}.offer .fitpill{grid-column:1/-1;justify-self:start;margin:0}
 .offer.on{border-color:var(--cyan);background:#22e4f014;box-shadow:0 0 16px #22e4f055}
-.offer b{font-size:16px}.offer small{display:block;color:var(--muted);margin-top:2px}.offer .v{font-size:20px;font-weight:900}
+.offer b{font-size:16px}.offer small{display:block;color:var(--muted);margin-top:2px}.offer .v{font-size:20px;font-weight:900;white-space:nowrap}
 .qrimg{display:block;width:210px;height:210px;margin:10px auto 14px;border-radius:18px;background:#fff;padding:8px;box-shadow:0 0 0 2px #22e4f0,0 0 26px #22e4f088}
 .msg{border-radius:16px;padding:12px 14px;font-size:14px;margin:10px 0;border:1px solid #ffc94d55;background:#ffc94d12;color:#ffe2a0}
 .msg.err{border-color:#ff3d5a66;background:#ff3d5a14;color:#ffb3bf}
@@ -253,16 +256,16 @@ function renderMap(){const r=st.room;if(!r)return;const m=$("map");m.innerHTML="
  if(mb&&(mb.canCancel||mb.canCancelLate))$("roomCancel").onclick=()=>askCancel(mb);
  ROWS.forEach(([a,z])=>{const n=z-a+1,gap=6,size=Math.floor((w-gap*8)/9);const row=document.createElement("div");row.className="row";row.style.gridTemplateColumns="repeat("+n+","+size+"px)";
  for(let k=a;k<=z;k++){const info=r.bikes[k-1]||{state:"offline"},b=document.createElement("button");const can=info.state==="free"&&!r.alreadyBooked;b.className="bike"+(info.state==="taken"?" taken":info.state==="offline"?" offline":info.state==="mine"?" mine":"")+(st.bike===k?" sel":"");b.innerHTML=BIKE+"<span>"+pad(k)+"</span>";b.style.fontSize=Math.max(11,Math.round(size*.3))+"px";b.disabled=!can;b.setAttribute("aria-label","Bike "+k+" "+({free:"disponível",taken:"ocupada",offline:"indisponível online",mine:"sua reserva"}[info.state]));b.onclick=()=>{st.bike=k;renderMap();renderBar()};row.appendChild(b)}m.appendChild(row)})}
-function renderBar(){const bar=$("bar"),btn=$("barBtn"),sum=$("barSum"),bal=st.credits?.balance||0;
+function renderBar(){const bar=$("bar"),btn=$("barBtn"),sum=$("barSum"),bal=st.credits?.balance||0;sum.classList.remove("sel");
  if(st.step===1&&st.room&&!st.room.alreadyBooked){bar.hidden=false;btn.disabled=!st.bike;btn.className="cta";
   if(!st.bike){sum.innerHTML='<span>Toque em uma bike verde</span>';btn.innerHTML=CAL+"Confirmar Reserva"}
   else if(bal>0){sum.innerHTML='<span>Bike <b>'+pad(st.bike)+'</b> · '+esc(st.cls.time)+'</span><span class="c">1 Pop Crédito</span>';btn.innerHTML=CAL+"Confirmar Reserva"}
   else{sum.innerHTML='<span>Bike <b>'+pad(st.bike)+'</b> · '+esc(st.cls.time)+'</span><span class="c">0 Pop Créditos</span>';btn.innerHTML=CAL+"Comprar check-in e reservar"}}
- else if(st.step===2&&$("pixCard").hidden&&st.offer){bar.hidden=false;btn.disabled=false;sum.innerHTML='<span>'+esc(st.offer.name)+'</span><b>'+money(st.offer.price)+'</b>';btn.className="cta pix";btn.disabled=!st.buyOnly&&!$("policyBuyChk").checked;btn.textContent=st.offer.fitcoins?"Comprar com Fitcoins":"Pagar com Pix"}
+ else if(st.step===2&&$("pixCard").hidden&&st.offer){bar.hidden=false;btn.disabled=false;sum.classList.add("sel");sum.innerHTML='<span class="lb"><small>✓ Você escolheu</small><span>'+esc(st.offer.name)+'</span></span><b>'+money(st.offer.price)+'</b>';btn.className="cta pix";btn.disabled=!st.buyOnly&&!$("policyBuyChk").checked;btn.textContent=st.offer.fitcoins?"Comprar com Fitcoins":"Pagar com Pix"}
  else bar.hidden=true}
 function openBuy(){const offers=st.credits?.offers||[];st.buyOnly=!st.cls;$("holdNote").hidden=st.buyOnly;$("policyBuyBox").hidden=st.buyOnly;$("policyInfoBox").hidden=!st.buyOnly;$("policyBuyChk").checked=false;syncPolicy($("policyBuyChk"),$("policyBuyBox"));$("policyBuyWhen").textContent=!st.buyOnly&&st.room?.cancelUntil?"Para esta aula: cancele até "+untilText(st.room.cancelUntil)+".":"";if(!st.buyOnly){$("holdBike").textContent=pad(st.bike);$("holdClass").textContent=fmtDate(st.cls.date)+" · "+st.cls.time}$("buyKicker").textContent=(st.credits?.balance||0)>0?"COMPRE MAIS POP CRÉDITOS":"VOCÊ NÃO TEM POP CRÉDITOS";$("buyLead").textContent=st.buyOnly?"Pague e em seguida escolha sua aula e a sua bike.":"Pague e reservamos a sua bike assim que o pagamento for confirmado.";$("pixCard").hidden=true;$("buyMsg").innerHTML="";
  st.offer=offers[0]||null;
- $("offers").innerHTML=offers.length?offers.map((o,i)=>'<button class="offer'+(i===0?" on":"")+(o.fitcoins?" fit":"")+'" data-i="'+i+'"><span>'+(o.fitcoins?'<span class="fitpill">🪙 ACEITA DESCONTO COM FITCOINS</span><br>':'')+'<b>'+esc(o.name)+'</b><small>'+o.credits+' Pop Crédito'+(o.credits>1?"s":"")+(o.validityDays?' · válido por '+o.validityDays+' dias':'')+'</small></span><span class="v">'+money(o.price)+'</span></button>').join(""):'<div class="msg err">Não há check-in adicional disponível para o seu plano. Fale com a recepção.</div>';
+ $("offers").innerHTML=offers.length?offers.map((o,i)=>'<button class="offer'+(i===0?" on":"")+(o.fitcoins?" fit":"")+'" data-i="'+i+'">'+(o.fitcoins?'<span class="fitpill">🪙 ACEITA DESCONTO COM FITCOINS</span>':'')+'<span><b>'+esc(o.name)+'</b><small>'+o.credits+' Pop Crédito'+(o.credits>1?"s":"")+(o.validityDays?' · válido por '+o.validityDays+' dias':'')+'</small></span><span class="v">'+money(o.price)+'</span></button>').join(""):'<div class="msg err">Não há check-in adicional disponível para o seu plano. Fale com a recepção.</div>';
  $("offers").querySelectorAll(".offer").forEach(b=>b.onclick=()=>{st.offer=offers[Number(b.dataset.i)];$("offers").querySelectorAll(".offer").forEach(x=>x.classList.toggle("on",x===b));renderBar()});
  go(2)}
 async function payPix(){const btn=$("barBtn");btn.disabled=true;btn.textContent="Gerando Pix…";$("buyMsg").innerHTML="";
