@@ -44,11 +44,11 @@
     },
     {
       "source": "/aula-experimental",
-      "destination": "/aula-experimental/reserva.html"
+      "destination": "/aula-experimental/index.html"
     },
     {
       "source": "/aula-experimental/",
-      "destination": "/aula-experimental/reserva.html"
+      "destination": "/aula-experimental/index.html"
     },
     {
       "source": "/api/community-challenges",
