@@ -1,6 +1,6 @@
 import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
-import {cancelHoursFor,cancelInfo,isHoliday,hhmm,syncGrants,grantForOrder,creditBalance,book,cancel,schedule,room,popBikeRoute,ensurePopBikeTables,serviceCredits,startsAt,bookingMessage} from '../lib/pop-bike.mjs';
+import {cancelHoursFor,cancelInfo,isHoliday,hhmm,syncGrants,grantForOrder,sellGrantAtEvo,listEvoSales,cancelEvoSale,markEvoSaleDeleted,creditBalance,book,cancel,schedule,room,popBikeRoute,ensurePopBikeTables,serviceCredits,startsAt,bookingMessage} from '../lib/pop-bike.mjs';
 
 const sql=new DatabaseSync(':memory:');
 sql.exec(`CREATE TABLE club_pix_orders(id TEXT PRIMARY KEY,member_id INTEGER,unit TEXT,item_type TEXT,item_id TEXT,item_name TEXT,status TEXT,currency_quantity INTEGER DEFAULT 0,external_state TEXT DEFAULT 'none',created_at TEXT DEFAULT CURRENT_TIMESTAMP,updated_at TEXT DEFAULT CURRENT_TIMESTAMP);`);
@@ -191,3 +191,77 @@ console.log('pop-bike cancel policy tests passed');
  assert.equal(sql.prepare("SELECT status FROM pop_bike_bookings WHERE id='e4'").get().status,'failed');
  assert.equal((await creditBalance(DB,member,NOW)).balance,bal);}
 console.log('pop-bike evo sale tests passed');
+// At payment: the configured service is sold at the EVO with the Pix amount paid, one sale per
+// credit (remainder cents on the first); bookings use those sales instead of a zero-value one.
+{sql.exec("CREATE TABLE IF NOT EXISTS members(id INTEGER PRIMARY KEY,evo_member_id TEXT,first_name TEXT,last_name TEXT)");sql.prepare("INSERT OR IGNORE INTO members(id,evo_member_id) VALUES(9,'555')").run();
+ const m9={id:9,evo_member_id:'555',first_name:'Bia'};
+ let sales=[],fail=false,lost=false;
+ const evo3=async(path,method='GET',opts={})=>{
+  if(path==='/api/v2/sales'&&method==='POST'){if(lost)throw Error('timeout');if(fail)return {ok:false,status:500,data:{}};sales.push(opts.body);return {ok:true,status:200,data:{idVenda:8000+sales.length}}}
+  if(path.startsWith('/api/v1/sales/by-session-id'))return {ok:true,status:200,data:null};
+  return evo(path,method,opts);};
+ const svc={id:'svc-tp3',name:'Check-in x3',unit:'bike',status:'Ativo',price:50,popCredits:3,evoServiceId:25519};
+ const order={id:'p1',member_id:9,unit:'bike',item_type:'service',item_id:'svc-tp3',amount_cents:5000,status:'approved'};
+ const paid=o=>sql.prepare("INSERT INTO club_pix_orders(id,member_id,unit,item_type,item_id,status) VALUES(?,9,'bike','service',?,'approved')").run(o.id,o.item_id);
+ paid(order);await grantForOrder(DB,order,svc);
+ assert.deepEqual(await sellGrantAtEvo(DB,evo3,order,svc),['sold','sold','sold']);
+ assert.deepEqual(sales.map(x=>x.serviceValue),[16.68,16.66,16.66]);
+ assert.ok(sales.every(x=>x.idService===25519&&x.payment===15&&x.memberData.idMember===555));
+ assert.deepEqual(await sellGrantAtEvo(DB,evo3,order,svc),[],'idempotent: never sold twice');
+ assert.deepEqual(await sellGrantAtEvo(DB,evo3,{...order,id:'p0',status:'pending'},svc),[]);
+ assert.deepEqual(await sellGrantAtEvo(DB,evo3,{...order,id:'p9'},{...svc,evoServiceId:null}),[]);
+ // The booking holds a paid sale; no zero-value sale is made.
+ mode='ok';
+ await book(DB,evo3,m9,{idConfiguration:455651,date:'2026-12-08',bike:25,acceptedPolicy:true},{now:NOW,id:'f1',evoServiceFor:async()=>25519});
+ assert.equal(sales.length,3);assert.equal(sql.prepare("SELECT evo_sale_id FROM pop_bike_evo_sales WHERE booking_id='f1'").get().evo_sale_id,8001);
+ // A sale that failed at payment is retried at the booking, with its paid value.
+ const o2={...order,id:'p2',amount_cents:1600},s1={...svc,popCredits:1};
+ paid(o2);await grantForOrder(DB,o2,s1);fail=true;
+ assert.deepEqual(await sellGrantAtEvo(DB,evo3,o2,s1),['failed:HTTP_500']);fail=false;
+ await cancel(DB,evo3,m9,'f1',{now:NOW});
+ sql.prepare("UPDATE pop_bike_evo_sales SET booking_id='busy' WHERE grant_id='order:p1' AND booking_id IS NULL").run();
+ await book(DB,evo3,m9,{idConfiguration:455651,date:'2026-12-08',bike:26,acceptedPolicy:true},{now:NOW,id:'f2',evoServiceFor:async()=>25519});
+ assert.equal(sales.at(-1).serviceValue,16);assert.equal(sql.prepare("SELECT grant_id FROM pop_bike_evo_sales WHERE booking_id='f2'").get().grant_id,'order:p2');
+ // An unanswered sale is never resent blindly.
+ const o3={...order,id:'p3',amount_cents:1800};paid(o3);await grantForOrder(DB,o3,s1);lost=true;
+ assert.deepEqual(await sellGrantAtEvo(DB,evo3,o3,s1),['uncertain']);lost=false;
+ assert.deepEqual(await sellGrantAtEvo(DB,evo3,o3,s1),[]);assert.equal(sales.length,4);}
+console.log('pop-bike paid evo sale tests passed');
+// Admin cancel: blocks the sale, takes back an unused credit, cancels receivables at the EVO
+// until none is active (the EVO reopens one after the first cancel), then manual delete.
+{let rec={},nextRec=100,cancels=[];
+ const evo4=async(path,method='GET',opts={})=>{
+  if(path.startsWith('/api/v1/receivables?')){const id=Number(new URL('https://x'+path).searchParams.get('idSale'));rec[id]??=[{idReceivable:nextRec++,idSale:id,status:{id:2,name:'received'}}];return {ok:true,status:200,data:rec[id]}}
+  if(path.startsWith('/api/v1/receivables/cancel')){cancels.push(opts.body.idsReceivables);for(const list of Object.values(rec))for(const r of list)if(opts.body.idsReceivables.includes(r.idReceivable)&&!r.cancellationDate){r.cancellationDate='2026-12-08';r.status={id:3,name:'canceled'};if(!r.reopened){r.reopened=1;list.push({idReceivable:nextRec++,idSale:r.idSale,status:{id:1,name:'open'},reopened:1})}}return {ok:true,status:200,data:{success:true}}}
+  return evo(path,method,opts);};
+ const list=await listEvoSales(DB);assert.ok(list.length>=6);assert.ok(list.every(x=>!('cpf' in x)));
+ // a sale held by an active booking cannot be cancelled
+ const used=sql.prepare("SELECT s.id FROM pop_bike_evo_sales s JOIN pop_bike_bookings b ON b.id=s.booking_id WHERE b.status='booked' LIMIT 1").get();
+ if(used)await assert.rejects(cancelEvoSale(DB,evo4,used.id),/VENDA_EM_USO_CANCELE_A_RESERVA/);
+ // unused paid sale of grant p3-like: make one fresh
+ const o5={id:'p5',member_id:9,unit:'bike',item_type:'service',item_id:'svc-tp1',amount_cents:1800,status:'approved'},s5={id:'svc-tp1',name:'Check-in',unit:'bike',status:'Ativo',price:18,popCredits:1,evoServiceId:25519};
+ sql.prepare("INSERT INTO club_pix_orders(id,member_id,unit,item_type,item_id,status) VALUES('p5',9,'bike','service','svc-tp1','approved')").run();
+ await grantForOrder(DB,o5,s5);
+ const evo5=async(p,m,o)=>p==='/api/v2/sales'?{ok:true,status:200,data:{idVenda:9100}}:evo4(p,m,o);
+ await sellGrantAtEvo(DB,evo5,o5,s5);
+ const credits=()=>sql.prepare("SELECT credits FROM pop_credit_grants WHERE id='order:p5'").get().credits;
+ assert.equal(credits(),1);
+ const r=await cancelEvoSale(DB,evo4,'order:p5:0');
+ assert.equal(r.state,'cancelled');assert.equal(r.evoSaleId,9100);assert.match(r.note,/Exclua a venda 9100/);
+ assert.equal(cancels.length,2,'cancels the reopened receivable too');assert.ok(rec[9100].every(x=>x.cancellationDate));
+ assert.equal(credits(),0,'unused credit taken back');
+ assert.equal(sql.prepare("SELECT credit_removed FROM pop_bike_evo_sales WHERE id='order:p5:0'").get().credit_removed,1);
+ // never taken by a booking afterwards, never resold
+ assert.deepEqual(await sellGrantAtEvo(DB,evo5,o5,s5),[]);
+ await assert.rejects(markEvoSaleDeleted(DB,'order:p3:0'),/CANCELE_A_VENDA_ANTES/);
+ assert.equal((await markEvoSaleDeleted(DB,'order:p5:0')).state,'deleted');
+ assert.equal((await cancelEvoSale(DB,evo4,'order:p5:0')).duplicate,true);
+ // uncertain sale with nothing found at the EVO: stays pending for a manual check
+ assert.equal((await cancelEvoSale(DB,evo4,'order:p3:0')).state,'cancel_pending');
+ // EVO refuses the cancel: pending, retry allowed
+ const evo6=async(p,m,o)=>p.startsWith('/api/v1/receivables/cancel')?{ok:true,status:200,data:{success:false,messageError:'Recebimento conciliado'}}:evo4(p,m,o);
+ const s2=sql.prepare("SELECT id FROM pop_bike_evo_sales WHERE grant_id='order:p1' AND booking_id='busy' LIMIT 1").get().id;
+ const r2=await cancelEvoSale(DB,evo6,s2);assert.equal(r2.state,'cancel_pending');assert.match(r2.note,/conciliado/);
+ assert.equal((await cancelEvoSale(DB,evo4,s2)).state,'cancelled');
+ await assert.rejects(cancelEvoSale(DB,evo4,'nao-existe'),/VENDA_NAO_ENCONTRADA/);}
+console.log('pop-bike evo sale cancel tests passed');
