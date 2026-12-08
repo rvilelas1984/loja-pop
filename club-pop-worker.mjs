@@ -48,11 +48,20 @@ import { options as checkoutOptions, quote as checkoutQuote, validateChoice, che
 import { currencyAdmin, currencyStudent, currencyRewardTick, currencyMissionProgress, activeCurrency, ledgerStatements, localToday } from './lib/currency-ledger.mjs';
 
 // Same unit credentials, endpoint and request accounting as the existing Fitcoins transport.
-async function checkoutEvo(env,unit){
+// Each EVO call can carry the transaction that caused it (order, booking, cancel), so the
+// Requisições EVO page measures what one check-in purchase or booking costs.
+let evoLogRefReady=false;
+async function ensureEvoLogRef(db){if(evoLogRefReady)return;evoLogRefReady=true;try{await db.prepare("ALTER TABLE evo_request_log ADD COLUMN ref TEXT").run()}catch{}}
+async function logEvoRequest(db,unit,purpose,method,path,status,ok,ref){
+ if(ref)await ensureEvoLogRef(db);
+ await db.prepare(ref?"INSERT INTO evo_request_log(unit,purpose,method,endpoint,status,ok,ref) VALUES(?,?,?,?,?,?,?)":"INSERT INTO evo_request_log(unit,purpose,method,endpoint,status,ok) VALUES(?,?,?,?,?,?)").bind(...[unit,purpose,method,path.split("?")[0],status,ok?1:0,...(ref?[String(ref).slice(0,80)]:[])]).run();
+}
+const evoRef=kind=>kind+":"+crypto.randomUUID().slice(0,8);
+async function checkoutEvo(env,unit,ref){
  const cfg=await getEvoConfig(env,unit);
  return async(path,method)=>{
   const response=await fetch("https://evo-integracao-api.w12app.com.br"+path,{method,headers:{Authorization:"Basic "+btoa(cfg.dns+":"+cfg.token),Accept:"application/json",...(method==="GET"?{"Cache-Control":"no-cache"}:{})},cache:"no-store",signal:AbortSignal.timeout(15000)});
-  try{await env.DB.prepare("INSERT INTO evo_request_log(unit,purpose,method,endpoint,status,ok) VALUES(?,?,?,?,?,?)").bind(unit,"fitcoins",method,path.split("?")[0],response.status,response.ok?1:0).run()}catch{}
+  try{await logEvoRequest(env.DB,unit,"fitcoins",method,path,response.status,response.ok,ref)}catch{}
   return response;
  };
 }
@@ -72,7 +81,7 @@ async function syncCheckoutSale(env,orderId,options={}) {
  }catch {return {state:'pending',error:'EVO_SALE_SYNC_UNAVAILABLE'};}
 }
 async function settleCheckout(env,order) {
- const result=await settleFitcoins(env.DB,order,await checkoutEvo(env,order.unit));
+ const result=await settleFitcoins(env.DB,order,await checkoutEvo(env,order.unit,"order:"+order.id));
  if(result.status==='approved'&&order.item_type==='service'&&order.unit==='bike'){
   // Fitcoins checkout of a Pop Credit service: release the credits right away.
   try{const svc=((await clubContent(env)).services||[]).find(x=>String(x.id)===String(order.item_id)&&String(x.unit||'bike')==='bike');if(serviceCredits(svc)){await ensurePopBikeTables(env.DB);const fresh=await env.DB.prepare("SELECT * FROM club_pix_orders WHERE id=?").bind(order.id).first();if(fresh?.status==='approved'&&(Number(fresh.currency_quantity)===0||['confirmed','alternate_paid'].includes(fresh.external_state)))await grantForOrder(env.DB,fresh,svc);await popCreditEvoSale(env,fresh,svc);}}catch(e){console.error('POP_CREDIT_GRANT',e.message)}
@@ -99,6 +108,15 @@ async function clubPixCredentials(env,unit){
  const decrypt=async v=>{const [iv,cipher]=v.split(".");return new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:decode(iv),additionalData:new TextEncoder().encode(unit+":production")},key,decode(cipher)))};
  return {token:await decrypt(row.access_token_cipher),secret:await decrypt(row.webhook_secret_cipher)};
 }
+// Check-in adicional (Pop Crédito): EVO requests grouped by the transaction that made them.
+// Orders count only when they released Pop Credits; refs never carry member data.
+async function checkinTransactions(db,unit,days){
+ try{
+  await ensureEvoLogRef(db);await ensurePopBikeTables(db);
+  const r=await db.prepare("SELECT l.ref,MIN(l.created_at) AS startedAt,COUNT(*) AS total,SUM(CASE WHEN l.ok=0 THEN 1 ELSE 0 END) AS errors,GROUP_CONCAT(l.method||' '||l.endpoint,' | ') AS steps FROM (SELECT * FROM evo_request_log WHERE unit=? AND ref IS NOT NULL AND datetime(created_at)>=datetime('now',?) ORDER BY id) l WHERE (l.ref NOT LIKE 'order:%' OR substr(l.ref,7) IN (SELECT order_id FROM pop_credit_grants WHERE order_id IS NOT NULL)) AND (l.ref NOT LIKE 'refund:%' OR substr(l.ref,8) IN (SELECT order_id FROM pop_credit_grants WHERE order_id IS NOT NULL)) GROUP BY l.ref ORDER BY startedAt DESC LIMIT 300").bind(unit,"-"+days+" days").all();
+  return (r.results||[]).map(x=>({kind:String(x.ref).split(":")[0],ref:String(x.ref),startedAt:x.startedAt,total:Number(x.total||0),errors:Number(x.errors||0),steps:String(x.steps||"").split(" | ")}));
+ }catch(e){console.error("CHECKIN_TRANSACTIONS",e.message);return []}
+}
 // Bike booking EVO transport: short in-memory cache for schedule reads, request log for every call.
 const popBikeCache=new Map();
 // EVO reads for the bike booking. GETs with cacheSeconds are cached in memory and in D1
@@ -108,10 +126,12 @@ async function popBikeCacheTable(db){await db.prepare("CREATE TABLE IF NOT EXIST
 // Pop Credit paid: sell the configured EVO service with the amount paid, so the EVO issues
 // the invoice and later bookings consume that service. Never blocks the payment.
 async function popCreditEvoSale(env,order,service){
- try{const r=await sellGrantAtEvo(env.DB,popBikeEvo(env),order,service);if(r.some(x=>x!=='sold'))console.error('POP_CREDIT_EVO_SALE',order.id,r.join(','));}
+ try{const r=await sellGrantAtEvo(env.DB,popBikeEvo(env,"order:"+order.id),order,service);if(r.some(x=>x!=='sold'))console.error('POP_CREDIT_EVO_SALE',order.id,r.join(','));}
  catch(e){console.error('POP_CREDIT_EVO_SALE',order.id,e.message)}
 }
-function popBikeEvo(env){
+// Booking and cancel are one transaction each; schedule/room views are summed per day.
+function popBikeRef(url,request){const p=url.pathname.replace(/^\/pop-bike\/?/,"");if(request.method==="POST"&&["book","cancel"].includes(p))return evoRef(p);if(["schedule","room"].includes(p))return "view:"+localToday();return null}
+function popBikeEvo(env,ref){
  return async(path,method="GET",opts={})=>{
   const ttl=method==="GET"?Number(opts.cacheSeconds||0):0,now=Date.now();
   let stored=null;
@@ -125,7 +145,7 @@ function popBikeEvo(env){
   let response;
   try{response=await fetch("https://evo-integracao-api.w12app.com.br"+path,{method,headers:{Authorization:"Basic "+btoa(cfg.dns+":"+cfg.token),Accept:"application/json",...(method==="GET"?{"Cache-Control":"no-cache"}:{}),...(opts.body?{"Content-Type":"application/json"}:{})},...(opts.body?{body:JSON.stringify(opts.body)}:{}),cache:"no-store",signal:AbortSignal.timeout(15000)});}
   catch(e){const old=stale();if(old)return old;throw e}
-  finally{try{await env.DB.prepare("INSERT INTO evo_request_log(unit,purpose,method,endpoint,status,ok) VALUES(?,?,?,?,?,?)").bind("bike","pop_bike",method,path.split("?")[0],response?.status||0,response?.ok?1:0).run()}catch{}}
+  finally{try{await logEvoRequest(env.DB,"bike","pop_bike",method,path,response?.status||0,response?.ok,ref)}catch{}}
   const text=await response.text();let data=null;try{data=text?JSON.parse(text):null}catch{data={raw:text.slice(0,300)}}
   if(ttl>0&&response.ok){if(popBikeCache.size>200)popBikeCache.clear();popBikeCache.set(path,{until:now+ttl*1000,data});try{await env.DB.prepare("INSERT INTO pop_bike_evo_cache(path,data,fetched_at) VALUES(?,?,?) ON CONFLICT(path) DO UPDATE SET data=excluded.data,fetched_at=excluded.fetched_at").bind(path,text||"null",now).run()}catch{}}
   if(ttl>0&&!response.ok&&(response.status===429||response.status>=500)){const old=stale();if(old)return old}
@@ -3158,7 +3178,7 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
         const daily=await env.DB.prepare("SELECT date(datetime(created_at, '-3 hours')) AS day, COUNT(*) AS total, SUM(CASE WHEN ok=1 THEN 1 ELSE 0 END) AS success, SUM(CASE WHEN ok=0 THEN 1 ELSE 0 END) AS errors FROM evo_request_log WHERE unit=? AND datetime(created_at) >= datetime('now', ?) GROUP BY day ORDER BY day DESC").bind(unit,"-"+days+" days").all();
         const purposes=await env.DB.prepare("SELECT purpose,COUNT(*) AS total FROM evo_request_log WHERE unit=? AND date(datetime(created_at, '-3 hours'))=date(datetime('now', '-3 hours')) GROUP BY purpose ORDER BY total DESC").bind(unit).all();
         const recent=await env.DB.prepare("SELECT id,purpose,method,endpoint,status,ok,created_at AS createdAt FROM evo_request_log WHERE unit=? ORDER BY id DESC LIMIT 100").bind(unit).all();
-        return json({ok:true,unit,limit:100,daily:daily.results||[],purposes:purposes.results||[],recent:recent.results||[]});
+        return json({ok:true,unit,limit:100,daily:daily.results||[],purposes:purposes.results||[],recent:recent.results||[],checkinTransactions:await checkinTransactions(env.DB,unit,days)});
       }
 
       // Configuração genérica da Tela de Check-in por unidade + atividade.
@@ -4791,13 +4811,13 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
         }
         const o=await env.DB.prepare("SELECT o.*,trim(coalesce(m.first_name,'')||' '||coalesce(m.last_name,'')) member_name FROM club_pix_orders o JOIN members m ON m.id=o.member_id WHERE o.id=? AND o.external_member_id IS NOT NULL").bind(id).first();
         if(!o||!scopes.includes(o.unit))return json({ok:false,error:"RESGATE_NAO_ENCONTRADO"},404);
-        try{return json(await receptionAction(env.DB,o,String(b.action||''),['refund','coins_check','coins_retry'].includes(String(b.action||''))?await checkoutEvo(env,o.unit):null,{...b,actor:String(auth.id||auth.email||auth.name||'recepcao')}));}catch(e){return json({ok:false,error:e.checkoutError?e.message:"FITCOINS_REQUER_CONFERENCIA"},409)}
+        try{return json(await receptionAction(env.DB,o,String(b.action||''),['refund','coins_check','coins_retry'].includes(String(b.action||''))?await checkoutEvo(env,o.unit,"refund:"+o.id):null,{...b,actor:String(auth.id||auth.email||auth.name||'recepcao')}));}catch(e){return json({ok:false,error:e.checkoutError?e.message:"FITCOINS_REQUER_CONFERENCIA"},409)}
       }
 
       if(url.pathname.startsWith("/pop-bike/")){
         const member=await authenticatedMember(request,env);
         return await popBikeRoute(request,env.DB,url,member,json,{
-          evo:popBikeEvo(env),
+          evo:popBikeEvo(env,popBikeRef(url,request)),
           services:async()=>(await clubContent(env)).services||[],
           eligible:item=>eligibleForItem(env.DB,member,"bike",item),
           notify:(m,booking)=>popBikeNotify(env,m,booking),notifyText:(m,text)=>popBikeNotify(env,m,null,text)
@@ -5793,8 +5813,8 @@ if(url.pathname.startsWith("/admin/evo-sales")){
   if(url.pathname==="/admin/evo-sales"&&request.method==="GET")return json({ok:true,sales:await listEvoSales(env.DB),credits:await creditOrders(env.DB)});
   const body=await request.json().catch(()=>({})),id=String(body.id||"");
   if(!/^[A-Za-z0-9:._-]{1,80}$/.test(id))return json({ok:false,error:"VENDA_INVALIDA"},400);
-  if(url.pathname==="/admin/evo-sales/cancel"&&request.method==="POST")return json({ok:true,...await cancelEvoSale(env.DB,popBikeEvo(env),id,{reason:"Cancelado no Club Pop por "+String(auth.name||auth.email||auth.role).slice(0,60)})});
-  if(url.pathname==="/admin/evo-sales/cancel-booking"&&request.method==="POST")return json({ok:true,...await adminCancelBooking(env.DB,popBikeEvo(env),id,{acceptLate:body.acceptLate===true})});
+  if(url.pathname==="/admin/evo-sales/cancel"&&request.method==="POST")return json({ok:true,...await cancelEvoSale(env.DB,popBikeEvo(env,evoRef("admin_sale")),id,{reason:"Cancelado no Club Pop por "+String(auth.name||auth.email||auth.role).slice(0,60)})});
+  if(url.pathname==="/admin/evo-sales/cancel-booking"&&request.method==="POST")return json({ok:true,...await adminCancelBooking(env.DB,popBikeEvo(env,evoRef("admin_booking")),id,{acceptLate:body.acceptLate===true})});
   if(url.pathname==="/admin/evo-sales/deleted"&&request.method==="POST")return json({ok:true,...await markEvoSaleDeleted(env.DB,id)});
   return json({ok:false,error:"ROTA_INVALIDA"},404);
  }catch(e){if(e.popBike)return json({ok:false,error:e.message},e.status||409);console.error("EVO_SALES_ADMIN",e.message);return json({ok:false,error:"FALHA_INTERNA"},500)}
