@@ -86,8 +86,8 @@ assert.equal(await eligibleForItem(fakeDb,{evo_member_id:1,session_scope:'trial'
 assert.match(trialBookedText('Ana',{date:'2026-12-09',time:'07:00',bike:7},'L'),/Bike 07/);
 // Page and link: /aula-experimental opens the new journey; the previous pages stay for rollback.
 {const fs=await import('node:fs');const read=f=>fs.readFileSync(new URL('../'+f,import.meta.url),'utf8');
- const page=read('aula-experimental/reserva.html');for(const m of page.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(m[1]);
+ const page=read('aula-experimental/index.html');for(const m of page.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(m[1]);
  for(const r of ['/trial/start','/trial/verify','/trial/prepare','/checkout/pix/draft','/checkout/pix/create','/trial/status','/pop-bike/book','/pop-bike/cancel'])assert.ok(page.includes("'"+r),r);
- const v=JSON.parse(read('vercel.json')).rewrites;assert.equal(v.find(x=>x.source==='/aula-experimental').destination,'/aula-experimental/reserva.html');
- assert.ok(v.some(x=>x.source==='/trial/:path*'));assert.ok(fs.existsSync(new URL('../aula-experimental/index.html',import.meta.url))&&fs.existsSync(new URL('../aula-experimental/antiga.html',import.meta.url)));}
+ const v=JSON.parse(read('vercel.json')).rewrites;assert.equal(v.find(x=>x.source==='/aula-experimental').destination,'/aula-experimental/index.html');
+ assert.ok(v.some(x=>x.source==='/trial/:path*'));assert.ok(fs.existsSync(new URL('../aula-experimental/guia.html',import.meta.url))&&fs.existsSync(new URL('../aula-experimental/antiga.html',import.meta.url)));}
 console.log('PASS trial class: code, EVO prospect/convert, package, auto booking, limits');

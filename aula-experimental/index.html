@@ -1,250 +1,203 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Bike Pop | Aula experimental</title><style>html.ab-wait{background:#191027}html.ab-wait body{visibility:hidden}</style><script>
-/* A/B split. Each device gets a fixed number 0-99 the first time it opens the page; it sees the new page when the
-   number is below the configured share (Links Úteis > Configurações, default 50) and the previous page otherwise.
-   Changing the share moves people consistently (raising it adds people to the new page, never swaps them).
-   No decision is taken without storage (then the new page is shown and the visit stays out of the comparison). */
-(function(){
- var d=document.documentElement,done=function(){d.className=d.className.replace(' ab-wait','')};d.className+=' ab-wait';
- var get=function(k){try{return localStorage.getItem(k)}catch(e){return null}},set=function(k,v){try{localStorage.setItem(k,String(v));return localStorage.getItem(k)===String(v)}catch(e){return false}};
- var ok=set('ae-probe',1);try{localStorage.removeItem('ae-probe')}catch(e){}
- var bucket=null;
- if(ok){var b=parseInt(get('ae-bucket'),10);if(!(b>=0&&b<100)){b=Math.floor(Math.random()*100);set('ae-bucket',b)}bucket=b}
- window.__aeBucket=bucket;
- window.__aeCfg=new Promise(function(res){var fin=false,end=function(v){if(!fin){fin=true;res(v)}};setTimeout(function(){end(null)},1000);
-  try{fetch('/api/links-uteis/public-config',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(end).catch(function(){end(null)})}catch(e){end(null)}});
- window.__aeStay=window.__aeCfg.then(function(v){
-  var pct=50;
-  if(v&&typeof v.new_percent==='number'&&v.new_percent>=0&&v.new_percent<=100&&v.new_percent%1===0){pct=v.new_percent;if(ok)set('ae-pct',pct)}
-  else if(ok){var c=parseInt(get('ae-pct'),10);if(c>=0&&c<=100)pct=c}
-  if(bucket!==null&&bucket>=pct){location.replace('/aula-experimental/antiga.html'+(location.search?location.search+'&ab=1':'?ab=1')+location.hash);return false}
-  done();return true});
- setTimeout(done,2500);
-})();
-</script><style>
-/* Aula experimental V2: one start screen with the price on each option, a required rules confirmation,
-   named steps with progress saved on the device, always-visible WhatsApp help, a final check before
-   "done", and in-app browser tips. The EVO pages load inside the frame as before. */
-*{box-sizing:border-box}
-html,body{margin:0;height:100%}
-body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;width:100%;max-width:100vw;background:#191027;color:#fff;font-family:Arial,Helvetica,sans-serif}
-button{font:inherit;color:inherit;cursor:pointer}
-button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #d6a8ff;outline-offset:2px}
-.hdr{flex:none;background:#211331;box-shadow:0 2px 12px #0004;padding:9px 14px;padding-top:calc(9px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:8px;z-index:4}
-.hdr .row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;max-width:900px;margin:0 auto}
-.brand{font-size:15px;font-weight:900;white-space:nowrap}.brand b{color:#ca9bff}
-.help{flex:none;display:flex;align-items:center;gap:6px;border:0;border-radius:20px;background:#25d366;color:#06260f;font-weight:800;font-size:13px;padding:8px 12px}
-.steps{display:none;gap:6px;width:100%;max-width:900px;margin:0 auto}.prog{flex:1;min-width:0}.prog[hidden]{display:none}.prog small{display:block;font-size:11px;color:#e6d3ff;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bars{display:flex;gap:4px}.bars i{display:block;height:5px;border-radius:10px;background:#58456a;flex:1}.bars i.on{background:#bf7dff}.bars i.ok{background:#46d98a}
-@media(min-width:620px){.steps:not([hidden]){display:flex}.prog{display:none}}
-.stp{flex:1;min-width:0;display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:10px;background:#2c1a3d;font-size:12px;font-weight:700;color:#b9a3cc;white-space:nowrap;overflow:hidden}
-.stp i{flex:none;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:11px;background:#4b3660;color:#fff}
-.stp.on{background:#4a2c66;color:#fff}.stp.on i{background:#bf7dff;color:#1a0e26}
-.stp.ok{color:#c9f5dc}.stp.ok i{background:#46d98a;color:#06260f}
-#banners{flex:none;width:100%}
-.banner{padding:10px 14px;font-size:13px;line-height:1.4}
-.banner>div{max-width:900px;margin:0 auto;display:flex;gap:10px;align-items:flex-start}
-.banner.resume{background:#28422f;border-bottom:1px solid #3d7a50}
-.banner.tip{background:#4a3a13;border-bottom:1px solid #8a6d1f}
-.banner .two{display:flex;gap:6px;margin-top:7px;flex-wrap:wrap}
-.banner button{border:0;border-radius:10px;padding:8px 12px;font-weight:800;font-size:12.5px;background:#fff;color:#1b2a20}
-.banner button.ghost{background:transparent;color:#d9efe0;border:1px solid #5f9c74}
-.main{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;max-width:900px;margin:0 auto;position:relative}
-.view[hidden]{display:none!important}
-
-/* start */
-body.on-start{background:linear-gradient(155deg,#241034,#4a2065)}
-#start{flex:1;min-height:0;overflow:auto;padding:20px 16px 28px;width:100%}
-.startin{max-width:520px;margin:0 auto}
-.kick{font-size:11.5px;letter-spacing:2px;color:#cf9aff;font-weight:800}
-#start h1{font-size:27px;line-height:1.15;margin:8px 0}
-.sub{margin:0 0 14px;color:#f0ddff;line-height:1.5}
-.mini{display:flex;gap:6px;margin:0 0 18px;flex-wrap:wrap}.mini span{padding:5px 10px;border-radius:20px;background:#ffffff1a;font-size:12px;color:#ead8fb}
-.q{font-weight:800;margin:0 0 10px;font-size:16px}
-.opt{display:block;width:100%;text-align:left;border:0;border-radius:18px;background:#fff;color:#241034;padding:15px 14px 14px;margin-bottom:11px;box-shadow:0 4px 14px #0004}
-.opt:active{transform:scale(.99)}
-.opt .t{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:900;font-size:17px}
-.pill{flex:none;padding:4px 11px;border-radius:20px;font-size:13px;font-weight:900}
-.pill.free{background:#d4f7e2;color:#0d5a2e}.pill.paid{background:#efe0ff;color:#5a1d8c}
-.opt small{display:block;margin-top:5px;color:#6a5578;font-size:13px;line-height:1.35}
-.fine{margin:6px 2px 0;font-size:12.5px;color:#d9c4ee;line-height:1.5}
-
-/* flow */
-#flow{flex:1;min-height:0;display:flex;flex-direction:column}
-.guide{flex:none;margin:8px 12px 0;padding:8px 11px;border-radius:12px;background:#38204e;border:1px solid #8652a9;font-size:13px;line-height:1.4;cursor:pointer}
-.guide .gt{display:flex;justify-content:space-between;align-items:center;gap:8px}.guide strong{font-size:14px}.guide .gt i{font-style:normal;color:#cfa9ee;transition:transform .2s}.guide.min .gt i{transform:rotate(-90deg)}.guide.min #guideText{display:none}.guide #guideText{display:block;margin-top:2px}.guide em{font-style:normal;color:#e2b5ff;font-weight:800}
-.evo{flex:1;min-height:0;margin:8px 12px 0;border-radius:14px 14px 0 0;background:#202020;position:relative;overflow:hidden;isolation:isolate}
-.evo iframe{display:block;position:absolute;inset:0;width:100%;height:100%;border:0;background:#202020;overflow:auto}
-.foot{flex:none;background:#211331;padding:8px 12px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -5px 24px #0008;display:flex;flex-direction:column;gap:5px;z-index:3}
-.meta{display:flex;justify-content:center;align-items:center;gap:7px;flex-wrap:wrap;line-height:1.3}
-.foot .r{display:flex;gap:8px}
-.back{flex:none;border:0;border-radius:12px;padding:12px 14px;background:#483358;font-weight:800}
-.next{flex:1;min-width:0;border:0;border-radius:12px;padding:12px;background:#bf7dff;color:#1a0e26;font-weight:900;font-size:15px}
-.ext{text-align:center;font-size:12.5px;color:#e6c7ff;padding:2px}
-.save{text-align:center;font-size:11.5px;color:#b9a3cc}.slow{text-align:center;font-size:12.5px;color:#ffd98a;font-weight:700}.slow[hidden]{display:none}
-body.keyboard-open .foot,body.keyboard-open .guide,body.keyboard-open .steps{display:none}
-
-/* confirm + done */
-.center{flex:1;min-height:0;overflow:auto;text-align:center;padding:30px 20px;max-width:520px;width:100%;margin:0 auto}
-.center .big{font-size:54px;line-height:1}.center h1{font-size:25px;margin:14px 0 8px}.center p{color:#ddc9eb;line-height:1.55;margin:0 0 6px}
-.btnc{display:block;width:100%;border:0;border-radius:14px;padding:15px;font-weight:900;font-size:15.5px;margin-top:12px;text-align:center;text-decoration:none}
-.btnc.yes{background:#46d98a;color:#06260f}.btnc.wa{background:#25d366;color:#06260f}.btnc.sec{background:#483358;color:#fff}.btnc.acc{background:#bf7dff;color:#1a0e26}
-.btnc:disabled{opacity:.4;cursor:not-allowed}
-.note{margin:16px 0 4px;padding:14px;border-radius:14px;background:#160b25;border:1px solid #4d3366;text-align:left;font-size:14px;line-height:1.5;white-space:pre-line}
-.note[hidden]{display:none}
-
-/* sheets */
-.scrim{position:fixed;inset:0;z-index:20;background:#000a;display:flex;align-items:flex-end;justify-content:center}
-.scrim[hidden]{display:none}
-.sheet{width:100%;max-width:520px;background:#211331;border-radius:22px 22px 0 0;border-top:1.5px solid #674780;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:92dvh;overflow:auto}
-.sheet h3{margin:0 0 8px;font-size:19px}.sheet p{margin:0 0 10px;color:#e6d3ff;line-height:1.45;font-size:14px}
-.rules{margin:0 0 10px;padding:12px 13px;border-radius:14px;background:#160b25;border:1px solid #4d3366;font-size:13.5px;line-height:1.5;color:#eadbf4}.rules p{margin:0 0 7px;color:inherit}.rules p:last-child{margin:0}
-.ack{display:flex;gap:11px;align-items:flex-start;font-size:14px;line-height:1.4;cursor:pointer;padding:6px 2px 4px}
-.ack input{width:24px;height:24px;flex:0 0 24px;accent-color:#c27aff;margin:0}
-.msg{padding:11px 12px;border-radius:12px;background:#dcf8c6;color:#0b2a12;font-size:13.5px;line-height:1.4;margin-bottom:12px}
-.toast{position:fixed;left:12px;right:12px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:30;max-width:520px;margin:0 auto;padding:11px 14px;border-radius:12px;background:#fff;color:#241034;font-weight:700;font-size:13.5px;box-shadow:0 8px 24px #0008;opacity:0;transform:translateY(10px);transition:opacity .25s,transform .25s;pointer-events:none}
-.toast.on{opacity:1;transform:none}
-@media(min-width:900px){.evo{margin-left:0;margin-right:0}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Bike Pop | Aula experimental</title>
+<meta name="theme-color" content="#0b0a1f">
+<style>
+/* Aula experimental V3: cadastro, código no WhatsApp, grade, bike, Pix e reserva confirmada, tudo nesta página.
+   Usa a sessão "experimental" do Club Pop (sem PIN) e as mesmas rotas de grade, sala, Pix e reserva. */
+*{box-sizing:border-box}html,body{margin:0}
+body{background:#0b0a1f;color:#f4f2ff;font:15px/1.45 Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;min-height:100vh}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+.wrap{max-width:480px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+.top{padding:16px 18px 8px;display:flex;flex-direction:column;gap:10px;position:sticky;top:0;background:#0b0a1f;z-index:2}
+.bar{display:flex;justify-content:space-between;align-items:center}
+.back{width:44px;height:44px;border-radius:22px;border:1px solid #3b3570;background:#17153a;font-size:18px}
+.back[hidden]{visibility:hidden;display:block}
+.brand{font-weight:900;font-size:15px;letter-spacing:.06em;color:#c4b5fd}.cnt{width:44px;text-align:right;font-size:12px;color:#b9b4d8}
+.prog{display:flex;gap:5px}.prog i{flex:1;height:5px;border-radius:3px;background:#241f4f}.prog i.on{background:#8b5cf6}
+main{flex:1;padding:6px 18px 130px;display:flex;flex-direction:column;gap:12px}
+h1{margin:4px 0 0;font-size:26px;line-height:1.15;font-weight:900}h1 em{font-style:normal;color:#22d3ee}
+.lead{margin:0;color:#b9b4d8;font-size:14px}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:13px;color:#b9b4d8}
+label.f input{height:48px;border-radius:12px;border:1px solid #3b3570;background:#17153a;padding:0 14px;font-size:16px;outline:none}
+label.f input:focus{border-color:#22d3ee}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}label.f{min-width:0}label.f input{width:100%;min-width:0}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:#d8d4f2;cursor:pointer}
+.chk input{width:22px;height:22px;flex:0 0 22px;margin:0;accent-color:#39ff88}
+.info{font-size:12.5px;color:#b9b4d8;background:#17153a;border-radius:12px;padding:10px 12px}
+.warn{font-size:13px;color:#ffe9b8;border:1.5px solid #ffc94d66;background:#ffc94d10;border-radius:14px;padding:11px 13px}.warn b{color:#ffc94d}
+.err{font-size:13.5px;color:#ffd0d0;background:#ff5a5a1a;border:1px solid #ff5a5a66;border-radius:12px;padding:10px 12px}
+.code{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.code input{height:64px;border-radius:14px;border:2px solid #3b3570;background:#17153a;text-align:center;font-size:28px;font-weight:900;outline:none}
+.code input:focus{border-color:#22d3ee}
+.days{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.day{flex:0 0 62px;min-height:60px;border-radius:14px;border:1px solid #3b3570;background:#17153a;font-weight:800;font-size:12px;line-height:1.2}
+.day b{display:block;font-size:19px}.day.on{border-color:#8b5cf6;background:#2a1f6b}
+.cls{display:flex;justify-content:space-between;align-items:center;text-align:left;padding:14px 16px;border-radius:16px;border:1.5px solid #3b3570;background:#17153a;width:100%}
+.cls b{font-size:16px;display:block}.cls small{color:#b9b4d8;font-size:13px}.cls .fr{font-size:12px;font-weight:800;color:#39ff88;white-space:nowrap}.cls.full .fr{color:#ff9b9b}.cls.on{border-color:#22d3ee}
+.stage{text-align:center;font-size:11px;letter-spacing:.2em;color:#b9b4d8;border:1px solid #3b3570;border-radius:10px;padding:6px}
+.room{display:flex;flex-direction:column;gap:8px}.row{display:flex;justify-content:center;gap:6px}
+.bk{width:36px;height:40px;border-radius:10px;border:1.5px solid #3b3570;background:#17153a;font-weight:900;font-size:13px;padding:0}
+.bk.taken,.bk.offline{background:#1b1838;color:#6f6a94;border-color:#241f4f;cursor:not-allowed}.bk.sel{background:#39ff88;color:#0b0a1f;border-color:#39ff88}
+.legend{display:flex;gap:14px;font-size:12px;color:#b9b4d8;justify-content:center}
+.offer{display:flex;flex-direction:column;gap:5px;text-align:left;padding:16px;border-radius:18px;border:2px solid #3b3570;background:#17153a;width:100%}
+.offer.on{border-color:#22d3ee}.offer .t{display:flex;justify-content:space-between;gap:10px}.offer b{font-size:17px}.offer .p{font-size:19px;font-weight:900;white-space:nowrap}.offer small{color:#b9b4d8}.offer .tag{color:#39ff88;font-weight:800;font-size:12px}
+.qr{width:220px;height:220px;border-radius:18px;background:#fff;padding:10px;align-self:center}
+.btn2{height:48px;border-radius:14px;border:1px solid #3b3570;background:#17153a;font-weight:800;width:100%}
+.ok{width:64px;height:64px;border-radius:32px;background:#39ff88;color:#0b0a1f;display:grid;place-items:center;font-size:32px;font-weight:900}
+.card{background:#17153a;border-radius:16px;padding:14px 16px;display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px}.card span{color:#b9b4d8}
+.wa{background:#0f2a1e;border:1px solid #1f5a3d;border-radius:14px;padding:12px 14px;font-size:13px;color:#dcfce7}
+.foot{position:fixed;left:0;right:0;bottom:0;background:#0b0a1fee;border-top:1px solid #241f4f;padding:12px 18px calc(16px + env(safe-area-inset-bottom))}
+.foot .in{max-width:444px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
+.sum{display:flex;justify-content:space-between;font-size:14px}.sum span{color:#b9b4d8}
+.cta{height:56px;border-radius:28px;border:0;background:linear-gradient(90deg,#39ff88,#22d3ee);color:#0b0a1f;font-size:17px;font-weight:900;width:100%}
+.cta:disabled{opacity:.45;cursor:default}
+.muted{color:#b9b4d8;font-size:13px}.center{text-align:center}
+.help{color:#22d3ee;font-size:13px;text-align:center;text-decoration:none}
+[hidden]{display:none!important}
 </style></head><body>
-<header class="hdr"><div class="row"><div class="brand">STUDIO <b>BIKE POP</b></div><div class="prog" id="prog" hidden><small id="progText"></small><div class="bars" id="bars"></div></div><button class="help" id="help" type="button"><span aria-hidden="true">💬</span> Ajuda</button></div><div class="steps" id="steps" hidden></div></header>
-<div id="banners"></div>
-<main class="main">
- <section id="start" class="view"><div class="startin">
-  <div class="kick">STUDIO BIKE POP</div><h1>Sua aula experimental</h1><p class="sub">Cadastro, horário e pronto. Leva cerca de 3 minutos.</p>
-  <div class="mini"><span>1 Cadastro</span><span>2 Pagamento (só tarde/noite)</span><span>3 Horário</span></div>
-  <p class="q">Quando você quer pedalar?</p>
-  <button class="opt" id="morning" type="button"><div class="t"><span>☀️ Manhã</span><span class="pill free">GRÁTIS</span></div><small>Segunda a sexta, exceto feriados</small></button>
-  <button class="opt" id="evening" type="button"><div class="t"><span>🌙 Tarde, noite, sábado ou feriado</span><span class="pill paid">R$ 25</span></div><small>Aula avulsa R$ 25 ou pacote de 3 aulas por R$ 45</small></button>
-  <p class="fine">Feriado? Escolha a segunda opção. Antes de seguir, você confirma as regras da aula experimental.</p>
- </div></section>
- <section id="flow" class="view" hidden>
-  <aside class="guide" id="guide" role="button" tabindex="0" aria-expanded="true" aria-label="Dicas do passo. Toque para recolher ou abrir"><div class="gt"><strong id="guideTitle"></strong><i aria-hidden="true">▾</i></div><span id="guideText"></span></aside>
-  <div class="evo"><iframe id="frame" title="Página da EVO" allow="payment *" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
-  <footer class="foot"><div class="r"><button class="back" id="back" type="button" aria-label="Voltar">←</button><button class="next" id="next" type="button"></button></div>
-   <div class="meta"><span class="save">✓ Progresso salvo</span><span class="save" aria-hidden="true">·</span><a class="ext" id="external" target="_blank" rel="noopener noreferrer">Não carrega? Abrir em tela cheia ↗</a></div>
-   <div class="slow" id="slow" hidden>A EVO está demorando. Se não carregar, toque em “Abrir em tela cheia”.</div></footer>
- </section>
- <section id="confirm" class="view" hidden><div class="center"><div class="big">🧾</div><h1>Apareceu a confirmação da reserva?</h1><p>Na EVO, depois de escolher o horário, deve aparecer a confirmação da sua aula.</p>
-  <button class="btnc yes" id="yes" type="button">Sim, minha aula está marcada ✓</button>
-  <button class="btnc wa" id="no" type="button">💬 Não consegui, quero ajuda</button>
-  <button class="btnc sec" id="recheck" type="button">← Voltar e conferir</button></div></section>
- <section id="done" class="view" hidden><div class="center"><div class="big">🎉</div><h1>Aula marcada!</h1><p>Esperamos você no Bike Pop.</p><div class="note" id="doneNote" hidden></div>
-  <button class="btnc acc" id="return" type="button">Voltar ao site do Bike Pop</button></div></section>
-</main>
-<div class="scrim" id="rulesSheet" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rulesTitle"><h3 id="rulesTitle">Antes de seguir</h3><div class="rules" id="rulesText"></div>
- <label class="ack"><input type="checkbox" id="ack"><span>Li e estou ciente das regras e valores da aula experimental.</span></label>
- <button class="btnc acc" id="go" type="button" disabled>Continuar →</button><p class="fine" id="ackHint" style="text-align:center;margin:8px 0 0">Marque a caixa acima para continuar.</p>
- <button class="btnc sec" id="change" type="button">Trocar o período</button></div></div>
-<div class="scrim" id="helpSheet" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="helpTitle"><h3 id="helpTitle">Fale com a gente no WhatsApp</h3><p>Já deixamos uma mensagem pronta, com o passo em que você está:</p><div class="msg" id="helpMsg"></div>
- <a class="btnc wa" id="helpGo" target="_blank" rel="noopener noreferrer">💬 Abrir o WhatsApp</a><button class="btnc sec" id="helpClose" type="button">Agora não</button></div></div>
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="wrap">
+<div class="top"><div class="bar"><button class="back" id="back" type="button" aria-label="Voltar" hidden>←</button><div class="brand">BIKE POP</div><div class="cnt" id="cnt"></div></div><div class="prog" id="prog"></div></div>
+<main id="main"></main>
+</div>
+<div class="foot" id="foot"><div class="in"><div class="sum" id="sum" hidden></div><button class="cta" id="cta" type="button"></button><a class="help" id="help" href="https://wa.me/551130521378?text=Oi!%20Preciso%20de%20ajuda%20com%20a%20aula%20experimental" target="_blank" rel="noopener">Precisa de ajuda? Fale com a gente no WhatsApp</a></div></div>
 <script>
-(function(){
 const $=id=>document.getElementById(id);
-const LS={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
-const urls={login:'https://www.studiobikepop.com.br/evo/8347/page/landing-page/login',payment:'https://www.studiobikepop.com.br/evo/8347/site/2r0uxi45YEMv9SU3tm%5BBAR%5Ddew%5BEQUAL%5D%5BEQUAL%5D',agenda:'https://www.studiobikepop.com.br/evo/8347/page/landing-page/agenda',morning:'https://www.studiobikepop.com.br/evo/8347/page/landing-page/agenda/1/false'};
-const cfg={whatsapp:'551130521378',done_note:''};
-const SITE='https://www.studiobikepop.com.br',DAY=864e5;
-Promise.resolve(window.__aeCfg).then(v=>v||fetch('/api/links-uteis/public-config',{cache:'no-store'}).then(r=>r.ok?r.json():null)).then(v=>{if(!v)return;
- for(const k of Object.keys(urls)){try{const u=new URL(v[k]);if(u.protocol==='https:'&&!u.username&&!u.password)urls[k]=u.href}catch{}}
- if(/^\d{12,15}$/.test(String(v.whatsapp||'')))cfg.whatsapp=String(v.whatsapp);
- if(typeof v.done_note==='string')cfg.done_note=v.done_note.slice(0,500);
- if(phase==='flow')setSrc();}).catch(()=>{});
-
-// One id per device, kept for 7 days, so a reload or a return is the same person (not a new visitor).
-function newId(){return (crypto.randomUUID&&crypto.randomUUID())||String(Date.now())+Math.random().toString(16).slice(2)}
-let sid='';try{const o=JSON.parse(LS.get('ae2-session')||'null');if(o&&o.id&&Date.now()-o.at<7*DAY)sid=String(o.id)}catch{}
-if(!sid)sid=newId();LS.set('ae2-session',JSON.stringify({id:sid,at:Date.now()}));
-
-function browserClass(){const ua=navigator.userAgent||'';
- if(/Instagram/i.test(ua))return'instagram';
- if(/FBAN|FBAV|FB_IAB/i.test(ua))return'facebook';
- if(/TikTok|musical_ly|BytedanceWebview/i.test(ua))return'tiktok';
- if(/iPhone|iPad|iPod/i.test(ua))return/Safari\//.test(ua)?(/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua)?'ios_other':'safari_ios'):'inapp_ios';
- if(/Android/i.test(ua))return/;\s*wv\)/.test(ua)?'inapp_android':(/Chrome\//.test(ua)&&!/EdgA|OPR|SamsungBrowser|Firefox/.test(ua)?'chrome_android':'android_other');
- if(/Windows|Macintosh|Linux|CrOS/i.test(ua))return'desktop';
- return'other'}
-const AB=window.__aeBucket!=null,BR=browserClass(),IN_APP=['instagram','facebook','tiktok','inapp_ios','inapp_android'].includes(BR);
-
-let phase='start',period='',step=0,stages=[],tipSent=false,loaded=false,slowT=0,toastT=0;
-function track(event,detail={}){try{fetch('/api/links-uteis/event',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({event,link:'aula-experimental',session:sid,at:new Date().toISOString(),period,variant:'v2',arm:AB?'ab':'',browser:BR,...detail}),keepalive:true}).catch(()=>{})}catch{}}
-
-function buildStages(p){
- const cad={name:'Cadastro',label:'Cadastro',title:'Cadastro ou login',hint:'Primeira vez? Toque em <em>NÃO SOU CLIENTE</em> na tela abaixo. Já tem conta? Entre com seu e-mail e senha.',action:'Já fiz meu cadastro →',url:()=>urls.login};
- const pay={name:'Pagamento',label:'Pagamento',title:'Pagamento',hint:'Aula avulsa R$ 25,00 ou pacote de 3 aulas R$ 45,00. Pagando pelo Pix, pode ir ao app do banco e voltar: <em>seu progresso fica salvo</em>.',action:'Já paguei →',url:()=>urls.payment};
- const ag=p==='morning'
-  ?{name:'Agendamento gratuito',label:'Horário',title:'Escolha seu horário',hint:'As aulas da manhã são gratuitas, de segunda a sexta, exceto feriados. A agenda já está filtrada para as aulas experimentais. Escolha um horário e confirme na EVO.',action:'Já escolhi meu horário ✓',url:()=>urls.morning}
-  :{name:'Agendamento',label:'Horário',title:'Escolha seu horário',hint:'Escolha um horário na agenda e confirme sua reserva na EVO. A reserva só vale depois da confirmação.',action:'Já escolhi meu horário ✓',url:()=>urls.agenda};
- return p==='morning'?[cad,ag]:[cad,pay,ag]}
-
-function setSrc(){const u=stages[step].url();if($('frame').getAttribute('src')!==u){loaded=false;$('frame').src=u}
- $('external').href=u;clearTimeout(slowT);$('slow').hidden=true;
- if(!loaded)slowT=setTimeout(()=>{if(!loaded){$('slow').hidden=false;track('iframe_slow',{step:stages[step].name})}},12000)}
-$('frame').addEventListener('load',()=>{loaded=true;clearTimeout(slowT);$('slow').hidden=true});
-
-function saved(){try{const o=JSON.parse(LS.get('ae2-progress')||'null');if(o&&(o.period==='morning'||o.period==='evening')&&Number.isInteger(o.step)&&o.step>=0&&Date.now()-o.at<3*DAY)return o}catch{}return null}
-function banners(){
- const b=$('banners');b.replaceChildren();
- if(phase==='start'&&offered){const o=saved();if(o){const st=buildStages(o.period)[Math.min(o.step,buildStages(o.period).length-1)];
-  const d=document.createElement('div');d.className='banner resume';d.innerHTML='<div><div><b>Continuar de onde parou?</b><br>Você estava em: <span id="rl"></span>.<div class="two"><button type="button" id="rc">Continuar</button><button type="button" class="ghost" id="rn">Começar de novo</button></div></div></div>';
-  b.append(d);$('rl').textContent=st.label;
-  $('rc').onclick=()=>{period=o.period;stages=buildStages(period);step=Math.min(o.step,stages.length-1);phase='flow';offered=false;track('resume_continue',{step:stages[step].name});render()};
-  $('rn').onclick=()=>{LS.del('ae2-progress');offered=false;track('resume_restart');banners()}}}
- if(IN_APP&&phase==='flow'){const d=document.createElement('div');d.className='banner tip';d.innerHTML='<div><div>⚠️ <b>Você está no navegador de um aplicativo.</b> Se o login não funcionar, toque em <b>⋯</b> (ou no ícone de compartilhar) e escolha <b>“Abrir no navegador”</b>.</div></div>';b.append(d);if(!tipSent){tipSent=true;track('tip_browser_view')}}}
-let offered=!!saved();
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=v=>'R$ '+Number(v||0).toFixed(2).replace('.',',');
+const pad=n=>String(n).padStart(2,'0');
+const KEY='ae_trial_token',ROWS=[[1,8],[9,16],[17,25],[26,34]],WD=['DOM','SEG','TER','QUA','QUI','SEX','SÁB'];
+const MSG={NOME_COMPLETO_OBRIGATORIO:'Escreva seu nome e sobrenome.',CPF_INVALIDO:'Confira o CPF.',CELULAR_INVALIDO:'Confira o celular com DDD.',EMAIL_INVALIDO:'Confira o e-mail.',DATA_NASCIMENTO_INVALIDA:'Confira a data de nascimento (dd/mm/aaaa).',ACEITE_O_WHATSAPP:'Marque que aceita receber a confirmação no WhatsApp.',MUITAS_TENTATIVAS_TENTE_MAIS_TARDE:'Muitas tentativas. Tente de novo em 1 hora ou fale com a gente.',VOCE_JA_E_ALUNO_USE_O_CLUB_POP:'Você já é aluno! Reserve suas aulas pelo app Club Pop.',FALE_COM_A_RECEPCAO:'Já existe um cadastro com esse CPF e outro celular. Fale com a gente no WhatsApp para liberar.',WHATSAPP_INDISPONIVEL:'Não conseguimos enviar o código agora. Tente de novo em instantes.',CODIGO_INCORRETO:'Código incorreto.',CODIGO_EXPIRADO_PECA_OUTRO:'O código expirou. Volte e peça outro.',EVO_CADASTRO_FALHOU:'Não conseguimos concluir seu cadastro agora. Tente de novo em instantes.',SERVICO_INDISPONIVEL:'Essa opção não está disponível.',ACEITE_A_POLITICA_DE_CANCELAMENTO:'Marque que está ciente da regra de cancelamento.',BIKE_OCUPADA:'Essa bike acabou de ser ocupada. Escolha outra.',VOCE_JA_ESTA_NESTA_AULA:'Você já está nesta aula.',AULA_JA_INICIADA:'Essa aula já começou.',SEM_POP_CREDITOS:'Você não tem aulas disponíveis.',CANCELAMENTO_TARDIO:'Fora do prazo de cancelamento.',AGENDA_INDISPONIVEL:'A grade não carregou. Tente de novo.',EVO_INDISPONIVEL:'Sistema da academia indisponível. Tente em instantes.',PIX_PRODUCTION_DISABLED:'Pagamento indisponível no momento.',NAO_AUTORIZADO:'Sua sessão expirou. Comece de novo.'};
+const say=e=>MSG[e]||'Algo deu errado. Tente de novo.';
+let st={step:0,mode:'buy',token:null,lead:null,form:{},day:null,classes:[],cls:null,room:null,bike:null,offers:[],offer:null,accepted:false,order:null,poll:null,booking:null,credits:null,err:''};
+try{const u=new URL(location.href),a=u.searchParams.get('acesso');if(a){localStorage.setItem(KEY,a);u.searchParams.delete('acesso');history.replaceState(null,'',u.pathname+u.search)}st.token=localStorage.getItem(KEY)}catch{}
+// Funnel on the same report as the previous pages (Links Úteis).
+let sid;try{sid=localStorage.getItem('ae2-session')||crypto.randomUUID();localStorage.setItem('ae2-session',sid)}catch{sid=String(Math.random())}
+function track(event,detail={}){try{fetch('/api/links-uteis/event',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({event,link:'aula-experimental',session:sid,variant:'v3',...detail}),keepalive:true}).catch(()=>{})}catch{}}
+async function api(path,opts={}){const r=await fetch(path,{...opts,cache:'no-store',headers:{...(st.token?{Authorization:'Bearer '+st.token}:{}),...(opts.body?{'Content-Type':'application/json'}:{})}});const d=await r.json().catch(()=>({}));if(r.status===401&&st.token){localStorage.removeItem(KEY);st.token=null}if(!r.ok||d.ok===false)throw Object.assign(Error(d.error||'HTTP_'+r.status),{d});return d}
+const post=(p,b)=>api(p,{method:'POST',body:JSON.stringify(b)});
+const spDay=n=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date(Date.now()+n*864e5));
+const brDay=d=>{const [y,m,dd]=d.split('-');return WD[new Date(d+'T12:00:00-03:00').getDay()].charAt(0)+WD[new Date(d+'T12:00:00-03:00').getDay()].slice(1).toLowerCase()+' '+dd+'/'+m};
+const STEPS=['Cadastro','Código','Aula','Bike','Pagamento','Pix','Pronto'];
+function go(n){st.step=n;st.err='';render();window.scrollTo(0,0);if(n===0)track('step_view',{step:'Cadastro'});if(n===2)track('step_view',{step:'Agendamento'});if(n===4)track('step_view',{step:'Pagamento'})}
+function fail(e){st.err=say(e.message||e);busy(false);render()}
+function busy(on,label){const b=$('cta');b.disabled=!!on;if(label)b.textContent=label}
 
 function render(){
- ['start','flow','confirm','done'].forEach(v=>{$(v).hidden=v!==phase});
- $('steps').hidden=phase!=='flow';if(phase!=='flow')$('prog').hidden=true;document.body.classList.toggle('on-start',phase==='start');
- if(phase==='flow'){
-  const stage=stages[step];
-  $('prog').hidden=false;$('progText').textContent=(step+1)+'/'+stages.length+' · '+stage.label;$('bars').innerHTML=stages.map((_,i)=>'<i class="'+(i<step?'ok':i===step?'on':'')+'"></i>').join('');
-  $('steps').innerHTML=stages.map((s,i)=>'<div class="stp '+(i<step?'ok':i===step?'on':'')+'"><i>'+(i<step?'✓':(i+1))+'</i>'+s.label+'</div>').join('');
-  $('guideTitle').textContent=(step+1)+' · '+stage.title;$('guideText').innerHTML=stage.hint;$('next').textContent=stage.action;
-  setSrc();LS.set('ae2-progress',JSON.stringify({period,step,at:Date.now()}));track('step_view',{step:stage.name});
+ const s=st.step,m=$('main');
+ $('prog').innerHTML=STEPS.map((_,i)=>'<i class="'+(i<=s?'on':'')+'"></i>').join('');
+ $('cnt').textContent=st.mode==='buy'&&s<7?(s+1)+'/7':'';
+ $('back').hidden=!([1,3,4].includes(s)||(s===2&&st.mode==='credit'));
+ $('sum').hidden=true;$('cta').hidden=false;$('cta').disabled=false;
+ const err=st.err?'<div class="err" role="alert">'+esc(st.err)+'</div>':'';
+ if(s===0){
+  const f=st.form;
+  m.innerHTML='<h1>Sua aula experimental <em>em 5 minutos</em></h1><p class="lead">Cadastro, escolha da aula e da bike, Pix e pronto. A confirmação chega no seu WhatsApp.</p>'+
+  '<label class="f">Nome completo<input id="fName" autocomplete="name" value="'+esc(f.name)+'"></label>'+
+  '<label class="f">CPF<input id="fCpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" value="'+esc(f.cpf)+'"></label>'+
+  '<div class="two"><label class="f">Celular (WhatsApp)<input id="fPhone" inputmode="tel" autocomplete="tel" placeholder="(11) 90000-0000" value="'+esc(f.phone)+'"></label><label class="f">Nascimento<input id="fBirth" inputmode="numeric" placeholder="dd/mm/aaaa" value="'+esc(f.birthDate)+'"></label></div>'+
+  '<label class="f">E-mail<input id="fEmail" type="email" autocomplete="email" value="'+esc(f.email)+'"></label>'+
+  '<label class="chk"><input type="checkbox" id="fOpt"'+(f.whatsappOptIn?' checked':'')+'><span>Aceito receber o código e a confirmação da aula no WhatsApp.</span></label>'+
+  '<div class="info">Seu cadastro é criado direto na academia. Se você já foi aluno, usamos o cadastro que já existe. Seus dados seguem a <a href="/privacidade.html" style="color:#22d3ee">política de privacidade</a>.</div>'+err;
+  const mask=(el,fn)=>el.addEventListener('input',()=>{el.value=fn(el.value)});
+  mask($('fCpf'),v=>v.replace(/\D/g,'').slice(0,11).replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2'));
+  mask($('fPhone'),v=>{const d=v.replace(/\D/g,'').slice(0,11);return d.length>6?'('+d.slice(0,2)+') '+d.slice(2,d.length-4)+'-'+d.slice(-4):d.length>2?'('+d.slice(0,2)+') '+d.slice(2):d});
+  mask($('fBirth'),v=>v.replace(/\D/g,'').slice(0,8).replace(/(\d{2})(\d)/,'$1/$2').replace(/(\d{2})(\d)/,'$1/$2'));
+  $('cta').textContent='Criar cadastro';
  }
- if(phase==='confirm')track('confirm_view',{step:'Conferência'});
- banners();
+ if(s===1){
+  m.innerHTML='<h1>Confirme seu WhatsApp</h1><p class="lead">Enviamos um código de 4 dígitos para o celular terminado em <b>'+esc(st.lead?.phoneEnd)+'</b>.</p><div class="code">'+[0,1,2,3].map(i=>'<input id="c'+i+'" inputmode="numeric" maxlength="1" aria-label="Dígito '+(i+1)+'" autocomplete="one-time-code">').join('')+'</div><p class="muted">Não chegou? Volte e confira o número, ou fale com a gente no WhatsApp.</p>'+err;
+  [0,1,2,3].forEach(i=>{const el=$('c'+i);el.addEventListener('input',()=>{const d=el.value.replace(/\D/g,'');if(d.length>1){d.slice(0,4).split('').forEach((x,k)=>{if($('c'+k))$('c'+k).value=x});$('c3').focus();return}el.value=d;if(d&&i<3)$('c'+(i+1)).focus();if(code().length===4)next()});el.addEventListener('keydown',e=>{if(e.key==='Backspace'&&!el.value&&i)$('c'+(i-1)).focus()})});
+  setTimeout(()=>$('c0')?.focus(),50);$('cta').textContent='Confirmar código';
+ }
+ if(s===2){
+  if(!st.day)st.day=spDay(0);
+  const days=[0,1,2,3,4,5,6].map(spDay);
+  m.innerHTML=(st.mode==='credit'?'<h1>Reserve sua próxima aula</h1><p class="lead">Você tem '+(st.credits?.balance||0)+' aula(s) para usar.</p>':'<h1>Escolha sua aula</h1>')+
+  '<div class="days">'+days.map(d=>'<button type="button" class="day'+(d===st.day?' on':'')+'" data-day="'+d+'">'+WD[new Date(d+'T12:00:00-03:00').getDay()]+'<b>'+d.slice(8)+'</b></button>').join('')+'</div>'+
+  '<div id="clsList" style="display:flex;flex-direction:column;gap:10px">'+(st.classes===null?'<p class="muted">Carregando a grade…</p>':st.classes.length?st.classes.map((c,i)=>'<button type="button" class="cls'+(c.free?'':' full')+(st.cls&&st.cls.idConfiguration===c.idConfiguration&&st.cls.date===c.date?' on':'')+'" data-c="'+i+'"'+(c.free?'':' disabled')+'><span><b>'+esc(c.time)+' · '+esc(c.name)+'</b><small>'+(c.instructor?'com '+esc(c.instructor):'')+'</small></span><span class="fr">'+(c.free?c.free+' bikes livres':'Lotada')+'</span></button>').join(''):'<p class="muted">Sem aulas com bikes livres neste dia. Escolha outro dia.</p>')+'</div>'+err;
+  m.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{st.day=b.dataset.day;st.cls=null;loadClasses()});
+  m.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{st.cls=st.classes[Number(b.dataset.c)];st.bike=null;st.room=null;go(3);loadRoom()});
+  $('cta').hidden=true;
+ }
+ if(s===3){
+  const r=st.room;
+  m.innerHTML='<h1>Escolha sua bike</h1><p class="lead">'+esc(brDay(st.cls.date)+' às '+st.cls.time+' · '+st.cls.name)+'</p><div class="stage">PROFESSOR</div>'+
+  (r?'<div class="room">'+ROWS.map(([a,z])=>{let h='';for(let k=a;k<=z;k++){const i=r.bikes[k-1]||{state:'offline'},cls=i.state==='free'?'':' '+i.state;h+='<button type="button" class="bk'+cls+(st.bike===k?' sel':'')+'" data-b="'+k+'"'+(i.state==='free'?'':' disabled')+' aria-label="Bike '+k+'">'+pad(k)+'</button>'}return '<div class="row">'+h+'</div>'}).join('')+'</div><div class="legend"><span>■ Livre</span><span style="color:#6f6a94">■ Ocupada</span><span style="color:#39ff88">■ Sua</span></div>':'<p class="muted">Carregando a sala…</p>')+err;
+  m.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{st.bike=Number(b.dataset.b);render()});
+  $('cta').textContent=st.mode==='credit'?'Reservar esta bike':'Continuar para o pagamento';$('cta').disabled=!st.bike;
+  if(st.mode==='credit'){$('sum').hidden=false;$('sum').innerHTML='<span>Bike escolhida</span><b>'+(st.bike?pad(st.bike):'—')+'</b>'}
+ }
+ if(s===4){
+  m.innerHTML='<h1>Escolha como experimentar</h1><p class="lead">'+esc(brDay(st.cls.date)+' às '+st.cls.time+' · bike '+pad(st.bike))+'</p>'+
+  (st.offers.length?st.offers.map((o,i)=>'<button type="button" class="offer'+(st.offer===i?' on':'')+'" data-o="'+i+'"><span class="t"><b>'+esc(o.name)+'</b><span class="p">'+money(o.price)+'</span></span><small>'+(o.credits>1?o.credits+' aulas: esta já reservada e mais '+(o.credits-1)+' para usar'+(o.validityDays?' em '+o.validityDays+' dias':'')+'.':'1 aula para conhecer a Bike Pop'+(o.validityDays?'. Válida por '+o.validityDays+' dias':'')+'.')+'</small><span class="tag">'+(o.credits>1?o.credits+' aulas · sai '+money(o.price/o.credits)+' cada':'1 aula')+'</span></button>').join(''):'<p class="muted">Carregando opções…</p>')+
+  '<label class="chk warn"><input type="checkbox" id="pol"'+(st.accepted?' checked':'')+'><span><b>Atenção:</b> cancelamentos até <b>3 horas</b> antes (dias de semana) e <b>12 horas</b> antes (fins de semana e feriados). Fora do prazo, a aula é consumida. Estou ciente.</span></label>'+err;
+  m.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{st.offer=Number(b.dataset.o);render()});
+  $('pol').onchange=e=>{st.accepted=e.target.checked;render()};
+  const o=st.offers[st.offer];if(o){$('sum').hidden=false;$('sum').innerHTML='<span>'+esc(o.name)+'</span><b>'+money(o.price)+'</b>'}
+  $('cta').textContent='Pagar com Pix';$('cta').disabled=!(o&&st.accepted);
+ }
+ if(s===5){
+  const p=st.pix||{};
+  m.innerHTML='<h1 class="center">Pague com Pix</h1><p class="lead center">'+esc(st.offers[st.offer]?.name)+' · <b style="color:#f4f2ff">'+money(st.offers[st.offer]?.price)+'</b></p>'+
+  (p.qrCodeBase64?'<img class="qr" alt="QR Code do Pix" src="data:image/png;base64,'+esc(p.qrCodeBase64)+'">':'')+
+  '<button type="button" class="btn2" id="copy">Copiar código Pix</button><p class="muted center" id="payState">'+(st.waitBooking?'Pagamento confirmado! Reservando sua bike…':'Aguardando o pagamento. Assim que o Pix cair, reservamos a bike '+pad(st.bike)+' e você recebe a confirmação no WhatsApp.')+'</p>'+err;
+  $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(p.qrCode||'');$('copy').textContent='Código copiado ✓'}catch{prompt('Copie o código Pix:',p.qrCode||'')}};
+  $('cta').hidden=true;
+ }
+ if(s===6){
+  const b=st.booking;
+  m.innerHTML=b?'<div class="ok">✓</div><h1>Aula confirmada!</h1><div class="card"><span>Aula</span><b>'+esc(brDay(b.date)+' às '+b.time)+'</b><span>Turma</span><b>'+esc((b.activity||'Bike Pop')+(b.instructor?' com '+b.instructor:''))+'</b><span>Bike</span><b>'+pad(b.bike)+'</b>'+(st.credits?.balance?'<span>Aulas</span><b>mais '+st.credits.balance+' para reservar</b>':'')+'</div><div class="wa">Enviamos a confirmação no seu WhatsApp, com um link para ver ou cancelar a aula'+(st.credits?.balance?' e reservar as próximas':'')+'.</div><p class="muted">Chegue 10 minutos antes, com roupa confortável e uma garrafinha de água.</p>':
+  '<h1>Pagamento confirmado</h1><div class="warn">A bike '+pad(st.bike)+' foi ocupada antes da confirmação. Sua aula está guardada: escolha outra bike ou horário.</div>';
+  $('cta').textContent=b?(st.credits?.balance?'Reservar a próxima aula':'Ver minhas aulas'):'Escolher outra bike';
+ }
+ if(s===7){
+  const c=st.credits||{balance:0,bookings:[]};
+  m.innerHTML='<h1>Minhas aulas</h1>'+(c.bookings.length?c.bookings.map(b=>'<div class="card"><span>Aula</span><b>'+esc(brDay(b.date)+' às '+b.time)+'</b><span>Bike</span><b>'+pad(b.bike)+'</b><span></span><span>'+(b.canCancel?'<button type="button" class="btn2" data-cancel="'+esc(b.id)+'">Cancelar esta aula</button>':'<span class="muted">Fora do prazo de cancelamento</span>')+'</span></div>').join(''):'<p class="lead">Nenhuma aula reservada.</p>')+
+  '<p class="lead">'+(c.balance?'Você tem <b>'+c.balance+'</b> aula(s) para reservar.':'')+'</p>'+err;
+  m.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=async()=>{if(!confirm('Cancelar esta aula?'))return;try{await post('/pop-bike/cancel',{bookingId:b.dataset.cancel});await loadCredits();render()}catch(e){fail(e)}});
+  $('cta').textContent=c.balance?'Reservar aula':'Comprar aula experimental';
+ }
 }
-
-/* start: choose the period, then confirm the rules */
-const RULES={morning:'<p>☀️ <b>Manhã, de segunda a sexta, exceto feriados:</b> aula experimental <b>gratuita</b>, sem necessidade de pagamento.</p><p>Em feriados vale a regra da tarde/noite: aula avulsa por <b>R$ 25,00</b> ou pacote de <b>3 aulas por R$ 45,00</b>.</p>',
- evening:'<p>🌙 <b>Tarde, noite, sábados e feriados:</b> aula avulsa por <b>R$ 25,00</b> ou pacote de <b>3 aulas experimentais por R$ 45,00</b>.</p>'};
-function openRules(p){period=p;track('period_selected',{selected_period:p});
- $('rulesText').innerHTML=RULES[p]+'<p>O agendamento deve ser concluído na agenda da EVO. A escolha do período não confirma uma reserva.</p>';
- $('ack').checked=false;syncAck();$('rulesSheet').hidden=false;$('ack').focus()}
-function syncAck(){const ok=$('ack').checked;$('go').disabled=!ok;$('ackHint').hidden=ok}
-$('morning').onclick=()=>openRules('morning');$('evening').onclick=()=>openRules('evening');
-$('ack').onchange=syncAck;
-$('change').onclick=()=>{$('rulesSheet').hidden=true;period=''};
-$('go').onclick=()=>{if(!$('ack').checked)return;track('rules_acknowledged');$('rulesSheet').hidden=true;stages=buildStages(period);step=0;phase='flow';offered=false;render()};
-
-/* flow */
-function toggleGuide(){const g=$('guide'),min=g.classList.toggle('min');g.setAttribute('aria-expanded',String(!min))}
-$('guide').onclick=toggleGuide;$('guide').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleGuide()}};
-$('next').onclick=()=>{track('self_reported_step',{step:stages[step].name});if(step<stages.length-1){step++;render()}else{phase='confirm';render()}};
-$('back').onclick=()=>{if(step>0){step--;render()}else{phase='start';period='';render()}};
-$('external').onclick=()=>track('external_click',{step:stages[step]?stages[step].name:''});
-
-/* final check */
-$('yes').onclick=()=>{track('self_reported_completion',{step:'Conferência'});LS.del('ae2-progress');phase='done';
- const n=$('doneNote');n.textContent=cfg.done_note;n.hidden=!cfg.done_note;render()};
-$('no').onclick=()=>{track('confirm_help',{step:'Conferência'});openHelp(false)};
-$('recheck').onclick=()=>{phase='flow';step=stages.length-1;render()};
-$('return').onclick=()=>{window.location.assign(SITE)};
-
-/* help */
-function where(){return phase==='flow'?stages[step].label:phase==='confirm'?'Horário (conferência final)':''}
-function openHelp(count){if(count)track('help_click',{step:where()});
- const per=period==='morning'?' (manhã)':period==='evening'?' (tarde/noite)':'',w=where();
- const text='Oi! Estou fazendo minha aula experimental'+per+(w?', no passo '+w:'')+', e preciso de ajuda.';
- $('helpMsg').textContent=text;$('helpGo').href='https://wa.me/'+cfg.whatsapp+'?text='+encodeURIComponent(text);$('helpSheet').hidden=false}
-$('help').onclick=()=>openHelp(true);
-$('helpGo').onclick=()=>{track('help_whatsapp',{step:where()});$('helpSheet').hidden=true};
-$('helpClose').onclick=()=>{$('helpSheet').hidden=true};
-for(const id of['rulesSheet','helpSheet'])$(id).addEventListener('click',e=>{if(e.target.id===id){if(id==='rulesSheet'){period='';}$(id).hidden=true}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('helpSheet').hidden)$('helpSheet').hidden=true;else if(!$('rulesSheet').hidden){$('rulesSheet').hidden=true;period=''}}});
-
-if(window.visualViewport){const check=()=>document.body.classList.toggle('keyboard-open',window.visualViewport.height<window.innerHeight*.73);window.visualViewport.addEventListener('resize',check);check()}
-Promise.resolve(window.__aeStay).then(stay=>{if(stay===false)return;track('page_view');if(offered)track('resume_offered');render()});
-})();
+const code=()=>[0,1,2,3].map(i=>$('c'+i)?.value||'').join('');
+async function loadClasses(){st.classes=null;render();try{st.classes=(await api('/trial/schedule?date='+st.day)).classes||[]}catch(e){st.classes=[];st.err=say(e.message)}render()}
+async function loadRoom(){try{st.room=await api('/trial/room?idConfiguration='+st.cls.idConfiguration+'&date='+st.cls.date)}catch(e){st.err=say(e.message)}render()}
+async function loadCredits(){try{st.credits=await api('/pop-bike/credits');return true}catch(e){if(e.message==='ALUNO_NAO_VINCULADO_A_UNIDADE'){st.credits={balance:0,bookings:[]};return true}return false}}
+async function next(){
+ const s=st.step;st.err='';
+ try{
+  if(s===0){
+   st.form={name:$('fName').value.trim(),cpf:$('fCpf').value,phone:$('fPhone').value,birthDate:$('fBirth').value,email:$('fEmail').value.trim(),whatsappOptIn:$('fOpt').checked};
+   busy(true,'Enviando código…');st.lead=await post('/trial/start',st.form);go(1);
+  }else if(s===1){
+   if(code().length!==4)return;busy(true,'Confirmando…');
+   const r=await post('/trial/verify',{leadId:st.lead.leadId,code:code(),cpf:st.form.cpf});
+   st.token=r.token;try{localStorage.setItem(KEY,r.token)}catch{}
+   st.mode='buy';go(2);loadClasses();
+  }else if(s===3){
+   if(!st.bike)return;
+   if(st.mode==='credit'){busy(true,'Reservando…');const r=await post('/pop-bike/book',{idConfiguration:st.cls.idConfiguration,date:st.cls.date,bike:st.bike,acceptedPolicy:true});st.booking=r.booking;await loadCredits();go(6);return}
+   go(4);if(!st.offers.length){st.offers=(await api('/trial/offers')).offers||[];if(st.offer===null&&st.offers.length)st.offer=0;render()}
+  }else if(s===4){
+   const o=st.offers[st.offer];if(!o||!st.accepted)return;busy(true,'Gerando Pix…');
+   await post('/trial/prepare',{serviceId:o.id,idConfiguration:st.cls.idConfiguration,date:st.cls.date,bike:st.bike,acceptedPolicy:true});
+   const draft=await post('/checkout/pix/draft',{unit:'bike',itemType:'service',itemId:o.id});
+   st.pix=await post('/checkout/pix/create',{orderId:draft.orderId});st.order=draft.orderId;st.waitBooking=false;go(5);poll();
+  }else if(s===6){
+   if(!st.booking){st.mode='credit';await loadCredits();st.cls=null;go(2);loadClasses();return}
+   if(st.credits?.balance){st.mode='credit';st.cls=null;st.bike=null;go(2);loadClasses()}else{await loadCredits();go(7)}
+  }else if(s===7){
+   st.mode=st.credits?.balance?'credit':'buy';st.cls=null;st.bike=null;st.offer=null;st.accepted=false;go(2);loadClasses();
+  }
+ }catch(e){fail(e)}
+}
+function poll(){clearInterval(st.poll);let n=0;st.poll=setInterval(async()=>{n++;try{
+ if(!st.waitBooking){const d=await api('/checkout/pix/status?orderId='+encodeURIComponent(st.order));if(['cancelled','expired','rejected'].includes(d.status)){clearInterval(st.poll);st.err='O Pix expirou ou foi cancelado. Volte e gere outro.';render();return}if(d.status==='approved'){st.waitBooking=true;n=0;render()}return}
+ const t=await api('/trial/status');const h=t.hold;
+ if(h&&h.orderId===st.order&&['booked','failed'].includes(h.state)){clearInterval(st.poll);await loadCredits();st.booking=h.state==='booked'?(st.credits?.bookings||[]).find(b=>b.id===h.bookingId)||{date:st.cls.date,time:st.cls.time,bike:st.bike,activity:st.cls.name,instructor:st.cls.instructor}:null;track('self_reported_completion');go(6)}
+ else if(n>40){clearInterval(st.poll);await loadCredits();go(7)}
+}catch{}},3000)}
+$('cta').onclick=next;
+$('back').onclick=()=>{const s=st.step;if(s===1)go(0);else if(s===3){go(2)}else if(s===4)go(3);else if(s===2&&st.mode==='credit')go(7)};
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&st.step===0&&e.target.tagName==='INPUT')next()});
+// Returning (link from WhatsApp or the same phone): straight to "Minhas aulas".
+(async()=>{track('page_view');if(st.token&&await loadCredits()){if(st.credits.bookings.length||st.credits.balance){go(7);return}st.mode='buy';go(2);loadClasses();return}go(0)})();
 </script></body></html>

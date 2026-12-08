@@ -99,7 +99,7 @@ const read=f=>fs.readFileSync(new URL('../'+f,import.meta.url),'utf8');
 const scripts=h=>[...h.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
 
 test('page: scripts parse, the rules confirmation is required, help goes to the official WhatsApp, old page kept',()=>{
- const h=read('aula-experimental/index.html');
+ const h=read('aula-experimental/guia.html');
  for(const code of scripts(h))assert.doesNotThrow(()=>new Function(code),'index.html script parses');
  assert.match(h,/<input type="checkbox" id="ack">/,'rules checkbox exists');
  assert.match(h,/id="go" type="button" disabled/,'Continuar starts disabled');
@@ -155,7 +155,7 @@ test('A/B split: an existing sessions table without the arm column is upgraded i
 });
 
 test('A/B page split: fixed bucket per device, share from settings, no event before the decision, same measures on both pages',()=>{
- const h=read('aula-experimental/index.html'),old=read('aula-experimental/antiga.html'),adm=read('admin-links-uteis.html');
+ const h=read('aula-experimental/guia.html'),old=read('aula-experimental/antiga.html'),adm=read('admin-links-uteis.html');
  for(const code of scripts(h))assert.doesNotThrow(()=>new Function(code));
  for(const code of scripts(old))assert.doesNotThrow(()=>new Function(code));
  assert.match(h,/ae-bucket/);assert.match(h,/bucket>=pct\)\{location\.replace\('\/aula-experimental\/antiga\.html'/,'higher buckets go to the previous page');
