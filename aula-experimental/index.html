@@ -251,7 +251,7 @@ function render(){
  if(s===7){
   const c=st.credits||{balance:0,bookings:[]};
   m.innerHTML='<h1>Minhas aulas</h1>'+(c.bookings.length?'<p class="lead">'+(c.bookings.length>1?'Suas próximas aulas na Bike Pop.':'Sua próxima aula na Bike Pop. Te esperamos!')+'</p>'+c.bookings.map(b=>ticket(b,true)).join(''):'<p class="lead">Nenhuma aula reservada.</p>')+
-  (c.balance?'<div class="info">Você tem <b style="color:#39ff88">'+c.balance+'</b> aula(s) para reservar.</div>':'')+(c.bookings.length?PARQ_CARD+FRIEND_CARD+TIPS:'')+
+  (c.balance?'<div class="info">Você tem <b style="color:#39ff88">'+c.balance+'</b> aula(s) para reservar.</div>':'')+(c.bookings.length?PARQ_CARD:'')+FRIEND_CARD+(c.bookings.length?TIPS:'')+
   (st.used&&!c.balance?'<div class="info">'+(c.bookings.length?'':'Sua aula experimental já foi utilizada. ')+'Gostou da Bike Pop? Fale com a gente no WhatsApp para conhecer os planos.</div>':'')+err;
   bindFriend();
   m.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=async()=>{if(!confirm('Cancelar esta aula?'))return;try{await post('/pop-bike/cancel',{bookingId:b.dataset.cancel});await loadCredits();render()}catch(e){fail(e)}});

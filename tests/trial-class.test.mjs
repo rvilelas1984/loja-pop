@@ -164,6 +164,6 @@ assert.equal(freeMorningClass('2026-12-12','08:00'),false,'Saturday');assert.equ
 {const fs=await import('node:fs');const page=fs.readFileSync(new URL('../aula-experimental/index.html',import.meta.url),'utf8');
  assert.ok(page.includes("const SHARE_URL='https://clubpopfit.com.br/aula-experimental?origem=amigo'"),'plain share link');
  const share=page.slice(page.indexOf('const SHARE_URL'),page.indexOf('const addrLine'));assert.ok(!/acesso|st\.token/.test(share),'share never carries the access token');
- assert.ok(page.includes('PARQ_CARD+FRIEND_CARD+TIPS'),'invite card on Minhas aulas');assert.ok(page.includes("'+FRIEND_CARD+TIPS"),'invite card on confirmation');
+ assert.ok(page.includes("(c.bookings.length?PARQ_CARD:'')+FRIEND_CARD+"),'invite card always on Minhas aulas');assert.ok(page.includes("'+FRIEND_CARD+TIPS"),'invite card on confirmation');
  assert.ok(page.includes('st.token=FRESH?null:'),'friend signup ignores the stored session');assert.ok(!/localStorage\.setItem\(KEY,r\.token\)/.test(page),'friend token is not persisted');}
 console.log('PASS trial class: code, EVO prospect/convert, package, auto booking, limits');
