@@ -5835,8 +5835,12 @@ if(url.pathname==="/admin/pix-refund"&&request.method==="POST"){
   const unsafeRefund=previousRefunds.some(x=>!["failed","rejected","cancelled"].includes(String(x.status).toLowerCase()));
   if(unsafeRefund)return json({ok:false,error:"ESTORNO_REQUER_CONFERENCIA",message:"Há estorno sem falha definitiva; consulte o Mercado Pago antes de repetir."},409);
   const lastFailed=failedRefunds[failedRefunds.length-1];
-  // Cada tentativa comprovadamente falha no provedor recebe uma chave nova (UUID).\n  // Reutilizar a mesma chave de uma tentativa failed pode provocar HTTP 500\n  // idempotency_validation_failed no Mercado Pago. A consulta acima bloqueia\n  // tentativas enquanto houver refund pending/processing ou já processado.\n  const refundKey=lastFailed?crypto.randomUUID():id+"-refund-v2";
-  let response;try{response=await fetch("https://api.mercadopago.com/v1/orders/"+encodeURIComponent(order.provider_order_id)+"/refund",{method:"POST",headers:{...headers,"X-Idempotency-Key":refundKey,"Content-Type":"application/json"}})}catch{return json({ok:false,error:"ESTORNO_REQUER_CONFERENCIA"},502)}
+  // Cada tentativa comprovadamente falha no provedor recebe uma chave nova (UUID).
+  // Reutilizar a mesma chave de uma tentativa failed pode provocar HTTP 500
+  // idempotency_validation_failed no Mercado Pago. A consulta acima bloqueia
+  // tentativas enquanto houver refund pending/processing ou já processado.
+  const refundKey=lastFailed?crypto.randomUUID():id+"-refund-v2";
+  let response;try{response=await fetch("https://api.mercadopago.com/v1/orders/"+encodeURIComponent(order.provider_order_id)+"/refund",{method:"POST",headers:{...headers,"X-Idempotency-Key":refundKey,"Content-Type":"application/json"}})}catch(e){console.error("PIX_REFUND_REQUEST_FAILED",id,String(e?.message||e).slice(0,160));try{await env.DB.prepare("INSERT INTO audit_log(actor_type,actor_id,action,entity_type,entity_id,metadata_json) VALUES('SYSTEM','mercadopago','PIX_REFUND_REQUEST_FAILED','club_pix_orders',?,?)").bind(id,JSON.stringify({error:String(e?.name||'Error').slice(0,40),message:String(e?.message||e).slice(0,160)})).run()}catch{}return json({ok:false,error:"ESTORNO_REQUER_CONFERENCIA",message:"Sem resposta do Mercado Pago. Use Conferir estorno Pix antes de tentar de novo."},502)}
   const result=await response.json().catch(()=>({}));
   if(!response.ok){
    // O provedor pode concluir o estorno antes de responder com erro. Consultar
