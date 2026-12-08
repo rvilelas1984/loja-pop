@@ -43,7 +43,7 @@ import { ensureTeacherLinks, validateTeacherLinks, teacherView } from "./lib/tea
 function favoriteEquipmentFromRows(rows,unit,activity){const type=unit==="bike"?"B":/step/i.test(activity||"")?"S":/jump/i.test(activity||"")?"J":null;if(!type)return "Livre";const selected=rows.filter(r=>unit==="bike"||(type==="S"?/step/i.test(r.activity||""):/jump/i.test(r.activity||"")));const nums=selected.map(r=>Number(r.slotNumber)).filter(n=>Number.isInteger(n)&&n>0);if(!nums.length)return "—";const counts={};for(const n of nums)counts[n]=(counts[n]||0)+1;const [num,count]=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0];return count/nums.length>=0.55?type+num:"—"}
 import {benefitVouchers} from './lib/benefit-vouchers.mjs';
 import {settleFitcoins,receptionRecord,receptionAction} from './lib/checkout-fitcoins.mjs';
-import { popBikeRoute, grantForOrder, serviceCredits, ensurePopBikeTables, bookingMessage } from './lib/pop-bike.mjs';
+import { popBikeRoute, grantForOrder, sellGrantAtEvo, serviceCredits, ensurePopBikeTables, bookingMessage } from './lib/pop-bike.mjs';
 import { options as checkoutOptions, quote as checkoutQuote, validateChoice, checkoutError, customerOrderStatus, storeEligibility, eligibleForItem } from './lib/checkout.mjs';
 import { currencyAdmin, currencyStudent, currencyRewardTick, currencyMissionProgress, activeCurrency, ledgerStatements, localToday } from './lib/currency-ledger.mjs';
 
@@ -75,7 +75,7 @@ async function settleCheckout(env,order) {
  const result=await settleFitcoins(env.DB,order,await checkoutEvo(env,order.unit));
  if(result.status==='approved'&&order.item_type==='service'&&order.unit==='bike'){
   // Fitcoins checkout of a Pop Credit service: release the credits right away.
-  try{const svc=((await clubContent(env)).services||[]).find(x=>String(x.id)===String(order.item_id)&&String(x.unit||'bike')==='bike');if(serviceCredits(svc)){await ensurePopBikeTables(env.DB);const fresh=await env.DB.prepare("SELECT * FROM club_pix_orders WHERE id=?").bind(order.id).first();if(fresh?.status==='approved'&&(Number(fresh.currency_quantity)===0||['confirmed','alternate_paid'].includes(fresh.external_state)))await grantForOrder(env.DB,fresh,svc);}}catch(e){console.error('POP_CREDIT_GRANT',e.message)}
+  try{const svc=((await clubContent(env)).services||[]).find(x=>String(x.id)===String(order.item_id)&&String(x.unit||'bike')==='bike');if(serviceCredits(svc)){await ensurePopBikeTables(env.DB);const fresh=await env.DB.prepare("SELECT * FROM club_pix_orders WHERE id=?").bind(order.id).first();if(fresh?.status==='approved'&&(Number(fresh.currency_quantity)===0||['confirmed','alternate_paid'].includes(fresh.external_state)))await grantForOrder(env.DB,fresh,svc);await popCreditEvoSale(env,fresh,svc);}}catch(e){console.error('POP_CREDIT_GRANT',e.message)}
  }
  return {...result,evoSale:result.status==='approved'?await syncCheckoutSale(env,order.id):null};
 }
@@ -105,6 +105,12 @@ const popBikeCache=new Map();
 // (shared by every worker isolate). If EVO refuses with 429/5xx, the last good copy
 // (up to 30 min old) is served so the schedule and room stay usable.
 async function popBikeCacheTable(db){await db.prepare("CREATE TABLE IF NOT EXISTS pop_bike_evo_cache(path TEXT PRIMARY KEY,data TEXT NOT NULL,fetched_at INTEGER NOT NULL)").run()}
+// Pop Credit paid: sell the configured EVO service with the amount paid, so the EVO issues
+// the invoice and later bookings consume that service. Never blocks the payment.
+async function popCreditEvoSale(env,order,service){
+ try{const r=await sellGrantAtEvo(env.DB,popBikeEvo(env),order,service);if(r.some(x=>x!=='sold'))console.error('POP_CREDIT_EVO_SALE',order.id,r.join(','));}
+ catch(e){console.error('POP_CREDIT_EVO_SALE',order.id,e.message)}
+}
 function popBikeEvo(env){
  return async(path,method="GET",opts={})=>{
   const ttl=method==="GET"?Number(opts.cacheSeconds||0):0,now=Date.now();
@@ -181,7 +187,7 @@ async function clubPixReconcile(env,order,result){
     env.DB.prepare("INSERT OR IGNORE INTO club_pix_fulfillment(order_id,member_id,unit,delivery_state) VALUES(?,?,?,'ready')").bind(order.id,order.member_id,order.unit),
     env.DB.prepare("INSERT INTO redemptions(member_id,redemption_type,reference_id,fitcoins,status,source_type,source_id,title,details,cash_amount,unit,dedupe_key) SELECT ?,?,?,0,?,'PIX',?,?,?, ?,?,? WHERE NOT EXISTS (SELECT 1 FROM redemptions WHERE dedupe_key=?)").bind(order.member_id,order.item_type,order.item_id,popCredits?"COMPLETED":"PENDING",order.item_id,popCredits?"Pop Créditos":"Compra Pix "+order.item_type,popCredits?popCredits+" Pop Crédito(s) liberado(s) • Pedido "+order.id:"Pagamento confirmado • Pedido "+order.id,Number(order.amount_cents)/100,order.unit,"pix:"+order.id,"pix:"+order.id)
    ]);
-   if(popCredits){try{await ensurePopBikeTables(env.DB);await grantForOrder(env.DB,{...order,status:"approved"},creditService);}catch(e){console.error("POP_CREDIT_GRANT",e.message)}}
+   if(popCredits){try{await ensurePopBikeTables(env.DB);await grantForOrder(env.DB,{...order,status:"approved"},creditService);}catch(e){console.error("POP_CREDIT_GRANT",e.message)}await popCreditEvoSale(env,{...order,status:"approved"},creditService);}
  }else{
    await env.DB.prepare("UPDATE club_pix_orders SET status=?,reservation_state=CASE WHEN ? IN ('cancelled','expired','rejected') THEN 'released' ELSE reservation_state END,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status NOT IN ('approved')").bind(next,next,order.id).run();
  }

@@ -1,6 +1,6 @@
 import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
-import {cancelHoursFor,cancelInfo,isHoliday,hhmm,syncGrants,grantForOrder,creditBalance,book,cancel,schedule,room,popBikeRoute,ensurePopBikeTables,serviceCredits,startsAt,bookingMessage} from '../lib/pop-bike.mjs';
+import {cancelHoursFor,cancelInfo,isHoliday,hhmm,syncGrants,grantForOrder,sellGrantAtEvo,creditBalance,book,cancel,schedule,room,popBikeRoute,ensurePopBikeTables,serviceCredits,startsAt,bookingMessage} from '../lib/pop-bike.mjs';
 
 const sql=new DatabaseSync(':memory:');
 sql.exec(`CREATE TABLE club_pix_orders(id TEXT PRIMARY KEY,member_id INTEGER,unit TEXT,item_type TEXT,item_id TEXT,item_name TEXT,status TEXT,currency_quantity INTEGER DEFAULT 0,external_state TEXT DEFAULT 'none',created_at TEXT DEFAULT CURRENT_TIMESTAMP,updated_at TEXT DEFAULT CURRENT_TIMESTAMP);`);
@@ -191,3 +191,39 @@ console.log('pop-bike cancel policy tests passed');
  assert.equal(sql.prepare("SELECT status FROM pop_bike_bookings WHERE id='e4'").get().status,'failed');
  assert.equal((await creditBalance(DB,member,NOW)).balance,bal);}
 console.log('pop-bike evo sale tests passed');
+// At payment: the configured service is sold at the EVO with the Pix amount paid, one sale per
+// credit (remainder cents on the first); bookings use those sales instead of a zero-value one.
+{sql.exec("CREATE TABLE IF NOT EXISTS members(id INTEGER PRIMARY KEY,evo_member_id TEXT)");sql.prepare("INSERT OR IGNORE INTO members(id,evo_member_id) VALUES(9,'555')").run();
+ const m9={id:9,evo_member_id:'555',first_name:'Bia'};
+ let sales=[],fail=false,lost=false;
+ const evo3=async(path,method='GET',opts={})=>{
+  if(path==='/api/v2/sales'&&method==='POST'){if(lost)throw Error('timeout');if(fail)return {ok:false,status:500,data:{}};sales.push(opts.body);return {ok:true,status:200,data:{idVenda:8000+sales.length}}}
+  if(path.startsWith('/api/v1/sales/by-session-id'))return {ok:true,status:200,data:null};
+  return evo(path,method,opts);};
+ const svc={id:'svc-tp3',name:'Check-in x3',unit:'bike',status:'Ativo',price:50,popCredits:3,evoServiceId:25519};
+ const order={id:'p1',member_id:9,unit:'bike',item_type:'service',item_id:'svc-tp3',amount_cents:5000,status:'approved'};
+ const paid=o=>sql.prepare("INSERT INTO club_pix_orders(id,member_id,unit,item_type,item_id,status) VALUES(?,9,'bike','service',?,'approved')").run(o.id,o.item_id);
+ paid(order);await grantForOrder(DB,order,svc);
+ assert.deepEqual(await sellGrantAtEvo(DB,evo3,order,svc),['sold','sold','sold']);
+ assert.deepEqual(sales.map(x=>x.serviceValue),[16.68,16.66,16.66]);
+ assert.ok(sales.every(x=>x.idService===25519&&x.payment===15&&x.memberData.idMember===555));
+ assert.deepEqual(await sellGrantAtEvo(DB,evo3,order,svc),[],'idempotent: never sold twice');
+ assert.deepEqual(await sellGrantAtEvo(DB,evo3,{...order,id:'p0',status:'pending'},svc),[]);
+ assert.deepEqual(await sellGrantAtEvo(DB,evo3,{...order,id:'p9'},{...svc,evoServiceId:null}),[]);
+ // The booking holds a paid sale; no zero-value sale is made.
+ mode='ok';
+ await book(DB,evo3,m9,{idConfiguration:455651,date:'2026-12-08',bike:25,acceptedPolicy:true},{now:NOW,id:'f1',evoServiceFor:async()=>25519});
+ assert.equal(sales.length,3);assert.equal(sql.prepare("SELECT evo_sale_id FROM pop_bike_evo_sales WHERE booking_id='f1'").get().evo_sale_id,8001);
+ // A sale that failed at payment is retried at the booking, with its paid value.
+ const o2={...order,id:'p2',amount_cents:1600},s1={...svc,popCredits:1};
+ paid(o2);await grantForOrder(DB,o2,s1);fail=true;
+ assert.deepEqual(await sellGrantAtEvo(DB,evo3,o2,s1),['failed:HTTP_500']);fail=false;
+ await cancel(DB,evo3,m9,'f1',{now:NOW});
+ sql.prepare("UPDATE pop_bike_evo_sales SET booking_id='busy' WHERE grant_id='order:p1' AND booking_id IS NULL").run();
+ await book(DB,evo3,m9,{idConfiguration:455651,date:'2026-12-08',bike:26,acceptedPolicy:true},{now:NOW,id:'f2',evoServiceFor:async()=>25519});
+ assert.equal(sales.at(-1).serviceValue,16);assert.equal(sql.prepare("SELECT grant_id FROM pop_bike_evo_sales WHERE booking_id='f2'").get().grant_id,'order:p2');
+ // An unanswered sale is never resent blindly.
+ const o3={...order,id:'p3',amount_cents:1800};paid(o3);await grantForOrder(DB,o3,s1);lost=true;
+ assert.deepEqual(await sellGrantAtEvo(DB,evo3,o3,s1),['uncertain']);lost=false;
+ assert.deepEqual(await sellGrantAtEvo(DB,evo3,o3,s1),[]);assert.equal(sales.length,4);}
+console.log('pop-bike paid evo sale tests passed');
