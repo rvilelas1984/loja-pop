@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
-import {startTrial,verifyTrial,prepareTrial,afterTrialPayment,trialStatus,isTrialService,localPhone,cpfValid,trialBookedText} from '../lib/trial-class.mjs';
+import {startTrial,startTrialReturning,trialUsed,EVO_STATE,PARQ_LINK,verifyTrial,prepareTrial,afterTrialPayment,trialStatus,isTrialService,localPhone,cpfValid,trialBookedText} from '../lib/trial-class.mjs';
 import {eligibleForItem} from '../lib/checkout.mjs';
 const sql=new DatabaseSync(':memory:');
 sql.exec("CREATE TABLE members(id INTEGER PRIMARY KEY AUTOINCREMENT,evo_member_id INTEGER UNIQUE,gym_client_id TEXT UNIQUE,cpf_hash TEXT NOT NULL UNIQUE,cpf_last4 TEXT,first_name TEXT,last_name TEXT,email TEXT,birth_date TEXT,pin_hash TEXT,status TEXT NOT NULL DEFAULT 'ACTIVE',updated_at TEXT)");
@@ -14,11 +14,11 @@ const evo=async(path,method,opts={})=>{evoCalls.push(method+' '+path.split('?')[
  if(path.startsWith('/api/v2/members'))return {ok:true,status:200,data:evoMembers};
  if(path.startsWith('/api/v1/prospects/convert'))return {ok:true,status:200,data:{idMember:777001}};
  if(path.startsWith('/api/v1/prospects')&&method==='GET')return {ok:true,status:200,data:evoProspects};
- if(path==='/api/v1/prospects'&&method==='POST'){assert.equal(opts.body.cpf,'52998224725');assert.equal(opts.body.cellphone,'11988887777');return {ok:true,status:200,data:{idProspect:5501}}}
+ if(path==='/api/v1/prospects'&&method==='POST'){assert.equal(opts.body.cpf,'52998224725');assert.equal(opts.body.cellphone,'11988887777');assert.deepEqual([opts.body.zipCode,opts.body.address,opts.body.number,opts.body.complement,opts.body.neighborhood,opts.body.city,opts.body.idState],['01310100','Avenida Paulista','1000','Apto 12','Bela Vista','São Paulo',25],'billing address for the invoice');return {ok:true,status:200,data:{idProspect:5501}}}
  throw Error('unexpected '+path)};
 const services=[{id:'svc-exp',unit:'bike',name:'Experimental (Horário Livre)',status:'Ativo',price:20,popCredits:1,paymentMethod:'pix',evoServiceId:19622},{id:'svc-pack',unit:'bike',name:'Experimental Pacote (Horário Livre)',status:'Ativo',price:45,popCredits:3,paymentMethod:'pix',evoServiceId:25521},{id:'svc-add',unit:'bike',name:'Check-in adicional',status:'Ativo',price:18,popCredits:1,paymentMethod:'pix'}];
 const deps={sha256,now:()=>now,evo,services:async()=>services,sendText:async(phone,text)=>{sent.push({phone,text})},createSession:async id=>{sessions.push(id);return {token:'tok'+id,expiresAt:'x'}},activeBike:async m=>m.evo_member_id===900,knownPhones:async m=>[...(m.evo_member_id===901?['(11) 97777-6666']:[]),...sql.prepare('SELECT phone FROM trial_leads WHERE member_id=? AND verified_at IS NOT NULL').all(m.id).map(x=>x.phone)],priorProspect:async()=>null};
-const body={name:'Mariana Souza',cpf:'529.982.247-25',phone:'(11) 98888-7777',email:'Mari@Email.com',birthDate:'14/03/1995',whatsappOptIn:true};
+const body={name:'Mariana Souza',cpf:'529.982.247-25',phone:'(11) 98888-7777',email:'Mari@Email.com',birthDate:'14/03/1995',whatsappOptIn:true,zipCode:'01310-100',addressNumber:'1000',complement:'Apto 12',street:'Avenida Paulista',district:'Bela Vista',city:'São Paulo',uf:'sp'};
 const code=()=>sent.at(-1).text.match(/\*(\d{4})\*/)[1];
 const expectErr=async(p,msg)=>{try{await p;assert.fail('expected '+msg)}catch(e){assert.equal(e.message,msg)}};
 
@@ -27,6 +27,9 @@ assert.ok(isTrialService(services[0])&&isTrialService(services[1])&&!isTrialServ
 await expectErr(startTrial(db,deps,{...body,whatsappOptIn:false},'ip'),'ACEITE_O_WHATSAPP');
 await expectErr(startTrial(db,deps,{...body,cpf:'111.111.111-11'},'ip'),'CPF_INVALIDO');
 await expectErr(startTrial(db,deps,{...body,name:'Mariana'},'ip'),'NOME_COMPLETO_OBRIGATORIO');
+await expectErr(startTrial(db,deps,{...body,zipCode:'0131'},'ip'),'CEP_INVALIDO');
+await expectErr(startTrial(db,deps,{...body,addressNumber:' '},'ip'),'NUMERO_OBRIGATORIO');
+assert.equal(EVO_STATE.SP,25);
 
 // New person: code on WhatsApp, wrong code counts, right code creates prospect + Club Pop record + trial session.
 const s1=await startTrial(db,deps,body,'ip');
@@ -55,6 +58,20 @@ assert.equal(r.state,'booked');assert.equal(booked.length,1);assert.deepEqual(bo
 assert.match(sent.at(-1).text,/Aula experimental confirmada/);assert.match(sent.at(-1).text,/09\/12\/2026 às 07:00/);assert.match(sent.at(-1).text,/acesso=abc/);
 assert.equal(await afterTrialPayment(db,after,order),null,'webhook + polling: booked only once');
 assert.equal((await trialStatus(db,member)).hold.state,'booked');
+assert.match(sent.at(-1).text,/PAR-Q/);assert.ok(sent.at(-1).text.includes(PARQ_LINK));
+// One trial per person: once the credits were granted, no new purchase.
+sql.exec("CREATE TABLE pop_credit_grants(id TEXT PRIMARY KEY,member_id INTEGER,service_name TEXT)");
+assert.equal(await trialUsed(db,m1.id),false);
+sql.exec("INSERT INTO pop_credit_grants VALUES('order:ord-1',"+m1.id+",'Experimental Pacote (Horário Livre)')");
+assert.equal(await trialUsed(db,m1.id),true);assert.equal((await trialStatus(db,member)).trialUsed,true);
+await expectErr(prepareTrial(db,deps,{...member,evo_member_id:777001},{serviceId:'svc-exp',idConfiguration:11,date:'2026-12-10',bike:3,acceptedPolicy:true}),'AULA_EXPERIMENTAL_JA_UTILIZADA');
+// Coming back on another phone: CPF only → code on the confirmed WhatsApp → same member, no EVO request.
+await expectErr(startTrialReturning(db,deps,{cpf:'390.533.447-05'},'ipr'),'CADASTRO_NAO_ENCONTRADO');
+const back=await startTrialReturning(db,deps,{cpf:body.cpf},'ipr');
+assert.equal(back.phoneEnd,'7777');assert.equal(sent.at(-1).phone,'11988887777');
+evoCalls=[];sessions=[];await verifyTrial(db,deps,{leadId:back.leadId,code:code()},body.cpf);
+assert.deepEqual(evoCalls,[]);assert.deepEqual(sessions,[m1.id]);
+sql.exec("DELETE FROM pop_credit_grants");
 // Bike taken meanwhile: credit stays, message asks to pick another one.
 await prepareTrial(db,deps,{...member,evo_member_id:777001},{serviceId:'svc-exp',idConfiguration:11,date:'2026-12-10',bike:3,acceptedPolicy:true});
 const r2=await afterTrialPayment(db,{...after,book:async()=>{throw Error('BIKE_OCUPADA')}},{id:'ord-2',member_id:m1.id,item_id:'svc-exp'});
@@ -87,7 +104,7 @@ assert.match(trialBookedText('Ana',{date:'2026-12-09',time:'07:00',bike:7},'L'),
 // Page and link: /aula-experimental opens the new journey; the previous pages stay for rollback.
 {const fs=await import('node:fs');const read=f=>fs.readFileSync(new URL('../'+f,import.meta.url),'utf8');
  const page=read('aula-experimental/index.html');for(const m of page.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(m[1]);
- for(const r of ['/trial/start','/trial/verify','/trial/prepare','/checkout/pix/draft','/checkout/pix/create','/trial/status','/pop-bike/book','/pop-bike/cancel'])assert.ok(page.includes("'"+r),r);
+ for(const r of ['/trial/return','/trial/start','/trial/verify','/trial/prepare','/checkout/pix/draft','/checkout/pix/create','/trial/status','/pop-bike/book','/pop-bike/cancel'])assert.ok(page.includes("'"+r),r);
  const v=JSON.parse(read('vercel.json')).rewrites;assert.equal(v.find(x=>x.source==='/aula-experimental').destination,'/aula-experimental/index.html');
- assert.ok(v.some(x=>x.source==='/trial/:path*'));assert.ok(fs.existsSync(new URL('../aula-experimental/guia.html',import.meta.url))&&fs.existsSync(new URL('../aula-experimental/antiga.html',import.meta.url)));}
+ assert.ok(v.some(x=>x.source==='/trial/:path*'));assert.ok(page.includes('evo/8347/site/parq'));assert.ok(page.includes('viacep.com.br'));assert.ok(fs.existsSync(new URL('../aula-experimental/guia.html',import.meta.url))&&fs.existsSync(new URL('../aula-experimental/antiga.html',import.meta.url)));}
 console.log('PASS trial class: code, EVO prospect/convert, package, auto booking, limits');

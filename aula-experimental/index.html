@@ -51,6 +51,9 @@ label.f input:focus{border-color:#22d3ee}
 .cta{height:56px;border-radius:28px;border:0;background:linear-gradient(90deg,#39ff88,#22d3ee);color:#0b0a1f;font-size:17px;font-weight:900;width:100%}
 .cta:disabled{opacity:.45;cursor:default}
 .muted{color:#b9b4d8;font-size:13px}.center{text-align:center}
+.link{background:none;border:0;color:#22d3ee;font-weight:800;font-size:14px;padding:6px 0;text-decoration:underline;align-self:flex-start}
+.addr{font-size:12.5px;color:#39ff88;margin-top:-4px}.addr.bad{color:#ffb4b4}
+.parq{display:flex;gap:12px;align-items:center;text-decoration:none;color:#f4f2ff;border:1.5px solid #ffc94d88;background:#ffc94d14;border-radius:16px;padding:13px 14px}.parq i{font-style:normal;font-size:24px}.parq b{display:block;color:#ffc94d}.parq small{color:#e8e2c8;font-size:12.5px}.parq .go{margin-left:auto;font-weight:900;color:#ffc94d;font-size:20px}
 .help{color:#22d3ee;font-size:13px;text-align:center;text-decoration:none}
 .tk{border-radius:20px;overflow:hidden;background:#17153a;border:1px solid #3b3570}
 .tk .hd{padding:16px 18px;background:linear-gradient(120deg,#2a1f6b,#123a4a);display:flex;justify-content:space-between;align-items:center;gap:12px}
@@ -77,9 +80,10 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const money=v=>'R$ '+Number(v||0).toFixed(2).replace('.',',');
 const pad=n=>String(n).padStart(2,'0');
 const KEY='ae_trial_token',ROWS=[[1,8],[9,16],[17,25],[26,34]],WD=['DOM','SEG','TER','QUA','QUI','SEX','SÁB'];
-const MSG={NOME_COMPLETO_OBRIGATORIO:'Escreva seu nome e sobrenome.',CPF_INVALIDO:'Confira o CPF.',CELULAR_INVALIDO:'Confira o celular com DDD.',EMAIL_INVALIDO:'Confira o e-mail.',DATA_NASCIMENTO_INVALIDA:'Confira a data de nascimento (dd/mm/aaaa).',ACEITE_O_WHATSAPP:'Marque que aceita receber a confirmação no WhatsApp.',MUITAS_TENTATIVAS_TENTE_MAIS_TARDE:'Muitas tentativas. Tente de novo em 1 hora ou fale com a gente.',VOCE_JA_E_ALUNO_USE_O_CLUB_POP:'Você já é aluno! Reserve suas aulas pelo app Club Pop.',FALE_COM_A_RECEPCAO:'Já existe um cadastro com esse CPF e outro celular. Fale com a gente no WhatsApp para liberar.',WHATSAPP_INDISPONIVEL:'Não conseguimos enviar o código agora. Tente de novo em instantes.',CODIGO_INCORRETO:'Código incorreto.',CODIGO_EXPIRADO_PECA_OUTRO:'O código expirou. Volte e peça outro.',EVO_CADASTRO_FALHOU:'Não conseguimos concluir seu cadastro agora. Tente de novo em instantes.',SERVICO_INDISPONIVEL:'Essa opção não está disponível.',ACEITE_A_POLITICA_DE_CANCELAMENTO:'Marque que está ciente da regra de cancelamento.',BIKE_OCUPADA:'Essa bike acabou de ser ocupada. Escolha outra.',VOCE_JA_ESTA_NESTA_AULA:'Você já está nesta aula.',AULA_JA_INICIADA:'Essa aula já começou.',SEM_POP_CREDITOS:'Você não tem aulas disponíveis.',CANCELAMENTO_TARDIO:'Fora do prazo de cancelamento.',AGENDA_INDISPONIVEL:'A grade não carregou. Tente de novo.',EVO_INDISPONIVEL:'Sistema da academia indisponível. Tente em instantes.',PIX_PRODUCTION_DISABLED:'Pagamento indisponível no momento.',NAO_AUTORIZADO:'Sua sessão expirou. Comece de novo.'};
+const MSG={NOME_COMPLETO_OBRIGATORIO:'Escreva seu nome e sobrenome.',CPF_INVALIDO:'Confira o CPF.',CELULAR_INVALIDO:'Confira o celular com DDD.',EMAIL_INVALIDO:'Confira o e-mail.',DATA_NASCIMENTO_INVALIDA:'Confira a data de nascimento (dd/mm/aaaa).',ACEITE_O_WHATSAPP:'Marque que aceita receber a confirmação no WhatsApp.',MUITAS_TENTATIVAS_TENTE_MAIS_TARDE:'Muitas tentativas. Tente de novo em 1 hora ou fale com a gente.',VOCE_JA_E_ALUNO_USE_O_CLUB_POP:'Você já é aluno! Reserve suas aulas pelo app Club Pop.',FALE_COM_A_RECEPCAO:'Já existe um cadastro com esse CPF e outro celular. Fale com a gente no WhatsApp para liberar.',WHATSAPP_INDISPONIVEL:'Não conseguimos enviar o código agora. Tente de novo em instantes.',CODIGO_INCORRETO:'Código incorreto.',CODIGO_EXPIRADO_PECA_OUTRO:'O código expirou. Volte e peça outro.',EVO_CADASTRO_FALHOU:'Não conseguimos concluir seu cadastro agora. Tente de novo em instantes.',SERVICO_INDISPONIVEL:'Essa opção não está disponível.',ACEITE_A_POLITICA_DE_CANCELAMENTO:'Marque que está ciente da regra de cancelamento.',BIKE_OCUPADA:'Essa bike acabou de ser ocupada. Escolha outra.',VOCE_JA_ESTA_NESTA_AULA:'Você já está nesta aula.',AULA_JA_INICIADA:'Essa aula já começou.',SEM_POP_CREDITOS:'Você não tem aulas disponíveis.',CANCELAMENTO_TARDIO:'Fora do prazo de cancelamento.',AGENDA_INDISPONIVEL:'A grade não carregou. Tente de novo.',EVO_INDISPONIVEL:'Sistema da academia indisponível. Tente em instantes.',PIX_PRODUCTION_DISABLED:'Pagamento indisponível no momento.',NAO_AUTORIZADO:'Sua sessão expirou. Comece de novo.',CEP_INVALIDO:'Confira o CEP.',NUMERO_OBRIGATORIO:'Informe o número do endereço.',CADASTRO_NAO_ENCONTRADO:'Não encontramos uma aula experimental com esse CPF. Faça seu cadastro.',AULA_EXPERIMENTAL_JA_UTILIZADA:'Você já comprou sua aula experimental. Veja abaixo as suas aulas.'};
+const PARQ='https://evo-totem.w12app.com.br/evo/8347/site/parq';
 const say=e=>MSG[e]||'Algo deu errado. Tente de novo.';
-let st={step:0,mode:'buy',token:null,lead:null,form:{},day:null,classes:[],cls:null,room:null,bike:null,offers:[],offer:null,accepted:false,order:null,poll:null,booking:null,credits:null,err:''};
+let st={used:false,addr:null,step:0,mode:'buy',token:null,lead:null,form:{},day:null,classes:[],cls:null,room:null,bike:null,offers:[],offer:null,accepted:false,order:null,poll:null,booking:null,credits:null,err:''};
 try{const u=new URL(location.href),a=u.searchParams.get('acesso');if(a){localStorage.setItem(KEY,a);u.searchParams.delete('acesso');history.replaceState(null,'',u.pathname+u.search)}st.token=localStorage.getItem(KEY)}catch{}
 // Funnel on the same report as the previous pages (Links Úteis).
 let sid;try{sid=localStorage.getItem('ae2-session')||crypto.randomUUID();localStorage.setItem('ae2-session',sid)}catch{sid=String(Math.random())}
@@ -111,11 +115,14 @@ const TIPS='<div class="arrive"><b>15 min</b><span>Chegue <b style="font-size:14
  '<div class="tip"><i>💧</i><span><b>Garrafinha de água:</b> a aula é intensa, hidrate-se antes e durante.</span></div>'+
  '<div class="tip"><i>🧺</i><span><b>Toalha de rosto</b>: você vai suar bastante!</span></div>'+
  '<div class="tip"><i>🍌</i><span>Faça um <b>lanche leve</b> 1 a 2 horas antes e evite vir em jejum.</span></div></div>';
+const PARQ_CARD='<a class="parq" href="'+PARQ+'" target="_blank" rel="noopener"><i>📋</i><span><b>Preencher formulário de saúde</b><small>PAR-Q obrigatório antes da primeira aula. Leva 2 minutos.</small></span><span class="go">›</span></a>';
+const addrLine=a=>[a.street,a.district,a.city&&(a.city+(a.uf?'/'+a.uf:''))].filter(Boolean).join(', ');
+async function lookupCep(d){const el=$('fAddr');try{const r=await fetch('https://viacep.com.br/ws/'+d+'/json/');const j=await r.json();if(j.erro)throw 0;st.addr={cep:d,street:j.logradouro||'',district:j.bairro||'',city:j.localidade||'',uf:j.uf||''};if(el){el.hidden=false;el.className='addr';el.textContent='📍 '+(addrLine(st.addr)||'CEP encontrado')}}catch{st.addr=null;if(el){el.hidden=false;el.className='addr bad';el.textContent='CEP não encontrado. Confira os números.'}}}
 function render(){
  const s=st.step,m=$('main');
  $('prog').innerHTML=STEPS.map((_,i)=>'<i class="'+(i<=s?'on':'')+'"></i>').join('');
- $('cnt').textContent=st.mode==='buy'&&s<7?(s+1)+'/7':'';
- $('back').hidden=!([1,3,4].includes(s)||(s===2&&st.mode==='credit'));
+ $('cnt').textContent=st.mode==='buy'&&s<7?(s+1)+'/7':'';if(s===8||st.mode==='return')$('prog').innerHTML='';
+ $('back').hidden=!([1,3,4,8].includes(s)||(s===2&&st.mode==='credit'));
  $('sum').hidden=true;$('cta').hidden=false;$('cta').disabled=false;
  const err=st.err?'<div class="err" role="alert">'+esc(st.err)+'</div>':'';
  if(s===0){
@@ -125,12 +132,19 @@ function render(){
   '<label class="f">CPF<input id="fCpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" value="'+esc(f.cpf)+'"></label>'+
   '<div class="two"><label class="f">Celular (WhatsApp)<input id="fPhone" inputmode="tel" autocomplete="tel" placeholder="(11) 90000-0000" value="'+esc(f.phone)+'"></label><label class="f">Nascimento<input id="fBirth" inputmode="numeric" placeholder="dd/mm/aaaa" value="'+esc(f.birthDate)+'"></label></div>'+
   '<label class="f">E-mail<input id="fEmail" type="email" autocomplete="email" value="'+esc(f.email)+'"></label>'+
+  '<div class="two"><label class="f">CEP<input id="fCep" inputmode="numeric" autocomplete="postal-code" placeholder="00000-000" value="'+esc(f.zipCode)+'"></label><label class="f">Número<input id="fNum" inputmode="text" value="'+esc(f.addressNumber)+'"></label></div>'+
+  '<div class="addr" id="fAddr"'+(st.addr?'':' hidden')+'>'+esc(st.addr?'📍 '+addrLine(st.addr):'')+'</div>'+
+  '<label class="f">Complemento (opcional)<input id="fComp" placeholder="Apto, bloco, casa" value="'+esc(f.complement)+'"></label>'+
   '<label class="chk"><input type="checkbox" id="fOpt"'+(f.whatsappOptIn?' checked':'')+'><span>Aceito receber o código e a confirmação da aula no WhatsApp.</span></label>'+
-  '<div class="info">Seu cadastro é criado direto na academia. Se você já foi aluno, usamos o cadastro que já existe. Seus dados seguem a <a href="/privacidade.html" style="color:#22d3ee">política de privacidade</a>.</div>'+err;
+  '<div class="info">O endereço é usado para emitir a nota fiscal. Seu cadastro é criado direto na academia. Se você já foi aluno, usamos o cadastro que já existe. Seus dados seguem a <a href="/privacidade.html" style="color:#22d3ee">política de privacidade</a>.</div>'+err;
   const mask=(el,fn)=>el.addEventListener('input',()=>{el.value=fn(el.value)});
   mask($('fCpf'),v=>v.replace(/\D/g,'').slice(0,11).replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2'));
   mask($('fPhone'),v=>{const d=v.replace(/\D/g,'').slice(0,11);return d.length>6?'('+d.slice(0,2)+') '+d.slice(2,d.length-4)+'-'+d.slice(-4):d.length>2?'('+d.slice(0,2)+') '+d.slice(2):d});
+  mask($('fCep'),v=>v.replace(/\D/g,'').slice(0,8).replace(/(\d{5})(\d)/,'$1-$2'));
+  $('fCep').addEventListener('input',()=>{const d=$('fCep').value.replace(/\D/g,'');if(d.length===8&&d!==st.addr?.cep)lookupCep(d)});
   mask($('fBirth'),v=>v.replace(/\D/g,'').slice(0,8).replace(/(\d{2})(\d)/,'$1/$2').replace(/(\d{2})(\d)/,'$1/$2'));
+  m.querySelector('.lead').insertAdjacentHTML('afterend','<button type="button" class="link" id="already">Já comprei minha aula experimental →</button>');
+  $('already').onclick=()=>{st.mode='return';go(8)};
   $('cta').textContent='Criar cadastro';
  }
  if(s===1){
@@ -173,9 +187,14 @@ function render(){
   $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(p.qrCode||'');$('copy').textContent='Código copiado ✓'}catch{prompt('Copie o código Pix:',p.qrCode||'')}};
   $('cta').hidden=true;
  }
+ if(s===8){
+  m.innerHTML='<h1>Ver minha aula experimental</h1><p class="lead">Digite seu CPF. Enviamos um código para o WhatsApp que você cadastrou.</p><label class="f">CPF<input id="rCpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" value="'+esc(st.form.cpf)+'"></label>'+err;
+  $('rCpf').addEventListener('input',e=>{const el=e.target;el.value=el.value.replace(/\D/g,'').slice(0,11).replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2')});
+  $('cta').textContent='Enviar código';
+ }
  if(s===6){
   const b=st.booking;
-  m.innerHTML=b?'<div class="ok">✓</div><h1>Aula confirmada!</h1>'+ticket(b,false)+(st.credits?.balance?'<div class="info">Você ainda tem <b style="color:#39ff88">'+st.credits.balance+'</b> aula(s) para reservar.</div>':'')+'<div class="wa">Enviamos a confirmação no seu WhatsApp, com um link para ver ou cancelar a aula'+(st.credits?.balance?' e reservar as próximas':'')+'.</div>'+TIPS:
+  m.innerHTML=b?'<div class="ok">✓</div><h1>Aula confirmada!</h1>'+ticket(b,false)+(st.credits?.balance?'<div class="info">Você ainda tem <b style="color:#39ff88">'+st.credits.balance+'</b> aula(s) para reservar.</div>':'')+PARQ_CARD+'<div class="wa">Enviamos a confirmação no seu WhatsApp, com um link para ver ou cancelar a aula'+(st.credits?.balance?' e reservar as próximas':'')+'.</div>'+TIPS:
   '<h1>Pagamento confirmado</h1><div class="warn">A bike '+pad(st.bike)+' foi ocupada antes da confirmação. Sua aula está guardada: escolha outra bike ou horário.</div>';
   if(b)try{localStorage.setItem('ae_seen_'+(st.holdBooking||b.id),'1')}catch{}
   $('cta').textContent=b?(st.credits?.balance?'Reservar a próxima aula':'Ver minhas aulas'):'Escolher outra bike';
@@ -183,9 +202,12 @@ function render(){
  if(s===7){
   const c=st.credits||{balance:0,bookings:[]};
   m.innerHTML='<h1>Minhas aulas</h1>'+(c.bookings.length?'<p class="lead">'+(c.bookings.length>1?'Suas próximas aulas na Bike Pop.':'Sua próxima aula na Bike Pop. Te esperamos!')+'</p>'+c.bookings.map(b=>ticket(b,true)).join(''):'<p class="lead">Nenhuma aula reservada.</p>')+
-  (c.balance?'<div class="info">Você tem <b style="color:#39ff88">'+c.balance+'</b> aula(s) para reservar.</div>':'')+(c.bookings.length?TIPS:'')+err;
+  (c.balance?'<div class="info">Você tem <b style="color:#39ff88">'+c.balance+'</b> aula(s) para reservar.</div>':'')+(c.bookings.length?PARQ_CARD+TIPS:'')+
+  (st.used&&!c.balance?'<div class="info">'+(c.bookings.length?'':'Sua aula experimental já foi utilizada. ')+'Gostou da Bike Pop? Fale com a gente no WhatsApp para conhecer os planos.</div>':'')+err;
   m.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=async()=>{if(!confirm('Cancelar esta aula?'))return;try{await post('/pop-bike/cancel',{bookingId:b.dataset.cancel});await loadCredits();render()}catch(e){fail(e)}});
   $('cta').textContent=c.balance?'Reservar aula':'Comprar aula experimental';
+  // One trial per person: after buying, the only action left is booking the remaining credits.
+  if(!c.balance&&st.used)$('cta').hidden=true;
  }
 }
 const code=()=>[0,1,2,3].map(i=>$('c'+i)?.value||'').join('');
@@ -196,17 +218,22 @@ async function next(){
  const s=st.step;st.err='';
  try{
   if(s===0){
-   st.form={name:$('fName').value.trim(),cpf:$('fCpf').value,phone:$('fPhone').value,birthDate:$('fBirth').value,email:$('fEmail').value.trim(),whatsappOptIn:$('fOpt').checked};
+   st.form={name:$('fName').value.trim(),cpf:$('fCpf').value,phone:$('fPhone').value,birthDate:$('fBirth').value,email:$('fEmail').value.trim(),whatsappOptIn:$('fOpt').checked,zipCode:$('fCep').value,addressNumber:$('fNum').value.trim(),complement:$('fComp').value.trim()};
+   if(st.form.zipCode.replace(/\D/g,'').length!==8){st.err=say('CEP_INVALIDO');render();return}
+   if(!st.form.addressNumber){st.err=say('NUMERO_OBRIGATORIO');render();return}
+   const a=st.addr&&st.addr.cep===st.form.zipCode.replace(/\D/g,'')?st.addr:{};Object.assign(st.form,{street:a.street||'',district:a.district||'',city:a.city||'',uf:a.uf||''});
    busy(true,'Enviando código…');st.lead=await post('/trial/start',st.form);go(1);
   }else if(s===1){
    if(code().length!==4)return;busy(true,'Confirmando…');
    const r=await post('/trial/verify',{leadId:st.lead.leadId,code:code(),cpf:st.form.cpf});
    st.token=r.token;try{localStorage.setItem(KEY,r.token)}catch{}
-   st.mode='buy';go(2);loadClasses();
+   await afterLogin();
+  }else if(s===8){
+   st.form.cpf=$('rCpf').value;busy(true,'Enviando código…');st.lead=await post('/trial/return',{cpf:st.form.cpf});go(1);
   }else if(s===3){
    if(!st.bike)return;
    if(st.mode==='credit'){busy(true,'Reservando…');const r=await post('/pop-bike/book',{idConfiguration:st.cls.idConfiguration,date:st.cls.date,bike:st.bike,acceptedPolicy:true});st.booking=r.booking;await loadCredits();go(6);return}
-   go(4);if(!st.offers.length){st.offers=(await api('/trial/offers')).offers||[];if(st.offer===null&&st.offers.length)st.offer=0;render()}
+   go(4);if(!st.offers.length){const o=await api('/trial/offers');if(o.used){st.used=true;await loadCredits();go(7);return}st.offers=o.offers||[];if(st.offer===null&&st.offers.length)st.offer=0;render()}
   }else if(s===4){
    const o=st.offers[st.offer];if(!o||!st.accepted)return;busy(true,'Gerando Pix…');
    await post('/trial/prepare',{serviceId:o.id,idConfiguration:st.cls.idConfiguration,date:st.cls.date,bike:st.bike,acceptedPolicy:true});
@@ -218,7 +245,14 @@ async function next(){
   }else if(s===7){
    st.mode=st.credits?.balance?'credit':'buy';st.cls=null;st.bike=null;st.offer=null;st.accepted=false;go(2);loadClasses();
   }
- }catch(e){fail(e)}
+ }catch(e){if(e.message==='AULA_EXPERIMENTAL_JA_UTILIZADA'){st.used=true;await loadCredits();go(7);st.err=say(e.message);render();return}fail(e)}
+}
+// After the code (new signup or coming back): bought already → "Minhas aulas"; otherwise the schedule.
+async function afterLogin(){
+ await loadCredits();let t={};try{t=await api('/trial/status')}catch{}
+ st.used=!!t.trialUsed;const c=st.credits||{bookings:[],balance:0};
+ if(st.used||c.bookings.length||c.balance){go(7);return}
+ st.mode='buy';go(2);loadClasses();
 }
 function poll(){clearInterval(st.poll);let n=0;st.poll=setInterval(async()=>{n++;try{
  if(!st.waitBooking){const d=await api('/checkout/pix/status?orderId='+encodeURIComponent(st.order));if(['cancelled','expired','rejected'].includes(d.status)){clearInterval(st.poll);st.err='O Pix expirou ou foi cancelado. Volte e gere outro.';render();return}if(d.status==='approved'){st.waitBooking=true;n=0;render()}return}
@@ -227,8 +261,8 @@ function poll(){clearInterval(st.poll);let n=0;st.poll=setInterval(async()=>{n++
  else if(n>40){clearInterval(st.poll);await loadCredits();go(7)}
 }catch{}},3000)}
 $('cta').onclick=next;
-$('back').onclick=()=>{const s=st.step;if(s===1)go(0);else if(s===3){go(2)}else if(s===4)go(3);else if(s===2&&st.mode==='credit')go(7)};
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&st.step===0&&e.target.tagName==='INPUT')next()});
+$('back').onclick=()=>{const s=st.step;if(s===8){st.mode='buy';go(0);return}if(s===1&&st.mode==='return'){go(8);return}if(s===1)go(0);else if(s===3){go(2)}else if(s===4)go(3);else if(s===2&&st.mode==='credit')go(7)};
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(st.step===0||st.step===8)&&e.target.tagName==='INPUT')next()});
 // Returning (link from WhatsApp or the same phone): straight to "Minhas aulas".
-(async()=>{track('page_view');if(st.token&&await loadCredits()){if(st.credits.bookings.length||st.credits.balance){try{const h=(await api('/trial/status')).hold;const b=h&&h.state==='booked'&&st.credits.bookings.find(x=>x.id===h.bookingId);if(b&&!localStorage.getItem('ae_seen_'+b.id)){st.booking=b;go(6);return}}catch{}go(7);return}st.mode='buy';go(2);loadClasses();return}go(0)})();
+(async()=>{track('page_view');if(st.token&&await loadCredits()){let t={};try{t=await api('/trial/status')}catch{}st.used=!!t.trialUsed;if(st.used||st.credits.bookings.length||st.credits.balance){try{const h=t.hold;const b=h&&h.state==='booked'&&st.credits.bookings.find(x=>x.id===h.bookingId);if(b&&!localStorage.getItem('ae_seen_'+b.id)){st.booking=b;go(6);return}}catch{}go(7);return}st.mode='buy';go(2);loadClasses();return}go(0)})();
 </script></body></html>
