@@ -25,9 +25,9 @@ label.f input:focus{border-color:#22d3ee}
 .info{font-size:12.5px;color:#b9b4d8;background:#17153a;border-radius:12px;padding:10px 12px}
 .warn{font-size:13px;color:#ffe9b8;border:1.5px solid #ffc94d66;background:#ffc94d10;border-radius:14px;padding:11px 13px}.warn b{color:#ffc94d}
 .err{font-size:13.5px;color:#ffd0d0;background:#ff5a5a1a;border:1px solid #ff5a5a66;border-radius:12px;padding:10px 12px}
-.code{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-.code input{height:64px;border-radius:14px;border:2px solid #3b3570;background:#17153a;text-align:center;font-size:28px;font-weight:900;outline:none}
-.code input:focus{border-color:#22d3ee}
+.otp{display:block;width:100%;min-width:0;max-width:100%;height:68px;border-radius:16px;border:2px solid #3b3570;background:#17153a;text-align:center;font-size:32px;font-weight:900;letter-spacing:.5em;text-indent:.5em;outline:none;color:#f4f2ff}
+.otp:focus{border-color:#22d3ee}.otp::placeholder{color:#3b3570}
+html,body{overflow-x:hidden;max-width:100%}
 .days{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
 .day{flex:0 0 62px;min-height:60px;border-radius:14px;border:1px solid #3b3570;background:#17153a;font-weight:800;font-size:12px;line-height:1.2}
 .day b{display:block;font-size:19px}.day.on{border-color:#8b5cf6;background:#2a1f6b}
@@ -164,9 +164,9 @@ function render(){
   if($('otherCpf'))$('otherCpf').onclick=()=>{st.lookup=null;st.form={};st.addr=null;go(0)};
  }
  if(s===1){
-  m.innerHTML='<h1>Confirme seu WhatsApp</h1><p class="lead">Enviamos um código de 4 dígitos para o celular terminado em <b>'+esc(st.lead?.phoneEnd)+'</b>.</p><div class="code">'+[0,1,2,3].map(i=>'<input id="c'+i+'" inputmode="numeric" maxlength="1" aria-label="Dígito '+(i+1)+'" autocomplete="one-time-code">').join('')+'</div><p class="muted">Não chegou? Volte e confira o número, ou fale com a gente no WhatsApp.</p>'+err;
-  [0,1,2,3].forEach(i=>{const el=$('c'+i);el.addEventListener('input',()=>{const d=el.value.replace(/\D/g,'');if(d.length>1){d.slice(0,4).split('').forEach((x,k)=>{if($('c'+k))$('c'+k).value=x});$('c3').focus();return}el.value=d;if(d&&i<3)$('c'+(i+1)).focus();if(code().length===4)next()});el.addEventListener('keydown',e=>{if(e.key==='Backspace'&&!el.value&&i)$('c'+(i-1)).focus()})});
-  setTimeout(()=>$('c0')?.focus(),50);$('cta').textContent='Confirmar código';
+  m.innerHTML='<h1>Confirme seu WhatsApp</h1><p class="lead">Enviamos um código de 4 dígitos para o celular terminado em <b>'+esc(st.lead?.phoneEnd)+'</b>.</p><input id="otp" class="otp" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" placeholder="••••" aria-label="Código de 4 dígitos"><p class="muted">Não chegou? Volte e confira o número, ou fale com a gente no WhatsApp.</p>'+err;
+  $('otp').addEventListener('input',e=>{const el=e.target,d=el.value.replace(/\D/g,'').slice(0,4);if(el.value!==d)el.value=d;if(d.length===4&&!st.sending){el.blur();next()}});
+  setTimeout(()=>$('otp')?.focus(),50);$('cta').textContent='Confirmar código';
  }
  if(s===2){
   if(!st.day)st.day=spDay(0);
@@ -226,7 +226,7 @@ function render(){
   if(!c.balance&&st.used)$('cta').hidden=true;
  }
 }
-const code=()=>[0,1,2,3].map(i=>$('c'+i)?.value||'').join('');
+const code=()=>($('otp')?.value||'').replace(/\D/g,'').slice(0,4);
 async function loadClasses(){st.classes=null;render();try{st.classes=(await api('/trial/schedule?date='+st.day)).classes||[]}catch(e){st.classes=[];st.err=say(e.message)}render()}
 async function loadRoom(){try{st.room=await api('/trial/room?idConfiguration='+st.cls.idConfiguration+'&date='+st.cls.date)}catch(e){st.err=say(e.message)}render()}
 async function loadCredits(){try{st.credits=await api('/pop-bike/credits');return true}catch(e){if(e.message==='ALUNO_NAO_VINCULADO_A_UNIDADE'){st.credits={balance:0,bookings:[]};return true}return false}}
@@ -254,8 +254,8 @@ async function next(){
    if(!addr())return;
    busy(true,'Enviando código…');st.lead=await post('/trial/start',st.form);go(1);
   }else if(s===1){
-   if(code().length!==4)return;busy(true,'Confirmando…');
-   const r=await post('/trial/verify',{leadId:st.lead.leadId,code:code(),cpf:st.form.cpf});
+   if(code().length!==4||st.sending)return;busy(true,'Confirmando…');st.sending=true;
+   let r;try{r=await post('/trial/verify',{leadId:st.lead.leadId,code:code(),cpf:st.form.cpf})}finally{st.sending=false}
    st.token=r.token;try{localStorage.setItem(KEY,r.token)}catch{}
    await afterLogin();
   }else if(s===8){
