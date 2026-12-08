@@ -27,6 +27,7 @@ import {rescueList,rescueAction} from './lib/rescue.mjs';
 import {absencesView,absenceAction} from './lib/absences.mjs';
 import {equipmentMaintenance} from './lib/equipment-maintenance.mjs';
 import { ensureLayoutSchema, findLayout, layoutShape, rememberSessionActivity, activityIdOf } from './lib/checkin-layout.mjs';
+import { handleEvoWebhook } from './lib/evo-webhook.mjs';
 import { ensureReservationSchema, startReservationSync, processReservationSync, saveReservationSnapshot, saveProspectReservationSnapshot, reservationTime, reservationParticipants } from './lib/reservation-sync.mjs';
 import { attachContractSessions } from './lib/session-contracts.mjs';
 import {usefulLinks} from './lib/useful-links-routes.mjs';
@@ -4963,6 +4964,9 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
         if(order.payment_mode!=="coins"||Number(order.amount_cents)!==0||Number(order.currency_quantity)<1)return json({ok:false,error:"PAGAMENTO_NAO_E_MOEDAS"},409);
         return json({ok:true,orderId:id,status:customerOrderStatus(order),externalState:order.external_state});
       }
+
+      // EVO webhook (test phase): only stores what EVO sends; no EVO request is made here.
+      { const m=url.pathname.match(/^\/evo\/webhook\/(bike|gym)$/); if(m&&request.method==="POST"){const r=await handleEvoWebhook(env.DB,m[1],request);return json(r.body,r.status);} }
 
       // Webhook signature is required. Notification only reconciles, never fulfills.
       if(url.pathname==="/checkout/pix/webhook"&&request.method==="POST"){
