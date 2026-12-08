@@ -44,7 +44,7 @@ function favoriteEquipmentFromRows(rows,unit,activity){const type=unit==="bike"?
 import {benefitVouchers} from './lib/benefit-vouchers.mjs';
 import {settleFitcoins,receptionRecord,receptionAction} from './lib/checkout-fitcoins.mjs';
 import { popBikeRoute, schedule as popBikeSchedule, room as popBikeRoom, book as popBikeBook, grantForOrder, sellGrantAtEvo, listEvoSales, cancelEvoSale, markEvoSaleDeleted, creditOrders, adminCancelBooking, serviceCredits, ensurePopBikeTables, bookingMessage } from './lib/pop-bike.mjs';
-import { ensureTrialTables, startTrial, verifyTrial, prepareTrial, afterTrialPayment, trialStatus, isTrialService, localPhone } from './lib/trial-class.mjs';
+import { ensureTrialTables, startTrial, startTrialReturning, verifyTrial, prepareTrial, afterTrialPayment, trialStatus, trialUsed, isTrialService, localPhone } from './lib/trial-class.mjs';
 import { options as checkoutOptions, quote as checkoutQuote, validateChoice, checkoutError, customerOrderStatus, storeEligibility, eligibleForItem } from './lib/checkout.mjs';
 import { currencyAdmin, currencyStudent, currencyRewardTick, currencyMissionProgress, activeCurrency, ledgerStatements, localToday } from './lib/currency-ledger.mjs';
 
@@ -4392,11 +4392,12 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
         try{
           await ensureTrialTables(env.DB);
           if(request.method==="POST"&&url.pathname==="/trial/start"){const b=await readJson(request);const r=await startTrial(env.DB,await trialDeps(env,null),b,await sha256(ip));return json({ok:true,leadId:r.leadId,phoneEnd:r.phoneEnd});}
+          if(request.method==="POST"&&url.pathname==="/trial/return"){const b=await readJson(request);return json({ok:true,...await startTrialReturning(env.DB,await trialDeps(env,null),b,await sha256(ip))});}
           if(request.method==="POST"&&url.pathname==="/trial/verify"){const b=await readJson(request);return json({ok:true,...await verifyTrial(env.DB,await trialDeps(env,"trial_signup:"+String(b.leadId||"").slice(0,8)),b,b.cpf)});}
           const member=await authenticatedMember(request,env);
           if(!member)return json({ok:false,error:"NAO_AUTORIZADO"},401);
           const deps=await trialDeps(env,url.pathname==="/trial/prepare"?evoRef("trial_pay"):"view:"+localToday());
-          if(request.method==="GET"&&url.pathname==="/trial/offers"){const list=(await deps.services()).filter(x=>isTrialService(x)&&x.status==="Ativo"&&String(x.unit||"bike")==="bike"&&serviceCredits(x)&&["pix","both","mixed"].includes(String(x.paymentMethod||"")));return json({ok:true,firstName:member.first_name||"",offers:list.map(x=>({id:String(x.id),name:x.name,price:Number(x.price)||0,credits:serviceCredits(x),validityDays:Number(x.validity)||0}))});}
+          if(request.method==="GET"&&url.pathname==="/trial/offers"){if(await trialUsed(env.DB,member.id))return json({ok:true,firstName:member.first_name||"",used:true,offers:[]});const list=(await deps.services()).filter(x=>isTrialService(x)&&x.status==="Ativo"&&String(x.unit||"bike")==="bike"&&serviceCredits(x)&&["pix","both","mixed"].includes(String(x.paymentMethod||"")));return json({ok:true,firstName:member.first_name||"",offers:list.map(x=>({id:String(x.id),name:x.name,price:Number(x.price)||0,credits:serviceCredits(x),validityDays:Number(x.validity)||0}))});}
           if(request.method==="GET"&&url.pathname==="/trial/schedule")return json({ok:true,classes:await popBikeSchedule(deps.evo,String(url.searchParams.get("date")||""))});
           if(request.method==="GET"&&url.pathname==="/trial/room")return json({ok:true,...await popBikeRoom(deps.evo,{evo_member_id:member.evo_member_id||0},Number(url.searchParams.get("idConfiguration")),String(url.searchParams.get("date")||""))});
           if(request.method==="POST"&&url.pathname==="/trial/prepare"){const b=await readJson(request);return json(await prepareTrial(env.DB,deps,member,b));}
@@ -4917,6 +4918,7 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
           if(request.method==="GET")return json(await checkoutOptions(env.DB,member,Object.fromEntries(url.searchParams)));
           let body=await request.json();
           if(url.pathname.endsWith("/draft")){
+            if(member.session_scope==="trial"&&await trialUsed(env.DB,member.id))return json({ok:false,error:"AULA_EXPERIMENTAL_JA_UTILIZADA"},409);
             if(Number(body.fitcoinsToUse||0)!==0)return json({ok:false,error:"SALVE_ESCOLHA_COM_MOEDAS"},409);
             body={...body,quantity:0,mode:"pix",save:true,key:crypto.randomUUID()};
           }
