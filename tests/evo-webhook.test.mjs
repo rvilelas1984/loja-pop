@@ -21,4 +21,10 @@ const row=sql.prepare("SELECT * FROM evo_webhook_events").get();
 assert.equal(row.event_type,'ActivityEnroll');assert.equal(row.id_record,'555');assert.equal(row.payload,body);
 assert.equal((await call('bike','not json')).status,200); // stored raw, never lost
 assert.equal(count(),2);
+const rej=sql.prepare("SELECT reason,event_type,header_names FROM evo_webhook_rejections ORDER BY id").all();
+assert.deepEqual(rej.map(r=>r.reason),['CABECALHO_AUSENTE','SEGREDO_INCORRETO','SEM_SEGREDO_CADASTRADO']);
+assert.ok(rej.every(r=>!String(r.header_names).includes('wrong')&&!String(r.header_names).includes('s3cret'))); // never values
+assert.ok(rej[1].header_names.includes('x-clubpop-webhook'));
+await call('bike',JSON.stringify({EventType:'SpotAvailable'}),'bad');
+assert.equal(sql.prepare("SELECT event_type FROM evo_webhook_rejections ORDER BY id DESC").get().event_type,'SpotAvailable');
 console.log('evo webhook tests passed');
