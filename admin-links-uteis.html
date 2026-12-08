@@ -79,7 +79,7 @@ function renderFunnel(d){const c=d.counts,top=Math.max(1,c.opened,c.cpf,c.starte
  $('fSteps').innerHTML=FSTEPS.map((x,i)=>{const v=c[x[0]]||0,prev=i?c[FSTEPS[i-1][0]]:0,pct=i&&prev?Math.round(v/prev*100):null;
   return '<div class="fstep'+(i===worst?' worst':'')+'"><span class="n">'+(i+1)+'</span><span class="lb">'+x[1]+(x[2]?'<small>'+x[2]+'</small>':'')+'</span><span class="tr"><i style="width:'+Math.max(v?2:0,Math.round(v/top*100))+'%"></i></span><span class="v"><b>'+nf(v)+'</b>'+(pct!=null?'<small>'+(i===worst?'Maior perda · ':'')+pct+'% da etapa anterior</small>':'<small>pessoas (aparelhos)</small>')+'</span></div>'}).join('');
  const conv=c.opened?Math.round(c.paid/c.opened*1000)/10:0;
- $('fNotes').innerHTML='<div>Conversão total: <b>'+String(conv).replace('.',',')+'%</b> de quem abriu a página pagou</div><div>Bikes reservadas depois do pagamento: <b>'+nf(c.booked)+'</b></div><div>Escolheram a manhã gratuita (agendam pela EVO): <b>'+nf(c.morning)+'</b></div>'}
+ $('fNotes').innerHTML='<div>Conversão total: <b>'+String(conv).replace('.',',')+'%</b> de quem abriu a página pagou</div><div>Pessoas com aula agendada: <b>'+nf(c.booked)+'</b></div><div>Escolheram a manhã gratuita (agendam pela EVO): <b>'+nf(c.morning)+'</b></div>'}
 function renderGroups(d){const box=$('fGroups');box.replaceChildren();
  GROUP_ORDER.forEach(stage=>{const list=d.groups[stage]||[],open=box.dataset['open'+stage]==='1';fSel[stage]=fSel[stage]||new Set();
   // Default: everyone with a confirmed number who has not just been messaged.
@@ -87,7 +87,6 @@ function renderGroups(d){const box=$('fGroups');box.replaceChildren();
   const det=document.createElement('details');det.className='fgroup';det.open=open;det.ontoggle=()=>box.dataset['open'+stage]=det.open?'1':'';
   det.innerHTML='<summary><span>'+escH(d.labels[stage])+'</span><span class="cnt'+(list.length?'':' z')+'">'+list.length+'</span></summary>';
   const body=document.createElement('div');body.className='fgbody';
-  if(!list.length){body.innerHTML='<p class="muted">Ninguém parou nesta etapa no período.</p>';det.append(body);box.append(det);return}
   body.innerHTML='<table class="ptable"><tr><th><input type="checkbox" data-all="'+stage+'" aria-label="Marcar todos"></th><th>Pessoa</th><th>Onde parou</th><th class="hide-m">Última ação</th></tr>'+list.map(p=>'<tr><td><input type="checkbox" data-p="'+escH(p.id)+'"'+(fSel[stage].has(p.id)?' checked':'')+'></td><td><b>'+escH(p.name)+'</b><small>'+(p.wa?'<a href="https://wa.me/'+escH(p.wa)+'" target="_blank" rel="noopener">'+escH(p.phone)+'</a>':'sem celular')+'</small>'+(p.verified?'':'<span class="tagw">número não confirmado</span>')+(p.contacted?' <span class="tago">'+(p.contacted.mode==='flow'?'Fluxo “'+escH(flowLabel(p.contacted.flowId))+'”':p.contacted.mode==='both'?'Texto + fluxo “'+escH(flowLabel(p.contacted.flowId))+'”':'Texto')+' em '+fdt(p.contacted.at)+'</span>':'')+'</td><td>'+escH(p.detail)+'</td><td class="hide-m">'+fdt(p.lastAt)+'<small>início '+fdt(p.firstAt)+'</small></td></tr>').join('')+'</table>'
    +'<div class="sendbox"><b>O que enviar para este grupo</b><div class="modes" role="radiogroup">'+[['text','Texto livre'],['flow','Fluxo do ChatPro'],['both','Texto + fluxo']].map(([k,l])=>'<button type="button" data-mode="'+k+'">'+l+'</button>').join('')+'</div>'
    +'<div data-flowrow class="flowrow"><label>Fluxo do ChatPro<select data-flow></select></label><button type="button" data-flows>Atualizar lista</button><span class="muted" data-flowst></span></div>'
@@ -102,7 +101,7 @@ function renderGroups(d){const box=$('fGroups');box.replaceChildren();
    body.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('on',x.dataset.mode===mode));body.querySelector('[data-flowrow]').hidden=mode==='text';body.querySelector('[data-textrow]').hidden=mode==='flow';body.querySelector('[data-reset]').hidden=mode==='flow';
    body.querySelector('[data-order]').textContent=mode==='both'?'Cada pessoa recebe primeiro o texto e, logo depois, o fluxo.':mode==='flow'?'O fluxo é enviado como na página de novos alunos.':'';
    b.textContent='Enviar WhatsApp para '+n+(n===1?' pessoa':' pessoas');b.disabled=!n||n>d.maxSend||(mode!=='text'&&!flowOk)||(mode!=='flow'&&!textOk);body.querySelector('[data-all]').checked=n&&n===list.length;
-   const t=body.querySelector('[data-text]').value,first=list.find(p=>fSel[stage].has(p.id))||list[0];body.querySelector('[data-prev]').textContent='Prévia para '+first.name.split(' ')[0]+': '+t.replaceAll('{nome}',first.name.split(' ')[0]).replaceAll('{link}',d.link);
+   const t=body.querySelector('[data-text]').value,first=list.find(p=>fSel[stage].has(p.id))||list[0]||{name:'Aluno'};body.querySelector('[data-prev]').textContent='Prévia para '+first.name.split(' ')[0]+': '+t.replaceAll('{nome}',first.name.split(' ')[0]).replaceAll('{link}',d.link);
    body.querySelector('[data-st]').textContent=n>d.maxSend?'Máximo de '+d.maxSend+' pessoas por envio.':'';body.querySelector('[data-confirm]').replaceChildren()};
   body.querySelectorAll('[data-p]').forEach(x=>x.onchange=()=>{x.checked?fSel[stage].add(x.dataset.p):fSel[stage].delete(x.dataset.p);sync()});
   body.querySelector('[data-all]').onchange=e=>{list.forEach(p=>e.target.checked?fSel[stage].add(p.id):fSel[stage].delete(p.id));body.querySelectorAll('[data-p]').forEach(x=>x.checked=e.target.checked);sync()};
@@ -115,7 +114,24 @@ function renderGroups(d){const box=$('fGroups');box.replaceChildren();
    cf.querySelector('[data-yes]').onclick=async e=>{e.target.disabled=true;e.target.textContent='Enviando…';try{const r=await fetch('/api/evo-config?route=trial-funnel',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({stage,ids:[...fSel[stage]],mode,flowId:mode==='text'?undefined:fsel.value,text:mode==='flow'?undefined:body.querySelector('[data-text]').value,confirm:true})});const x=await r.json().catch(()=>({}));if(!r.ok||x.ok===false)throw Error(x.error||'HTTP '+r.status);
     cf.innerHTML='<div class="confirmrow" style="background:#e5f6ea;border-color:#a7dcb6">✓ Enviado para '+x.sent+(x.sent===1?' pessoa':' pessoas')+'.'+(x.recent?' '+x.recent+' pulado(s) por ter recebido há pouco.':'')+(x.notInStage?' '+x.notInStage+' já saiu desta etapa.':'')+(x.partial?' '+x.partial+' recebeu o texto, mas o fluxo falhou.':'')+(x.failed?' '+x.failed+' falhou (WhatsApp indisponível).':'')+'</div>';fSel[stage]=new Set();setTimeout(loadFunnel,1800)}
     catch(err){cf.innerHTML='<div class="confirmrow" style="background:#fdecea;border-color:#f2b8b5">Não foi possível enviar: '+escH(err.message)+'</div>'}}};
-  sync()})}
+  const rule=(d.rules||[]).find(r=>r.stage===stage);
+  const auto=document.createElement('div');
+  auto.className='sendbox';
+  auto.innerHTML='<label><input type="checkbox"> Automação desta etapa</label><p>Primeiro contato após 30 minutos. Até três tentativas, com intervalo de 24 horas.</p><button>Salvar automação com o texto e o fluxo acima</button> <span role="status"></span>';
+  const toggle=auto.querySelector('input'),status=auto.querySelector('span');
+  toggle.checked=!!rule?.enabled;
+  if(rule){mode=rule.mode;body.querySelector('[data-text]').value=rule.text||d.texts[stage];fsel.value=rule.flow_id||''}
+  auto.querySelector('button').onclick=async()=>{
+    try{const r=await fetch('/api/evo-config?route=trial-funnel',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'save-rule',stage,enabled:toggle.checked,mode,text:body.querySelector('[data-text]').value,flowId:fsel.value})});
+    const result=await r.json();if(!r.ok||!result.ok)throw Error(result.error||'Falha ao salvar');status.textContent=toggle.checked?'Automação ativa':'Automação desativada'}catch(e){status.textContent=e.message}
+  };
+  body.append(auto);sync()});
+  for(const [label,items] of [['Concluído — aula agendada',d.completed],['Responderam',d.replied],['Resgate futuro',d.rescue]]){
+    const group=document.createElement('details');group.className='fgroup';
+    group.innerHTML='<summary>'+label+' ('+(items||[]).length+')</summary>'+(items||[]).map(p=>'<p>'+escH(p.name)+' · '+escH(p.phone)+'</p>').join('');
+    box.append(group)
+  }
+}
 // Fluxos do ChatPro: a mesma lista e o mesmo cache da página de novos alunos.
 let chatFlows=(()=>{try{return JSON.parse(localStorage.getItem('naFlows')||'[]')}catch{return[]}})();
 const flowLabel=id=>{const f=chatFlows.find(x=>String(x.id)===String(id));return f?f.name:'Fluxo '+id};

@@ -1,3 +1,4 @@
+import {saveRule,recordReply} from './lib/trial-followup.mjs';
 import {studentPopMusic,adminPopMusic,publicPopMusic,ADMIN_PAGE as POP_MUSIC_PAGE} from './lib/pop-music.mjs';
 import {profilePhotoRoute} from './lib/profile-photo.mjs';
 import {readCheckinMirror,assertCheckinSessionDate} from './lib/checkin-mirror.mjs';
@@ -23,7 +24,7 @@ import {flashClasses} from './lib/flash-mission-classes.mjs';
 import {journeyAutomationAdmin} from './lib/journey-automations.mjs';
 import {journeyAutomationTick} from './lib/journey-engine.mjs';
 import {newStudentsJourney,newStudentsJourneyAction} from './lib/new-students-journey.mjs';
-import {trialFunnel,trialFunnelSend,recordProgress} from './lib/trial-funnel.mjs';
+import {trialFunnel,trialFunnelSend,ensureFunnelTables,tickTrialFollowup,LOST_STAGES,SEND_MODES,recordProgress} from './lib/trial-funnel.mjs';
 import {rescueList,rescueAction} from './lib/rescue.mjs';
 import {absencesView,absenceAction} from './lib/absences.mjs';
 import {equipmentMaintenance} from './lib/equipment-maintenance.mjs';
@@ -1104,7 +1105,7 @@ async function runScheduledRegistrationSync(env,kind="opportunity"){
  }
 }
 export default {
-  async scheduled(event, env, ctx) { ctx.waitUntil(Promise.allSettled([captureConquestEvents(env.DB).catch(error=>console.error('EVENT_CONQUEST_CAPTURE_FAILED',error.message)),autoFinishStaleSessions(env.DB).catch(e=>console.error('POP_LIVE_AUTO_FINISH',e.message)),popDrawTick(env),journeyAutomationTick(env,journeyChatproAdapters(env)),reconcileAbandonedAutomaticRuns(env.DB),scheduledServiceSales(env,getEvoConfig).catch(e=>console.error('SERVICE_SALES_SYNC',e.message)),runScheduledStudentSync(env),runScheduledContractSync(env),runScheduledAttendanceSync(env),luckyDrawTick(env,{generate:async(p,skip)=>{const r=await generatePromotionBatch(new Request('https://internal/promotion-numbers/admin/generate-batch',{method:'POST',headers:{'Content-Type':'application/json','x-auto-sync-secret':env.AUTO_SYNC_SECRET},body:JSON.stringify({promotionId:p.id,take:10,...(skip==null?{}:{skip})})}),env);const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'GERACAO_HTTP_'+r.status);return d;},profile:(id,unit,beforeRequest)=>evoProfile(env,id,unit,{beforeRequest}),attendance:(id,start,end,unit,beforeRequest)=>evoAttendance(env,id,start,end,null,unit,{beforeRequest,paginate:true}),syncNow:async(kind,unit,key,date)=>{if(kind==="student")await runScheduledStudentSync(env,unit,key);else if(kind==="contract")await runScheduledContractSync(env,unit,key);else if(kind==="attendance")await runScheduledAttendanceSync(env,unit,key,date);const row=await env.DB.prepare("SELECT status,detail FROM evo_sync_schedule_runs WHERE unit=? AND kind=? AND scheduled_minute=?").bind(unit,kind,key).first();if(row?.status!=="done")throw Error("SINCRONIZACAO_"+kind+"_"+unit+"_"+String(row?.detail||row?.status||"SEM_RESULTADO").slice(0,180));return row;}}),runScheduledRegistrationSync(env,"opportunity"),runScheduledRegistrationSync(env,"client"),runScheduledReservationSync(env),runScheduledCatalogSync(env),backfillMissingAttendanceInstructors(env),voucherBatchTick(env),currencyRewardTick(env),whatsappNewStudentsTick(env),productSalesTick(env)]).then(results=>{results.forEach((result,index)=>{if(result.status==="rejected")console.error("SCHEDULED_TASK_FAILED",index,String(result.reason?.message||result.reason))})})); },
+  async scheduled(event, env, ctx) { ctx.waitUntil(Promise.allSettled([captureConquestEvents(env.DB).catch(error=>console.error('EVENT_CONQUEST_CAPTURE_FAILED',error.message)),autoFinishStaleSessions(env.DB).catch(e=>console.error('POP_LIVE_AUTO_FINISH',e.message)),popDrawTick(env),journeyAutomationTick(env,journeyChatproAdapters(env)),reconcileAbandonedAutomaticRuns(env.DB),scheduledServiceSales(env,getEvoConfig).catch(e=>console.error('SERVICE_SALES_SYNC',e.message)),runScheduledStudentSync(env),runScheduledContractSync(env),runScheduledAttendanceSync(env),luckyDrawTick(env,{generate:async(p,skip)=>{const r=await generatePromotionBatch(new Request('https://internal/promotion-numbers/admin/generate-batch',{method:'POST',headers:{'Content-Type':'application/json','x-auto-sync-secret':env.AUTO_SYNC_SECRET},body:JSON.stringify({promotionId:p.id,take:10,...(skip==null?{}:{skip})})}),env);const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'GERACAO_HTTP_'+r.status);return d;},profile:(id,unit,beforeRequest)=>evoProfile(env,id,unit,{beforeRequest}),attendance:(id,start,end,unit,beforeRequest)=>evoAttendance(env,id,start,end,null,unit,{beforeRequest,paginate:true}),syncNow:async(kind,unit,key,date)=>{if(kind==="student")await runScheduledStudentSync(env,unit,key);else if(kind==="contract")await runScheduledContractSync(env,unit,key);else if(kind==="attendance")await runScheduledAttendanceSync(env,unit,key,date);const row=await env.DB.prepare("SELECT status,detail FROM evo_sync_schedule_runs WHERE unit=? AND kind=? AND scheduled_minute=?").bind(unit,kind,key).first();if(row?.status!=="done")throw Error("SINCRONIZACAO_"+kind+"_"+unit+"_"+String(row?.detail||row?.status||"SEM_RESULTADO").slice(0,180));return row;}}),runScheduledRegistrationSync(env,"opportunity"),runScheduledRegistrationSync(env,"client"),runScheduledReservationSync(env),runScheduledCatalogSync(env),backfillMissingAttendanceInstructors(env),voucherBatchTick(env),currencyRewardTick(env),whatsappNewStudentsTick(env),ensureTrialTables(env.DB).then(()=>tickTrialFollowup(env.DB,(...args)=>chatproSendText(env,...args))),productSalesTick(env)]).then(results=>{results.forEach((result,index)=>{if(result.status==="rejected")console.error("SCHEDULED_TASK_FAILED",index,String(result.reason?.message||result.reason))})})); },
   async fetch(request, env, ctx) {
     try {
       const url = new URL(request.url);
@@ -1140,6 +1141,13 @@ export default {
 
 
 
+      if(url.pathname==="/trial/chatpro-reply" && request.method==="POST"){
+        if(!env.TRIAL_REPLY_SECRET || request.headers.get("Authorization")!=="Bearer "+env.TRIAL_REPLY_SECRET)return json({ok:false},403);
+        const b=await request.json().catch(()=>({}));
+        if(b.event!=="incoming_message")return json({ok:true,ignored:true});
+        await ensureTrialTables(env.DB);await ensureFunnelTables(env.DB);
+        return json(await recordReply(env.DB,b.phone));
+      }
       // Authenticated first-party analytics; page-specific sessions, no EVO traffic.
       if(url.pathname==="/member/app-analytics"&&request.method==="POST"){
         const member=await authenticatedMember(request,env);
@@ -3325,6 +3333,12 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
           await ensureTrialTables(env.DB);
           if(request.method==="GET")return json(await trialFunnel(env.DB,String(url.searchParams.get("days")||"30")));
           const body=await request.json().catch(()=>({}));
+          if(body.action==="save-rule"){
+            if(actor.role!=="admin")return json({ok:false,error:"NAO_AUTORIZADO"},403);
+            if(body.enabled && !env.TRIAL_REPLY_SECRET)return json({ok:false,error:"Configure o webhook de respostas do ChatPro antes de ativar."},409);
+            await ensureFunnelTables(env.DB);
+            return json(await saveRule(env.DB,body,LOST_STAGES,SEND_MODES));
+          }
           return json(await trialFunnelSend(env.DB,{sendText:(phone,text,name)=>chatproSendText(env,phone,text,name),sendFlow:(phone,flow,name)=>chatproSendText(env,phone,"",name,flow),now:()=>Date.now()},body,String(actor.email||actor.username||actor.id||"admin")));
         }catch(e){return json({ok:false,error:String(e.message||"FALHA_FUNIL").slice(0,160)},400);}
       }
