@@ -7,6 +7,9 @@
   const money = c => 'R$ ' + (Number(c || 0) / 100).toFixed(2).replace('.', ',');
   const when = v => { if (!v) return '—'; const raw = String(v), iso = raw.includes('T') ? raw : raw.replace(' ', 'T'); const d = new Date(/[zZ]$|[+-]\d\d:\d\d$/.test(iso) ? iso : iso + 'Z'); return isNaN(d) ? raw : d.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
   const brDay = d => String(d || '').split('-').reverse().join('/');
+  // The new Central starts clean: older orders (many with old errors) stay in the old screen below.
+  const SINCE = '2026-12-08 03:00:00'; // 08/12/2026 00:00 in São Paulo, in UTC like createdAt
+  const recent = o => String(o.createdAt || '').replace('T', ' ').slice(0, 19) >= SINCE;
   let evoSales = [], credits = [], evoLoaded = false, queue = 'todos', sel = null, mode = null, busy = false;
   const ERR = { VENDA_EM_USO_CANCELE_A_RESERVA: 'A venda está numa reserva ativa. Cancele a reserva antes.', VENDA_SENDO_ENVIADA: 'A venda ainda está sendo enviada à EVO. Tente em alguns minutos.', CANCELE_A_VENDA_ANTES: 'Cancele o recebimento na EVO antes.', CANCELAMENTO_TARDIO: 'Fora do prazo de cancelamento.', AULA_JA_INICIADA: 'A aula já começou: a reserva não pode mais ser cancelada.', RESERVA_NAO_ATIVA: 'A reserva já não está ativa.', EVO_INDISPONIVEL: 'EVO indisponível. Tente de novo.', SEM_PERMISSAO: 'Seu acesso não permite esta ação.', NAO_AUTORIZADO: 'Entre novamente no painel.' };
   const notify = (t, title, m) => (window.cpNotify ? window.cpNotify(t, title, m) : alert(m));
@@ -100,7 +103,7 @@
   let steps = [];
   function render() {
     const host = $('cpFlow'); if (!host) return;
-    const orders = (typeof pixOrders !== 'undefined' ? pixOrders : []).filter(o => !['selected', 'superseded', 'expired', 'created', 'pending'].includes(o.status) || ['running', 'review', 'confirmed', 'refunding'].includes(o.externalState));
+    const orders = (typeof pixOrders !== 'undefined' ? pixOrders : []).filter(recent).filter(o => !['selected', 'superseded', 'expired', 'created', 'pending'].includes(o.status) || ['running', 'review', 'confirmed', 'refunding'].includes(o.externalState));
     const term = ($('cpfQ')?.value || '').toLowerCase();
     const views = orders.map(view).filter(v => !term || [v.o.memberName, v.o.itemName, v.o.itemId, v.o.id].some(x => String(x || '').toLowerCase().includes(term)));
     const queues = [['todos', 'Tudo para fazer', 'Pedidos abertos'], ['entregar', 'Para entregar', 'Produto pago, aluno vai retirar'], ['nota', 'Para lançar a venda', 'Venda sem nota lançada'], ['cancelar', 'Cancelamentos em andamento', 'Devoluções não concluídas'], ['atencao', 'Precisa de atenção', 'Erro na EVO, no Pix ou nos Fitcoins'], ['feito', 'Concluídos', 'Entregues, lançados ou cancelados']];
