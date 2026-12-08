@@ -1,6 +1,6 @@
 import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
-import {cancelHoursFor,cancelInfo,isHoliday,hhmm,syncGrants,grantForOrder,sellGrantAtEvo,listEvoSales,cancelEvoSale,markEvoSaleDeleted,creditBalance,book,cancel,schedule,room,popBikeRoute,ensurePopBikeTables,serviceCredits,startsAt,bookingMessage} from '../lib/pop-bike.mjs';
+import {cancelHoursFor,cancelInfo,isHoliday,hhmm,syncGrants,grantForOrder,sellGrantAtEvo,listEvoSales,cancelEvoSale,markEvoSaleDeleted,creditOrders,adminCancelBooking,creditBalance,book,cancel,schedule,room,popBikeRoute,ensurePopBikeTables,serviceCredits,startsAt,bookingMessage} from '../lib/pop-bike.mjs';
 
 const sql=new DatabaseSync(':memory:');
 sql.exec(`CREATE TABLE club_pix_orders(id TEXT PRIMARY KEY,member_id INTEGER,unit TEXT,item_type TEXT,item_id TEXT,item_name TEXT,status TEXT,currency_quantity INTEGER DEFAULT 0,external_state TEXT DEFAULT 'none',created_at TEXT DEFAULT CURRENT_TIMESTAMP,updated_at TEXT DEFAULT CURRENT_TIMESTAMP);`);
@@ -265,3 +265,17 @@ console.log('pop-bike paid evo sale tests passed');
  assert.equal((await cancelEvoSale(DB,evo4,s2)).state,'cancelled');
  await assert.rejects(cancelEvoSale(DB,evo4,'nao-existe'),/VENDA_NAO_ENCONTRADA/);}
 console.log('pop-bike evo sale cancel tests passed');
+// Central: credit orders with active bookings, admin booking cancel, closing a pending cancel by hand.
+{const list=await listEvoSales(DB);assert.ok(list.some(x=>x.orderId==='p5'));
+ sql.prepare("UPDATE pop_bike_evo_sales SET state='sold',booking_id=NULL WHERE id='order:p1:0'").run();
+ await cancel(DB,evo,{id:9,evo_member_id:'555',first_name:'Bia'},'f2',{now:NOW});
+ mode='ok';await book(DB,evo,{id:9,evo_member_id:'555',first_name:'Bia'},{idConfiguration:455651,date:'2026-12-08',bike:30,acceptedPolicy:true},{now:NOW,id:'adm1'});
+ const gid=sql.prepare("SELECT grant_id FROM pop_bike_bookings WHERE id='adm1'").get().grant_id;
+ let co=(await creditOrders(DB,NOW)).find(c=>'order:'+c.orderId===gid);
+ assert.ok(co);assert.deepEqual(co.activeBookings.map(b=>[b.id,b.bike]),[['adm1',30]]);
+ const r=await adminCancelBooking(DB,evo,'adm1',{now:NOW});assert.equal(r.cancelled,'adm1');
+ co=(await creditOrders(DB,NOW)).find(c=>'order:'+c.orderId===gid);assert.equal(co.activeBookings.length,0);
+ await assert.rejects(adminCancelBooking(DB,evo,'nao-existe',{now:NOW}),/RESERVA_NAO_ENCONTRADA/);
+ sql.prepare("UPDATE pop_bike_evo_sales SET state='cancel_pending' WHERE id='order:p1:1'").run();
+ assert.equal((await markEvoSaleDeleted(DB,'order:p1:1')).state,'deleted');}
+console.log('pop-bike central tests passed');

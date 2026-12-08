@@ -43,7 +43,7 @@ import { ensureTeacherLinks, validateTeacherLinks, teacherView } from "./lib/tea
 function favoriteEquipmentFromRows(rows,unit,activity){const type=unit==="bike"?"B":/step/i.test(activity||"")?"S":/jump/i.test(activity||"")?"J":null;if(!type)return "Livre";const selected=rows.filter(r=>unit==="bike"||(type==="S"?/step/i.test(r.activity||""):/jump/i.test(r.activity||"")));const nums=selected.map(r=>Number(r.slotNumber)).filter(n=>Number.isInteger(n)&&n>0);if(!nums.length)return "—";const counts={};for(const n of nums)counts[n]=(counts[n]||0)+1;const [num,count]=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0];return count/nums.length>=0.55?type+num:"—"}
 import {benefitVouchers} from './lib/benefit-vouchers.mjs';
 import {settleFitcoins,receptionRecord,receptionAction} from './lib/checkout-fitcoins.mjs';
-import { popBikeRoute, grantForOrder, sellGrantAtEvo, listEvoSales, cancelEvoSale, markEvoSaleDeleted, serviceCredits, ensurePopBikeTables, bookingMessage } from './lib/pop-bike.mjs';
+import { popBikeRoute, grantForOrder, sellGrantAtEvo, listEvoSales, cancelEvoSale, markEvoSaleDeleted, creditOrders, adminCancelBooking, serviceCredits, ensurePopBikeTables, bookingMessage } from './lib/pop-bike.mjs';
 import { options as checkoutOptions, quote as checkoutQuote, validateChoice, checkoutError, customerOrderStatus, storeEligibility, eligibleForItem } from './lib/checkout.mjs';
 import { currencyAdmin, currencyStudent, currencyRewardTick, currencyMissionProgress, activeCurrency, ledgerStatements, localToday } from './lib/currency-ledger.mjs';
 
@@ -5790,10 +5790,11 @@ if(url.pathname.startsWith("/admin/evo-sales")){
  const ar=await fetch("https://loja-pop-green.vercel.app/api/admin-auth?route=me",{headers:{Cookie:cookie},cache:"no-store"}),auth=await ar.json().catch(()=>({}));
  if(!ar.ok||!["admin","reception"].includes(auth.role)||!auth.permissions?.some(p=>p==="*"||p==="/admin-resgates.html")||!auth.units?.includes("bike"))return json({ok:false,error:"SEM_PERMISSAO"},403);
  try{
-  if(url.pathname==="/admin/evo-sales"&&request.method==="GET")return json({ok:true,sales:await listEvoSales(env.DB)});
+  if(url.pathname==="/admin/evo-sales"&&request.method==="GET")return json({ok:true,sales:await listEvoSales(env.DB),credits:await creditOrders(env.DB)});
   const body=await request.json().catch(()=>({})),id=String(body.id||"");
   if(!/^[A-Za-z0-9:._-]{1,80}$/.test(id))return json({ok:false,error:"VENDA_INVALIDA"},400);
   if(url.pathname==="/admin/evo-sales/cancel"&&request.method==="POST")return json({ok:true,...await cancelEvoSale(env.DB,popBikeEvo(env),id,{reason:"Cancelado no Club Pop por "+String(auth.name||auth.email||auth.role).slice(0,60)})});
+  if(url.pathname==="/admin/evo-sales/cancel-booking"&&request.method==="POST")return json({ok:true,...await adminCancelBooking(env.DB,popBikeEvo(env),id,{acceptLate:body.acceptLate===true})});
   if(url.pathname==="/admin/evo-sales/deleted"&&request.method==="POST")return json({ok:true,...await markEvoSaleDeleted(env.DB,id)});
   return json({ok:false,error:"ROTA_INVALIDA"},404);
  }catch(e){if(e.popBike)return json({ok:false,error:e.message},e.status||409);console.error("EVO_SALES_ADMIN",e.message);return json({ok:false,error:"FALHA_INTERNA"},500)}
