@@ -56,6 +56,10 @@ html,body{overflow-x:hidden;max-width:100%}
 .pick .tag{font-size:12px;font-weight:900;letter-spacing:.08em;border-radius:999px;padding:5px 10px;white-space:nowrap}
 .pick.free{border-color:#39ff8866}.pick.free .tag{background:#39ff88;color:#0b0a1f}.pick.paid{border-color:#22d3ee66}.pick.paid .tag{background:#22d3ee;color:#0b0a1f}
 .pick .go{color:#22d3ee;font-weight:800;font-size:14px;margin-top:4px}.pick.free .go{color:#39ff88}
+.friend{background:linear-gradient(135deg,#2a1f6b,#17153a);border:1.5px solid #8b5cf666;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.friend h2{margin:0;font-size:17px}.friend p{margin:0;color:#d8d4f2;font-size:13.5px}
+.friend .bt{display:flex;align-items:center;justify-content:center;gap:8px;height:48px;border-radius:14px;font-weight:800;font-size:15px;text-decoration:none;width:100%;border:0}
+.friend .wa2{background:#25d366;color:#06240f}.friend .new{background:transparent;color:#f4f2ff;border:1.5px solid #8b5cf6}
 .cpfline{display:flex;justify-content:space-between;align-items:center;background:#17153a;border-radius:12px;padding:8px 14px;font-size:14px;color:#b9b4d8}.cpfline b{color:#f4f2ff}.cpfline .link{padding:0}
 .link{background:none;border:0;color:#22d3ee;font-weight:800;font-size:14px;padding:6px 0;text-decoration:underline;align-self:flex-start}
 .addr{font-size:12.5px;color:#39ff88;margin-top:-4px}.addr.bad{color:#ffb4b4}
@@ -90,11 +94,14 @@ const MSG={NOME_COMPLETO_OBRIGATORIO:'Escreva seu nome e sobrenome.',CPF_INVALID
 const FREE_LINK='https://www.studiobikepop.com.br/evo/8347/page/landing-page/agenda/1/false',PARQ='https://evo-totem.w12app.com.br/evo/8347/site/parq',WA='https://wa.me/551130521378?text=Oi!%20Quero%20falar%20sobre%20a%20aula%20experimental';
 const say=e=>MSG[e]||'Algo deu errado. Tente de novo.';
 let st={lookup:null,used:false,addr:null,step:0,mode:'buy',token:null,lead:null,form:{},day:null,classes:[],cls:null,room:null,bike:null,offers:[],offer:null,accepted:false,order:null,poll:null,booking:null,credits:null,err:''};
-try{const u=new URL(location.href),a=u.searchParams.get('acesso');if(a){localStorage.setItem(KEY,a);u.searchParams.delete('acesso');history.replaceState(null,'',u.pathname+u.search)}st.token=localStorage.getItem(KEY)}catch{}
+// ?amigo=1: a friend's signup on the same phone (fresh journey, the session stays in this tab only).
+let FRESH=false,ORIGIN='';
+try{const u=new URL(location.href),a=u.searchParams.get('acesso');FRESH=u.searchParams.get('amigo')==='1';ORIGIN=u.searchParams.get('origem')||'';if(a){localStorage.setItem(KEY,a);u.searchParams.delete('acesso');history.replaceState(null,'',u.pathname+u.search)}st.token=FRESH?null:localStorage.getItem(KEY)}catch{}
+const saveToken=t=>{if(!FRESH)try{localStorage.setItem(KEY,t)}catch{}};
 // Funnel on the same report as the previous pages (Links Úteis).
 let sid;try{sid=localStorage.getItem('ae2-session')||crypto.randomUUID();localStorage.setItem('ae2-session',sid)}catch{sid=String(Math.random())}
-function track(event,detail={}){try{fetch('/api/links-uteis/event',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({event,link:'aula-experimental',session:sid,variant:'v3',...detail}),keepalive:true}).catch(()=>{})}catch{}}
-async function api(path,opts={}){const r=await fetch(path,{...opts,cache:'no-store',headers:{...(st.token?{Authorization:'Bearer '+st.token}:{}),...(opts.body?{'Content-Type':'application/json'}:{})}});const d=await r.json().catch(()=>({}));if(r.status===401&&st.token){localStorage.removeItem(KEY);st.token=null}if(!r.ok||d.ok===false)throw Object.assign(Error(d.error||'HTTP_'+r.status),{d});return d}
+function track(event,detail={}){try{fetch('/api/links-uteis/event',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({event,link:'aula-experimental',session:sid,variant:'v3',...(ORIGIN?{origin:ORIGIN}:{}),...detail}),keepalive:true}).catch(()=>{})}catch{}}
+async function api(path,opts={}){const r=await fetch(path,{...opts,cache:'no-store',headers:{...(st.token?{Authorization:'Bearer '+st.token}:{}),...(opts.body?{'Content-Type':'application/json'}:{})}});const d=await r.json().catch(()=>({}));if(r.status===401&&st.token){if(!FRESH)localStorage.removeItem(KEY);st.token=null}if(!r.ok||d.ok===false)throw Object.assign(Error(d.error||'HTTP_'+r.status),{d});return d}
 const post=(p,b)=>api(p,{method:'POST',body:JSON.stringify(b)});
 const spDay=n=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date(Date.now()+n*864e5));
 const brDay=d=>{const [y,m,dd]=d.split('-');return WD[new Date(d+'T12:00:00-03:00').getDay()].charAt(0)+WD[new Date(d+'T12:00:00-03:00').getDay()].slice(1).toLowerCase()+' '+dd+'/'+m};
@@ -122,6 +129,16 @@ const TIPS='<div class="arrive"><b>15 min</b><span>Chegue <b style="font-size:14
  '<div class="tip"><i>🧺</i><span><b>Toalha de rosto</b>: você vai suar bastante!</span></div>'+
  '<div class="tip"><i>🍌</i><span>Faça um <b>lanche leve</b> 1 a 2 horas antes e evite vir em jejum.</span></div></div>';
 const PARQ_CARD='<a class="parq" href="'+PARQ+'" target="_blank" rel="noopener"><i>📋</i><span><b>Preencher formulário de saúde</b><small>PAR-Q obrigatório antes da primeira aula. Leva 2 minutos.</small></span><span class="go">›</span></a>';
+const SHARE_URL='https://clubpopfit.com.br/aula-experimental?origem=amigo';
+const SHARE_TEXT='Bora pedalar comigo na Bike Pop? 🚴 Agende sua aula experimental por aqui: '+SHARE_URL;
+const FRIEND_CARD='<div class="friend"><h2>🎉 Traga um amigo!</h2><p>Pedalar junto é muito melhor. Mande o link para um amigo ou faça o cadastro dele agora.</p>'+
+ '<button type="button" class="bt wa2" id="shareWa">Enviar o link pelo WhatsApp</button>'+
+ '<button type="button" class="bt new" id="newFriend">Cadastrar um amigo</button></div>';
+function bindFriend(){
+ const s=$('shareWa'),n=$('newFriend');
+ if(s)s.onclick=async()=>{track('friend_share');if(navigator.share){try{await navigator.share({title:'Aula experimental Bike Pop',text:'Bora pedalar comigo na Bike Pop? 🚴 Agende sua aula experimental por aqui:',url:SHARE_URL});return}catch(e){if(e&&e.name==='AbortError')return}}window.open('https://wa.me/?text='+encodeURIComponent(SHARE_TEXT),'_blank','noopener')};
+ if(n)n.onclick=()=>{track('friend_signup');window.open('/aula-experimental/?amigo=1&origem=amigo','_blank','noopener')};
+}
 const addrLine=a=>[a.street,a.district,a.city&&(a.city+(a.uf?'/'+a.uf:''))].filter(Boolean).join(', ');
 async function lookupCep(d){const el=$('fAddr');try{const r=await fetch('https://viacep.com.br/ws/'+d+'/json/');const j=await r.json();if(j.erro)throw 0;st.addr={cep:d,street:j.logradouro||'',district:j.bairro||'',city:j.localidade||'',uf:j.uf||''};if(el){el.hidden=false;el.className='addr';el.textContent='📍 '+(addrLine(st.addr)||'CEP encontrado')}}catch{st.addr=null;if(el){el.hidden=false;el.className='addr bad';el.textContent='CEP não encontrado. Confira os números.'}}}
 function render(){
@@ -225,16 +242,18 @@ function render(){
  }
  if(s===6){
   const b=st.booking;
-  m.innerHTML=b?'<div class="ok">✓</div><h1>Aula confirmada!</h1>'+ticket(b,false)+(st.credits?.balance?'<div class="info">Você ainda tem <b style="color:#39ff88">'+st.credits.balance+'</b> aula(s) para reservar.</div>':'')+PARQ_CARD+'<div class="wa">Enviamos a confirmação no seu WhatsApp, com um link para ver ou cancelar a aula'+(st.credits?.balance?' e reservar as próximas':'')+'.</div>'+TIPS:
+  m.innerHTML=b?'<div class="ok">✓</div><h1>Aula confirmada!</h1>'+ticket(b,false)+(st.credits?.balance?'<div class="info">Você ainda tem <b style="color:#39ff88">'+st.credits.balance+'</b> aula(s) para reservar.</div>':'')+PARQ_CARD+'<div class="wa">Enviamos a confirmação no seu WhatsApp, com um link para ver ou cancelar a aula'+(st.credits?.balance?' e reservar as próximas':'')+'.</div>'+FRIEND_CARD+TIPS:
   '<h1>Pagamento confirmado</h1><div class="warn">A bike '+pad(st.bike)+' foi ocupada antes da confirmação. Sua aula está guardada: escolha outra bike ou horário.</div>';
   if(b)try{localStorage.setItem('ae_seen_'+(st.holdBooking||b.id),'1')}catch{}
+  bindFriend();
   $('cta').textContent=b?(st.credits?.balance?'Reservar a próxima aula':'Ver minhas aulas'):'Escolher outra bike';
  }
  if(s===7){
   const c=st.credits||{balance:0,bookings:[]};
   m.innerHTML='<h1>Minhas aulas</h1>'+(c.bookings.length?'<p class="lead">'+(c.bookings.length>1?'Suas próximas aulas na Bike Pop.':'Sua próxima aula na Bike Pop. Te esperamos!')+'</p>'+c.bookings.map(b=>ticket(b,true)).join(''):'<p class="lead">Nenhuma aula reservada.</p>')+
-  (c.balance?'<div class="info">Você tem <b style="color:#39ff88">'+c.balance+'</b> aula(s) para reservar.</div>':'')+(c.bookings.length?PARQ_CARD+TIPS:'')+
+  (c.balance?'<div class="info">Você tem <b style="color:#39ff88">'+c.balance+'</b> aula(s) para reservar.</div>':'')+(c.bookings.length?PARQ_CARD+FRIEND_CARD+TIPS:'')+
   (st.used&&!c.balance?'<div class="info">'+(c.bookings.length?'':'Sua aula experimental já foi utilizada. ')+'Gostou da Bike Pop? Fale com a gente no WhatsApp para conhecer os planos.</div>':'')+err;
+  bindFriend();
   m.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=async()=>{if(!confirm('Cancelar esta aula?'))return;try{await post('/pop-bike/cancel',{bookingId:b.dataset.cancel});await loadCredits();render()}catch(e){fail(e)}});
   $('cta').textContent=c.balance?'Reservar aula':'Comprar aula experimental';
   // One trial per person: after buying, the only action left is booking the remaining credits.
@@ -271,7 +290,7 @@ async function next(){
   }else if(s===1){
    if(code().length!==4||st.sending)return;busy(true,'Confirmando…');st.sending=true;
    let r;try{r=await post('/trial/verify',{leadId:st.lead.leadId,code:code(),cpf:st.form.cpf})}finally{st.sending=false}
-   st.token=r.token;try{localStorage.setItem(KEY,r.token)}catch{}
+   st.token=r.token;saveToken(r.token);
    await afterLogin();
   }else if(s===8){
    st.form.cpf=$('rCpf').value;busy(true,'Enviando código…');st.lead=await post('/trial/return',{cpf:st.form.cpf});go(1);
