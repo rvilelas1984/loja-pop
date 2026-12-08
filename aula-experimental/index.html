@@ -52,6 +52,18 @@ label.f input:focus{border-color:#22d3ee}
 .cta:disabled{opacity:.45;cursor:default}
 .muted{color:#b9b4d8;font-size:13px}.center{text-align:center}
 .help{color:#22d3ee;font-size:13px;text-align:center;text-decoration:none}
+.tk{border-radius:20px;overflow:hidden;background:#17153a;border:1px solid #3b3570}
+.tk .hd{padding:16px 18px;background:linear-gradient(120deg,#2a1f6b,#123a4a);display:flex;justify-content:space-between;align-items:center;gap:12px}
+.tk .when{font-size:12px;font-weight:800;letter-spacing:.12em;color:#22d3ee;text-transform:uppercase}
+.tk .dt{font-size:20px;font-weight:900;line-height:1.2}.tk .hr{font-size:34px;font-weight:900;line-height:1;white-space:nowrap}
+.tk .bd{padding:14px 18px;display:flex;gap:14px;align-items:center;border-bottom:1px dashed #3b3570}
+.tk .bike{flex:0 0 64px;height:64px;border-radius:16px;background:#39ff88;color:#0b0a1f;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;font-size:26px;line-height:1}.tk .bike small{font-size:10px;letter-spacing:.1em}
+.tk .who b{display:block;font-size:16px}.tk .who span{color:#b9b4d8;font-size:13px}
+.tk .ft{padding:12px 18px;display:flex;flex-direction:column;gap:10px;font-size:13px;color:#b9b4d8}.tk .ft b{color:#f4f2ff}
+.tk .cc{height:42px;border-radius:12px;border:1px solid #ff5a5a66;background:transparent;color:#ffb4b4;font-weight:800;width:100%}
+.tips{background:#17153a;border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.tips h2{margin:0;font-size:16px}.tip{display:flex;gap:12px;align-items:flex-start;font-size:13.5px;color:#d8d4f2}.tip i{font-style:normal;font-size:20px;flex:0 0 26px;text-align:center}.tip b{color:#f4f2ff}
+.arrive{display:flex;gap:12px;align-items:center;border:1.5px solid #22d3ee66;background:#22d3ee12;border-radius:16px;padding:12px 14px;font-size:14px}.arrive b{color:#22d3ee;font-size:22px;white-space:nowrap}
 [hidden]{display:none!important}
 </style></head><body>
 <div class="wrap">
@@ -81,6 +93,24 @@ function go(n){st.step=n;st.err='';render();window.scrollTo(0,0);if(n===0)track(
 function fail(e){st.err=say(e.message||e);busy(false);render()}
 function busy(on,label){const b=$('cta');b.disabled=!!on;if(label)b.textContent=label}
 
+const WDL=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+function whenLabel(d){const t=spDay(0),a=spDay(1);return d===t?'Hoje':d===a?'Amanhã':WDL[new Date(d+'T12:00:00-03:00').getDay()]}
+const hm=ms=>new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'}).format(new Date(ms));
+const dm=ms=>new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit'}).format(new Date(ms));
+function ticket(b,withCancel){
+ const [y,mo,dd]=String(b.date).split('-');
+ const cu=Number(b.cancelUntil),cancel=Number.isFinite(cu)&&cu>0?(b.canCancel===false?'<span>Prazo de cancelamento encerrado: a aula será consumida se você faltar.</span>':'<span>Cancelamento sem custo até <b>'+(dm(cu)===dd+'/'+mo?'':dm(cu)+' ')+hm(cu)+'</b>.</span>'):'';
+ return '<div class="tk"><div class="hd"><div><div class="when">'+esc(whenLabel(b.date))+'</div><div class="dt">'+esc(WDL[new Date(b.date+'T12:00:00-03:00').getDay()]+', '+dd+'/'+mo)+'</div></div><div class="hr">'+esc(b.time||'')+'</div></div>'+
+ '<div class="bd"><div class="bike"><small>BIKE</small>'+pad(b.bike)+'</div><div class="who"><b>'+esc(b.activity||'Bike Pop')+'</b><span>'+(b.instructor?'com '+esc(b.instructor):'Aula de bike indoor')+'</span>'+(b.code?'<span style="display:block">Reserva '+esc(b.code)+'</span>':'')+'</div></div>'+
+ '<div class="ft">'+cancel+(withCancel&&b.canCancel&&b.id?'<button type="button" class="cc" data-cancel="'+esc(b.id)+'">Cancelar esta aula</button>':'')+'</div></div>';
+}
+const TIPS='<div class="arrive"><b>15 min</b><span>Chegue <b style="font-size:14px;color:#f4f2ff">15 minutos antes</b> para a recepção e para o professor ajustar a sua bike.</span></div>'+
+ '<div class="tips"><h2>Para aproveitar a aula</h2>'+
+ '<div class="tip"><i>👕</i><span><b>Roupa leve de treino:</b> camiseta de tecido que respira e bermuda, legging ou calça justa (evite calça larga, que enrosca no pedal).</span></div>'+
+ '<div class="tip"><i>👟</i><span><b>Tênis fechado</b> com solado firme e cadarço bem amarrado.</span></div>'+
+ '<div class="tip"><i>💧</i><span><b>Garrafinha de água:</b> a aula é intensa, hidrate-se antes e durante.</span></div>'+
+ '<div class="tip"><i>🧺</i><span><b>Toalha de rosto</b>: você vai suar bastante!</span></div>'+
+ '<div class="tip"><i>🍌</i><span>Faça um <b>lanche leve</b> 1 a 2 horas antes e evite vir em jejum.</span></div></div>';
 function render(){
  const s=st.step,m=$('main');
  $('prog').innerHTML=STEPS.map((_,i)=>'<i class="'+(i<=s?'on':'')+'"></i>').join('');
@@ -145,14 +175,15 @@ function render(){
  }
  if(s===6){
   const b=st.booking;
-  m.innerHTML=b?'<div class="ok">✓</div><h1>Aula confirmada!</h1><div class="card"><span>Aula</span><b>'+esc(brDay(b.date)+' às '+b.time)+'</b><span>Turma</span><b>'+esc((b.activity||'Bike Pop')+(b.instructor?' com '+b.instructor:''))+'</b><span>Bike</span><b>'+pad(b.bike)+'</b>'+(st.credits?.balance?'<span>Aulas</span><b>mais '+st.credits.balance+' para reservar</b>':'')+'</div><div class="wa">Enviamos a confirmação no seu WhatsApp, com um link para ver ou cancelar a aula'+(st.credits?.balance?' e reservar as próximas':'')+'.</div><p class="muted">Chegue 10 minutos antes, com roupa confortável e uma garrafinha de água.</p>':
+  m.innerHTML=b?'<div class="ok">✓</div><h1>Aula confirmada!</h1>'+ticket(b,false)+(st.credits?.balance?'<div class="info">Você ainda tem <b style="color:#39ff88">'+st.credits.balance+'</b> aula(s) para reservar.</div>':'')+'<div class="wa">Enviamos a confirmação no seu WhatsApp, com um link para ver ou cancelar a aula'+(st.credits?.balance?' e reservar as próximas':'')+'.</div>'+TIPS:
   '<h1>Pagamento confirmado</h1><div class="warn">A bike '+pad(st.bike)+' foi ocupada antes da confirmação. Sua aula está guardada: escolha outra bike ou horário.</div>';
+  if(b)try{localStorage.setItem('ae_seen_'+(st.holdBooking||b.id),'1')}catch{}
   $('cta').textContent=b?(st.credits?.balance?'Reservar a próxima aula':'Ver minhas aulas'):'Escolher outra bike';
  }
  if(s===7){
   const c=st.credits||{balance:0,bookings:[]};
-  m.innerHTML='<h1>Minhas aulas</h1>'+(c.bookings.length?c.bookings.map(b=>'<div class="card"><span>Aula</span><b>'+esc(brDay(b.date)+' às '+b.time)+'</b><span>Bike</span><b>'+pad(b.bike)+'</b><span></span><span>'+(b.canCancel?'<button type="button" class="btn2" data-cancel="'+esc(b.id)+'">Cancelar esta aula</button>':'<span class="muted">Fora do prazo de cancelamento</span>')+'</span></div>').join(''):'<p class="lead">Nenhuma aula reservada.</p>')+
-  '<p class="lead">'+(c.balance?'Você tem <b>'+c.balance+'</b> aula(s) para reservar.':'')+'</p>'+err;
+  m.innerHTML='<h1>Minhas aulas</h1>'+(c.bookings.length?'<p class="lead">'+(c.bookings.length>1?'Suas próximas aulas na Bike Pop.':'Sua próxima aula na Bike Pop. Te esperamos!')+'</p>'+c.bookings.map(b=>ticket(b,true)).join(''):'<p class="lead">Nenhuma aula reservada.</p>')+
+  (c.balance?'<div class="info">Você tem <b style="color:#39ff88">'+c.balance+'</b> aula(s) para reservar.</div>':'')+(c.bookings.length?TIPS:'')+err;
   m.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=async()=>{if(!confirm('Cancelar esta aula?'))return;try{await post('/pop-bike/cancel',{bookingId:b.dataset.cancel});await loadCredits();render()}catch(e){fail(e)}});
   $('cta').textContent=c.balance?'Reservar aula':'Comprar aula experimental';
  }
@@ -199,5 +230,5 @@ $('cta').onclick=next;
 $('back').onclick=()=>{const s=st.step;if(s===1)go(0);else if(s===3){go(2)}else if(s===4)go(3);else if(s===2&&st.mode==='credit')go(7)};
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&st.step===0&&e.target.tagName==='INPUT')next()});
 // Returning (link from WhatsApp or the same phone): straight to "Minhas aulas".
-(async()=>{track('page_view');if(st.token&&await loadCredits()){if(st.credits.bookings.length||st.credits.balance){go(7);return}st.mode='buy';go(2);loadClasses();return}go(0)})();
+(async()=>{track('page_view');if(st.token&&await loadCredits()){if(st.credits.bookings.length||st.credits.balance){try{const h=(await api('/trial/status')).hold;const b=h&&h.state==='booked'&&st.credits.bookings.find(x=>x.id===h.bookingId);if(b&&!localStorage.getItem('ae_seen_'+b.id)){st.booking=b;go(6);return}}catch{}go(7);return}st.mode='buy';go(2);loadClasses();return}go(0)})();
 </script></body></html>
