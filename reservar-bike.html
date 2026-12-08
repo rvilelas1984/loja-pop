@@ -117,7 +117,7 @@ body.compact .logo{width:78px}
 .sec{font-size:12px;font-weight:900;letter-spacing:.14em;color:var(--muted);margin:18px 4px 6px}
 .offer{width:100%;text-align:left;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:14px 16px;margin:8px 0;border-radius:18px;border:1.5px solid #ffffff22;background:#ffffff08}
 .fitpill{display:inline-flex;white-space:nowrap;align-items:center;gap:6px;margin:0 0 8px;padding:5px 10px;border-radius:999px;background:linear-gradient(90deg,#39ff88,#22e4f0);color:#0b0a1f;font-size:11px;font-weight:900;letter-spacing:.6px;box-shadow:0 0 14px #39ff8877}
-.offer.fit{border-color:#39ff8888}.offer .fitpill{grid-column:1/-1;justify-self:start;margin:0}
+.ogroup{margin-top:18px}.ogroup:first-child{margin-top:14px}.ohead{display:flex;flex-direction:column;margin:0 4px 4px}.ohead b{font-size:13px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:var(--cyan)}.ohead small{color:var(--muted);font-size:12.5px}.offer.fit{border-color:#39ff8888}.offer .fitpill{grid-column:1/-1;justify-self:start;margin:0}
 .offer.on{border-color:var(--cyan);background:#22e4f014;box-shadow:0 0 16px #22e4f055}
 .offer b{font-size:16px}.offer small{display:block;color:var(--muted);margin-top:2px}.offer .v{font-size:20px;font-weight:900;white-space:nowrap}
 .qrimg{display:block;width:210px;height:210px;margin:10px auto 14px;border-radius:18px;background:#fff;padding:8px;box-shadow:0 0 0 2px #22e4f0,0 0 26px #22e4f088}
@@ -169,7 +169,7 @@ body.compact .logo{width:78px}
 
 <section class="screen" id="s-buy" hidden>
 <div class="glass card"><div class="kicker" id="buyKicker">VOCÊ NÃO TEM POP CRÉDITOS</div>
-<h2 style="margin:8px 0 2px;font-size:23px">Check-in adicional</h2>
+<h2 style="margin:8px 0 2px;font-size:23px">Escolha sua opção</h2>
 <div style="color:var(--muted);font-size:14px" id="buyLead">Pague com Pix e reservamos a sua bike assim que o pagamento for confirmado.</div>
 <div id="offers"></div>
 <div class="note" id="holdNote"><span>🚲 Bike <b id="holdBike">—</b> · <span id="holdClass"></span></span></div>
@@ -264,8 +264,10 @@ function renderBar(){const bar=$("bar"),btn=$("barBtn"),sum=$("barSum"),bal=st.c
  else if(st.step===2&&$("pixCard").hidden&&st.offer){bar.hidden=false;btn.disabled=false;sum.classList.add("sel");sum.innerHTML='<span class="lb"><small>✓ Você escolheu</small><span>'+esc(st.offer.name)+'</span></span><b>'+money(st.offer.price)+'</b>';btn.className="cta pix";btn.disabled=!st.buyOnly&&!$("policyBuyChk").checked;btn.textContent=st.offer.fitcoins?"Comprar com Fitcoins":"Pagar com Pix"}
  else bar.hidden=true}
 function openBuy(){const offers=st.credits?.offers||[];st.buyOnly=!st.cls;$("holdNote").hidden=st.buyOnly;$("policyBuyBox").hidden=st.buyOnly;$("policyInfoBox").hidden=!st.buyOnly;$("policyBuyChk").checked=false;syncPolicy($("policyBuyChk"),$("policyBuyBox"));$("policyBuyWhen").textContent=!st.buyOnly&&st.room?.cancelUntil?"Para esta aula: cancele até "+untilText(st.room.cancelUntil)+".":"";if(!st.buyOnly){$("holdBike").textContent=pad(st.bike);$("holdClass").textContent=fmtDate(st.cls.date)+" · "+st.cls.time}$("buyKicker").textContent=(st.credits?.balance||0)>0?"COMPRE MAIS POP CRÉDITOS":"VOCÊ NÃO TEM POP CRÉDITOS";$("buyLead").textContent=st.buyOnly?"Pague e em seguida escolha sua aula e a sua bike.":"Pague e reservamos a sua bike assim que o pagamento for confirmado.";$("pixCard").hidden=true;$("buyMsg").innerHTML="";
- st.offer=offers[0]||null;
- $("offers").innerHTML=offers.length?offers.map((o,i)=>'<button class="offer'+(i===0?" on":"")+(o.fitcoins?" fit":"")+'" data-i="'+i+'">'+(o.fitcoins?'<span class="fitpill">🪙 ACEITA DESCONTO COM FITCOINS</span>':'')+'<span><b>'+esc(o.name)+'</b><small>'+o.credits+' Pop Crédito'+(o.credits>1?"s":"")+(o.validityDays?' · válido por '+o.validityDays+' dias':'')+'</small></span><span class="v">'+money(o.price)+'</span></button>').join(""):'<div class="msg err">Não há check-in adicional disponível para o seu plano. Fale com a recepção.</div>';
+ // Two groups: check-in adicional and aula avulsa, each sorted by price.
+ const groups=[["Check-in adicional","Para quem já é aluno: um check-in a mais.",o=>!/avulsa/i.test(o.name)],["Aula avulsa","Uma aula para usar quando quiser.",o=>/avulsa/i.test(o.name)]].map(([t,sub,f])=>({t,sub,list:offers.map((o,i)=>({o,i})).filter(x=>f(x.o)).sort((a,b)=>a.o.price-b.o.price)})).filter(g=>g.list.length);
+ const first=groups[0]?.list[0]?.i??0;st.offer=offers[first]||null;
+ $("offers").innerHTML=offers.length?groups.map(g=>'<div class="ogroup"><div class="ohead"><b>'+esc(g.t)+'</b><small>'+esc(g.sub)+'</small></div>'+g.list.map(({o,i})=>'<button class="offer'+(i===first?" on":"")+(o.fitcoins?" fit":"")+'" data-i="'+i+'">'+(o.fitcoins?'<span class="fitpill">🪙 ACEITA DESCONTO COM FITCOINS</span>':'')+'<span><b>'+esc(o.name)+'</b><small>'+o.credits+' Pop Crédito'+(o.credits>1?"s":"")+(o.validityDays?' · válido por '+o.validityDays+' dias':'')+'</small></span><span class="v">'+money(o.price)+'</span></button>').join("")+'</div>').join(""):'<div class="msg err">Não há check-in adicional disponível para o seu plano. Fale com a recepção.</div>';
  $("offers").querySelectorAll(".offer").forEach(b=>b.onclick=()=>{st.offer=offers[Number(b.dataset.i)];$("offers").querySelectorAll(".offer").forEach(x=>x.classList.toggle("on",x===b));renderBar()});
  go(2)}
 async function payPix(){const btn=$("barBtn");btn.disabled=true;btn.textContent="Gerando Pix…";$("buyMsg").innerHTML="";

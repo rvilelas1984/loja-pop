@@ -256,10 +256,11 @@ html:has(#login[style*="display: block"]),body:has(#login[style*="display: block
 <a href="/pop-live.html" style="display:block;text-align:center;background:#f23b9b;color:white;text-decoration:none;border-radius:12px;padding:13px;font-weight:900">ACESSAR POP LIVE →</a>
 </section>
 <style>#dashboard.gym-view #popCheckinEntry{display:none}</style>
-<section id="popCheckinEntry" style="margin:0 0 18px;padding:18px;border-radius:20px;background:linear-gradient(125deg,#12102e,#2a1760 60%,#0f3b3a);color:white;box-shadow:0 7px 24px #27103c25">
-<div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><div style="font-size:11px;letter-spacing:1.5px;font-weight:900;color:#39ff88">● BIKE POP</div><h2 style="margin:6px 0;font-size:22px">Check-in Adicional</h2><p id="popCheckinText" style="margin:0 0 12px;color:#ddd6f3;font-size:13px;line-height:1.5">Compre o check-in adicional usando seus Fitcoins diretamente aqui no Club Pop.</p></div><div style="font-size:35px">🚴</div></div>
+<section id="popCheckinEntry" style="margin:0 0 20px;padding:22px 20px;border-radius:20px;background:linear-gradient(125deg,#12102e,#2a1760 60%,#0f3b3a);color:white;box-shadow:0 7px 24px #27103c25">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><div style="font-size:11px;letter-spacing:1.5px;font-weight:900;color:#39ff88">● BIKE POP</div><h2 style="margin:6px 0;font-size:23px;line-height:1.2">Check-in adicional<span style="display:block;color:#22e4f0;font-size:18px">e aula avulsa</span></h2><p id="popCheckinText" style="margin:0 0 12px;color:#ddd6f3;font-size:13.5px;line-height:1.5">Pague com Pix ou Fitcoins e reserve sua bike na hora.</p></div><div style="font-size:40px">🚴</div></div>
+<div id="popCheckinFrom" style="display:none;align-items:baseline;gap:8px;margin:2px 0 14px"><span style="color:#ddd6f3;font-size:13px;font-weight:700">a partir de</span><strong id="popCheckinFromValue" style="font-size:30px;font-weight:900;color:#39ff88;text-shadow:0 0 14px #39ff8866"></strong></div>
 <div id="popCheckinBalance" hidden style="display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:10px 12px;border-radius:12px;background:#39ff8818;border:1px solid #39ff8866;color:#c9f9dc;font-size:13px;font-weight:800"><span style="font-size:20px">🎟️</span><span id="popCheckinBalanceText"></span></div>
-<a id="popCheckinPrimary" href="/reservar-bike.html?comprar=1" style="display:block;text-align:center;background:#39ff88;color:#12102e;text-decoration:none;border-radius:12px;padding:13px;font-weight:900">COMPRAR CHECK-IN →</a>
+<a id="popCheckinPrimary" href="/reservar-bike.html?comprar=1" style="display:block;text-align:center;background:#39ff88;color:#12102e;text-decoration:none;border-radius:12px;padding:14px;font-weight:900">VER OPÇÕES E COMPRAR →</a>
 <a id="popCheckinSecondary" href="/reservar-bike.html" style="display:block;text-align:center;margin-top:10px;border:1.5px solid #39ff88;color:#39ff88;text-decoration:none;border-radius:12px;padding:12px;font-weight:900">JÁ TENHO POP CRÉDITO ›</a>
 </section>
 <script>
@@ -271,6 +272,9 @@ html:has(#login[style*="display: block"]),body:has(#login[style*="display: block
   try{
    const r=await fetch("/pop-bike/credits",{headers:{Authorization:"Bearer "+token},cache:"no-store"});const d=await r.json();if(!r.ok||!d.ok)return;
    const box=document.getElementById("popCheckinEntry"),bal=Number(d.balance)||0,offers=(d.offers||[]).length;
+   // Lowest price the student can pay, to invite a look at the options.
+   const prices=(d.offers||[]).map(o=>Number(o.price)).filter(v=>v>0),min=prices.length?Math.min(...prices):0;
+   if(min){document.getElementById("popCheckinFromValue").textContent=min.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});document.getElementById("popCheckinFrom").style.display="flex"}
    const pb=document.getElementById("popCreditsBox");document.getElementById("popCreditsCount").textContent=bal;document.getElementById("popCreditsCta").textContent=bal>0?"Reservar bike ›":"Comprar ›";pb.href=bal>0?"/reservar-bike.html":"/reservar-bike.html?comprar=1";pb.hidden=!bal&&!offers;pb.parentElement.classList.toggle("solo",pb.hidden);document.getElementById("popCreditsUnit").textContent=bal===1?"Pop Crédito":"Pop Créditos";
    if(!bal&&!offers){box.style.display="none";return}
    box.style.display="";
@@ -280,9 +284,9 @@ html:has(#login[style*="display: block"]),body:has(#login[style*="display: block
     document.getElementById("popCheckinBalance").hidden=false;document.getElementById("popCheckinBalance").style.display="flex";
     document.getElementById("popCheckinText").textContent="Escolha a aula e a sua bike em poucos toques.";
     p.href="/reservar-bike.html";p.textContent="RESERVAR MINHA BIKE →";
-    if(offers){s.href="/reservar-bike.html?comprar=1";s.textContent="COMPRAR MAIS CHECK-IN";}else s.remove();
+    if(offers){s.href="/reservar-bike.html?comprar=1";s.textContent=min?"COMPRAR MAIS · A PARTIR DE "+min.toLocaleString("pt-BR",{style:"currency",currency:"BRL"}):"COMPRAR MAIS";document.getElementById("popCheckinFrom").style.display="none";}else s.remove();
    }else{
-    document.getElementById("popCheckinBalance").style.display="none";
+    document.getElementById("popCheckinBalance").style.display="none";s.remove();
    }
   }catch{}
  }
