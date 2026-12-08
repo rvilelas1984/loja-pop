@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
-import {lookupTrial,startTrial,startTrialReturning,trialUsed,EVO_STATE,PARQ_LINK,verifyTrial,prepareTrial,afterTrialPayment,trialStatus,isTrialService,localPhone,cpfValid,trialBookedText} from '../lib/trial-class.mjs';
+import {freeMorningClass,FREE_TRIAL_LINK,lookupTrial,startTrial,startTrialReturning,trialUsed,EVO_STATE,PARQ_LINK,verifyTrial,prepareTrial,afterTrialPayment,trialStatus,isTrialService,localPhone,cpfValid,trialBookedText} from '../lib/trial-class.mjs';
 import {eligibleForItem} from '../lib/checkout.mjs';
 const sql=new DatabaseSync(':memory:');
 sql.exec("CREATE TABLE members(id INTEGER PRIMARY KEY AUTOINCREMENT,evo_member_id INTEGER UNIQUE,gym_client_id TEXT UNIQUE,cpf_hash TEXT NOT NULL UNIQUE,cpf_last4 TEXT,first_name TEXT,last_name TEXT,email TEXT,birth_date TEXT,pin_hash TEXT,status TEXT NOT NULL DEFAULT 'ACTIVE',updated_at TEXT)");
@@ -155,4 +155,10 @@ assert.match(trialBookedText('Ana',{date:'2026-12-09',time:'07:00',bike:7},'L'),
  for(const r of ['/trial/lookup','/trial/start','/trial/verify','/trial/prepare','/checkout/pix/draft','/checkout/pix/create','/trial/status','/pop-bike/book','/pop-bike/cancel'])assert.ok(page.includes("'"+r),r);
  const v=JSON.parse(read('vercel.json')).rewrites;assert.equal(v.find(x=>x.source==='/aula-experimental').destination,'/aula-experimental/index.html');
  assert.ok(v.some(x=>x.source==='/trial/:path*'));assert.ok(page.includes('evo/8347/site/parq'));assert.ok(page.includes('viacep.com.br'));assert.ok(fs.existsSync(new URL('../aula-experimental/guia.html',import.meta.url))&&fs.existsSync(new URL('../aula-experimental/antiga.html',import.meta.url)));}
+// Free trial on weekday mornings (EVO page); afternoon, weekend and holiday classes are paid here.
+assert.equal(freeMorningClass('2026-12-09','07:00'),true);assert.equal(freeMorningClass('2026-12-09','11:59'),true);
+assert.equal(freeMorningClass('2026-12-09','12:00'),false);assert.equal(freeMorningClass('2026-12-09','18:30'),false);
+assert.equal(freeMorningClass('2026-12-12','08:00'),false,'Saturday');assert.equal(freeMorningClass('2026-12-25','08:00'),false,'holiday');
+{const fs=await import('node:fs');const page=fs.readFileSync(new URL('../aula-experimental/index.html',import.meta.url),'utf8');
+ assert.ok(page.includes(FREE_TRIAL_LINK));assert.match(page,/go\(9\)\}\)\(\);/,'first screen: morning (free) or afternoon/weekend (paid)');assert.ok(page.includes('c.freeMorning'));}
 console.log('PASS trial class: code, EVO prospect/convert, package, auto booking, limits');

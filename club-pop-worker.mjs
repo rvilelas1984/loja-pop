@@ -44,7 +44,7 @@ function favoriteEquipmentFromRows(rows,unit,activity){const type=unit==="bike"?
 import {benefitVouchers} from './lib/benefit-vouchers.mjs';
 import {settleFitcoins,receptionRecord,receptionAction} from './lib/checkout-fitcoins.mjs';
 import { popBikeRoute, schedule as popBikeSchedule, room as popBikeRoom, book as popBikeBook, grantForOrder, sellGrantAtEvo, listEvoSales, cancelEvoSale, markEvoSaleDeleted, creditOrders, adminCancelBooking, serviceCredits, ensurePopBikeTables, bookingMessage } from './lib/pop-bike.mjs';
-import { ensureTrialTables, lookupTrial, startTrial, startTrialReturning, verifyTrial, prepareTrial, afterTrialPayment, trialStatus, trialUsed, isTrialService, localPhone } from './lib/trial-class.mjs';
+import { freeMorningClass, ensureTrialTables, lookupTrial, startTrial, startTrialReturning, verifyTrial, prepareTrial, afterTrialPayment, trialStatus, trialUsed, isTrialService, localPhone } from './lib/trial-class.mjs';
 import { options as checkoutOptions, quote as checkoutQuote, validateChoice, checkoutError, customerOrderStatus, storeEligibility, eligibleForItem } from './lib/checkout.mjs';
 import { currencyAdmin, currencyStudent, currencyRewardTick, currencyMissionProgress, activeCurrency, ledgerStatements, localToday } from './lib/currency-ledger.mjs';
 
@@ -4411,7 +4411,7 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
           if(!member)return json({ok:false,error:"NAO_AUTORIZADO"},401);
           const deps=await trialDeps(env,url.pathname==="/trial/prepare"?evoRef("trial_pay"):"view:"+localToday());
           if(request.method==="GET"&&url.pathname==="/trial/offers"){if(await trialUsed(env.DB,member.id))return json({ok:true,firstName:member.first_name||"",used:true,offers:[]});const list=(await deps.services()).filter(x=>isTrialService(x)&&x.status==="Ativo"&&String(x.unit||"bike")==="bike"&&serviceCredits(x)&&["pix","both","mixed"].includes(String(x.paymentMethod||"")));return json({ok:true,firstName:member.first_name||"",offers:list.map(x=>({id:String(x.id),name:x.name,price:Number(x.price)||0,credits:serviceCredits(x),validityDays:Number(x.validity)||0}))});}
-          if(request.method==="GET"&&url.pathname==="/trial/schedule")return json({ok:true,classes:await popBikeSchedule(deps.evo,String(url.searchParams.get("date")||""))});
+          if(request.method==="GET"&&url.pathname==="/trial/schedule")return json({ok:true,classes:(await popBikeSchedule(deps.evo,String(url.searchParams.get("date")||""))).map(c=>({...c,freeMorning:freeMorningClass(c.date,c.time)}))});
           if(request.method==="GET"&&url.pathname==="/trial/room")return json({ok:true,...await popBikeRoom(deps.evo,{evo_member_id:member.evo_member_id||0},Number(url.searchParams.get("idConfiguration")),String(url.searchParams.get("date")||""))});
           if(request.method==="POST"&&url.pathname==="/trial/prepare"){const b=await readJson(request);return json(await prepareTrial(env.DB,deps,member,b));}
           if(request.method==="GET"&&url.pathname==="/trial/status")return json({ok:true,firstName:member.first_name||"",...await trialStatus(env.DB,member)});
