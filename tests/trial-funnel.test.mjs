@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {trialFunnel,trialFunnelSend,recordProgress} from '../lib/trial-funnel.mjs';
+
+const sql=new DatabaseSync(':memory:');
+const stmt=q=>{let p=[];return {bind(...x){p=x;return this},async first(){return sql.prepare(q).get(...p)||null},async all(){return {results:sql.prepare(q).all(...p)}},async run(){const r=sql.prepare(q).run(...p);return {meta:{changes:Number(r.changes)}}}}};
+const db={prepare:stmt,batch:async l=>{const out=[];for(const s of l)out.push(await s.run());return out}};
+sql.exec(`CREATE TABLE trial_leads(id TEXT PRIMARY KEY,cpf_hash TEXT,first_name TEXT,last_name TEXT,phone TEXT,verified_at TEXT,member_id INTEGER,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE trial_holds(id TEXT,member_id INTEGER,id_configuration INTEGER,activity_date TEXT,bike INTEGER,state TEXT,created_at INTEGER);
+CREATE TABLE club_pix_orders(id TEXT,member_id INTEGER,item_name TEXT,status TEXT,amount_cents INTEGER,created_at TEXT DEFAULT CURRENT_TIMESTAMP,updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE trial_lookups(cpf_hash TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE useful_link_sessions(link_slug TEXT,session_id TEXT,variant TEXT);
+CREATE TABLE useful_link_tracking_v2(id INTEGER PRIMARY KEY,link_slug TEXT,session_id TEXT,event_type TEXT,step TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP);`);
+const lead=(id,cpf,name,verified,member)=>sql.prepare("INSERT INTO trial_leads(id,cpf_hash,first_name,last_name,phone,verified_at,member_id) VALUES(?,?,?,?,?,?,?)").run(id,cpf,name,'Silva','11987654321',verified?'2026-12-08 10:00:00':null,member);
+// A: só pediu o código. B: confirmou e escolheu a aula. C: escolheu a bike (registrado pela página).
+// D: gerou o Pix e não pagou. E: pagou (com um cadastro anterior não confirmado, contado uma vez).
+lead('a','hA','Ana',false,null);
+lead('b','hB','Bruno',true,2);
+lead('c','hC','Carla',true,3);
+lead('d','hD','Davi',true,4);
+lead('e0','hE','Eva',false,null);lead('e','hE','Eva',true,5);
+await recordProgress(db,2,{stage:'class',date:'2026-12-10',time:'18:30'});
+await recordProgress(db,3,{stage:'bike',date:'2026-12-10',time:'19:30',bike:7});
+assert.equal(await recordProgress(db,3,{stage:'hack'}),false);
+sql.prepare("INSERT INTO trial_holds VALUES('h4',4,1,'2026-12-11',9,'waiting',?)").run(Date.now());
+sql.prepare("INSERT INTO club_pix_orders(id,member_id,item_name,status,amount_cents) VALUES('o4',4,'Aula Experimental','expired',3000)").run();
+sql.prepare("INSERT INTO trial_holds VALUES('h5',5,1,'2026-12-11',12,'booked',?)").run(Date.now());
+sql.prepare("INSERT INTO club_pix_orders(id,member_id,item_name,status,amount_cents) VALUES('o5',5,'Aula Experimental','approved',3000)").run();
+for(const s of ['s1','s2','s3','s4','s5','s6'])sql.prepare("INSERT INTO useful_link_sessions VALUES('aula-experimental',?,'v3')").run(s),sql.prepare("INSERT INTO useful_link_tracking_v2(link_slug,session_id,event_type,step) VALUES('aula-experimental',?,'page_view','')").run(s);
+sql.prepare("INSERT INTO useful_link_sessions VALUES('aula-experimental','old','v1')").run();sql.prepare("INSERT INTO useful_link_tracking_v2(link_slug,session_id,event_type,step) VALUES('aula-experimental','old','page_view','')").run();
+sql.prepare("INSERT INTO useful_link_tracking_v2(link_slug,session_id,event_type,step) VALUES('aula-experimental','s6','period_choice','morning_free')").run();
+
+let f=await trialFunnel(db,'30');
+assert.deepEqual(f.counts,{opened:6,morning:1,cpf:0,started:5,signed:4,bike:3,pix:2,paid:1,booked:1});
+assert.deepEqual(Object.fromEntries(Object.entries(f.groups).map(([k,v])=>[k,v.map(p=>p.name)])),{started:['Ana Silva'],signed:['Bruno Silva'],bike:['Carla Silva'],pix:['Davi Silva']});
+assert.match(f.groups.signed[0].detail,/10\/12 · 18:30/);
+assert.match(f.groups.bike[0].detail,/bike 07/);
+assert.match(f.groups.pix[0].detail,/expirou/);
+assert.equal(f.groups.started[0].verified,false);
+assert.equal(f.groups.pix[0].phone,'(11) 98765-4321');
+assert.ok(!JSON.stringify(f).includes('hA'),'no CPF hash in the answer');
+
+// Envio: só quem está na etapa, texto com {nome} e {link}, sem repetir em seguida.
+const sent=[];const deps={sendText:async(phone,text)=>{sent.push([phone,text])},now:()=>Date.now()};
+await assert.rejects(trialFunnelSend(db,deps,{stage:'pix',ids:['d'],text:'Oi {nome}, volte: {link}'},'adm'),/CONFIRMACAO/);
+let r=await trialFunnelSend(db,deps,{stage:'pix',ids:['d','b'],text:'Oi {nome}, volte: {link}',confirm:true},'adm');
+assert.equal(r.sent,1);assert.equal(r.notInStage,1);
+assert.equal(sent[0][1],'Oi Davi, volte: https://clubpopfit.com.br/aula-experimental');
+r=await trialFunnelSend(db,deps,{stage:'pix',ids:['d'],text:'Oi {nome}, volte: {link}',confirm:true},'adm');
+assert.equal(r.recent,1);assert.equal(sent.length,1);
+f=await trialFunnel(db,'30');
+assert.ok(f.groups.pix[0].contacted);
+// Falha do WhatsApp fica registrada como falha e não bloqueia um novo envio.
+r=await trialFunnelSend(db,{sendText:async()=>{throw Error('off')}},{stage:'signed',ids:['b'],text:'Oi {nome}!!!!',confirm:true},'adm');
+assert.equal(r.failed,1);
+assert.equal((await trialFunnel(db,'30')).groups.signed[0].contacted,null);
+console.log('trial-funnel ok');

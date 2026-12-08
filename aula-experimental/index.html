@@ -106,7 +106,9 @@ const post=(p,b)=>api(p,{method:'POST',body:JSON.stringify(b)});
 const spDay=n=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date(Date.now()+n*864e5));
 const brDay=d=>{const [y,m,dd]=d.split('-');return WD[new Date(d+'T12:00:00-03:00').getDay()].charAt(0)+WD[new Date(d+'T12:00:00-03:00').getDay()].slice(1).toLowerCase()+' '+dd+'/'+m};
 const STEPS=['Cadastro','Código','Aula','Bike','Pagamento','Pix','Pronto'];
-function go(n){st.step=n;st.err='';render();window.scrollTo(0,0);if(n===0)track('step_view',{step:'Cadastro'});if(n===2)track('step_view',{step:'Agendamento'});if(n===4)track('step_view',{step:'Pagamento'})}
+function go(n){st.step=n;st.err='';render();window.scrollTo(0,0);if(n===0)track('step_view',{step:'Cadastro'});if(n===2)track('step_view',{step:'Agendamento'});if(n===4)track('step_view',{step:'Pagamento'});progress(n)}
+// Funil da página Links: depois do código confirmado, avisa o servidor quando a pessoa vê os horários, escolhe a aula e a bike.
+function progress(n){if(!st.token||st.mode==='credit')return;const c=st.cls,b=n===2?{stage:'agenda'}:n===3&&c?{stage:'class',date:c.date,time:c.time}:n===4&&c&&st.bike?{stage:'bike',date:c.date,time:c.time,bike:st.bike}:null;if(b)post('/trial/progress',b).catch(()=>{})}
 function fail(e){st.err=say(e.message||e);busy(false);render()}
 function busy(on,label){const b=$('cta');b.disabled=!!on;if(label)b.textContent=label}
 
@@ -231,8 +233,8 @@ function render(){
   m.innerHTML='<h1>Sua aula experimental na <em>Bike Pop</em></h1><p class="lead">Quando você quer pedalar com a gente?</p>'+
   '<a class="pick free" id="pickFree" href="'+FREE_LINK+'"><span class="t"><b>Manhã</b><span class="tag">GRATUITA</span></span><small>Segunda a sexta, aulas da manhã. O agendamento é feito na agenda da academia.</small><span class="go">Agendar aula gratuita ›</span></a>'+
   '<button type="button" class="pick paid" id="pickPaid"><span class="t"><b>Tarde, sábado ou feriado</b><span class="tag">PAGA</span></span><small>Aulas da tarde e da noite de segunda a sexta, sábados, domingos e feriados. Pagamento com Pix e reserva da bike na hora.</small><span class="go">Escolher aula e bike ›</span></button>';
-  $('pickFree').onclick=()=>track('period_choice',{choice:'morning_free'});
-  $('pickPaid').onclick=()=>{track('period_choice',{choice:'paid'});go(0)};
+  $('pickFree').onclick=()=>track('period_choice',{choice:'morning_free',step:'morning_free'});
+  $('pickPaid').onclick=()=>{track('period_choice',{choice:'paid',step:'paid'});go(0)};
   $('cta').hidden=true;
  }
  if(s===8){

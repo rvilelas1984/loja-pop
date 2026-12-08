@@ -23,6 +23,7 @@ import {flashClasses} from './lib/flash-mission-classes.mjs';
 import {journeyAutomationAdmin} from './lib/journey-automations.mjs';
 import {journeyAutomationTick} from './lib/journey-engine.mjs';
 import {newStudentsJourney,newStudentsJourneyAction} from './lib/new-students-journey.mjs';
+import {trialFunnel,trialFunnelSend,recordProgress} from './lib/trial-funnel.mjs';
 import {rescueList,rescueAction} from './lib/rescue.mjs';
 import {absencesView,absenceAction} from './lib/absences.mjs';
 import {equipmentMaintenance} from './lib/equipment-maintenance.mjs';
@@ -3311,6 +3312,20 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
       if (url.pathname === "/admin/equipment-maintenance") return equipmentMaintenance(request,env,url);
       if(url.pathname==="/admin/flash-mission-classes")return flashClasses(request,env,url);
       if(url.pathname==="/admin/journey-automations")return journeyAutomationAdmin(request,env,url,journeyChatproAdapters(env));
+      // Funil da aula experimental (página Links): números por etapa, quem parou e WhatsApp para o grupo.
+      if(url.pathname==="/admin/trial-funnel"&&["GET","POST"].includes(request.method)){
+        const ck=request.headers.get("x-clubpop-admin-cookie")||"";
+        if(!ck)return json({ok:false,error:"NAO_AUTORIZADO"},401);
+        const vr=await fetch("https://loja-pop-green.vercel.app/api/admin-auth?route=me",{headers:{Cookie:ck,Accept:"application/json"}}),actor=await vr.json().catch(()=>({}));
+        if(!vr.ok||!["admin","reception"].includes(String(actor.role||"")))return json({ok:false,error:"NAO_AUTORIZADO"},403);
+        if(actor.units?.length&&!actor.units.includes("bike"))return json({ok:false,error:"UNIDADE_NAO_AUTORIZADA"},403);
+        try{
+          await ensureTrialTables(env.DB);
+          if(request.method==="GET")return json(await trialFunnel(env.DB,String(url.searchParams.get("days")||"30")));
+          const body=await request.json().catch(()=>({}));
+          return json(await trialFunnelSend(env.DB,{sendText:(phone,text,name)=>chatproSendText(env,phone,text,name),now:()=>Date.now()},body,String(actor.email||actor.username||actor.id||"admin")));
+        }catch(e){return json({ok:false,error:String(e.message||"FALHA_FUNIL").slice(0,160)},400);}
+      }
       if(url.pathname==="/admin/new-students-journey"&&["GET","POST"].includes(request.method)){
         const ck=request.headers.get("x-clubpop-admin-cookie")||"";
         if(!ck)return json({ok:false,error:"NAO_AUTORIZADO"},401);
@@ -4435,6 +4450,7 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
           if(request.method==="GET"&&url.pathname==="/trial/room")return json({ok:true,...await popBikeRoom(deps.evo,{evo_member_id:member.evo_member_id||0},Number(url.searchParams.get("idConfiguration")),String(url.searchParams.get("date")||""))});
           if(request.method==="POST"&&url.pathname==="/trial/prepare"){const b=await readJson(request);return json(await prepareTrial(env.DB,deps,member,b));}
           if(request.method==="GET"&&url.pathname==="/trial/status")return json({ok:true,firstName:member.first_name||"",...await trialStatus(env.DB,member)});
+          if(request.method==="POST"&&url.pathname==="/trial/progress"){const b=await readJson(request);return json({ok:await recordProgress(env.DB,member.id,b)});}
           return json({ok:false,error:"ROTA_INVALIDA"},404);
         }catch(e){
           if(e.trial||e.popBike)return json({ok:false,error:e.message,...(e.triesLeft!==undefined?{triesLeft:e.triesLeft}:{}),...(e.detail?{detail:e.detail}:{})},e.status||409);
@@ -6479,7 +6495,7 @@ async function findGymEvoMember(env, cpf) {
 const POP_LIVE_PATHS=new Set(["/auth/me","/auth/logout","/auth/change-pin","/pop-live/student","/member/pop-fit","/member/profile-photo","/member/app-analytics","/student-next-class","/checkout/pix/create","/checkout/pix/status","/checkout/pix/details"]);
 // Aula experimental: the public link gets a session that reaches only the trial routes, the bike
 // booking and its own Pix. No PIN and no Club Pop access.
-const TRIAL_PATHS=new Set(["/trial/prepare","/trial/status","/trial/offers","/trial/schedule","/trial/room","/pop-bike/credits","/pop-bike/book","/pop-bike/cancel","/checkout/pix/draft","/checkout/pix/create","/checkout/pix/status"]);
+const TRIAL_PATHS=new Set(["/trial/prepare","/trial/progress","/trial/status","/trial/offers","/trial/schedule","/trial/room","/pop-bike/credits","/pop-bike/book","/pop-bike/cancel","/checkout/pix/draft","/checkout/pix/create","/checkout/pix/status"]);
 let popLiveTablesReady=false;
 async function ensurePopLiveAccountTables(env){
   if(popLiveTablesReady)return;
