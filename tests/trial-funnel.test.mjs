@@ -9,7 +9,7 @@ sql.exec(`CREATE TABLE trial_leads(id TEXT PRIMARY KEY,cpf_hash TEXT,evo_member_
 CREATE TABLE trial_holds(id TEXT,member_id INTEGER,id_configuration INTEGER,activity_date TEXT,bike INTEGER,state TEXT,created_at INTEGER);
 CREATE TABLE club_pix_orders(id TEXT,member_id INTEGER,item_name TEXT,status TEXT,amount_cents INTEGER,created_at TEXT DEFAULT CURRENT_TIMESTAMP,updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE members(id INTEGER PRIMARY KEY,cpf_hash TEXT,evo_member_id INTEGER);
-CREATE TABLE trial_lookups(cpf_hash TEXT,evo_member_id TEXT,evo_prospect_id TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE trial_lookups(cpf_hash TEXT,result TEXT,session_id TEXT,evo_member_id TEXT,evo_prospect_id TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE useful_link_sessions(link_slug TEXT,session_id TEXT,variant TEXT);
 CREATE TABLE useful_link_tracking_v2(id INTEGER PRIMARY KEY,link_slug TEXT,session_id TEXT,event_type TEXT,step TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP);`);
 const lead=(id,cpf,name,verified,member)=>sql.prepare("INSERT INTO trial_leads(id,cpf_hash,first_name,last_name,phone,verified_at,member_id) VALUES(?,?,?,?,?,?,?)").run(id,cpf,name,'Silva','11987654321',verified?'2026-12-08 10:00:00':null,member);
@@ -33,8 +33,14 @@ sql.prepare("INSERT INTO useful_link_tracking_v2(link_slug,session_id,event_type
 // s1 voltou mais duas vezes: 6 visitantes únicos, 8 aberturas.
 for(let i=0;i<2;i++)sql.prepare("INSERT INTO useful_link_tracking_v2(link_slug,session_id,event_type,step) VALUES('aula-experimental','s1','page_view','')").run();
 
+// CPFs digitados antes do cadastro. Fora do cadastro: um aluno ativo, um sem telefone (recepção) e um que
+// voltou só para ver a aula já comprada (fora da conta).
+const look=(h,r,sess=null)=>sql.prepare("INSERT INTO trial_lookups(cpf_hash,result,session_id,created_at) VALUES(?,?,?,datetime('now','-5 minutes'))").run(h,r,sess);
+look('hA','new','s1');look('hB','new');look('hC','new');look('hD','found');look('hE','new');look('hE','new');look('hS','student');look('hN','no_phone');look('hR','returning');
 let f=await trialFunnel(db,'30');
-assert.deepEqual(f.counts,{opened:6,views:8,morning:1,cpf:0,started:5,signed:4,bike:3,pix:2,paid:1,booked:1});
+assert.deepEqual(f.counts,{opened:6,views:8,morning:1,cpf:7,started:5,signed:4,bike:3,pix:2,paid:1,booked:1,linked:1});
+assert.deepEqual(f.exits,{cpf:{student:1,used:0,reception:1,stopped:0}});
+assert.deepEqual(f.outside,{returning:1,before:0});
 assert.deepEqual(Object.fromEntries(Object.entries(f.groups).map(([k,v])=>[k,v.map(p=>p.name)])),{started:['Ana Silva'],signed:['Bruno Silva'],bike:['Carla Silva'],pix:['Davi Silva'],rescue:[]});
 assert.match(f.groups.signed[0].detail,/10\/12 · 18:30/);
 assert.match(f.groups.bike[0].detail,/bike 07/);
@@ -138,5 +144,7 @@ assert.equal(sql.prepare("SELECT stage FROM trial_followup WHERE cpf='reply'").g
   r=await trialFollowupSendNow(db,async()=>{},{stage:'started',attempt:3,confirm:true},'adm');
   assert.equal(r.moved,1);assert.equal(sql.prepare("SELECT state FROM trial_followup WHERE cpf='now2'").get().state,'rescue');
   f=await trialFunnel(db);assert.ok(f.lists.started.rescue.some(x=>x.id==='now2'));
+  // Cadastros sem CPF registrado antes ficam fora da conta do funil.
+  assert.equal(f.counts.cpf,7);assert.equal(f.counts.started,5);assert.equal(f.outside.before,4);
 }
 console.log('trial-followup ok');

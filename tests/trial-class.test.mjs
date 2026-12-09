@@ -136,7 +136,9 @@ await expectErr(startTrial(db,deps,{cpf:'153.509.460-56',existing:true,whatsappO
  await expectErr(startTrial(db,d2,{cpf:'714.287.938-60',existing:true,whatsappOptIn:true},'ipM'),'CEP_INVALIDO');
  // Bought on this link: returning → code → "Minhas aulas" (not the reception message).
  sql.exec("INSERT INTO pop_credit_grants VALUES('order:x',"+m1.id+",'Experimental (Horário Livre)')");
- assert.equal((await lookupTrial(db,d2,{cpf:body.cpf},'ipN')).returning,true);
+ assert.equal((await lookupTrial(db,d2,{cpf:body.cpf,session:'visit-0001-abc'},'ipN')).returning,true);
+ // Funnel: the lookup keeps the page visit and marks who came back to see a class already bought.
+ assert.deepEqual({...await db.prepare("SELECT result,session_id FROM trial_lookups WHERE ip_hash='ipN' ORDER BY created_at DESC,rowid DESC LIMIT 1").first()},{result:'returning',session_id:'visit-0001-abc'});
  sql.exec("DELETE FROM pop_credit_grants");
  // Rate limit per IP.
  for(let i=0;i<20;i++)await lookupTrial(db,d2,{cpf:'111.444.777-35'},'ipFlood').catch(()=>{});

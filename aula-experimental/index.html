@@ -273,7 +273,7 @@ async function next(){
    const L=st.lookup;
    if(!L){
     const cpf=$('fCpf').value;if(cpf.replace(/\D/g,'').length!==11){st.err=say('CPF_INVALIDO');render();return}
-    busy(true,'Consultando…');st.form={cpf};st.lookup=await post('/trial/lookup',{cpf});track('cpf_lookup',{result:st.lookup.status});go(0);return;
+    busy(true,'Consultando…');st.form={cpf};st.lookup=await post('/trial/lookup',{cpf,session:sid});track('cpf_lookup',{result:st.lookup.status});go(0);return;
    }
    if(L.status==='student'){location.href='https://app.clubpopfit.com.br/';return}
    if(L.status==='used'||L.status==='no_phone'){window.open(WA,'_blank','noopener');return}
