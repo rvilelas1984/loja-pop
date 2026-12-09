@@ -193,3 +193,22 @@ assert.equal((await call(late+'/manual-drafts/'+draft.body.draft_id+'/assign',{d
 assert.equal((await call(late+'/participants')).body.participants[0].weight,72);
 assert.equal((await call(late+'/lookup',{cpf:'11144477735'})).body.temporary,true);
 console.log('PASS: both units, local priority, cross-unit ID, no contracts, late health/device assignment, manual late admission and finished-class rejection');
+{
+// Bike Pop Free: aluno agendado que escolheu monitoramento individual sai do telão, dos sugeridos e não pode ser associado.
+const {chooseIndividual,chooseGroup}=await import('../lib/pop-free-access.mjs');
+try{sql.exec("ALTER TABLE checkin_reservation_snapshots ADD COLUMN updated_at TEXT")}catch{}
+sql.exec("INSERT INTO evo_attendance_sessions VALUES('bike','777',date('now','-3 hours'),'23:59','Bike Pop','Professor','scheduled')");
+sql.exec("INSERT INTO checkin_reservation_snapshots VALUES('bike','777',date('now','-3 hours'),'555','Renato Solo',1,0,'0',25,NULL),('bike','777',date('now','-3 hours'),'556','Outra Turma',1,0,'0',26,NULL)");
+sql.exec("INSERT INTO members(id,evo_member_id,first_name,last_name,cpf_hash) VALUES(9555,'555','Renato','Solo','x9555'),(9556,'556','Outra','Turma','x9556')");
+const bs=(await call('/pop-live/sessions',{unit:'bike',class_id:'777'})).body.session.id,br='/pop-live/sessions/'+bs;
+const ids=async()=>(await call(br+'/participants')).body.participants.map(p=>p.member_id).sort();
+const sug=async()=>(await call(br+'/suggested')).body.students.map(p=>String(p.member_id)).sort();
+assert.deepEqual(await ids(),['555','556']);assert.deepEqual(await sug(),['555','556']);
+assert.equal((await chooseIndividual(DB,{memberId:9556,evoId:'556',sessionId:'999'})).error,'SEM_RESERVA_NESTA_AULA');
+assert.equal((await chooseIndividual(DB,{memberId:9555,evoId:'555',sessionId:'777'})).individual,true);
+assert.deepEqual(await ids(),['556']);assert.deepEqual(await sug(),['556']);
+const sel=await call(br+'/select-member',{member_id:'555'});assert.equal(sel.status,409);assert.equal(sel.body.error,'ALUNO_EM_MONITORAMENTO_INDIVIDUAL');
+await chooseGroup(DB,{evoId:'555',sessionId:'777'});
+assert.deepEqual(await ids(),['555','556']);assert.equal((await call(br+'/select-member',{member_id:'555'})).status,200);
+console.log('PASS: individual fora do telão, dos sugeridos e da associação; voltar para grupo reabre');
+}

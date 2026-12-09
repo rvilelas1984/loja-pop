@@ -1,5 +1,5 @@
 import {freeBikes,freeStart,freeGo,freeFinish,freeShare} from "./lib/pop-free.mjs";
-import {accessState,requestAccess,hasRelease,useRelease,adminList as freeAccessList,adminMember as freeAccessMember,adminRelease as freeAccessRelease,adminCancel as freeAccessCancel} from "./lib/pop-free-access.mjs";
+import {accessState,requestAccess,hasRelease,useRelease,chooseIndividual,chooseGroup,adminList as freeAccessList,adminMember as freeAccessMember,adminRelease as freeAccessRelease,adminCancel as freeAccessCancel} from "./lib/pop-free-access.mjs";
 import {saveRule,recordReply,saveRuleSteps,saveFollowupSettings} from './lib/trial-followup.mjs';
 import {studentPopMusic,adminPopMusic,publicPopMusic,ADMIN_PAGE as POP_MUSIC_PAGE} from './lib/pop-music.mjs';
 import {profilePhotoRoute} from './lib/profile-photo.mjs';
@@ -2728,10 +2728,19 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         // has no id in the other unit and checks in with the cross-unit id 800000000000+members.id, the same one the
         // tablet uses when the teacher adds that student by CPF (names, photo and results resolve from the home unit).
         const freeAction=String(url.searchParams.get("action")||"");
-        if(unit==="bike"&&["free-access","free-bikes","free-start","free-go","free-finish","free-share"].includes(freeAction)){
+        if(unit==="bike"&&["free-access","free-class","free-bikes","free-start","free-go","free-finish","free-share"].includes(freeAction)){
           const mid=Number(member.id),action=freeAction;
           // Bike Pop Free é pago: o aluno pede a liberação (mesmo antes do vínculo com a EVO) e a recepção libera.
           const evoOwn=member.evo_member_id?String(member.evo_member_id):null;
+          // Aluno agendado escolhe como acompanhar a aula: individual (fora do telão) ou em grupo.
+          if(action==="free-class"){
+            if(request.method!=="POST")return json({ok:false,error:"METODO_INVALIDO"},405);
+            let fb;try{fb=await request.json()}catch{return json({ok:false,error:"JSON_INVALIDO"},400)}
+            if(!evoOwn)return json({ok:false,error:"ID_EVO_NAO_VINCULADO"},403);
+            const r=fb?.choice==="group"?await chooseGroup(env.DB,{evoId:evoOwn,sessionId:fb?.class_id}):await chooseIndividual(env.DB,{memberId:mid,evoId:evoOwn,sessionId:fb?.class_id});
+            if(r.error)return json({ok:false,error:r.error},r.status||400);
+            return json({ok:true,...r});
+          }
           if(action==="free-access")return json({ok:true,access:request.method==="POST"?await requestAccess(env.DB,mid,Date.now(),evoOwn):await accessState(env.DB,mid,Date.now(),evoOwn)});
           if(action==="free-bikes"&&request.method==="GET")return json({ok:true,...await freeBikes(env.DB,mid,Date.now(),evoOwn)});
           if(request.method!=="POST")return json({ok:false,error:"METODO_INVALIDO"},405);

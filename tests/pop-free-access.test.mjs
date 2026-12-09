@@ -8,7 +8,8 @@ const stmt=q=>{let p=[];return {bind(...x){p=x;return this},async first(){return
 const db={prepare:stmt};
 sql.exec(`CREATE TABLE members(id INTEGER PRIMARY KEY,first_name TEXT,last_name TEXT,cpf_last4 TEXT,cpf_hash TEXT,evo_member_id INTEGER,gym_client_id TEXT);
 CREATE TABLE pop_live_devices(id INTEGER PRIMARY KEY,reference_number TEXT,device_type TEXT,bike_number INTEGER,ble_name TEXT,active INTEGER,unit_bike INTEGER);
-CREATE TABLE pop_live_sessions(id INTEGER PRIMARY KEY,status TEXT);
+CREATE TABLE pop_live_sessions(id INTEGER PRIMARY KEY,status TEXT,unit TEXT,source TEXT,source_class_id TEXT);
+CREATE TABLE pop_live_selected_members(session_id INTEGER,member_id INTEGER,unit TEXT,evo_member_id TEXT);
 CREATE TABLE pop_live_session_devices(session_id INTEGER,device_id INTEGER,member_id TEXT);
 INSERT INTO members VALUES(1,'Ana','Souza','8901','h1',NULL,NULL),(2,'Bruno','Lima','1234','h2',555,NULL);
 INSERT INTO pop_live_devices VALUES(1,'1','cadence',1,'XOSS_A • 1',1,1);`);
@@ -71,7 +72,7 @@ sql.exec(`CREATE TABLE checkin_reservation_snapshots(unit TEXT,session_id TEXT,a
 INSERT INTO members VALUES(3,'Renato','V','5555','h3',900,NULL);
 INSERT INTO pop_live_devices VALUES(25,'25','cadence',25,'XOSS_B • 2',1,1);
 INSERT INTO checkin_reservation_snapshots VALUES('bike','70','2026-12-11','06:15','Bike Pop',25,'900','Renato',0,'0',0),('bike','71','2026-12-11','07:15','Bike Pop',3,'901','Outro',1,'0',0);
-INSERT INTO pop_live_sessions VALUES(9,'running');INSERT INTO pop_live_session_devices VALUES(9,25,'900');`);
+INSERT INTO pop_live_sessions VALUES(9,'running','bike','d1','70');INSERT INTO pop_live_session_devices VALUES(9,25,'900');`);
 const at=hm=>Date.parse('2026-12-11T'+hm+':00-03:00');
 assert.equal(await classAccess(db,'900',at('05:44')),null);
 let soon=await requestAccess(db,3,at('05:30'),'900');assert.equal(soon.status,'none');assert.equal(soon.class_soon.opens_at,'05:45');assert.equal(soon.class_soon.bike,'25');
@@ -92,7 +93,9 @@ const g3=async()=>await hasRelease(db,3,at('06:20'),'900')?null:{error:'AGUARDAN
 const s3=await freeStart(db,3,{bike:'25'},at('06:20'),g3,'900');assert(s3.ride,'reserva a própria bike');
 const go3=await freeGo(db,3,{ride:s3.ride.id},at('06:21'),id=>useRelease(db,3,id,at('06:21'),'900'));assert.equal(go3.ride.go,true);
 const row=sql.prepare("SELECT status,kind,released_by FROM pop_free_access WHERE member_id=3").get();
-assert.equal(row.status,'used');assert.equal(row.kind,'aula');assert.equal(row.released_by,'Automático · aula das 06:15 · bike 25');
+assert.equal(row.status,'used');
+assert.equal(sql.prepare("SELECT count(*) n FROM pop_free_class_individual WHERE session_id='70' AND evo_member_id='900'").get().n,1,'pedal individual na aula sai do telão');
+assert.equal(sql.prepare("SELECT count(*) n FROM pop_live_session_devices WHERE member_id='900'").get().n,0,'perde a bike associada no tablet');assert.equal(row.kind,'aula');assert.equal(row.released_by,'Automático · aula das 06:15 · bike 25');
 assert.equal((await adminRelease(db,{memberId:3,kind:'aula'},at('06:30'))).error,'TIPO_INVALIDO','aula não é liberação manual');
 // Fora da janela da aula, volta a precisar da recepção.
 assert.equal((await useRelease(db,3,99,at('08:00'),'900')).error,'AGUARDANDO_LIBERACAO');
