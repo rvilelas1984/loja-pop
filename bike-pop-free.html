@@ -39,6 +39,7 @@ h2{font-size:26px;margin:0 0 8px;letter-spacing:-.02em;line-height:1.15}
 .howto li{counter-increment:s;display:flex;gap:10px;align-items:flex-start;color:#e9def7;font-size:15px;line-height:1.4}
 .howto li::before{content:counter(s);flex:none;width:24px;height:24px;border-radius:50%;background:var(--pink);color:#2a0a1d;font-weight:800;font-size:13px;display:grid;place-items:center}
 .howto b{color:#fff}.sheet .small{font-size:12px}
+.cnote{background:#0f3b2a;border:1px solid #2fbf85;color:#c9ffe6;border-radius:14px;padding:10px 12px;font-size:14px;line-height:1.35;margin:6px 0}.cnote b{color:#fff}
 .wbox{display:grid;gap:6px;text-align:left;background:#1b0d2f;border:1px solid #3a2d55;border-radius:16px;padding:14px 16px;font-size:15px;color:#fff;width:100%;box-sizing:border-box}.wbox b{color:var(--pink);font-size:13px;letter-spacing:.08em;text-transform:uppercase}
 .spin{width:44px;height:44px;border-radius:50%;border:4px solid #3a2d55;border-top-color:var(--pink);animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(1turn)}}
 
@@ -161,6 +162,7 @@ h2{font-size:26px;margin:0 0 8px;letter-spacing:-.02em;line-height:1.15}
   <button class="back" type="button" data-pop>‹ Voltar</button>
   <div class="eyebrow">BIKE POP FREE</div><h2>Como você quer pedalar hoje?</h2>
   <p class="sub">Você tem até 45 minutos na bike. Escolha um modo.</p>
+  <div class="cnote" id="classNote" hidden></div>
   <div class="scroll">
    <button type="button" class="opt big" id="mLivre"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#5fe3ff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="16" r="4"/><circle cx="18" cy="16" r="4"/><path d="M6 16l4-8h5l3 8M10 8l2 8"/></svg><b>Treino Livre</b><span class="d">Pedale no seu ritmo. O app mostra RPM, distância e calorias em tempo real.</span></button>
    <button type="button" class="opt big on" id="mPopy"><span class="new">NOVO</span><span class="pav" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="4" y="6" width="16" height="12" rx="5"/><circle cx="9" cy="12" r="1.3" fill="#fff"/><circle cx="15" cy="12" r="1.3" fill="#fff"/><path d="M12 3v3"/></svg></span><b>Treino com Popy</b><span class="d">Seu treinador virtual guia cada trecho: carga, giro, quando ficar em pé e quando recuperar.</span></button>
@@ -369,11 +371,15 @@ $('shuffle').onclick=()=>{workout=null;draw();paintLib()};
 $('wNext').onclick=()=>next('sLib');
 
 function paintBikes(){
- $('bikes').innerHTML=bikes.map(b=>{const ok=b.available&&b.has_sensor,n=fmtNum(b.number);return '<button class="bike'+(pick&&pick.number===b.number?' sel':'')+'" type="button" data-b="'+b.number+'"'+(ok?'':' disabled')+' aria-label="Bike '+b.number+(ok?', livre':b.has_sensor?', em uso':', sem sensor')+'">'+n+'<small>'+(ok?'livre':b.has_sensor?'em uso':'sem sensor')+'</small></button>'}).join('')||'<p class="sub">Nenhuma bike com sensor cadastrada.</p>';
+ $('bikes').innerHTML=bikes.map(b=>{const ok=b.available&&b.has_sensor,n=fmtNum(b.number);return '<button class="bike'+(pick&&pick.number===b.number?' sel':'')+'" type="button" data-b="'+b.number+'"'+(ok?'':' disabled')+' aria-label="Bike '+b.number+(ok?', livre':b.has_sensor?', em uso':', sem sensor')+'">'+n+'<small>'+(classBike===b.number&&ok?'sua reserva':ok?'livre':b.has_sensor?'em uso':'sem sensor')+'</small></button>'}).join('')||'<p class="sub">Nenhuma bike com sensor cadastrada.</p>';
  const rs=$('resume');
  if(active){rs.hidden=false;rs.innerHTML='<span>Você tem um pedal livre em andamento na <b>bike '+fmtNum(active.bike_number)+'</b>.</span><button class="cta" type="button" id="resumeBtn"'+(hasBt?'':' disabled')+'>Continuar pedalando</button>';$('resumeBtn').onclick=()=>{pick=bikes.find(b=>b.number===String(active.bike_number))||{number:String(active.bike_number),sensor_name:active.sensor_name};openConfirm();connectPick(true)}}
  else rs.hidden=true}
-let popyLast={};
+let popyLast={},classBike='';
+// Aluno reservado na aula de agora: entra sem a recepção e a bike da reserva aparece marcada.
+function classInfo(a){const c=a&&a.auto&&a.class;if(!c)return;classBike=c.bike||'';const n=$('classNote');n.hidden=false;
+ n.innerHTML='✓ Você está na <b>aula das '+esc(c.time)+'</b>'+(c.bike?' na <b>bike '+esc(fmtNum(c.bike))+'</b>':'')+'. Seu acesso já está liberado pela reserva: siga o professor com o seu monitoramento individual no celular.';paintBikes()}
+const esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 async function loadBikes(){$('bikeMsg').textContent='';try{const d=await req('free-bikes');bikes=d.bikes||[];active=d.active||null;popyDone=d.popy&&d.popy.done||{};popyLast=d.popy||{};if(pick)pick=bikes.find(b=>b.number===pick.number&&b.available)||null;paintBikes();return true}catch(e){if(e.code==='NAO_AUTORIZADO'){fail(e.message);return false}$('bikeMsg').textContent=e.message;return true}}
 // Tocar na bike já inicia a conexão (o Chrome só abre a janela de Bluetooth a partir de um toque).
 $('bikes').onclick=e=>{const b=e.target.closest('[data-b]');if(!b||b.disabled)return;if(!hasBt){$('bikeMsg').textContent='Abra o app no Chrome de um celular Android para conectar à bike.';return}pick=bikes.find(x=>x.number===b.dataset.b);paintBikes();openConfirm();connectPick(true)};
@@ -599,11 +605,11 @@ addEventListener('beforeunload',e=>{if(ride&&!ending){e.preventDefault();e.retur
  level=localStorage.getItem('clubpop_popy_level')||popyLast.level||'';style=localStorage.getItem('clubpop_popy_style')||popyLast.style||'';
  // Bike Pop Free é pago: sem liberação da recepção, o aluno espera aqui e a tela abre sozinha.
  let acc=null;try{acc=(await req('free-access',{})).access}catch(e){return fail(e.message)}
- if(acc&&acc.status==='released'){show('sMode');return}
+ if(acc&&acc.status==='released'){classInfo(acc);show('sMode');return}
  if(name)$('waitHello').textContent=name+', vá até a recepção e informe seu nome para liberar o seu pedal.';
  show('sWait');
  let waiting=true;
- const poll=async()=>{if(document.hidden||!waiting)return;try{const a=(await req('free-access')).access;if(!waiting)return;if(a&&a.status==='released'){waiting=false;clearInterval(waitTimer);buzz();show('sMode')}else if(a&&a.status==='none')await req('free-access',{})}catch{}};
+ const poll=async()=>{if(document.hidden||!waiting)return;try{const a=(await req('free-access')).access;if(!waiting)return;if(a&&a.status==='released'){waiting=false;clearInterval(waitTimer);buzz();classInfo(a);show('sMode')}else if(a&&a.status==='none')await req('free-access',{})}catch{}};
  const waitTimer=setInterval(poll,4000);document.addEventListener('visibilitychange',poll)})();
 })();
 </script>

@@ -2731,8 +2731,9 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         if(unit==="bike"&&["free-access","free-bikes","free-start","free-go","free-finish","free-share"].includes(freeAction)){
           const mid=Number(member.id),action=freeAction;
           // Bike Pop Free é pago: o aluno pede a liberação (mesmo antes do vínculo com a EVO) e a recepção libera.
-          if(action==="free-access")return json({ok:true,access:request.method==="POST"?await requestAccess(env.DB,mid):await accessState(env.DB,mid)});
-          if(action==="free-bikes"&&request.method==="GET")return json({ok:true,...await freeBikes(env.DB,mid)});
+          const evoOwn=member.evo_member_id?String(member.evo_member_id):null;
+          if(action==="free-access")return json({ok:true,access:request.method==="POST"?await requestAccess(env.DB,mid,Date.now(),evoOwn):await accessState(env.DB,mid,Date.now(),evoOwn)});
+          if(action==="free-bikes"&&request.method==="GET")return json({ok:true,...await freeBikes(env.DB,mid,Date.now(),evoOwn)});
           if(request.method!=="POST")return json({ok:false,error:"METODO_INVALIDO"},405);
           let b;try{b=await request.json()}catch{return json({ok:false,error:"JSON_INVALIDO"},400)}
           if(action==="free-share"){
@@ -2749,7 +2750,7 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
               return json({ok:true,...r});
             }catch(e){console.error("POP_FREE_SHARE",String(e.message||e).slice(0,120));return json({ok:false,error:"WHATSAPP_FALHOU"},502)}
           }
-          const r=action==="free-start"?await freeStart(env.DB,mid,b||{},Date.now(),async()=>await hasRelease(env.DB,mid)?null:{error:"AGUARDANDO_LIBERACAO",status:403}):action==="free-go"?await freeGo(env.DB,mid,b||{},Date.now(),rideId=>useRelease(env.DB,mid,rideId)):await freeFinish(env.DB,mid,b||{});
+          const r=action==="free-start"?await freeStart(env.DB,mid,b||{},Date.now(),async()=>await hasRelease(env.DB,mid,Date.now(),evoOwn)?null:{error:"AGUARDANDO_LIBERACAO",status:403},evoOwn):action==="free-go"?await freeGo(env.DB,mid,b||{},Date.now(),rideId=>useRelease(env.DB,mid,rideId,Date.now(),evoOwn)):await freeFinish(env.DB,mid,b||{});
           if(r.error)return json({ok:false,error:r.error},r.status||400);
           return json({ok:true,...r});
         }
