@@ -107,6 +107,13 @@ h2{font-size:26px;margin:0 0 8px;letter-spacing:-.02em;line-height:1.15}
 .hgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.hgrid label,.hsex{display:grid;gap:6px;font-size:14px;font-weight:700;color:#e7d6f5}
 .field{width:100%;height:52px;border-radius:14px;border:2px solid #4a2a63;background:#1a0a28;color:#fff;font:700 19px inherit;padding:0 14px}.field.miss{border-color:#ffd25f}
 .chips{display:flex;gap:10px}.chip{flex:1;min-height:50px;border-radius:14px;border:2px solid #4a2a63;background:#1a0a28;font-weight:700;font-size:16px}.chip.on{border-color:var(--pink);background:#3a1250}.chip.miss{border-color:#ffd25f}
+.wkh{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.wkh h2{margin:0;font-size:26px}
+.wks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.wks div{background:#241035;border:1px solid #4a2a63;border-radius:14px;padding:10px;text-align:center}.wks b{display:block;font-size:26px;font-weight:900;color:#fff}.wks span{font-size:13px;color:#d8c4e8}
+.wkp{display:flex;align-items:flex-end;gap:3px;height:44px;margin:4px 0 14px}.wkp i{border-radius:4px}
+.wksec{font-size:13px;font-weight:800;letter-spacing:.12em;color:var(--pink);margin:14px 0 8px}
+.wkk{display:grid;grid-template-columns:14px 1fr auto;gap:4px 10px;align-items:center;padding:10px 0;border-bottom:1px solid #3a2550}.wkk .dot{width:14px;height:14px;border-radius:4px}.wkk b{font-size:17px;color:#fff}.wkk .m{font-size:20px;font-weight:900;color:#fff;text-align:right}.wkk .d{grid-column:2/4;font-size:14px;color:#d8c4e8}.wkk .bar{grid-column:2/4;height:6px;border-radius:4px;background:#2c1640}.wkk .bar i{display:block;height:100%;border-radius:4px}
+.wkq{display:grid;grid-template-columns:28px 1fr auto;gap:2px 10px;padding:9px 0;border-bottom:1px solid #2c1a40;font-size:15px;color:#fff}.wkq .n{color:#9d86b8;font-weight:800}.wkq .x{font-weight:800}.wkq .d{grid-column:2/4;font-size:13px;color:#cdb8e0}
+.wkbtn{display:grid;grid-template-columns:1fr 1.5fr;gap:10px;flex:none;margin-top:10px}.wkbtn .cta{margin:0;white-space:nowrap}.wkbtn .ghost{font-size:16px}
 .wk{flex-direction:column;align-items:stretch;gap:8px;padding:14px}.wk .t{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 .wk .tag{font-size:12px;font-weight:800;border:1.5px solid;padding:3px 8px;border-radius:99px;white-space:nowrap}
 .wk .done{align-self:flex-start;font-size:12px;font-weight:800;padding:3px 9px;border-radius:99px;margin-top:4px;display:inline-block}
@@ -199,11 +206,17 @@ h2{font-size:26px;margin:0 0 8px;letter-spacing:-.02em;line-height:1.15}
 
  <section class="screen" id="sLib">
   <button class="back" type="button" data-prev>‹ Voltar</button><div class="steps" data-steps></div>
-  <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex:none;margin-bottom:12px"><div><h2 style="margin:0">Escolha seu treino</h2><p class="sub" style="margin:4px 0 0">5 treinos sorteados para o seu nível e estilo</p></div>
+  <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex:none;margin-bottom:12px"><div><h2 style="margin:0">Escolha seu treino</h2><p class="sub" style="margin:4px 0 0">Toque em um treino para ver os detalhes</p></div>
    <button type="button" class="cta ghost" id="shuffle" style="width:auto;margin:0;padding:10px 12px;font-size:14px">⟳ Sortear outros</button></div>
   <div class="scroll" id="lib"></div>
   <div class="leg" style="margin-top:10px;flex:none"><span><i style="background:#ff4fa8"></i>Subida forte</span><span><i style="background:#ff9ad6"></i>Subida moderada</span><span><i style="background:#b98bff"></i>Reta</span><span><i style="background:#ffd25f"></i>Sprint</span><span><i style="background:#5fe3ff"></i>Aquecer / recuperar</span></div>
-  <button class="cta" type="button" id="wNext" disabled>Escolher bike</button>
+  <button class="cta" type="button" id="wNext" disabled>Ver treino escolhido</button>
+ </section>
+
+ <section class="screen" id="sWk">
+  <button class="back" type="button" id="wkBack">‹ Trocar treino</button><div class="steps" data-steps></div>
+  <div class="scroll" id="wkBody"></div>
+  <div class="wkbtn"><button class="cta ghost" type="button" id="wkSwap">Trocar treino</button><button class="cta" type="button" id="wkGo">Iniciar treino</button></div>
  </section>
 
  <section class="screen" id="sBikes">
@@ -367,9 +380,27 @@ function paintLib(){const TAG={retas:['Retas','#b98bff'],subidas:['Subidas','#ff
   return '<button type="button" class="opt wk'+(workout===w?' on':'')+'" data-w="'+w.id+'"><span class="t"><span><b style="font-size:17px">'+w.name+'</b><br><span class="done" style="background:'+(n?'#0f6b45;color:#fff':'#ffd25f;color:#2a0a40')+'">'+(n?'Realizado '+n+'x':'Novo para você')+'</span></span><span class="tag" style="color:'+t[1]+';border-color:'+t[1]+'">'+t[0]+'</span></span>'
   +'<span class="d" style="font-size:13px">'+w.insp+'</span><span class="prof" aria-hidden="true">'+plan.map(b=>'<i style="flex:'+b.sec+';height:'+b.h+'px;background:'+b.color+'"></i>').join('')+'</span>'
   +'<span class="st"><span>'+Math.round(tot/60)+' min</span><span>'+pe+' min em pé</span><span>até '+Math.max(...plan.map(b=>b.hi))+' RPM</span></span></button>'}).join('');$('wNext').disabled=!workout}
-$('lib').onclick=e=>{const b=e.target.closest('[data-w]');if(!b)return;workout=LIB.find(w=>w.id===b.dataset.w);paintLib()};
+$('lib').onclick=e=>{const b=e.target.closest('[data-w]');if(!b)return;workout=LIB.find(w=>w.id===b.dataset.w);paintLib();openWk()};
+// Detalhe do treino: quanto tempo em cada tipo de trecho, em pé/sentado e a sequência, antes de escolher a bike.
+const KORDER=['a','r','m','s','p','c'],mins=sec=>{const m=sec/60;return (Number.isInteger(m)?m:m.toFixed(1).replace('.',','))+' min'};
+function openWk(){if(!workout)return;const w=workout,plan=buildPlan(w,level),tot=plan.reduce((a,b)=>a+b.sec,0),pe=plan.reduce((a,b)=>a+b.pos.filter(q=>q.pe).reduce((u,q)=>u+q.sec,0),0);
+ const n=popyDone[w.id]||0,TAG={retas:['Retas','#b98bff'],subidas:['Subidas','#ff5fc8'],mesclado:['Mesclado','#ffd25f']}[w.st],lvl=(LEVELS.find(l=>l[0]===level)||[,''])[1];
+ const by={};plan.forEach(b=>{const x=by[b.k]||(by[b.k]={sec:0,pe:0,lo:b.lo,hi:b.hi,n:0});x.sec+=b.sec;x.n++;x.pe+=b.pos.filter(q=>q.pe).reduce((u,q)=>u+q.sec,0)});
+ const kinds=KORDER.filter(k=>by[k]).map(k=>{const K=KIND[k],x=by[k],name=k==='a'?'Aquecimento':k==='c'?'Recuperação':k==='r'?'Retas':k==='m'?'Subidas moderadas':k==='s'?'Subidas fortes':'Sprints';
+  return '<div class="wkk"><span class="dot" style="background:'+K[4]+'"></span><b>'+name+'</b><span class="m">'+mins(x.sec)+'</span><span class="d">'+K[1]+' · '+x.lo+'–'+x.hi+' RPM · '+x.n+(x.n>1?' trechos':' trecho')+(x.pe?' · '+mins(x.pe)+' em pé':'')+'</span><span class="bar"><i style="width:'+Math.round(x.sec/tot*100)+'%;background:'+K[4]+'"></i></span></div>'}).join('');
+ let t=0;const seq=plan.map((b,i)=>{const st=t;t+=b.sec;const p=b.pos.some(q=>q.pe)?(b.pos.every(q=>q.pe)?'em pé':'alterna em pé e sentado'):'sentado';
+  return '<div class="wkq"><span class="n">'+(i+1)+'</span><span class="x" style="color:'+b.color+'">'+b.title.charAt(0)+b.title.slice(1).toLowerCase()+'</span><span class="x">'+mins(b.sec)+'</span><span class="d">'+b.carga+' · '+b.lo+'–'+b.hi+' RPM · '+p+' · começa em '+mmss(st)+'</span></div>'}).join('');
+ $('wkBody').innerHTML='<div class="wkh"><div><div class="eyebrow">TREINO COM POPY'+(lvl?' · '+lvl.toUpperCase():'')+'</div><h2>'+w.name+'</h2></div><span class="tag" style="font-size:13px;font-weight:800;border:1.5px solid '+TAG[1]+';color:'+TAG[1]+';padding:4px 10px;border-radius:99px;white-space:nowrap;margin-top:22px">'+TAG[0]+'</span></div>'
+  +'<p class="sub" style="margin:6px 0 0">'+w.insp+'</p><span class="done" style="display:inline-block;width:fit-content;align-self:flex-start;margin-top:8px;font-size:13px;font-weight:800;padding:4px 10px;border-radius:99px;background:'+(n?'#0f6b45;color:#fff':'#ffd25f;color:#2a0a40')+'">'+(n?'Realizado '+n+'x':'Novo para você')+'</span>'
+  +'<div class="wks"><div><b>'+Math.round(tot/60)+'</b><span>min no total</span></div><div><b>'+Math.round(pe/60)+'</b><span>min em pé</span></div><div><b>'+Math.max(...plan.map(b=>b.hi))+'</b><span>RPM máx.</span></div></div>'
+  +'<div class="wkp" aria-hidden="true">'+plan.map(b=>'<i style="flex:'+b.sec+';height:'+(b.h+10)+'px;background:'+b.color+'"></i>').join('')+'</div>'
+  +'<div class="wksec">TEMPO POR TIPO DE TRECHO</div>'+kinds+'<div class="wksec">SEQUÊNCIA DO TREINO</div>'+seq;
+ const f=flow(),i=f.indexOf('sLib');document.querySelectorAll('#sWk [data-steps]').forEach(el=>{el.innerHTML=f.map((x,k)=>'<div class="'+(k<=i?'done ':'')+(k===i?'cur':'')+'"><i></i>'+STEP[x]+'</div>').join('')});
+ $('wkBody').scrollTop=0;show('sWk')}
+$('wkBack').onclick=$('wkSwap').onclick=()=>go('sLib');
+$('wkGo').onclick=()=>next('sLib');
 $('shuffle').onclick=()=>{workout=null;draw();paintLib()};
-$('wNext').onclick=()=>next('sLib');
+$('wNext').onclick=()=>openWk();
 
 function paintBikes(){
  $('bikes').innerHTML=bikes.map(b=>{const ok=b.available&&b.has_sensor,n=fmtNum(b.number);return '<button class="bike'+(pick&&pick.number===b.number?' sel':'')+'" type="button" data-b="'+b.number+'"'+(ok?'':' disabled')+' aria-label="Bike '+b.number+(ok?', livre':b.has_sensor?', em uso':', sem sensor')+'">'+n+'<small>'+(classBike===b.number&&ok?'sua reserva':ok?'livre':b.has_sensor?'em uso':'sem sensor')+'</small></button>'}).join('')||'<p class="sub">Nenhuma bike com sensor cadastrada.</p>';
