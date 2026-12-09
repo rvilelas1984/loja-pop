@@ -30,9 +30,11 @@ sql.prepare("INSERT INTO club_pix_orders(id,member_id,item_name,status,amount_ce
 for(const s of ['s1','s2','s3','s4','s5','s6'])sql.prepare("INSERT INTO useful_link_sessions VALUES('aula-experimental',?,'v3')").run(s),sql.prepare("INSERT INTO useful_link_tracking_v2(link_slug,session_id,event_type,step) VALUES('aula-experimental',?,'page_view','')").run(s);
 sql.prepare("INSERT INTO useful_link_sessions VALUES('aula-experimental','old','v1')").run();sql.prepare("INSERT INTO useful_link_tracking_v2(link_slug,session_id,event_type,step) VALUES('aula-experimental','old','page_view','')").run();
 sql.prepare("INSERT INTO useful_link_tracking_v2(link_slug,session_id,event_type,step) VALUES('aula-experimental','s6','period_choice','morning_free')").run();
+// s1 voltou mais duas vezes: 6 visitantes únicos, 8 aberturas.
+for(let i=0;i<2;i++)sql.prepare("INSERT INTO useful_link_tracking_v2(link_slug,session_id,event_type,step) VALUES('aula-experimental','s1','page_view','')").run();
 
 let f=await trialFunnel(db,'30');
-assert.deepEqual(f.counts,{opened:6,morning:1,cpf:0,started:5,signed:4,bike:3,pix:2,paid:1,booked:1});
+assert.deepEqual(f.counts,{opened:6,views:8,morning:1,cpf:0,started:5,signed:4,bike:3,pix:2,paid:1,booked:1});
 assert.deepEqual(Object.fromEntries(Object.entries(f.groups).map(([k,v])=>[k,v.map(p=>p.name)])),{started:['Ana Silva'],signed:['Bruno Silva'],bike:['Carla Silva'],pix:['Davi Silva'],rescue:[]});
 assert.match(f.groups.signed[0].detail,/10\/12 · 18:30/);
 assert.match(f.groups.bike[0].detail,/bike 07/);
