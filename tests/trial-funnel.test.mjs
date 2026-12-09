@@ -175,4 +175,12 @@ console.log('trial-followup ok');
   assert.ok((await trialFunnel(db,now)).counts.cpf>0,'this month has the test data');
   const old=await trialFunnel(db,prev);assert.equal(old.counts.cpf,0);assert.equal(old.counts.opened,0);assert.equal(old.counts.started,0);assert.equal(old.period,prev);
 }
+{
+  const {monthsSince,trialFunnel,currentMonth}=await import('../lib/trial-funnel.mjs');
+  assert.deepEqual(monthsSince('2026-12',Date.UTC(2027,1,10)),['2026-12','2027-01','2027-02']);
+  assert.deepEqual(monthsSince('2026-12',Date.UTC(2026,10,10)),[]);
+  // Gráfico: o mês atual tem os mesmos números do funil desse mês.
+  const cur=currentMonth(),g=await trialFunnel(db,cur),row=g.monthly.find(x=>x.month===cur);
+  if(row)assert.deepEqual(row,{month:cur,opened:g.counts.opened,cpf:g.counts.cpf,paid:g.counts.paid,contacted:g.rescued.contacted,rescued:g.rescued.rescued,rescuedPaid:g.rescued.paid});
+}
 console.log('trial-funnel month ok');
