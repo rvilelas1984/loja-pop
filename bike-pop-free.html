@@ -312,34 +312,35 @@ async function req(action,body){const r=await fetch(API+action,{method:body?'POS
  const d=await r.json().catch(()=>({}));if(!r.ok||!d.ok){const e=Error(ERR[d.error]||'Não foi possível concluir agora. Tente de novo.');e.code=d.error||'';throw e}return d}
 
 // ---- Popy, o treinador virtual: biblioteca, nível, estilo e posturas ----
-// Todos os treinos começam com 5 min de aquecimento. Códigos: a aquecimento, r reta, m subida moderada, s subida forte, p sprint, c recuperação.
+// Todos os treinos têm 45 min: 5 de aquecimento, 37 de treino e 3 de volta à calma. Códigos: a aquecimento, r reta, m subida moderada, s subida forte, p sprint, c recuperação, v volta à calma.
 const LIB=[
- {id:'holanda',name:'Retas na Holanda',insp:'Estradas planas e vento: blocos longos de giro firme',st:'retas',b:'a5 r6 c2 r6 c2 r6 c2 r6 c3'},
- {id:'belgica',name:'Retas na Bélgica',insp:'Clássicas belgas: ritmo forte com ataques curtos',st:'retas',b:'a5 r3 p1 r3 p1 c3 r3 p1 r3 p1 c3 r3 p1 c3'},
- {id:'australia',name:'Retas na Austrália',insp:'Contra-relógio: dois blocos de 10 min no ritmo de prova',st:'retas',b:'a5 r10 c4 r10 c4 p1 c3'},
- {id:'paris',name:'Retas em Paris',insp:'Chegada nos Champs-Élysées: sequência de sprints',st:'retas',b:'a5 r5 p1 c1 p1 c1 p1 c1 r5 p1 c1 p1 c1 p1 c3'},
- {id:'franca',name:'Subida na França',insp:'Alpe d’Huez: 13,8 km, 21 curvas, 8% de média',st:'subidas',b:'a5 m5 s8 c2 s8 m5 c3'},
- {id:'italia',name:'Subida na Itália',insp:'Passo dello Stelvio: subida longa e constante',st:'subidas',b:'a5 m10 s10 c3 s8 c4'},
- {id:'espanha',name:'Subida na Espanha',insp:'Angliru: rampas curtas e muito íngremes',st:'subidas',b:'a5 s4 c3 s4 c3 s4 c3 s4 c3'},
- {id:'colombia',name:'Subida na Colômbia',insp:'Alto de Letras: a subida sem fim dos escaladores',st:'subidas',b:'a5 m15 c2 m12 s3 c3'},
- {id:'brasil',name:'Mesclado Brasil',insp:'Serra do Rio do Rastro: sobe, desce e acelera',st:'mesclado',b:'a5 r5 m5 s4 c2 r5 p1 m5 s3 c3'},
- {id:'suica',name:'Mesclado na Suíça',insp:'Pirâmide alpina: a carga sobe e depois desce',st:'mesclado',b:'a5 r3 m4 s5 c2 s5 m4 r3 p1 c3'},
- {id:'portugal',name:'Mesclado em Portugal',insp:'Serra da Estrela: retas rápidas entre subidas',st:'mesclado',b:'a5 r4 m6 c2 r4 p1 s6 c2 r4 p1 c3'},
- {id:'eua',name:'Mesclado nos EUA',insp:'Montanhas do Colorado: altitude e retas longas',st:'mesclado',b:'a5 m6 r6 p1 c2 s6 r6 p1 c3'}];
+ {id:'holanda',name:'Retas na Holanda',insp:'Estradas planas e vento: blocos longos de giro firme',st:'retas',b:'a5 r8 c2 r8 c2 r8 c2 r7 v3'},
+ {id:'belgica',name:'Retas na Bélgica',insp:'Clássicas belgas: ritmo forte com ataques curtos',st:'retas',b:'a5 r4 p1 r4 p1 c3 r4 p1 r4 p1 c3 r4 p1 r5 p1 v3'},
+ {id:'australia',name:'Retas na Austrália',insp:'Contra-relógio: dois blocos de 10 min no ritmo de prova',st:'retas',b:'a5 r12 c4 r12 c4 p1 c2 p1 c1 v3'},
+ {id:'paris',name:'Retas em Paris',insp:'Chegada nos Champs-Élysées: sequência de sprints',st:'retas',b:'a5 r7 p1 c1 p1 c1 p1 c2 r6 p1 c1 p1 c1 p1 c2 r7 p1 c1 p1 v3'},
+ {id:'franca',name:'Subida na França',insp:'Alpe d’Huez: 13,8 km, 21 curvas, 8% de média',st:'subidas',b:'a5 m6 s10 c2 s10 m6 c3 v3'},
+ {id:'italia',name:'Subida na Itália',insp:'Passo dello Stelvio: subida longa e constante',st:'subidas',b:'a5 m12 s10 c3 s8 c2 m2 v3'},
+ {id:'espanha',name:'Subida na Espanha',insp:'Angliru: rampas curtas e muito íngremes',st:'subidas',b:'a5 s4 c3 s4 c3 s4 c3 s4 c3 s4 c2 m3 v3'},
+ {id:'colombia',name:'Subida na Colômbia',insp:'Alto de Letras: a subida sem fim dos escaladores',st:'subidas',b:'a5 m16 c2 m14 s5 v3'},
+ {id:'brasil',name:'Mesclado Brasil',insp:'Serra do Rio do Rastro: sobe, desce e acelera',st:'mesclado',b:'a5 r6 m6 s5 c2 r6 p1 m6 s4 c1 v3'},
+ {id:'suica',name:'Mesclado na Suíça',insp:'Pirâmide alpina: a carga sobe e depois desce',st:'mesclado',b:'a5 r4 m5 s6 c2 s6 m5 r4 p1 c2 p1 c1 v3'},
+ {id:'portugal',name:'Mesclado em Portugal',insp:'Serra da Estrela: retas rápidas entre subidas',st:'mesclado',b:'a5 r5 m7 c2 r5 p1 s7 c2 r5 p1 c1 p1 v3'},
+ {id:'eua',name:'Mesclado nos EUA',insp:'Montanhas do Colorado: altitude e retas longas',st:'mesclado',b:'a5 m8 r8 p1 c2 s8 r8 p1 c1 v3'}];
 const LEVELS=[['iniciante','Iniciante','Comecei agora ou pedalo pouco'],['avancado','Avançado','Pedalo toda semana'],['experiente','Experiente','Treino forte há bastante tempo'],['profissional','Ciclista profissional','Competição e treinos de alto volume']];
 const STYLES=[['retas','Retas intensas','Velocidade e giro alto, com sprints','#b98bff','M2 26 H20 L24 18 L28 26 H62'],['subidas','Subidas longas','Carga alta e força nas pernas','#ff5fc8','M2 30 L22 22 L40 12 L62 4'],['mesclado','Mesclado','Um pouco de tudo no mesmo treino','#ffd25f','M2 26 H14 L26 10 H36 L44 26 H62']];
 // [nome, carga, rpm mín, rpm máx (nível Avançado), cor, altura no perfil, peso da carga]
 const KIND={a:['AQUECIMENTO','Carga leve',70,80,'#5fe3ff',10,1],r:['RETA','Carga moderada',90,100,'#b98bff',18,2],m:['SUBIDA MODERADA','Carga moderada',75,85,'#ff9ad6',22,2],
- s:['SUBIDA FORTE','Carga alta',60,70,'#ff4fa8',30,3],p:['SPRINT','Carga moderada',110,120,'#ffd25f',26,2],c:['RECUPERAÇÃO','Carga leve',70,80,'#5fe3ff',8,1]};
+ s:['SUBIDA FORTE','Carga alta',60,70,'#ff4fa8',30,3],p:['SPRINT','Carga moderada',110,120,'#ffd25f',26,2],c:['RECUPERAÇÃO','Carga leve',70,80,'#5fe3ff',8,1],v:['VOLTA À CALMA','Carga leve',65,75,'#5fe3ff',6,1]};
 // Em pé / sentado (segundos), começando em pé, por tipo de trecho e nível (iniciante, avançado, experiente, profissional).
 const POS={r:[[0,1],[30,90],[30,60],[60,60]],m:[[30,60],[60,30],[60,30],[90,30]],s:[[30,90],[60,60],[60,30],[90,30]],p:[[0,1],[30,30],[60,0],[60,0]]};
 const TIPS={a:'Giro leve e solto. Respire fundo e acorde as pernas.',r:'Reta! Giro firme e constante, sem perder o ritmo.',m:'Subida moderada: carga média, giro constante e respiração ritmada.',
- s:'Subida forte: carga alta, segure o giro. Tronco firme, ombros soltos!',p:'SPRINT! Tudo o que você tiver agora!',c:'Alivie a carga e recupere o fôlego. Você está indo bem.'};
+ s:'Subida forte: carga alta, segure o giro. Tronco firme, ombros soltos!',p:'SPRINT! Tudo o que você tiver agora!',c:'Alivie a carga e recupere o fôlego. Você está indo bem.',v:'Volta à calma: carga leve, giro solto e respiração profunda. Você mandou bem!'};
 let mode='popy',level='',style='',picks=[],workout=null,popyDone={},health={},needHealth=false;
 function postures(kind,total,li){const P=POS[kind];if(!P||!P[li][0])return [{pe:false,sec:total}];
  const out=[];let t=0,pe=true;while(t<total){const d=Math.min(pe?P[li][0]:P[li][1],total-t);if(d>0)out.push({pe,sec:d});t+=d;pe=P[li][1]?!pe:true}return out}
-function buildPlan(w,lv){const li=Math.max(0,LEVELS.findIndex(l=>l[0]===lv)),off=[-10,0,5,10][li],sc=li===0?.75:1;
- return w.b.split(' ').map(t=>{const k=KIND[t[0]],n=Number(t.slice(1)),min=t[0]==='a'||t[0]==='p'?n:Math.max(1,Math.round(n*sc));
+// Todos os treinos têm 45 min (5 de aquecimento + 37 + 3 de volta à calma) em qualquer nível: o nível muda RPM e postura.
+function buildPlan(w,lv){const li=Math.max(0,LEVELS.findIndex(l=>l[0]===lv)),off=[-10,0,5,10][li];
+ return w.b.split(' ').map(t=>{const k=KIND[t[0]],n=Number(t.slice(1)),min=n;
   return {k:t[0],title:k[0],carga:k[1],lo:k[2]+off,hi:k[3]+off,color:k[4],h:k[5],load:k[6],sec:min*60,pos:postures(t[0],min*60,li)}})}
 const FLOW={popy:['sHealth','sLevel','sStyle','sLib','sBikes'],livre:['sHealth','sBikes']},STEP={sHealth:'Saúde',sLevel:'Nível',sStyle:'Estilo',sLib:'Treino',sBikes:'Bike'};
 const flow=()=>FLOW[mode].filter(x=>x!=='sHealth'||needHealth);
@@ -382,11 +383,11 @@ function paintLib(){const TAG={retas:['Retas','#b98bff'],subidas:['Subidas','#ff
   +'<span class="st"><span>'+Math.round(tot/60)+' min</span><span>'+pe+' min em pé</span><span>até '+Math.max(...plan.map(b=>b.hi))+' RPM</span></span></button>'}).join('');$('wNext').disabled=!workout}
 $('lib').onclick=e=>{const b=e.target.closest('[data-w]');if(!b)return;workout=LIB.find(w=>w.id===b.dataset.w);paintLib();openWk()};
 // Detalhe do treino: quanto tempo em cada tipo de trecho, em pé/sentado e a sequência, antes de escolher a bike.
-const KORDER=['a','r','m','s','p','c'],mins=sec=>{const m=sec/60;return (Number.isInteger(m)?m:m.toFixed(1).replace('.',','))+' min'};
+const KORDER=['a','r','m','s','p','c','v'],mins=sec=>{const m=sec/60;return (Number.isInteger(m)?m:m.toFixed(1).replace('.',','))+' min'};
 function openWk(){if(!workout)return;const w=workout,plan=buildPlan(w,level),tot=plan.reduce((a,b)=>a+b.sec,0),pe=plan.reduce((a,b)=>a+b.pos.filter(q=>q.pe).reduce((u,q)=>u+q.sec,0),0);
  const n=popyDone[w.id]||0,TAG={retas:['Retas','#b98bff'],subidas:['Subidas','#ff5fc8'],mesclado:['Mesclado','#ffd25f']}[w.st],lvl=(LEVELS.find(l=>l[0]===level)||[,''])[1];
  const by={};plan.forEach(b=>{const x=by[b.k]||(by[b.k]={sec:0,pe:0,lo:b.lo,hi:b.hi,n:0});x.sec+=b.sec;x.n++;x.pe+=b.pos.filter(q=>q.pe).reduce((u,q)=>u+q.sec,0)});
- const kinds=KORDER.filter(k=>by[k]).map(k=>{const K=KIND[k],x=by[k],name=k==='a'?'Aquecimento':k==='c'?'Recuperação':k==='r'?'Retas':k==='m'?'Subidas moderadas':k==='s'?'Subidas fortes':'Sprints';
+ const kinds=KORDER.filter(k=>by[k]).map(k=>{const K=KIND[k],x=by[k],name=k==='a'?'Aquecimento':k==='c'?'Recuperação':k==='v'?'Volta à calma':k==='r'?'Retas':k==='m'?'Subidas moderadas':k==='s'?'Subidas fortes':'Sprints';
   return '<div class="wkk"><span class="dot" style="background:'+K[4]+'"></span><b>'+name+'</b><span class="m">'+mins(x.sec)+'</span><span class="d">'+K[1]+' · '+x.lo+'–'+x.hi+' RPM · '+x.n+(x.n>1?' trechos':' trecho')+(x.pe?' · '+mins(x.pe)+' em pé':'')+'</span><span class="bar"><i style="width:'+Math.round(x.sec/tot*100)+'%;background:'+K[4]+'"></i></span></div>'}).join('');
  let t=0;const seq=plan.map((b,i)=>{const st=t;t+=b.sec;const p=b.pos.some(q=>q.pe)?(b.pos.every(q=>q.pe)?'em pé':'alterna em pé e sentado'):'sentado';
   return '<div class="wkq"><span class="n">'+(i+1)+'</span><span class="x" style="color:'+b.color+'">'+b.title.charAt(0)+b.title.slice(1).toLowerCase()+'</span><span class="x">'+mins(b.sec)+'</span><span class="d">'+b.carga+' · '+b.lo+'–'+b.hi+' RPM · '+p+' · começa em '+mmss(st)+'</span></div>'}).join('');
@@ -523,7 +524,7 @@ function paintPopy(el){const P=S.plan;let acc=0,i=0;for(;i<P.length-1;i++){if(el
  else $('pMsg').textContent=S.go?TIPS[cur.k]:'Toque em Iniciar e eu te guio trecho a trecho. Primeiro: '+cur.title.toLowerCase()+'.';
  $('pTr').style.borderColor=cur.color;$('pTitle').style.color=cur.color;$('pTitle').textContent=cur.title+' · '+cur.carga;$('pMeta').textContent=cur.lo+'–'+cur.hi;$('pLeft').textContent=mmss(left).replace(/^0/,'');
  [...$('pTl').children].forEach((x,k)=>x.style.opacity=k<i?.35:1);
- $('pNext').innerHTML=nb?'Próximo: <b>'+nb.title.toLowerCase()+' · '+nb.lo+'–'+nb.hi+' RPM</b>':'<b>Último trecho!</b> Termine forte.';
+ $('pNext').innerHTML=nb?'Próximo: <b>'+nb.title.toLowerCase()+' · '+nb.lo+'–'+nb.hi+' RPM</b>':cur.k==='v'?'<b>Último trecho!</b> Solte as pernas e respire.':'<b>Último trecho!</b> Termine forte.';
  // Postura dentro do trecho
  let off=el-acc,t=0,pc=cur.pos[0],pl=cur.sec,pn=null;for(let k=0;k<cur.pos.length;k++){if(off<t+cur.pos[k].sec||k===cur.pos.length-1){pc=cur.pos[k];pl=Math.max(0,Math.ceil(t+cur.pos[k].sec-off));pn=cur.pos[k+1]||(nb?nb.pos[0]:null);break}t+=cur.pos[k].sec}
  const change=pn&&pn.pe!==pc.pe,pw=S.go&&change&&pl<=5&&pl>0,col=pc.pe?'#ffa94d':'#5fe3ff';
