@@ -24,7 +24,7 @@ import {flashClasses} from './lib/flash-mission-classes.mjs';
 import {journeyAutomationAdmin} from './lib/journey-automations.mjs';
 import {journeyAutomationTick} from './lib/journey-engine.mjs';
 import {newStudentsJourney,newStudentsJourneyAction} from './lib/new-students-journey.mjs';
-import {trialFunnel,trialFunnelSend,ensureFunnelTables,tickTrialFollowup,LOST_STAGES,SEND_MODES,recordProgress} from './lib/trial-funnel.mjs';
+import {trialFunnel,trialFunnelSend,trialFollowupSendNow,ensureFunnelTables,tickTrialFollowup,LOST_STAGES,SEND_MODES,recordProgress} from './lib/trial-funnel.mjs';
 import {rescueList,rescueAction} from './lib/rescue.mjs';
 import {absencesView,absenceAction} from './lib/absences.mjs';
 import {equipmentMaintenance} from './lib/equipment-maintenance.mjs';
@@ -3343,6 +3343,7 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
             await ensureFunnelTables(env.DB);
             return json(await saveFollowupSettings(env.DB,body,String(actor.email||actor.username||actor.id||"admin")));
           }
+          if(body.action==="send-now")return json(await trialFollowupSendNow(env.DB,(phone,text,name,flow)=>chatproSendText(env,phone,text,name,flow),body,String(actor.email||actor.username||actor.id||"admin")));
           return json(await trialFunnelSend(env.DB,{sendText:(phone,text,name)=>chatproSendText(env,phone,text,name),sendFlow:(phone,flow,name)=>chatproSendText(env,phone,"",name,flow),now:()=>Date.now()},body,String(actor.email||actor.username||actor.id||"admin")));
         }catch(e){return json({ok:false,error:String(e.message||"FALHA_FUNIL").slice(0,160)},400);}
       }
