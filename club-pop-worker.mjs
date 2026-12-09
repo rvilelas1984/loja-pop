@@ -2553,7 +2553,7 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         const vr=await fetch("https://loja-pop-green.vercel.app/api/admin-auth?route=me&includeTeacher=1",{headers:{Cookie:ck,Accept:"application/json"},cache:"no-store"});
         const vd=await vr.json().catch(()=>({}));
         const perms=vd.permissions||[];
-        if(!vr.ok||!(vd.role==="admin"||vd.role==="teacher"||perms.some(p=>p==="*"||p==="/admin-bike-pop-free-treinos.html")))return json({ok:false,error:"NAO_AUTORIZADO"},403);
+        if(!vr.ok||!(vd.role==="admin"||vd.role==="teacher"||vd.teacher||perms.some(p=>p==="*"||p==="/admin-bike-pop-free-treinos.html")))return json({ok:false,error:"NAO_AUTORIZADO"},403);
         if(request.method==="GET")return json({ok:true,workouts:await listWorkouts(env.DB)});
         let b;try{b=await request.json()}catch{return json({ok:false,error:"JSON_INVALIDO"},400)}
         const op=String(b?.action||""),by=String(vd.name||vd.email||vd.username||vd.role||"");
@@ -3221,7 +3221,7 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
             return json({ok:true,id:created?.id,migrated:true});
           }
         }
-        const b=await request.json().catch(()=>({})),name=String(b.name||"").trim(),email=String(b.email||"").trim().toLowerCase(),pin=String(b.pin||"").trim(),role=b.role==="admin"?"admin":b.role==="teacher"?"teacher":"reception",units=Array.isArray(b.units)?[...new Set(b.units.filter(x=>["bike","gym","club"].includes(x)))]:["bike"],permissions=role==="teacher"?["/visao-professores.html"]:Array.isArray(b.permissions)?[...new Set(b.permissions.map(String).filter(Boolean))]:[];
+        const b=await request.json().catch(()=>({})),name=String(b.name||"").trim(),email=String(b.email||"").trim().toLowerCase(),pin=String(b.pin||"").trim(),role=b.role==="admin"?"admin":b.role==="teacher"?"teacher":"reception",units=Array.isArray(b.units)?[...new Set(b.units.filter(x=>["bike","gym","club"].includes(x)))]:["bike"],permissions=role==="teacher"?[...new Set(["/visao-professores.html",...(Array.isArray(b.permissions)?b.permissions.map(String).filter(x=>x.startsWith("/")):[])])]:Array.isArray(b.permissions)?[...new Set(b.permissions.map(String).filter(Boolean))]:[];
         if(!name||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!units.length||!permissions.length)return json({ok:false,error:"DADOS_INVALIDOS"},400);
         const teacherLinks=role==="teacher"?await validateTeacherLinks(env.DB,units,b.teacherLinks):{};
         if(!teacherLinks)return json({ok:false,error:"VINCULE_UM_PROFESSOR_VALIDO_EM_CADA_UNIDADE"},400);
