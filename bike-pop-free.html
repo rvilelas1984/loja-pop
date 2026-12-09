@@ -177,7 +177,7 @@ function paintBikes(){
 async function loadBikes(){$('bikeMsg').textContent='';try{const d=await req('free-bikes');bikes=d.bikes||[];active=d.active||null;if(pick)pick=bikes.find(b=>b.number===pick.number&&b.available)||null;paintBikes();return true}catch(e){if(e.code==='NAO_AUTORIZADO'){fail(e.message);return false}$('bikeMsg').textContent=e.message;return true}}
 $('bikes').onclick=e=>{const b=e.target.closest('[data-b]');if(!b||b.disabled)return;pick=bikes.find(x=>x.number===b.dataset.b);paintBikes()};
 $('refresh').onclick=loadBikes;
-$('toPopLive').onclick=()=>{location.href='/pop-live-aluno.html'};
+$('toPopLive').onclick=()=>{location.href='/pop-live.html'};
 function openConfirm(){if(!pick)return;$('cBike').textContent=fmtNum(pick.number);$('cSensor').textContent=pick.sensor_name||'o sensor da bike';$('cMsg').textContent='';$('connect').disabled=false;$('connect').textContent='Começar a pedalar';$('confirm').classList.add('on')}
 $('useBike').onclick=openConfirm;
 document.addEventListener('click',e=>{if(e.target.closest('[data-close]'))document.querySelectorAll('.modal').forEach(m=>m.classList.remove('on'))});
