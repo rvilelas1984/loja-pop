@@ -77,3 +77,25 @@ console.log('pop-free ok');
   assert.match(shareText('',{seconds:65,distance:1,calories:3,rpmAvg:70,speedAvg:20}),/01:05/);
   console.log('pop-free share ok');
 }
+
+// ---- Popy: "Iniciar treino" começa os 45 min; treino do Popy fica no Pop Fit e conta "Realizado Nx" ----
+{
+  const {freeGo,popyStats,cleanWorkout,shareText}=await import('../lib/pop-free.mjs');
+  const t1=Date.parse('2026-12-11T12:00:00Z');
+  const r=await freeStart(db,30,{bike:'21'},t1);assert.equal(r.ride.go,false);
+  assert.equal((await freeGo(db,31,{ride:r.ride.id},t1)).error,'PEDAL_INVALIDO');
+  const go=await freeGo(db,30,{ride:r.ride.id},t1+5*60e3);
+  assert.equal(go.ride.go,true);assert.equal(go.ride.started_at,new Date(t1+5*60e3).toISOString());
+  assert.equal(Date.parse(go.ride.ends_at)-Date.parse(go.ride.started_at),FREE_RIDE_MS);
+  assert.equal((await freeGo(db,30,{ride:r.ride.id},t1+9*60e3)).already,true); // não reinicia o tempo
+  assert.equal((await freeBikes(db,30,t1+6*60e3)).active.go,true);
+  assert.equal(cleanWorkout({id:'x<'}),null);
+  assert.deepEqual(cleanWorkout({id:'franca',name:'Subida na <França>',level:'avancado',style:'hack'}),{id:'franca',name:'Subida na França',level:'avancado',style:''});
+  const fin=await freeFinish(db,30,{ride:r.ride.id,metrics:{seconds:1800,rpmAvg:80,distance:10},workout:{id:'franca',name:'Subida na França',level:'experiente',style:'subidas'}},t1+36*60e3);
+  assert.equal(fin.saved,true);assert.equal(fin.metrics.seconds,1800);
+  const st=await popyStats(db,30);assert.deepEqual(st,{done:{franca:1},level:'experiente',style:'subidas'});
+  assert.deepEqual(await popyStats(db,99),{done:{},level:'',style:''});
+  assert.deepEqual((await freeBikes(db,30,t1+40*60e3)).popy.done,{franca:1});
+  assert.match(shareText('Ana',{seconds:60,workout:'Subida na França'}),/Popy: \*Subida na França\*/);
+  console.log('pop-free popy ok');
+}

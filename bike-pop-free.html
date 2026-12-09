@@ -90,14 +90,109 @@ h2{font-size:26px;margin:0 0 8px;letter-spacing:-.02em;line-height:1.15}
 .sumgrid b{display:block;font-size:28px;font-variant-numeric:tabular-nums}.sumgrid small{color:var(--muted)}
 .sum .cta:last-child{margin-bottom:auto}
 .cta.wa{background:#25d366;color:#05301a}
+/* Passo a passo (modo, saúde, Popy) */
+.steps{display:flex;gap:6px;margin:0 0 14px;flex:none}.steps div{flex:1;display:grid;gap:5px;font-size:11px;font-weight:700;color:#a98fbf}
+.steps i{display:block;height:5px;border-radius:9px;background:#3a2350}.steps .done i{background:var(--pink)}.steps .cur{color:#fff}
+.scroll{flex:1;min-height:0;overflow:auto;display:grid;gap:12px;align-content:start;padding:2px}
+.opt{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:14px 16px;border-radius:18px;border:2px solid #4a2a63;background:#241035;font-size:15px;font-weight:600}
+.opt.on{border-color:var(--pink);background:#3a1250;box-shadow:0 0 18px #ff4fa855}
+.opt.big{flex-direction:column;align-items:flex-start;gap:8px;padding:18px;position:relative}
+.opt b{font-size:19px;font-weight:900}.opt .d{font-weight:400;color:#d8c4e8;font-size:14px;line-height:1.4}
+.opt .new{position:absolute;top:14px;right:14px;font-size:11px;font-weight:800;background:#ffd25f;color:#2a0a40;padding:4px 9px;border-radius:99px}
+.pav{flex:none;width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff9ad6,#b23bd8);display:grid;place-items:center;box-shadow:0 0 14px #ff55b588}.pav svg{width:62%;height:62%}
+.bubble{display:flex;gap:12px;align-items:flex-start;flex:none;margin-bottom:12px}.bubble p{margin:0;background:#2d1342;border-radius:4px 18px 18px 18px;padding:12px 14px;font-size:16px;line-height:1.4}
+.bars{display:flex;gap:3px;align-items:flex-end;flex:none}.bars i{width:6px;border-radius:2px;background:#4a2a63}.bars i.f{background:var(--pink)}
+.hgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.hgrid label,.hsex{display:grid;gap:6px;font-size:14px;font-weight:700;color:#e7d6f5}
+.field{width:100%;height:52px;border-radius:14px;border:2px solid #4a2a63;background:#1a0a28;color:#fff;font:700 19px inherit;padding:0 14px}.field.miss{border-color:#ffd25f}
+.chips{display:flex;gap:10px}.chip{flex:1;min-height:50px;border-radius:14px;border:2px solid #4a2a63;background:#1a0a28;font-weight:700;font-size:16px}.chip.on{border-color:var(--pink);background:#3a1250}.chip.miss{border-color:#ffd25f}
+.wk{flex-direction:column;align-items:stretch;gap:8px;padding:14px}.wk .t{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.wk .tag{font-size:12px;font-weight:800;border:1.5px solid;padding:3px 8px;border-radius:99px;white-space:nowrap}
+.wk .done{align-self:flex-start;font-size:12px;font-weight:800;padding:3px 9px;border-radius:99px;margin-top:4px;display:inline-block}
+.wk .prof{display:flex;align-items:flex-end;gap:2px;height:30px}.wk .prof i{border-radius:3px}
+.wk .st{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:#d8c4e8;font-weight:600}
+.leg{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:#cdb7df}.leg span{display:flex;align-items:center;gap:5px}.leg i{width:10px;height:10px;border-radius:3px}
+/* Iniciar treino: o tempo só começa no toque */
+.gobtn{width:100%;border:0;border-radius:2cqh;background:var(--pink);color:#2a0a1d;font-weight:900;font-size:max(20px,3.2cqh);padding:2.2cqh;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 6px 24px #ff4fa855;margin:.8cqh 0}
+.gohint{font-size:max(13px,1.7cqh);color:#d0bfe6;text-align:center}
+/* Painel do Popy durante o treino */
+.mon.popy .hero,.mon.popy .ride,.mon.popy .metrics,.mon.popy .who{display:none}
+.mon.popy .timer .left{font-size:5.6cqh}
+.mon.popy #tstate{max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:.04em}
+.popyp{display:none;flex-direction:column;gap:1.1cqh;flex:1 1 0;min-height:0}.mon.popy .popyp{display:flex}
+.pc{flex:none;border-radius:2.2cqh;padding:1.2cqh 4cqw;background:#241035;border:3px solid #6a3f8a}
+.ptip{display:flex;gap:3cqw;align-items:center;background:linear-gradient(135deg,#4b145b,#1c0a34);border:2px solid #8a4fb0}
+.ptip .pav{width:6cqh;height:6cqh}
+.pk{font-size:max(12px,1.6cqh);font-weight:800;letter-spacing:.08em;color:#cdb7df}
+.pmsg{font-size:max(16px,2.3cqh);font-weight:700;line-height:1.25}
+.pprep{display:flex;gap:3cqw;align-items:center;background:#120520;border-style:dashed}
+.pcount{flex:none;width:8cqh;height:8cqh;border-radius:50%;border:5px solid;display:grid;place-items:center;font-size:4.4cqh;font-weight:900}
+.ptr .pt{font-size:max(14px,2cqh);font-weight:900;letter-spacing:.06em}
+.ptr .row{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin:.6cqh 0}
+.ptr .num{font-size:5.2cqh;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+.ptl{display:flex;gap:3px;height:1.4cqh}.ptl i{border-radius:4px}
+.pnext{font-size:max(14px,2cqh);color:#e7d6f5;margin-top:.6cqh}
+.ppos{display:flex;gap:4cqw;align-items:center}.ppos .ic{flex:none;width:8cqh;height:8cqh;border-radius:1.8cqh;background:#14061f;display:grid;place-items:center}.ppos svg{width:80%;height:80%}
+.ppos .pl{font-size:4.4cqh;font-weight:900;line-height:1.05}.ppos .ps{font-size:max(15px,2.1cqh);color:#e7d6f5}
+.ppos .pw{font-size:max(16px,2.3cqh);font-weight:900;border-radius:10px;padding:.3cqh 8px;margin-top:.4cqh;display:inline-block}
+.prpm{flex:1 1 0;min-height:0;display:flex;flex-direction:column;justify-content:center;border-width:2px}
+.prpm .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.prpm .zs{font-size:max(17px,2.6cqh);font-weight:900}
+.prpm .v{font-size:min(9cqh,22cqw);font-weight:900;line-height:1.05;font-variant-numeric:tabular-nums}
+.prpm .track{position:relative;height:1.4cqh;border-radius:9px;margin-top:.6cqh}.prpm .band{position:absolute;top:-.4cqh;bottom:-.4cqh;border-radius:6px;border:2px solid;opacity:.85}.prpm .dot{position:absolute;top:0;width:1.4cqh;height:1.4cqh;border-radius:50%;transform:translateX(-50%)}
 </style></head><body>
 <div class="app" id="app">
  <section class="screen on" id="sLoad"><div class="center"><div class="spin" aria-hidden="true"></div><p class="sub" id="loadMsg">Carregando as bikes…</p></div></section>
 
  <section class="screen" id="sErr"><div class="center"><p id="errMsg" class="sub" style="font-size:16px;color:#fff"></p><a class="cta ghost" href="/pop-live.html">Voltar ao Pop Live</a></div></section>
 
+ <section class="screen" id="sMode">
+  <button class="back" type="button" data-pop>‹ Voltar</button>
+  <div class="eyebrow">BIKE POP FREE</div><h2>Como você quer pedalar hoje?</h2>
+  <p class="sub">Você tem até 45 minutos na bike. Escolha um modo.</p>
+  <div class="scroll">
+   <button type="button" class="opt big" id="mLivre"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#5fe3ff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="16" r="4"/><circle cx="18" cy="16" r="4"/><path d="M6 16l4-8h5l3 8M10 8l2 8"/></svg><b>Treino Livre</b><span class="d">Pedale no seu ritmo. O app mostra RPM, distância e calorias em tempo real.</span></button>
+   <button type="button" class="opt big on" id="mPopy"><span class="new">NOVO</span><span class="pav" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="4" y="6" width="16" height="12" rx="5"/><circle cx="9" cy="12" r="1.3" fill="#fff"/><circle cx="15" cy="12" r="1.3" fill="#fff"/><path d="M12 3v3"/></svg></span><b>Treino com Popy</b><span class="d">Seu treinador virtual guia cada trecho: carga, giro, quando ficar em pé e quando recuperar.</span></button>
+  </div>
+ </section>
+
+ <section class="screen" id="sHealth">
+  <button class="back" type="button" data-prev>‹ Voltar</button><div class="steps" data-steps></div>
+  <h2>Confira seus dados de saúde</h2>
+  <p class="sub">Usamos peso, altura e sexo para calcular calorias e ajustar a intensidade. Preencha o que estiver faltando.</p>
+  <div class="alert" id="hMiss" hidden></div>
+  <div class="scroll">
+   <div class="hgrid"><label>Peso (kg)<input class="field" id="hW" inputmode="decimal" placeholder="Ex.: 72" maxlength="5"></label><label>Altura (cm)<input class="field" id="hH" inputmode="numeric" placeholder="Ex.: 170" maxlength="3"></label></div>
+   <div class="hsex">Sexo<div class="chips"><button type="button" class="chip" data-sex="F">Feminino</button><button type="button" class="chip" data-sex="M">Masculino</button></div></div>
+   <p class="sub" style="margin:0;font-size:12px">Os dados ficam no seu cadastro do Club Pop e valem para os próximos treinos.</p>
+  </div>
+  <p class="msg" id="hMsg" role="alert"></p>
+  <button class="cta" type="button" id="hSave" disabled>Salvar e continuar</button>
+ </section>
+
+ <section class="screen" id="sLevel">
+  <button class="back" type="button" data-prev>‹ Voltar</button><div class="steps" data-steps></div>
+  <div class="bubble"><span class="pav" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="4" y="6" width="16" height="12" rx="5"/><circle cx="9" cy="12" r="1.3" fill="#fff"/><circle cx="15" cy="12" r="1.3" fill="#fff"/><path d="M12 3v3"/></svg></span><p>Oi, eu sou o <b style="color:#ff8fd0">Popy</b>! Para montar seu treino, me conta: como você se considera na bike?</p></div>
+  <div class="scroll" id="levels"></div>
+  <button class="cta" type="button" id="lNext" disabled>Continuar</button>
+ </section>
+
+ <section class="screen" id="sStyle">
+  <button class="back" type="button" data-prev>‹ Voltar</button><div class="steps" data-steps></div>
+  <div class="bubble"><span class="pav" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="4" y="6" width="16" height="12" rx="5"/><circle cx="9" cy="12" r="1.3" fill="#fff"/><circle cx="15" cy="12" r="1.3" fill="#fff"/><path d="M12 3v3"/></svg></span><p>Boa! E que tipo de percurso você curte mais?</p></div>
+  <div class="scroll" id="styles"></div>
+  <button class="cta" type="button" id="sNext" disabled>Ver meus treinos</button>
+ </section>
+
+ <section class="screen" id="sLib">
+  <button class="back" type="button" data-prev>‹ Voltar</button><div class="steps" data-steps></div>
+  <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex:none;margin-bottom:12px"><div><h2 style="margin:0">Escolha seu treino</h2><p class="sub" style="margin:4px 0 0">5 treinos sorteados para o seu nível e estilo</p></div>
+   <button type="button" class="cta ghost" id="shuffle" style="width:auto;margin:0;padding:10px 12px;font-size:14px">⟳ Sortear outros</button></div>
+  <div class="scroll" id="lib"></div>
+  <div class="leg" style="margin-top:10px;flex:none"><span><i style="background:#ff4fa8"></i>Subida forte</span><span><i style="background:#ff9ad6"></i>Subida moderada</span><span><i style="background:#b98bff"></i>Reta</span><span><i style="background:#ffd25f"></i>Sprint</span><span><i style="background:#5fe3ff"></i>Aquecer / recuperar</span></div>
+  <button class="cta" type="button" id="wNext" disabled>Escolher bike</button>
+ </section>
+
  <section class="screen" id="sBikes">
-  <button class="back" type="button" id="toPopLive">‹ Voltar</button>
+  <button class="back" type="button" id="toPopLive">‹ Voltar</button><div class="steps" data-steps></div>
   <div class="eyebrow">BIKE POP FREE</div><h2>Em qual bike você está?</h2>
   <p class="sub">Toque no número da sua bike para conectar. Você tem 45 minutos para pedalar no seu ritmo.</p>
   <div id="noBt" class="alert" hidden>O Bike Pop Free lê o sensor da bike pelo Bluetooth do celular. Este navegador não tem essa função: abra o app no <b>Chrome de um celular Android</b>.</div>
@@ -108,12 +203,24 @@ h2{font-size:26px;margin:0 0 8px;letter-spacing:-.02em;line-height:1.15}
  </section>
 
  <section class="screen mon" id="sMon" aria-label="Monitoramento do pedal livre">
-  <header class="brand"><div class="mark"><span class="sym" aria-hidden="true">↗</span>BIKE POP</div><span class="lab">PEDAL LIVRE</span></header>
+  <header class="brand"><div class="mark"><span class="sym" aria-hidden="true">↗</span>BIKE POP</div><span class="lab" id="mLab">PEDAL LIVRE</span></header>
   <div class="who"><span><span id="mName"></span><span class="free-tag">Bike Pop Free</span></span><span id="mBike">Bike</span></div>
-  <section class="timer" id="timer"><div class="tt"><span>TEMPO RESTANTE</span><span id="tstate">⏱ 45 MIN</span></div>
-   <div class="tl"><strong class="left" id="left">45:00</strong><span class="of">de 45:00</span></div>
+  <section class="timer" id="timer"><div class="tt"><span id="tTitle">TEMPO RESTANTE</span><span id="tstate">⏱ 45 MIN</span></div>
+   <div id="tReady"><button type="button" class="gobtn" id="go"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>Iniciar treino</button>
+    <div class="gohint">Ajuste o banco e o guidão. O tempo só começa quando você tocar.</div></div>
+   <div id="tRun" hidden><div class="tl"><strong class="left" id="left">45:00</strong><span class="of" id="tOf">de 45:00</span></div>
    <div class="tbar"><div class="tbf" id="tbf"></div></div>
-   <div class="tf"><span>Pedalando há <b id="el">00:00</b></span><span>Termina às <b id="endAt">--:--</b></span></div></section>
+   <div class="tf"><span id="tfL">Pedalando há <b id="el">00:00</b></span><span id="tfR">Termina às <b id="endAt">--:--</b></span></div></div></section>
+  <div class="popyp" id="popyp">
+   <div class="pc ptip" id="pTip"><span class="pav" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="4" y="6" width="16" height="12" rx="5"/><circle cx="9" cy="12" r="1.3" fill="#fff"/><circle cx="15" cy="12" r="1.3" fill="#fff"/><path d="M12 3v3"/></svg></span><div style="min-width:0"><div class="pk" style="color:#ffb9e8">DICA DO POPY</div><div class="pmsg" id="pMsg">Toque em Iniciar e eu te guio trecho a trecho.</div></div></div>
+   <div class="pc pprep" id="pPrep" hidden><div class="pcount" id="pCount">10</div><div style="min-width:0"><div class="pk" id="pPrepT">PREPARE-SE</div><div class="pmsg" id="pPrepM"></div></div></div>
+   <div class="pc ptr" id="pTr"><div class="pt" id="pTitle">AQUECIMENTO · Carga leve</div>
+    <div class="row"><div><div class="pk">META DE RPM</div><div class="num" id="pMeta">70–80</div></div><div style="text-align:right"><div class="pk">FIM DO TRECHO</div><div class="num" id="pLeft">5:00</div></div></div>
+    <div class="ptl" id="pTl" aria-hidden="true"></div><div class="pnext" id="pNext"></div></div>
+   <div class="pc ppos" id="pPos"><div class="ic" id="pPosIc"></div><div style="min-width:0"><div class="pk">POSTURA</div><div class="pl" id="pPosL">SENTADO</div><div class="ps" id="pPosS"></div><div class="pw" id="pPosW" hidden></div></div></div>
+   <div class="pc prpm" id="pRpm"><div class="top"><span class="pk" id="pRpmK">SEU RPM</span><span class="zs" id="pZone">aguardando</span></div><div class="v" id="pRpmV">0</div>
+    <div class="track" id="pTrack"><div class="band" id="pBand"></div><div class="dot" id="pDot"></div></div></div>
+  </div>
   <section class="hero"><div class="hero-top"><span class="ht">CADÊNCIA ATUAL</span><span class="live" id="live">AO VIVO</span></div>
    <div class="rpmw"><strong class="rpm" id="rpm">0</strong><span class="rpmu">RPM</span></div>
    <div class="bar"><div class="barf" id="barf"></div></div>
@@ -133,7 +240,7 @@ h2{font-size:26px;margin:0 0 8px;letter-spacing:-.02em;line-height:1.15}
 
  <section class="screen sum" id="sSum">
   <div class="big" aria-hidden="true">🏁</div><div class="eyebrow">BIKE POP FREE</div><h2 id="sumTitle">Treino concluído!</h2>
-  <p class="sub" style="margin:0">Bike <span id="sumBike"></span> · pedal livre</p>
+  <p class="sub" style="margin:0">Bike <span id="sumBike"></span> · <span id="sumMode">pedal livre</span></p>
   <div class="sumgrid"><div><b id="sTime">00:00</b><small>tempo</small></div><div><b id="sDist">0,00</b><small>km</small></div><div><b id="sKcal">0</b><small>kcal</small></div><div><b id="sRpm">0</b><small>RPM médio</small></div></div>
   <p class="sub" id="sumNote" style="margin:0 0 6px">Salvando no seu Pop Fit…</p>
   <button class="cta ghost" type="button" id="retrySave" hidden>Tentar salvar de novo</button>
@@ -146,9 +253,9 @@ h2{font-size:26px;margin:0 0 8px;letter-spacing:-.02em;line-height:1.15}
   <ol class="howto"><li><span>Dê umas pedaladas para acordar o sensor.</span></li><li><span>Na janela do Chrome que vai abrir, toque em <b id="cSensor"></b>.</span></li><li><span>Depois toque em <b>Parear</b>.</span></li></ol>
   <p class="small">Essa janela é uma proteção do Chrome para conexões Bluetooth. Ela confirma que você está conectando ao sensor da sua bike.</p>
   <p class="msg" id="cMsg" role="alert"></p>
-  <button class="cta" type="button" id="connect">Começar a pedalar</button><button class="cta ghost" type="button" data-close>Trocar bike</button></div></div>
+  <button class="cta" type="button" id="connect">Conectar</button><button class="cta ghost" type="button" data-close>Trocar bike</button></div></div>
  <div class="modal" id="end" role="dialog" aria-modal="true" aria-labelledby="eTitle"><div class="sheet"><h3 id="eTitle">Encerrar o pedal livre?</h3>
-  <p>Seu treino é salvo e a bike fica livre para outra pessoa. Se não encerrar, ele termina sozinho ao fim dos 45 minutos.</p>
+  <p id="endTxt">Seu treino é salvo e a bike fica livre para outra pessoa. Se não encerrar, ele termina sozinho ao fim dos 45 minutos.</p>
   <button class="cta" type="button" id="endNow">Encerrar e ver resumo</button><button class="cta ghost" type="button" data-close>Continuar pedalando</button></div></div>
 </div>
 <script>
@@ -175,17 +282,91 @@ function fail(msg){$('errMsg').textContent=msg;show('sErr')}
 async function req(action,body){const r=await fetch(API+action,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,cache:'no-store'});
  const d=await r.json().catch(()=>({}));if(!r.ok||!d.ok){const e=Error(ERR[d.error]||'Não foi possível concluir agora. Tente de novo.');e.code=d.error||'';throw e}return d}
 
+// ---- Popy, o treinador virtual: biblioteca, nível, estilo e posturas ----
+// Todos os treinos começam com 5 min de aquecimento. Códigos: a aquecimento, r reta, m subida moderada, s subida forte, p sprint, c recuperação.
+const LIB=[
+ {id:'holanda',name:'Retas na Holanda',insp:'Estradas planas e vento: blocos longos de giro firme',st:'retas',b:'a5 r6 c2 r6 c2 r6 c2 r6 c3'},
+ {id:'belgica',name:'Retas na Bélgica',insp:'Clássicas belgas: ritmo forte com ataques curtos',st:'retas',b:'a5 r3 p1 r3 p1 c3 r3 p1 r3 p1 c3 r3 p1 c3'},
+ {id:'australia',name:'Retas na Austrália',insp:'Contra-relógio: dois blocos de 10 min no ritmo de prova',st:'retas',b:'a5 r10 c4 r10 c4 p1 c3'},
+ {id:'paris',name:'Retas em Paris',insp:'Chegada nos Champs-Élysées: sequência de sprints',st:'retas',b:'a5 r5 p1 c1 p1 c1 p1 c1 r5 p1 c1 p1 c1 p1 c3'},
+ {id:'franca',name:'Subida na França',insp:'Alpe d’Huez: 13,8 km, 21 curvas, 8% de média',st:'subidas',b:'a5 m5 s8 c2 s8 m5 c3'},
+ {id:'italia',name:'Subida na Itália',insp:'Passo dello Stelvio: subida longa e constante',st:'subidas',b:'a5 m10 s10 c3 s8 c4'},
+ {id:'espanha',name:'Subida na Espanha',insp:'Angliru: rampas curtas e muito íngremes',st:'subidas',b:'a5 s4 c3 s4 c3 s4 c3 s4 c3'},
+ {id:'colombia',name:'Subida na Colômbia',insp:'Alto de Letras: a subida sem fim dos escaladores',st:'subidas',b:'a5 m15 c2 m12 s3 c3'},
+ {id:'brasil',name:'Mesclado Brasil',insp:'Serra do Rio do Rastro: sobe, desce e acelera',st:'mesclado',b:'a5 r5 m5 s4 c2 r5 p1 m5 s3 c3'},
+ {id:'suica',name:'Mesclado na Suíça',insp:'Pirâmide alpina: a carga sobe e depois desce',st:'mesclado',b:'a5 r3 m4 s5 c2 s5 m4 r3 p1 c3'},
+ {id:'portugal',name:'Mesclado em Portugal',insp:'Serra da Estrela: retas rápidas entre subidas',st:'mesclado',b:'a5 r4 m6 c2 r4 p1 s6 c2 r4 p1 c3'},
+ {id:'eua',name:'Mesclado nos EUA',insp:'Montanhas do Colorado: altitude e retas longas',st:'mesclado',b:'a5 m6 r6 p1 c2 s6 r6 p1 c3'}];
+const LEVELS=[['iniciante','Iniciante','Comecei agora ou pedalo pouco'],['avancado','Avançado','Pedalo toda semana'],['experiente','Experiente','Treino forte há bastante tempo'],['profissional','Ciclista profissional','Competição e treinos de alto volume']];
+const STYLES=[['retas','Retas intensas','Velocidade e giro alto, com sprints','#b98bff','M2 26 H20 L24 18 L28 26 H62'],['subidas','Subidas longas','Carga alta e força nas pernas','#ff5fc8','M2 30 L22 22 L40 12 L62 4'],['mesclado','Mesclado','Um pouco de tudo no mesmo treino','#ffd25f','M2 26 H14 L26 10 H36 L44 26 H62']];
+// [nome, carga, rpm mín, rpm máx (nível Avançado), cor, altura no perfil, peso da carga]
+const KIND={a:['AQUECIMENTO','Carga leve',70,80,'#5fe3ff',10,1],r:['RETA','Carga moderada',90,100,'#b98bff',18,2],m:['SUBIDA MODERADA','Carga moderada',75,85,'#ff9ad6',22,2],
+ s:['SUBIDA FORTE','Carga alta',60,70,'#ff4fa8',30,3],p:['SPRINT','Carga moderada',110,120,'#ffd25f',26,2],c:['RECUPERAÇÃO','Carga leve',70,80,'#5fe3ff',8,1]};
+// Em pé / sentado (segundos), começando em pé, por tipo de trecho e nível (iniciante, avançado, experiente, profissional).
+const POS={r:[[0,1],[30,90],[30,60],[60,60]],m:[[30,60],[60,30],[60,30],[90,30]],s:[[30,90],[60,60],[60,30],[90,30]],p:[[0,1],[30,30],[60,0],[60,0]]};
+const TIPS={a:'Giro leve e solto. Respire fundo e acorde as pernas.',r:'Reta! Giro firme e constante, sem perder o ritmo.',m:'Subida moderada: carga média, giro constante e respiração ritmada.',
+ s:'Subida forte: carga alta, segure o giro. Tronco firme, ombros soltos!',p:'SPRINT! Tudo o que você tiver agora!',c:'Alivie a carga e recupere o fôlego. Você está indo bem.'};
+let mode='popy',level='',style='',picks=[],workout=null,popyDone={},health={},needHealth=false;
+function postures(kind,total,li){const P=POS[kind];if(!P||!P[li][0])return [{pe:false,sec:total}];
+ const out=[];let t=0,pe=true;while(t<total){const d=Math.min(pe?P[li][0]:P[li][1],total-t);if(d>0)out.push({pe,sec:d});t+=d;pe=P[li][1]?!pe:true}return out}
+function buildPlan(w,lv){const li=Math.max(0,LEVELS.findIndex(l=>l[0]===lv)),off=[-10,0,5,10][li],sc=li===0?.75:1;
+ return w.b.split(' ').map(t=>{const k=KIND[t[0]],n=Number(t.slice(1)),min=t[0]==='a'||t[0]==='p'?n:Math.max(1,Math.round(n*sc));
+  return {k:t[0],title:k[0],carga:k[1],lo:k[2]+off,hi:k[3]+off,color:k[4],h:k[5],load:k[6],sec:min*60,pos:postures(t[0],min*60,li)}})}
+const FLOW={popy:['sHealth','sLevel','sStyle','sLib','sBikes'],livre:['sHealth','sBikes']},STEP={sHealth:'Saúde',sLevel:'Nível',sStyle:'Estilo',sLib:'Treino',sBikes:'Bike'};
+const flow=()=>FLOW[mode].filter(x=>x!=='sHealth'||needHealth);
+function go(id){const f=flow(),i=f.indexOf(id);
+ document.querySelectorAll('#'+id+' [data-steps]').forEach(el=>{el.innerHTML=f.map((x,k)=>'<div class="'+(k<=i?'done ':'')+(k===i?'cur':'')+'"><i></i>'+STEP[x]+'</div>').join('');el.hidden=i<0||f.length<2});
+ if(id==='sHealth')paintHealth();if(id==='sLevel')paintLevels();if(id==='sStyle')paintStyles();if(id==='sLib'){if(!picks.length)draw();paintLib()}
+ show(id)}
+function next(from){const f=flow();go(f[f.indexOf(from)+1]||'sBikes')}
+document.addEventListener('click',e=>{if(e.target.closest('[data-prev]')){const f=flow(),cur=document.querySelector('.screen.on').id,i=f.indexOf(cur);if(i>0)go(f[i-1]);else show('sMode')}
+ if(e.target.closest('[data-pop]'))location.href='/pop-live.html'});
+$('mLivre').onclick=()=>{mode='livre';workout=null;go(flow()[0])};
+$('mPopy').onclick=()=>{mode='popy';go(flow()[0])};
+// Saúde: peso, altura e sexo (o sexo do cadastro da EVO tem prioridade; aqui só completa o que falta).
+function healthMissing(){const m=[];if(!(health.weight>=20))m.push('peso');if(!(health.height>=100))m.push('altura');if(!health.sex)m.push('sexo');return m}
+function paintHealth(){$('hW').value=health.weight?String(health.weight).replace('.',','):'';$('hH').value=health.height?Math.round(health.height):'';checkHealth()}
+function hVals(){return {w:Number($('hW').value.replace(',','.')),h:Number($('hH').value),sex:document.querySelector('.chip.on')?.dataset.sex||''}}
+function checkHealth(){const v=hVals(),okW=v.w>=20&&v.w<=300,okH=v.h>=100&&v.h<=230,miss=[];if(!okW)miss.push('peso');if(!okH)miss.push('altura');if(!v.sex)miss.push('sexo');
+ $('hW').classList.toggle('miss',!okW);$('hH').classList.toggle('miss',!okH);document.querySelectorAll('.chip').forEach(c=>c.classList.toggle('miss',!v.sex));
+ $('hMiss').hidden=!miss.length;$('hMiss').textContent='Falta preencher: '+miss.join(', ');$('hSave').disabled=!!miss.length}
+$('hW').oninput=$('hH').oninput=checkHealth;
+document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{document.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===c));checkHealth()});
+$('hSave').onclick=async()=>{const v=hVals(),b=$('hSave');b.disabled=true;b.textContent='Salvando…';$('hMsg').textContent='';
+ try{await req('health',{weight:v.w,height:v.h,sex:v.sex});health={...health,weight:v.w,height:v.h,sex:v.sex};weight=v.w;needHealth=false;b.textContent='Salvar e continuar';
+  const f=FLOW[mode];go(f[1]||'sBikes')}
+ catch(e){$('hMsg').textContent=e.message;b.disabled=false;b.textContent='Salvar e continuar'}};
+function paintLevels(){$('levels').innerHTML=LEVELS.map((l,i)=>'<button type="button" class="opt'+(level===l[0]?' on':'')+'" data-lv="'+l[0]+'"><span class="bars" aria-hidden="true">'+[10,16,22,28].map((h,k)=>'<i class="'+(k<=i?'f':'')+'" style="height:'+h+'px"></i>').join('')+'</span><span style="display:grid;gap:2px"><b style="font-size:17px">'+l[1]+'</b><span class="d" style="font-size:13px">'+l[2]+'</span></span></button>').join('');$('lNext').disabled=!level}
+$('levels').onclick=e=>{const b=e.target.closest('[data-lv]');if(!b)return;level=b.dataset.lv;localStorage.setItem('clubpop_popy_level',level);picks=[];paintLevels()};
+$('lNext').onclick=()=>next('sLevel');
+function paintStyles(){$('styles').innerHTML=STYLES.map(x=>'<button type="button" class="opt'+(style===x[0]?' on':'')+'" data-st="'+x[0]+'"><svg width="64" height="34" viewBox="0 0 64 34" fill="none" stroke="'+x[3]+'" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+x[4]+'"/></svg><span style="display:grid;gap:2px"><b style="font-size:17px">'+x[1]+'</b><span class="d" style="font-size:13px">'+x[2]+'</span></span></button>').join('');$('sNext').disabled=!style}
+$('styles').onclick=e=>{const b=e.target.closest('[data-st]');if(!b)return;style=b.dataset.st;localStorage.setItem('clubpop_popy_style',style);picks=[];paintStyles()};
+$('sNext').onclick=()=>{picks=[];workout=null;next('sStyle')};
+const mix=a=>a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
+// 5 treinos: 4 do estilo preferido + 1 de outro estilo para variar (Mesclado sorteia na biblioteca toda).
+function draw(){const pref=style==='mesclado'?LIB:LIB.filter(w=>w.st===style),rest=LIB.filter(w=>!pref.includes(w));
+ picks=mix(pref).slice(0,style==='mesclado'?5:4).concat(mix(rest)).slice(0,5);if(workout&&!picks.includes(workout))workout=null}
+function paintLib(){const TAG={retas:['Retas','#b98bff'],subidas:['Subidas','#ff5fc8'],mesclado:['Mesclado','#ffd25f']};
+ $('lib').innerHTML=picks.map(w=>{const plan=buildPlan(w,level),tot=plan.reduce((a,b)=>a+b.sec,0),pe=Math.round(plan.reduce((a,b)=>a+b.pos.filter(q=>q.pe).reduce((u,q)=>u+q.sec,0),0)/60),n=popyDone[w.id]||0,t=TAG[w.st];
+  return '<button type="button" class="opt wk'+(workout===w?' on':'')+'" data-w="'+w.id+'"><span class="t"><span><b style="font-size:17px">'+w.name+'</b><br><span class="done" style="background:'+(n?'#0f6b45;color:#fff':'#ffd25f;color:#2a0a40')+'">'+(n?'Realizado '+n+'x':'Novo para você')+'</span></span><span class="tag" style="color:'+t[1]+';border-color:'+t[1]+'">'+t[0]+'</span></span>'
+  +'<span class="d" style="font-size:13px">'+w.insp+'</span><span class="prof" aria-hidden="true">'+plan.map(b=>'<i style="flex:'+b.sec+';height:'+b.h+'px;background:'+b.color+'"></i>').join('')+'</span>'
+  +'<span class="st"><span>'+Math.round(tot/60)+' min</span><span>'+pe+' min em pé</span><span>até '+Math.max(...plan.map(b=>b.hi))+' RPM</span></span></button>'}).join('');$('wNext').disabled=!workout}
+$('lib').onclick=e=>{const b=e.target.closest('[data-w]');if(!b)return;workout=LIB.find(w=>w.id===b.dataset.w);paintLib()};
+$('shuffle').onclick=()=>{workout=null;draw();paintLib()};
+$('wNext').onclick=()=>next('sLib');
+
 function paintBikes(){
  $('bikes').innerHTML=bikes.map(b=>{const ok=b.available&&b.has_sensor,n=fmtNum(b.number);return '<button class="bike'+(pick&&pick.number===b.number?' sel':'')+'" type="button" data-b="'+b.number+'"'+(ok?'':' disabled')+' aria-label="Bike '+b.number+(ok?', livre':b.has_sensor?', em uso':', sem sensor')+'">'+n+'<small>'+(ok?'livre':b.has_sensor?'em uso':'sem sensor')+'</small></button>'}).join('')||'<p class="sub">Nenhuma bike com sensor cadastrada.</p>';
  const rs=$('resume');
  if(active){rs.hidden=false;rs.innerHTML='<span>Você tem um pedal livre em andamento na <b>bike '+fmtNum(active.bike_number)+'</b>.</span><button class="cta" type="button" id="resumeBtn"'+(hasBt?'':' disabled')+'>Continuar pedalando</button>';$('resumeBtn').onclick=()=>{pick=bikes.find(b=>b.number===String(active.bike_number))||{number:String(active.bike_number),sensor_name:active.sensor_name};openConfirm();connectPick(true)}}
  else rs.hidden=true}
-async function loadBikes(){$('bikeMsg').textContent='';try{const d=await req('free-bikes');bikes=d.bikes||[];active=d.active||null;if(pick)pick=bikes.find(b=>b.number===pick.number&&b.available)||null;paintBikes();return true}catch(e){if(e.code==='NAO_AUTORIZADO'){fail(e.message);return false}$('bikeMsg').textContent=e.message;return true}}
+let popyLast={};
+async function loadBikes(){$('bikeMsg').textContent='';try{const d=await req('free-bikes');bikes=d.bikes||[];active=d.active||null;popyDone=d.popy&&d.popy.done||{};popyLast=d.popy||{};if(pick)pick=bikes.find(b=>b.number===pick.number&&b.available)||null;paintBikes();return true}catch(e){if(e.code==='NAO_AUTORIZADO'){fail(e.message);return false}$('bikeMsg').textContent=e.message;return true}}
 // Tocar na bike já inicia a conexão (o Chrome só abre a janela de Bluetooth a partir de um toque).
 $('bikes').onclick=e=>{const b=e.target.closest('[data-b]');if(!b||b.disabled)return;if(!hasBt){$('bikeMsg').textContent='Abra o app no Chrome de um celular Android para conectar à bike.';return}pick=bikes.find(x=>x.number===b.dataset.b);paintBikes();openConfirm();connectPick(true)};
 $('refresh').onclick=loadBikes;
-$('toPopLive').onclick=()=>{location.href='/pop-live.html'};
-function openConfirm(){if(!pick)return;$('cBike').textContent=fmtNum(pick.number);$('cSensor').textContent=pick.sensor_name||'o sensor da bike';$('cMsg').textContent='';$('connect').disabled=false;$('connect').textContent='Começar a pedalar';$('confirm').classList.add('on')}
+$('toPopLive').onclick=()=>{const f=flow(),i=f.indexOf('sBikes');if(i>0)go(f[i-1]);else show('sMode')};
+function openConfirm(){if(!pick)return;$('cBike').textContent=fmtNum(pick.number);$('cSensor').textContent=pick.sensor_name||'o sensor da bike';$('cMsg').textContent='';$('connect').disabled=false;$('connect').textContent='Conectar';$('confirm').classList.add('on')}
 document.addEventListener('click',e=>{if(e.target.closest('[data-close]'))document.querySelectorAll('.modal').forEach(m=>m.classList.remove('on'))});
 
 // ---- Sensor de cadência (Bluetooth CSC 0x1816 / 0x2A5B), mesma leitura do tablet ----
@@ -227,48 +408,95 @@ async function connectPick(tryKnown){if(!pick||connecting)return;connecting=true
  finally{connecting=false}}
 
 // ---- Pedal ----
+// Ao conectar, a bike fica reservada; os 45 minutos só começam no "Iniciar treino" (free-go).
 function startRide(r){ride=r;const saved=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
- S=saved&&saved.id===r.id?saved:{id:r.id,bike:r.bike_number,dist:0,kcal:0,rpmSum:0,moving:0,rpmMax:0,spdMax:0,route:[]};S.route=S.route||[];
- const skew=Date.now()-Date.parse(r.started_at);S.start=Date.parse(r.started_at);S.end=Date.parse(r.ends_at);if(Math.abs(skew)>12*3600e3){S.start=Date.now();S.end=S.start+LIMIT*1e3}
- if(r.weight)weight=r.weight;
+ S=saved&&saved.id===r.id?saved:{id:r.id,bike:r.bike_number,dist:0,kcal:0,rpmSum:0,moving:0,rpmMax:0,spdMax:0,route:[],mode,workout:mode==='popy'&&workout?{id:workout.id,name:workout.name,level,style}:null};
+ S.route=S.route||[];if(S.workout){const w=LIB.find(x=>x.id===S.workout.id);S.plan=w?buildPlan(w,S.workout.level):null}else S.plan=null;
+ setTimes(r);if(r.weight)weight=r.weight;
  $('mName').textContent=name?name+' · ':'';$('mBike').textContent='Bike '+fmtNum(r.bike_number);$('sensorLbl').textContent='Sensor da bike '+fmtNum(r.bike_number);
- $('endAt').textContent=new Date(S.end).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
  $('kcalNote').textContent=weight?'kcal estimadas':'informe seu peso no Pop Fit';
+ $('sMon').classList.toggle('popy',!!S.plan);$('mLab').textContent=S.plan?'TREINO COM POPY':'PEDAL LIVRE';$('pTl').innerHTML=S.plan?S.plan.map(b=>'<i style="flex:'+b.sec+';background:'+b.color+'"></i>').join(''):'';
+ const planMin=S.plan?Math.round(S.plan.reduce((x,y)=>x+y.sec,0)/60):45;$('tstate').textContent=S.plan?'🤖 '+S.workout.name:'⏱ 45 MIN';
+ $('tOf').textContent='de '+two(planMin)+':00';
+ localStorage.setItem(SAVE_KEY,JSON.stringify(S));
  show('sMon');keepAwake();paint();clearInterval(timer);timer=setInterval(tick,1000)}
+function setTimes(r){S.go=!!r.go;S.start=Date.parse(r.started_at);S.end=Date.parse(r.ends_at);const skew=Date.now()-S.start;if(Math.abs(skew)>12*3600e3){S.start=Date.now();S.end=S.start+LIMIT*1e3}
+ $('tReady').hidden=S.go;$('tRun').hidden=!S.go;$('tTitle').textContent=S.go?'TEMPO RESTANTE':'PRONTO PARA COMEÇAR';
+ $('askEnd').textContent=S.go?(S.plan?'Encerrar treino':'Encerrar pedal livre'):'Cancelar e liberar a bike';
+ const ea=$('endAt');if(ea)ea.textContent=new Date(S.end).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
+$('go').onclick=async()=>{const b=$('go');b.disabled=true;
+ try{const d=await req('free-go',{ride:ride.id});setTimes(d.ride);localStorage.setItem(SAVE_KEY,JSON.stringify(S));buzz();paint()}
+ catch(e){alert(e.message)}finally{b.disabled=false}};
+const buzz=()=>{try{navigator.vibrate&&navigator.vibrate([180,80,180])}catch{}};
+function planEnd(){return S.plan?Math.min(LIMIT,S.plan.reduce((x,y)=>x+y.sec,0)):LIMIT}
 function tick(){const now=Date.now();if(now-lastMove>3000)rpm=0;
- if(rpm>0){const spd=rpm*KMH_PER_RPM,met=rpm<50?3.5:rpm<70?4.5:rpm<90?6:rpm<110?7.5:9;
+ if(S.go&&rpm>0){const spd=rpm*KMH_PER_RPM,met=rpm<50?3.5:rpm<70?4.5:rpm<90?6:rpm<110?7.5:9;
   S.dist+=spd/3600;S.moving++;addRoute(rpm,spd/3600);S.rpmSum+=rpm;S.rpmMax=Math.max(S.rpmMax,rpm);S.spdMax=Math.max(S.spdMax,spd);
   if(weight>=20&&weight<=300)S.kcal+=(met*3.5*weight/200)/60}
- localStorage.setItem(SAVE_KEY,JSON.stringify(S));paint();
- if(now>=S.end)finish('time')}
+ if(S.go)localStorage.setItem(SAVE_KEY,JSON.stringify(S));paint();
+ if(S.go&&(now>=S.end||(S.plan&&(now-S.start)/1e3>=planEnd())))finish(S.plan&&now<S.end?'plan':'time')}
 // Percurso virtual (mesmo formato da aula): trechos seguidos por faixa de RPM, com segundos e km.
 const KINDS=['recuperacao','subida_ingreme','subida_moderada','plano','reta_rapida','sprint'];
 function addRoute(r,km){const kind=KINDS[r<30?0:r<50?1:r<70?2:r<90?3:r<110?4:5],R=S.route,l=R[R.length-1];
  if(l&&(l.kind===kind||R.length>=400)){l.seconds++;l.km=Math.round((l.km+km)*10000)/10000}else R.push({kind,seconds:1,km:Math.round(km*10000)/10000})}
-function paint(){const now=Date.now(),el=Math.max(0,Math.min(LIMIT,(now-S.start)/1e3)),left=Math.max(0,(S.end-now)/1e3);
- $('left').textContent=mmss(Math.ceil(left));$('el').textContent=mmss(el);$('tbf').style.width=(left/LIMIT*100)+'%';
- const warn=left<=300;$('timer').classList.toggle('warn',warn);$('tstate').textContent=warn?'⚠ ÚLTIMOS MINUTOS':'⏱ 45 MIN';
+function paint(){const now=Date.now(),el=S.go?Math.max(0,Math.min(LIMIT,(now-S.start)/1e3)):0,total=S.plan?planEnd():LIMIT,left=S.go?Math.max(0,Math.min(total-el,(S.end-now)/1e3)):total;
+ $('left').textContent=mmss(Math.ceil(left));if($('el'))$('el').textContent=mmss(el);$('tbf').style.width=(left/total*100)+'%';
+ const warn=S.go&&left<=300;$('timer').classList.toggle('warn',warn);if(!S.plan)$('tstate').textContent=warn?'⚠ ÚLTIMOS MINUTOS':'⏱ 45 MIN';
+ if(S.plan){$('tfL').innerHTML='<b>'+br(S.dist,2)+'</b> km';$('tfR').innerHTML='<b>'+Math.round(S.kcal)+'</b> kcal';paintPopy(el);return}
  const r=Math.round(rpm);$('rpm').textContent=r;$('barf').style.width=Math.min(100,r/160*100)+'%';
  $('spd').textContent=br(rpm*KMH_PER_RPM,1);$('dist').textContent=br(S.dist,2);$('kcal').textContent=Math.round(S.kcal);$('avg').textContent=S.moving?Math.round(S.rpmSum/S.moving):0;
  const i=r<30?0:r<50?1:r<70?2:r<90?3:r<110?4:5,c=ZC[i];
  if(r===0){$('zn').textContent='—';$('zn').style.color='#fff';$('zinfo').textContent='Comece a pedalar';[...$('zones').children].forEach(x=>x.classList.remove('a'));$('wave').setAttribute('d','M0 23 H320');return}
  $('zn').textContent=ZN[i];$('zn').style.color=c;$('zinfo').textContent=r+' RPM • Zona '+(i+1)+' de 6';[...$('zones').children].forEach((x,k)=>x.classList.toggle('a',k===i));
  const amp=[1,5,9,3,12,18][i],per=[110,90,72,55,40,27][i];let d='M0 23';for(let x=0;x<=320;x+=4)d+=' L'+x+' '+(23+Math.sin(x/per*6.283)*amp).toFixed(1);$('wave').setAttribute('d',d);$('wave').setAttribute('stroke',c)}
+// Popy: trecho atual, aviso 10 s antes de trocar, postura (em pé / sentado) e RPM colorido pela meta.
+const ZONE={idle:['#241035','#4a2a63','#fff','#cdb7df','#3a2350','aguardando'],ok:['#0f6b45','#3ee6a0','#fff','#c9f7e2','#0a4a30','NA META'],acima:['#ffcf3f','#fff0a8','#2a0a40','#4a2a10','#e0a800','ACIMA · alivie o giro'],abaixo:['#b8233b','#ff8a9a','#fff','#ffd6dc','#7e1427','ABAIXO · acelere']};
+const STAND_SVG='<svg viewBox="0 0 32 32" fill="none" stroke="#ffa94d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="25" r="5"/><circle cx="25" cy="25" r="5"/><path d="M7 25l6-9h9l3 9M13 16l-1-3M10 13h4M22 16l1-4h2"/><circle cx="18" cy="2.5" r="2"/><path d="M16 9l2-4 5 7M16 9l2 8-2 7M16 9l-3 6"/></svg>',SEAT_SVG='<svg viewBox="0 0 32 32" fill="none" stroke="#5fe3ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="25" r="5"/><circle cx="25" cy="25" r="5"/><path d="M7 25l6-9h9l3 9M13 16l-1-3M10 13h4M22 16l1-4h2"/><circle cx="20" cy="4.5" r="2"/><path d="M12 12l6-5 5 5M12 12l5 6-2 6"/></svg>';
+let lastCue='';
+function cue(key){if(key&&key!==lastCue){lastCue=key;buzz()}}
+function action(n,c){if(n.k==='p')return 'prepare o SPRINT: giro acima de '+n.lo+' RPM!';const cg=n.carga.replace('Carga ','');
+ return (n.load>c.load?'aumente a carga para '+cg:n.load<c.load?'diminua a carga para '+cg:'mantenha a carga '+cg)+' e mantenha o RPM em '+Math.round((n.lo+n.hi)/2)+'.'+(n.pos[0].pe?' Comece EM PÉ.':'')}
+function paintPopy(el){const P=S.plan;let acc=0,i=0;for(;i<P.length-1;i++){if(el<acc+P[i].sec)break;acc+=P[i].sec}
+ const cur=P[i],nb=P[i+1],left=Math.max(0,Math.ceil(acc+cur.sec-el)),r=Math.round(rpm);
+ const prep=S.go&&nb&&left<=10&&left>0;
+ $('pTip').hidden=prep;$('pPrep').hidden=!prep;
+ if(prep){const c=$('pCount');c.textContent=left;c.style.borderColor=nb.color;$('pPrep').style.borderColor=nb.color;$('pPrepT').textContent='PREPARE-SE · '+nb.title;$('pPrepT').style.color=nb.color;$('pPrepM').textContent='Em '+left+' s, '+action(nb,cur);cue('b'+(i+1))}
+ else $('pMsg').textContent=S.go?TIPS[cur.k]:'Toque em Iniciar e eu te guio trecho a trecho. Primeiro: '+cur.title.toLowerCase()+'.';
+ $('pTr').style.borderColor=cur.color;$('pTitle').style.color=cur.color;$('pTitle').textContent=cur.title+' · '+cur.carga;$('pMeta').textContent=cur.lo+'–'+cur.hi;$('pLeft').textContent=mmss(left).replace(/^0/,'');
+ [...$('pTl').children].forEach((x,k)=>x.style.opacity=k<i?.35:1);
+ $('pNext').innerHTML=nb?'Próximo: <b>'+nb.title.toLowerCase()+' · '+nb.lo+'–'+nb.hi+' RPM</b>':'<b>Último trecho!</b> Termine forte.';
+ // Postura dentro do trecho
+ let off=el-acc,t=0,pc=cur.pos[0],pl=cur.sec,pn=null;for(let k=0;k<cur.pos.length;k++){if(off<t+cur.pos[k].sec||k===cur.pos.length-1){pc=cur.pos[k];pl=Math.max(0,Math.ceil(t+cur.pos[k].sec-off));pn=cur.pos[k+1]||(nb?nb.pos[0]:null);break}t+=cur.pos[k].sec}
+ const change=pn&&pn.pe!==pc.pe,pw=S.go&&change&&pl<=5&&pl>0,col=pc.pe?'#ffa94d':'#5fe3ff';
+ $('pPos').style.borderColor=col;$('pPosL').style.color=col;$('pPosL').textContent=pc.pe?'EM PÉ':'SENTADO';
+ const ic=pc.pe?'pe':'se';if($('pPosIc').dataset.k!==ic){$('pPosIc').dataset.k=ic;$('pPosIc').innerHTML=pc.pe?STAND_SVG:SEAT_SVG}
+ $('pPosS').hidden=pw;$('pPosS').textContent=!S.go?'Comece sentado':change?(pn.pe?'Em pé':'Sentado')+' em '+mmss(pl).replace(/^0/,''):'até o fim do trecho';
+ const w=$('pPosW');w.hidden=!pw;if(pw){w.textContent='Em '+pl+' s: '+(pn.pe?'FIQUE EM PÉ':'SENTE-SE');w.style.background=(pn.pe?'#ffa94d':'#5fe3ff')+'40';cue('p'+i+'-'+Math.round(off+pl))}
+ // RPM: verde na meta, amarelo acima, vermelho abaixo (o texto troca de cor junto com o fundo)
+ const z=!S.go||r===0&&el<3?'idle':r>=cur.lo&&r<=cur.hi?'ok':r>cur.hi?'acima':'abaixo',Z=ZONE[z],box=$('pRpm');
+ box.style.background=Z[0];box.style.borderColor=Z[1];box.style.color=Z[2];$('pRpmK').style.color=Z[3];$('pZone').textContent=S.go?Z[5]:'teste o sensor: pedale';$('pZone').style.color=Z[2];$('pRpmV').textContent=r;
+ $('pTrack').style.background=Z[4];const pct=v=>Math.min(100,Math.max(0,v/150*100));
+ $('pBand').style.left=pct(cur.lo)+'%';$('pBand').style.width=(pct(cur.hi)-pct(cur.lo))+'%';$('pBand').style.borderColor=Z[2];$('pDot').style.left=pct(r)+'%';$('pDot').style.background=Z[2]}
 async function keepAwake(){try{if('wakeLock' in navigator&&document.visibilityState==='visible')wake=await navigator.wakeLock.request('screen')}catch{}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ride&&!ending){keepAwake();if(timer)tick()}});
-$('askEnd').onclick=()=>$('end').classList.add('on');
+$('askEnd').onclick=()=>{if(!S.go){cancelReady();return}$('endTxt').textContent=S.plan?'Seu treino com o Popy é salvo até aqui e a bike fica livre para outra pessoa.':'Seu treino é salvo e a bike fica livre para outra pessoa. Se não encerrar, ele termina sozinho ao fim dos 45 minutos.';$('end').classList.add('on')};
 $('endNow').onclick=()=>finish('user');
+// Antes do "Iniciar", sair só libera a bike (nada vai para o Pop Fit).
+async function cancelReady(){if(ending)return;ending=true;clearInterval(timer);timer=null;
+ try{chr&&chr.removeEventListener('characteristicvaluechanged',onCsc);dev&&dev.gatt.connected&&dev.gatt.disconnect()}catch{}
+ try{await req('free-finish',{ride:S.id,metrics:{seconds:0},reason:'user'})}catch{}
+ localStorage.removeItem(SAVE_KEY);ride=null;S=null;ending=false;await loadBikes();show('sBikes')}
 async function finish(reason){if(ending)return;ending=true;clearInterval(timer);timer=null;
  try{chr&&chr.removeEventListener('characteristicvaluechanged',onCsc);dev&&dev.gatt.connected&&dev.gatt.disconnect()}catch{}
  try{wake&&wake.release()}catch{}
  const secs=Math.round(Math.max(0,Math.min(LIMIT,(Math.min(Date.now(),S.end)-S.start)/1e3)));
  S.final={seconds:secs,distance:S.dist,calories:S.kcal,rpmAvg:S.moving?S.rpmSum/S.moving:0,rpmMax:S.rpmMax,speedAvg:secs?S.dist/(secs/3600):0,speedMax:S.spdMax,route:S.route,reason};
- localStorage.setItem(SAVE_KEY,JSON.stringify(S));
- $('sumTitle').textContent=reason==='time'?'Seus 45 minutos terminaram!':'Treino concluído!';$('sumBike').textContent=fmtNum(S.bike);
- $('sTime').textContent=mmss(secs);$('sDist').textContent=br(S.dist,2);$('sKcal').textContent=Math.round(S.kcal);$('sRpm').textContent=Math.round(S.final.rpmAvg);
- show('sSum');save()}
+ localStorage.setItem(SAVE_KEY,JSON.stringify(S));paintSum(reason);show('sSum');save()}
+function paintSum(reason){$('sumTitle').textContent=reason==='plan'?'Treino do Popy concluído!':reason==='time'?'Seus 45 minutos terminaram!':reason==='last'?'Seu último pedal livre':'Treino concluído!';
+ $('sumBike').textContent=fmtNum(S.bike);$('sumMode').textContent=S.workout?'Popy: '+S.workout.name:'pedal livre';
+ $('sTime').textContent=mmss(S.final.seconds);$('sDist').textContent=br(S.final.distance,2);$('sKcal').textContent=Math.round(S.final.calories);$('sRpm').textContent=Math.round(S.final.rpmAvg)}
 async function save(){$('retrySave').hidden=true;$('sumNote').textContent='Salvando no seu Pop Fit…';
- try{const d=await req('free-finish',{ride:S.id,metrics:S.final,reason:S.final.reason});localStorage.removeItem(SAVE_KEY);ride=null;
+ try{const d=await req('free-finish',{ride:S.id,metrics:S.final,reason:S.final.reason==='time'?'time':'user',workout:S.workout||null});localStorage.removeItem(SAVE_KEY);ride=null;
   $('sumNote').textContent=d.saved||d.already?'Salvo no seu Pop Fit, junto com as suas atividades.':'Pedal muito curto: não foi salvo no Pop Fit. A bike já está livre.';
   $('share').hidden=!(d.saved||d.already)}
  catch(e){$('sumNote').textContent='Não conseguimos salvar agora. Confira a internet e tente de novo.';$('retrySave').hidden=false}}
@@ -293,11 +521,11 @@ async function shareImage(){const f=S.final,W=1080,H=1350,cv=document.createElem
  if(logo){glow('#ac4ef0',18);c.drawImage(logo,56,44,104,96);noGlow()}
  c.fillStyle='#fff';c.font=F(900,56,1);c.fillText('BIKE POP',176,100);c.font=F(400,20);c.letterSpacing='4px';c.fillText('CICLISMO INDOOR',178,132);c.letterSpacing='0px';
  c.save();c.translate(180,166);c.rotate(-.12);c.fillStyle='#ff39ac';rr(c,0,0,190,5,3);c.fill();c.restore();
- c.fillStyle=PINK;c.fillRect(800,58,5,72);c.fillStyle='#fff';c.font=F(900,26);c.fillText('TREINO',822,88);c.fillText('INDIVIDUAL',822,120);
+ c.fillStyle=PINK;c.fillRect(800,58,5,72);c.fillStyle='#fff';c.font=F(900,26);c.fillText(S.workout?'TREINO COM':'TREINO',822,88);c.fillText(S.workout?'O POPY':'INDIVIDUAL',822,120);
  // Título
  c.save();c.transform(1,0,-.09,1,0,0);glow('#09020c',10);c.font=F(900,124,1);c.fillStyle='#fff';c.fillText('PEDALEI.',84,280);c.fillStyle=PINK;c.fillText('SUPEREI!',84,392);noGlow();c.restore();
  c.save();c.translate(150,414);c.rotate(-.1);c.fillStyle='#ff36b3';rr(c,0,0,300,6,3);c.fill();c.restore();
- c.fillStyle='#fff';c.font=F(400,32);c.fillText('Cada giro conta',80,466);c.fillText('uma nova conquista.',80,504);
+ c.fillStyle='#fff';c.font=F(400,32);if(S.workout){c.fillText('Treino do Popy:',80,466);c.font=F(900,34);c.fillText(S.workout.name,80,506)}else{c.fillText('Cada giro conta',80,466);c.fillText('uma nova conquista.',80,504)}
  // Selo do tempo no lugar da foto
  const cx=826,cy=350,R=160;glow('#ff0cfa',50);c.beginPath();c.arc(cx,cy,R,0,7);g=c.createRadialGradient(cx-50,cy-60,10,cx,cy,R);g.addColorStop(0,'#7a1a92');g.addColorStop(1,'#2a0838');c.fillStyle=g;c.fill();noGlow();
  c.lineWidth=7;c.strokeStyle='#ff88ff';glow('#fff',12);c.stroke();noGlow();
@@ -347,13 +575,16 @@ addEventListener('beforeunload',e=>{if(ride&&!ending){e.preventDefault();e.retur
  if(!hasBt)$('noBt').hidden=false;
  // Um pedal encerrado sem internet fica guardado aqui até ser salvo.
  const pending=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
- if(pending&&pending.final){S=pending;ending=true;$('sumTitle').textContent='Seu último pedal livre';$('sumBike').textContent=fmtNum(S.bike);$('sTime').textContent=mmss(S.final.seconds);$('sDist').textContent=br(S.final.distance,2);$('sKcal').textContent=Math.round(S.final.calories);$('sRpm').textContent=Math.round(S.final.rpmAvg);show('sSum');save();return}
+ if(pending&&pending.final){S=pending;ending=true;paintSum('last');show('sSum');save();return}
  try{const [me,h]=await Promise.all([fetch('/api/auth?route=me',{headers:{Authorization:'Bearer '+token},cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null),req('health').catch(()=>null)]);
   const m=me&&me.member||{};name=String(m.firstName||m.name||'').trim().split(/\s+/)[0]||'';
-  const w=Number(h&&h.health&&h.health.weight);weight=w>=20&&w<=300?w:null}catch{}
+  health=h&&h.health||{};const w=Number(health.weight);weight=w>=20&&w<=300?w:null;needHealth=!!h&&healthMissing().length>0}catch{}
  if(!await loadBikes())return;
  if(pending&&active&&pending.id!==active.id)localStorage.removeItem(SAVE_KEY);
- show('sBikes')})();
+ const saved=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
+ if(active){if(saved&&saved.id===active.id){mode=saved.mode||'livre';if(saved.workout){level=saved.workout.level;style=saved.workout.style;workout=LIB.find(x=>x.id===saved.workout.id)||null}}else mode='livre';show('sBikes');return}
+ level=localStorage.getItem('clubpop_popy_level')||popyLast.level||'';style=localStorage.getItem('clubpop_popy_style')||popyLast.style||'';
+ show('sMode')})();
 })();
 </script>
 </body></html>

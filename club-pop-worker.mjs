@@ -1,4 +1,4 @@
-import {freeBikes,freeStart,freeFinish,freeShare} from "./lib/pop-free.mjs";
+import {freeBikes,freeStart,freeGo,freeFinish,freeShare} from "./lib/pop-free.mjs";
 import {saveRule,recordReply,saveRuleSteps,saveFollowupSettings} from './lib/trial-followup.mjs';
 import {studentPopMusic,adminPopMusic,publicPopMusic,ADMIN_PAGE as POP_MUSIC_PAGE} from './lib/pop-music.mjs';
 import {profilePhotoRoute} from './lib/profile-photo.mjs';
@@ -2699,7 +2699,7 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         if(!/^\d+$/.test(memberId))return json({ok:false,error:"ID_EVO_NAO_VINCULADO"},403);
         const homeUnit=crossUnit?(unit==="gym"?"bike":"gym"):unit,homeId=crossUnit?String((unit==="gym"?member.evo_member_id:linkedGym)||""):memberId;
         const action=String(url.searchParams.get("action")||(request.method==="GET"?"classes":"checkin"));
-        if(unit==="bike"&&["free-bikes","free-start","free-finish","free-share"].includes(action)){
+        if(unit==="bike"&&["free-bikes","free-start","free-go","free-finish","free-share"].includes(action)){
           const mid=Number(member.id);
           if(action==="free-bikes"&&request.method==="GET")return json({ok:true,...await freeBikes(env.DB,mid)});
           if(request.method!=="POST")return json({ok:false,error:"METODO_INVALIDO"},405);
@@ -2718,7 +2718,7 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
               return json({ok:true,...r});
             }catch(e){console.error("POP_FREE_SHARE",String(e.message||e).slice(0,120));return json({ok:false,error:"WHATSAPP_FALHOU"},502)}
           }
-          const r=action==="free-start"?await freeStart(env.DB,mid,b||{}):await freeFinish(env.DB,mid,b||{});
+          const r=action==="free-start"?await freeStart(env.DB,mid,b||{}):action==="free-go"?await freeGo(env.DB,mid,b||{}):await freeFinish(env.DB,mid,b||{});
           if(r.error)return json({ok:false,error:r.error},r.status||400);
           return json({ok:true,...r});
         }
@@ -2769,8 +2769,11 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
           const weight=Number(b.weight),rawHeight=b.height==null||b.height===""?null:Number(String(b.height).replace(",",".")),height=rawHeight>=1&&rawHeight<=2.5?Math.round(rawHeight*1000)/10:rawHeight;
           if(!Number.isFinite(weight)||weight<20||weight>300)return json({ok:false,error:"PESO_INVALIDO"},400);
           if(height!==null&&(!Number.isFinite(height)||height<100||height>230))return json({ok:false,error:"ALTURA_INVALIDA"},400);
+          const sex=b.sex==="M"||b.sex==="F"?b.sex:null;
+          if(b.sex!=null&&b.sex!==""&&!sex)return json({ok:false,error:"SEXO_INVALIDO"},400);
+          if(sex)await env.DB.prepare("INSERT INTO pop_live_health_overrides(member_id,sex,updated_at) VALUES(?,?,CURRENT_TIMESTAMP) ON CONFLICT(member_id) DO UPDATE SET sex=excluded.sex,updated_at=CURRENT_TIMESTAMP").bind(member.id,sex).run();
           await env.DB.prepare("INSERT INTO pop_fit_profile(member_id,height,initial_weight,updated_at) VALUES(?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(member_id) DO UPDATE SET height=COALESCE(excluded.height,pop_fit_profile.height),initial_weight=excluded.initial_weight,updated_at=CURRENT_TIMESTAMP").bind(member.id,height,weight).run();
-          return json({ok:true,health:{weight,height}});
+          return json({ok:true,health:{weight,height,...(sex?{sex}:{})}});
         }
         if(action==="dash"&&request.method==="GET"){
           // Pop Live dash: booked classes (EVO reservations of this student in this unit), upcoming events and Pop Fit summary.
