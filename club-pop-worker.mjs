@@ -1,4 +1,4 @@
-import {freeBikes,freeStart,freeFinish} from "./lib/pop-free.mjs";
+import {freeBikes,freeStart,freeFinish,freeShare} from "./lib/pop-free.mjs";
 import {saveRule,recordReply,saveRuleSteps,saveFollowupSettings} from './lib/trial-followup.mjs';
 import {studentPopMusic,adminPopMusic,publicPopMusic,ADMIN_PAGE as POP_MUSIC_PAGE} from './lib/pop-music.mjs';
 import {profilePhotoRoute} from './lib/profile-photo.mjs';
@@ -170,8 +170,17 @@ async function chatproSendText(env,phone11,text,name,flow){
  const sub=await resolveChatproSubscriber(call,"55"+phone11,{allowCreate:true,hasOptIn:true,name});
  // flow: ChatPro flow id (same send_flow the journey uses); otherwise a free text.
  if(flow)return call("/subscriber/"+encodeURIComponent(sub.id)+"/send_flow/","POST",{flow:Number(flow)});
- await call("/subscriber/"+encodeURIComponent(sub.id)+"/send_message/","POST",{type:"text",value:text});
+ await call("/subscriber/"+encodeURIComponent(sub.id)+"/send_message/","POST",typeof text==="object"&&text?text:{type:"text",value:text});
 }
+// Celular do aluno para o WhatsApp: cadastro EVO (Bike e Gym), conta Pop Live e telefone confirmado na aula experimental.
+async function memberMobile(env,member,gymId){
+ const found=[];
+ for(const [unit,id] of [["bike",member.evo_member_id],["gym",gymId]]){if(!id)continue;const r=await env.DB.prepare("SELECT contacts_json FROM evo_member_master WHERE unit=? AND evo_member_id=? LIMIT 1").bind(unit,String(id)).first();let c=[];try{c=JSON.parse(r?.contacts_json||"[]")}catch{}for(const x of c)if(/cell|celular|mobile/i.test(String(x?.contactType||"")))found.push(x.description)}
+ try{const p=await env.DB.prepare("SELECT phone FROM pop_live_accounts WHERE member_id=?").bind(member.id).first();if(p?.phone)found.push(p.phone)}catch{}
+ try{const t=await env.DB.prepare("SELECT phone FROM trial_leads WHERE member_id=? AND verified_at IS NOT NULL ORDER BY created_at DESC LIMIT 1").bind(member.id).first();if(t?.phone)found.push(t.phone)}catch{}
+ return found.map(localPhone).find(x=>x.length===11)||"";
+}
+const POP_FREE_IMG_BASE="https://club-pop-api.renato-vilelas-personal.workers.dev/pop-free/img/";
 let trialMasterIndex=false;
 const TRIAL_LINK="https://clubpopfit.com.br/aula-experimental/";
 async function trialDeps(env,ref){
@@ -1227,6 +1236,12 @@ export default {
         return json({ok:true,unit,days,online:unique(active),visitors:unique(list),sessions:list.length,averageSeconds:average(list),pages,updatedAt:new Date().toISOString(),note:list.length===10000?"LIMITED_TO_10000_SESSIONS":null});
       }
 
+      // Imagem do resumo do Bike Pop Free enviada pelo WhatsApp: pública, com nome aleatório de 32 caracteres.
+      if(request.method==="GET"&&/^\/pop-free\/img\/[0-9a-f]{32}\.(jpg|png)$/.test(url.pathname)){
+        const obj=env.MEDIA_BUCKET?await env.MEDIA_BUCKET.get("pop-free/"+url.pathname.slice("/pop-free/img/".length)):null;
+        if(!obj)return new Response("Not found",{status:404});
+        return new Response(obj.body,{headers:{"Content-Type":obj.httpMetadata?.contentType||"image/jpeg","Cache-Control":"public, max-age=2592000","X-Content-Type-Options":"nosniff"}});
+      }
       if(url.pathname==='/pop-stickers/upload'||url.pathname.startsWith('/admin/pop-stickers')||url.pathname.startsWith('/pop-stickers/')){
         const result=url.pathname==='/pop-stickers/upload'?await popStickerUpload(request,env):await popStickerRoute(request,env);
         if(result){const headers=new Headers(result.headers);for(const [key,value] of Object.entries(cors))headers.set(key,value);return new Response(result.body,{status:result.status,statusText:result.statusText,headers});}
@@ -2684,11 +2699,25 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         if(!/^\d+$/.test(memberId))return json({ok:false,error:"ID_EVO_NAO_VINCULADO"},403);
         const homeUnit=crossUnit?(unit==="gym"?"bike":"gym"):unit,homeId=crossUnit?String((unit==="gym"?member.evo_member_id:linkedGym)||""):memberId;
         const action=String(url.searchParams.get("action")||(request.method==="GET"?"classes":"checkin"));
-        if(unit==="bike"&&["free-bikes","free-start","free-finish"].includes(action)){
+        if(unit==="bike"&&["free-bikes","free-start","free-finish","free-share"].includes(action)){
           const mid=Number(member.id);
           if(action==="free-bikes"&&request.method==="GET")return json({ok:true,...await freeBikes(env.DB,mid)});
           if(request.method!=="POST")return json({ok:false,error:"METODO_INVALIDO"},405);
           let b;try{b=await request.json()}catch{return json({ok:false,error:"JSON_INVALIDO"},400)}
+          if(action==="free-share"){
+            const name=String(member.first_name||member.name||"").trim().split(/\s+/)[0]||"";
+            try{
+              const r=await freeShare(env.DB,mid,b||{},{name,token:()=>[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,"0")).join(""),
+                phone:()=>memberMobile(env,member,linkedGym),
+                putImage:(key,bytes,type)=>env.MEDIA_BUCKET.put(key,bytes,{httpMetadata:{contentType:type,cacheControl:"public, max-age=2592000"}}),
+                imageUrl:key=>POP_FREE_IMG_BASE+key.slice("pop-free/".length),
+                // Imagem: tenta como imagem e, se o ChatPro recusar, como arquivo. Se nada passar, segue só o texto.
+                sendImage:async(phone,url,nm)=>{try{await chatproSendText(env,phone,{type:"image",value:url},nm)}catch(e){await chatproSendText(env,phone,{type:"file",value:url},nm)}},
+                sendText:(phone,text,nm)=>chatproSendText(env,phone,text,nm)});
+              if(r.error)return json({ok:false,error:r.error},r.status||400);
+              return json({ok:true,...r});
+            }catch(e){console.error("POP_FREE_SHARE",String(e.message||e).slice(0,120));return json({ok:false,error:"WHATSAPP_FALHOU"},502)}
+          }
           const r=action==="free-start"?await freeStart(env.DB,mid,b||{}):await freeFinish(env.DB,mid,b||{});
           if(r.error)return json({ok:false,error:r.error},r.status||400);
           return json({ok:true,...r});
@@ -5500,7 +5529,7 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
           }
           if(action==="manual-activities"){
             const m=String(url.searchParams.get("month")||"2026-10");
-            if(!/^2026-(09|10|11|12)$/.test(m))return json({ok:false,error:"PERIODO_NAO_DISPONIVEL"},400);
+            if(!/^20\d\d-(0[1-9]|1[0-2])$/.test(m)||m<"2026-09")return json({ok:false,error:"PERIODO_NAO_DISPONIVEL"},400);
             const q=await env.DB.prepare("SELECT id,activity_name,activity_date,start_time,calories,extra_metrics,COALESCE(json_extract(extra_metrics,'$.unit'),'bike') AS unit FROM pop_fit_manual_activities WHERE member_id=? AND substr(activity_date,1,7)=? AND (?='club' OR COALESCE(json_extract(extra_metrics,'$.unit'),'bike')=?) ORDER BY activity_date DESC,start_time DESC,id DESC").bind(base.id,m,scope,scope).all();
             // Monitoramentos sem presença oficial ficam em Outras atividades, sem criar presença EVO.
             const live=await env.DB.prepare(`SELECT p.session_id performance_session_id,p.unit,s.class_name activity_name,
@@ -5523,7 +5552,7 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
             return json({ok:true,source:"d1",evoRequestsMade:0,activities:[...(q.results||[]),...extras]});
           }
           const month=String(url.searchParams.get("month")||"2026-10");
-          if(!/^2026-(09|10|11|12)$/.test(month))return json({ok:false,error:"PERIODO_NAO_DISPONIVEL"},400);
+          if(!/^20\d\d-(0[1-9]|1[0-2])$/.test(month)||month<"2026-09")return json({ok:false,error:"PERIODO_NAO_DISPONIVEL"},400);
           const units=scope==="club"?["bike","gym"]:[scope],rows=[];
           for(const u of units){
             if(!ids[u])continue;

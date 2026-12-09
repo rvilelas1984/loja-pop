@@ -85,6 +85,7 @@ h2{font-size:26px;margin:0 0 8px;letter-spacing:-.02em;line-height:1.15}
 .sumgrid div{background:var(--card);border:1px solid var(--edge);border-radius:18px;padding:14px}
 .sumgrid b{display:block;font-size:28px;font-variant-numeric:tabular-nums}.sumgrid small{color:var(--muted)}
 .sum .cta:last-child{margin-bottom:auto}
+.cta.wa{background:#25d366;color:#05301a}
 </style></head><body>
 <div class="app" id="app">
  <section class="screen on" id="sLoad"><div class="center"><div class="spin" aria-hidden="true"></div><p class="sub" id="loadMsg">Carregando as bikes…</p></div></section>
@@ -133,7 +134,9 @@ h2{font-size:26px;margin:0 0 8px;letter-spacing:-.02em;line-height:1.15}
   <div class="sumgrid"><div><b id="sTime">00:00</b><small>tempo</small></div><div><b id="sDist">0,00</b><small>km</small></div><div><b id="sKcal">0</b><small>kcal</small></div><div><b id="sRpm">0</b><small>RPM médio</small></div></div>
   <p class="sub" id="sumNote" style="margin:0 0 6px">Salvando no seu Pop Fit…</p>
   <button class="cta ghost" type="button" id="retrySave" hidden>Tentar salvar de novo</button>
-  <a class="cta" href="/pop-live.html">Voltar ao Pop Live</a>
+  <button class="cta wa" type="button" id="share" hidden>📲 Enviar meu treino por WhatsApp</button>
+  <p class="sub" id="shareNote" role="status" style="margin:8px 0 0" hidden></p>
+  <a class="cta ghost" href="/pop-live.html">Voltar ao Pop Live</a>
  </section>
 
  <div class="modal" id="confirm" role="dialog" aria-modal="true" aria-labelledby="cTitle"><div class="sheet"><h3 id="cTitle">Bike <span id="cBike"></span></h3>
@@ -249,9 +252,35 @@ async function finish(reason){if(ending)return;ending=true;clearInterval(timer);
  show('sSum');save()}
 async function save(){$('retrySave').hidden=true;$('sumNote').textContent='Salvando no seu Pop Fit…';
  try{const d=await req('free-finish',{ride:S.id,metrics:S.final,reason:S.final.reason});localStorage.removeItem(SAVE_KEY);ride=null;
-  $('sumNote').textContent=d.saved||d.already?'Salvo no seu Pop Fit, em “Outras atividades”.':'Pedal muito curto: não foi salvo no Pop Fit. A bike já está livre.'}
+  $('sumNote').textContent=d.saved||d.already?'Salvo no seu Pop Fit, em “Outras atividades”.':'Pedal muito curto: não foi salvo no Pop Fit. A bike já está livre.';
+  $('share').hidden=!(d.saved||d.already)}
  catch(e){$('sumNote').textContent='Não conseguimos salvar agora. Confira a internet e tente de novo.';$('retrySave').hidden=false}}
 $('retrySave').onclick=save;
+
+// ---- Enviar o treino pelo WhatsApp: imagem do desempenho + link do Pop Fit ----
+function rr(c,x,y,w,h,r){c.beginPath();c.roundRect(x,y,w,h,r)}
+function shareImage(){const f=S.final,W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
+ let g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#24143f');g.addColorStop(.6,'#120c22');g.addColorStop(1,'#0a0712');c.fillStyle=g;c.fillRect(0,0,W,H);
+ g=c.createRadialGradient(900,80,0,900,80,620);g.addColorStop(0,'#ff4fa855');g.addColorStop(1,'#ff4fa800');c.fillStyle=g;c.fillRect(0,0,W,H);
+ const F=(w,s)=>w+' '+s+'px Inter,system-ui,-apple-system,Roboto,sans-serif';
+ c.fillStyle='#ff4fa8';c.font=F(800,34);c.letterSpacing='8px';c.fillText('BIKE POP FREE',80,130);c.letterSpacing='0px';
+ c.fillStyle='#fff';c.font=F(900,84);c.fillText(f.reason==='time'?'45 minutos completos!':'Treino concluído!',80,240);
+ const d=new Date(S.start).toLocaleDateString('pt-BR');c.fillStyle='#cbbcdf';c.font=F(600,38);c.fillText((name?name+' · ':'')+d+' · Bike '+fmtNum(S.bike),80,305);
+ rr(c,80,360,920,300,44);g=c.createLinearGradient(80,360,1000,660);g.addColorStop(0,'#3a2160');g.addColorStop(1,'#1d1536');c.fillStyle=g;c.fill();c.strokeStyle='#6a4a96';c.lineWidth=3;c.stroke();
+ c.fillStyle='#e7d6ff';c.font=F(800,30);c.letterSpacing='6px';c.fillText('TEMPO PEDALADO',130,430);c.letterSpacing='0px';
+ c.fillStyle='#65f1b7';c.font=F(900,200);c.fillText(mmss(f.seconds),120,615);
+ const cards=[['◇ Distância',br(f.distance,2),'km'],['✦ Calorias',String(Math.round(f.calories)),'kcal'],['◎ RPM médio',String(Math.round(f.rpmAvg)),'máx. '+Math.round(f.rpmMax)],['↗ Velocidade média',br(f.speedAvg,1),'km/h']];
+ cards.forEach((k,i)=>{const x=80+(i%2)*470,y=700+Math.floor(i/2)*250;rr(c,x,y,450,225,36);c.fillStyle='#211a38';c.fill();c.strokeStyle='#3e3059';c.lineWidth=3;c.stroke();
+  c.fillStyle='#cbbdde';c.font=F(600,34);c.fillText(k[0],x+40,y+65);c.fillStyle='#fff';c.font=F(900,92);c.fillText(k[1],x+40,y+165);
+  const w=c.measureText(k[1]).width;c.fillStyle='#9d8eb7';c.font=F(700,32);c.fillText(k[2],x+52+w,y+165)});
+ c.fillStyle='#fff';c.font=F(900,40);c.fillText('CLUB ',80,1265);const cw=c.measureText('CLUB ').width;c.fillStyle='#ff4fa8';c.fillText('POP',80+cw,1265);
+ c.fillStyle='#cbbcdf';c.font=F(600,32);c.textAlign='right';c.fillText('Detalhes no seu Pop Fit',1000,1263);c.textAlign='left';
+ return cv.toDataURL('image/jpeg',.9)}
+const SHARE_ERR={SEM_CELULAR:'Não encontramos um celular no seu cadastro. Fale com a recepção.',LIMITE_DE_ENVIOS:'Este treino já foi enviado algumas vezes. Confira seu WhatsApp.',WHATSAPP_FALHOU:'Não conseguimos enviar agora. Tente de novo em instantes.'};
+$('share').onclick=async()=>{const b=$('share'),n=$('shareNote');b.disabled=true;b.textContent='Enviando…';n.hidden=true;
+ try{let image='';try{image=shareImage()}catch{}const d=await req('free-share',{ride:S.id,image});
+  n.textContent='Enviado para '+d.phone+'. Abra o WhatsApp para ver seu desempenho e o link do Pop Fit.';n.hidden=false;b.textContent='✓ Treino enviado'}
+ catch(e){n.textContent=SHARE_ERR[e.code]||e.message;n.hidden=false;b.disabled=false;b.textContent='📲 Enviar meu treino por WhatsApp'}};
 addEventListener('beforeunload',e=>{if(ride&&!ending){e.preventDefault();e.returnValue=''}});
 
 (async()=>{
