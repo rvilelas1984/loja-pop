@@ -48,6 +48,7 @@ import { ensureTeacherLinks, validateTeacherLinks, teacherView } from "./lib/tea
 function favoriteEquipmentFromRows(rows,unit,activity){const type=unit==="bike"?"B":/step/i.test(activity||"")?"S":/jump/i.test(activity||"")?"J":null;if(!type)return "Livre";const selected=rows.filter(r=>unit==="bike"||(type==="S"?/step/i.test(r.activity||""):/jump/i.test(r.activity||"")));const nums=selected.map(r=>Number(r.slotNumber)).filter(n=>Number.isInteger(n)&&n>0);if(!nums.length)return "—";const counts={};for(const n of nums)counts[n]=(counts[n]||0)+1;const [num,count]=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0];return count/nums.length>=0.55?type+num:"—"}
 import {benefitVouchers} from './lib/benefit-vouchers.mjs';
 import {settleFitcoins,receptionRecord,receptionAction} from './lib/checkout-fitcoins.mjs';
+import { popCreditAdminRoute } from './lib/pop-credit-admin.mjs';
 import { popBikeRoute, schedule as popBikeSchedule, room as popBikeRoom, book as popBikeBook, grantForOrder, sellGrantAtEvo, listEvoSales, cancelEvoSale, markEvoSaleDeleted, creditOrders, adminCancelBooking, serviceCredits, ensurePopBikeTables, bookingMessage } from './lib/pop-bike.mjs';
 import { freeMorningClass, ensureTrialTables, lookupTrial, startTrial, startTrialReturning, verifyTrial, prepareTrial, afterTrialPayment, trialStatus, trialUsed, isTrialService, localPhone } from './lib/trial-class.mjs';
 import { options as checkoutOptions, quote as checkoutQuote, validateChoice, checkoutError, customerOrderStatus, storeEligibility, eligibleForItem } from './lib/checkout.mjs';
@@ -4189,6 +4190,17 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
         const like="%"+q.replace(/[\\%_]/g,"")+"%";
         const rows=(await env.DB.prepare("SELECT id,first_name,last_name,evo_member_id,gym_client_id FROM members WHERE CAST(evo_member_id AS TEXT)=? OR CAST(gym_client_id AS TEXT)=? OR (first_name || ' ' || last_name) LIKE ? COLLATE NOCASE ORDER BY CASE WHEN CAST(evo_member_id AS TEXT)=? OR CAST(gym_client_id AS TEXT)=? THEN 0 ELSE 1 END,first_name LIMIT 15").bind(q,q,like,q,q).all()).results||[];
         return json({ok:true,students:rows.filter(x=>unit==="gym"?x.gym_client_id:x.evo_member_id).map(x=>({name:[x.first_name,x.last_name].filter(Boolean).join(" "),evoMemberId:String(unit==="gym"?x.gym_client_id:x.evo_member_id),bikeId:x.evo_member_id,gymId:x.gym_client_id}))});
+      }
+      // Central do Aluno · Pop Crédito: saldo, origem e movimentação; ajustes só por administrador.
+      if(url.pathname==="/admin/student-center-pop-credits"&&["GET","POST"].includes(request.method)){
+        const ck=request.headers.get("x-clubpop-admin-cookie")||"";
+        if(!ck)return json({ok:false,error:"NAO_AUTORIZADO"},401);
+        const auth=await fetch("https://loja-pop-green.vercel.app/api/admin-auth?route=me",{headers:{Cookie:ck,Accept:"application/json"},cache:"no-store"});
+        const admin=await auth.json().catch(()=>({}));
+        if(!auth.ok||!["admin","reception"].includes(admin.role))return json({ok:false,error:"NAO_AUTORIZADO"},403);
+        if(admin.role!=="admin"&&!((admin.permissions||[]).includes("*")||(admin.permissions||[]).includes("/admin-central-aluno.html")))return json({ok:false,error:"SEM_PERMISSAO"},403);
+        if(admin.units?.length&&!admin.units.includes("bike"))return json({ok:false,error:"UNIDADE_NAO_AUTORIZADA"},403);
+        return await popCreditAdminRoute(request,env.DB,url,json,{admin:String(admin.name||admin.email||admin.id||"admin"),canWrite:admin.role==="admin"});
       }
       // Central do Aluno: consulta pontual e limitada ao D1, sem chamadas à EVO.
       if(url.pathname==="/admin/student-center"&&request.method==="GET"){
