@@ -1,4 +1,4 @@
-import {saveRule,recordReply} from './lib/trial-followup.mjs';
+import {saveRule,recordReply,saveRuleSteps,saveFollowupSettings} from './lib/trial-followup.mjs';
 import {studentPopMusic,adminPopMusic,publicPopMusic,ADMIN_PAGE as POP_MUSIC_PAGE} from './lib/pop-music.mjs';
 import {profilePhotoRoute} from './lib/profile-photo.mjs';
 import {readCheckinMirror,assertCheckinSessionDate} from './lib/checkin-mirror.mjs';
@@ -3331,13 +3331,18 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
         if(actor.units?.length&&!actor.units.includes("bike"))return json({ok:false,error:"UNIDADE_NAO_AUTORIZADA"},403);
         try{
           await ensureTrialTables(env.DB);
-          if(request.method==="GET")return json(await trialFunnel(env.DB,String(url.searchParams.get("days")||"30")));
+          if(request.method==="GET")return json({...await trialFunnel(env.DB,String(url.searchParams.get("days")||"30")),replyReady:!!env.TRIAL_REPLY_SECRET,canConfigure:actor.role==="admin"});
           const body=await request.json().catch(()=>({}));
           if(body.action==="save-rule"){
             if(actor.role!=="admin")return json({ok:false,error:"NAO_AUTORIZADO"},403);
             if(body.enabled && !env.TRIAL_REPLY_SECRET)return json({ok:false,error:"Configure o webhook de respostas do ChatPro antes de ativar."},409);
             await ensureFunnelTables(env.DB);
-            return json(await saveRule(env.DB,body,LOST_STAGES,SEND_MODES));
+            return json(Array.isArray(body.steps)?await saveRuleSteps(env.DB,body,LOST_STAGES,SEND_MODES):await saveRule(env.DB,body,LOST_STAGES,SEND_MODES));
+          }
+          if(body.action==="save-settings"){
+            if(actor.role!=="admin")return json({ok:false,error:"NAO_AUTORIZADO"},403);
+            await ensureFunnelTables(env.DB);
+            return json(await saveFollowupSettings(env.DB,body,String(actor.email||actor.username||actor.id||"admin")));
           }
           return json(await trialFunnelSend(env.DB,{sendText:(phone,text,name)=>chatproSendText(env,phone,text,name),sendFlow:(phone,flow,name)=>chatproSendText(env,phone,"",name,flow),now:()=>Date.now()},body,String(actor.email||actor.username||actor.id||"admin")));
         }catch(e){return json({ok:false,error:String(e.message||"FALHA_FUNIL").slice(0,160)},400);}
