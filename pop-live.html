@@ -158,6 +158,9 @@ h2{font:800 17px system-ui;margin:20px 0 6px}
   <div id="unitPick"><p class="eyebrow">Passo 1</p><h2 class="uh">Onde você vai treinar hoje?</h2>
    <button type="button" class="ucard" data-pick="gym"><span class="uico" aria-hidden="true">💗</span><span><b>Gym Pop</b><small>Aulas de ginástica</small><em class="ulast hide">Seu último treino</em></span><span class="ugo" aria-hidden="true">›</span></button>
    <button type="button" class="ucard" data-pick="bike"><span class="uico" aria-hidden="true">🚴</span><span><b>Bike Pop</b><small>Ciclismo indoor</small><em class="ulast hide">Seu último treino</em></span><span class="ugo" aria-hidden="true">›</span></button></div>
+  <div id="bikeMode" class="hide"><button type="button" class="back" id="bikeModeBack">← Voltar</button><p class="eyebrow">Passo 2 · Bike Pop</p><h2 class="uh">Como você vai pedalar?</h2>
+   <button type="button" class="ucard" id="bikeClasses"><span class="uico" aria-hidden="true">📅</span><span><b>Aulas do Bike Pop</b><small>Escolha uma aula da grade e faça o check-in</small></span><span class="ugo" aria-hidden="true">›</span></button>
+   <a class="ucard" href="/bike-pop-free.html" style="text-decoration:none"><span class="uico" aria-hidden="true">🚴‍♂️</span><span><b>Bike Pop Free</b><small>Pedale sozinho por até 45 minutos, acompanhando RPM, distância e calorias</small><em class="ulast" style="background:#62f0b6;color:#06281c">Novo</em></span><span class="ugo" aria-hidden="true">›</span></a></div>
   <div id="unitBar" class="hide"><span class="eyebrow">Próximas aulas</span><button type="button" id="changeUnit" class="upill" aria-label="Trocar unidade"><span id="unitName"></span> · trocar ▾</button></div>
   <div id="classesWrap" class="hide">
   <div class="rail" id="rail" tabindex="0" aria-label="Aulas, deslize para o lado"><p class="mut" style="margin:auto">Carregando aulas…</p></div>
@@ -374,8 +377,11 @@ async function paintDash(){
  }catch(e){if(e.status===401){try{sessionStorage.removeItem('clubpop_token')}catch{}token=null;return boot()}$('rail').innerHTML='<p class="mut" style="margin:auto">'+esc(e.message)+'</p>'}
 }
 const UNAME={bike:'🚴 Bike Pop',gym:'💗 Gym Pop'};let picked=false;
-function showUnits(){picked=false;$('unitPick').classList.remove('hide');$('unitBar').classList.add('hide');$('classesWrap').classList.add('hide');$('evEntry').classList.add('hide');let last='';try{last=localStorage.getItem('clubpop_active_unit')||''}catch{}document.querySelectorAll('.ucard').forEach(b=>b.querySelector('.ulast').classList.toggle('hide',b.dataset.pick!==last))}
-function pickUnit(u){unit=u;picked=true;try{localStorage.setItem('clubpop_active_unit',unit)}catch{}$('unitPick').classList.add('hide');$('unitBar').classList.remove('hide');$('classesWrap').classList.remove('hide');$('unitName').textContent=UNAME[u];paintDash()}
+function showUnits(){picked=false;$('bikeMode').classList.add('hide');$('unitPick').classList.remove('hide');$('unitBar').classList.add('hide');$('classesWrap').classList.add('hide');$('evEntry').classList.add('hide');let last='';try{last=localStorage.getItem('clubpop_active_unit')||''}catch{}document.querySelectorAll('#unitPick .ucard').forEach(b=>b.querySelector('.ulast').classList.toggle('hide',b.dataset.pick!==last))}
+// Bike Pop: antes da grade, escolhe entre as aulas e o pedal livre (Bike Pop Free).
+function showBikeMode(){unit='bike';try{localStorage.setItem('clubpop_active_unit','bike')}catch{}$('unitPick').classList.add('hide');$('bikeMode').classList.remove('hide')}
+$('bikeModeBack').onclick=showUnits;$('bikeClasses').onclick=()=>pickUnit('bike',true);
+function pickUnit(u,fromMode){if(u==='bike'&&!fromMode){showBikeMode();return}unit=u;picked=true;try{localStorage.setItem('clubpop_active_unit',unit)}catch{}$('unitPick').classList.add('hide');$('bikeMode').classList.add('hide');$('unitBar').classList.remove('hide');$('classesWrap').classList.remove('hide');$('unitName').textContent=UNAME[u];paintDash()}
 document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>pickUnit(b.dataset.pick));
 $('changeUnit').onclick=showUnits;
 
