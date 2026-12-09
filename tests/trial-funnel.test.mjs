@@ -112,4 +112,29 @@ await recordReply(db,'5511987654321');
 assert.equal(sql.prepare("SELECT state FROM trial_followup WHERE cpf='reply'").get().state,'replied');
 sql.exec("UPDATE trial_leads SET verified_at=CURRENT_TIMESTAMP,member_id=88 WHERE id='resp'");
 assert.equal(sql.prepare("SELECT stage FROM trial_followup WHERE cpf='reply'").get().stage,'signed');
+// Listas por tentativa e "enviar agora".
+{
+  const {trialFollowupSendNow}=await import('../lib/trial-funnel.mjs');
+  lead('now1','now1','Agora',false,null);lead('now2','now2','Depois',false,null);
+  sql.exec("UPDATE trial_leads SET created_at=datetime('now','-5 minutes') WHERE id IN ('now1','now2')");
+  let f=await trialFunnel(db);
+  const l0=f.lists.started['0'].map(x=>x.id);assert.ok(l0.includes('now1')&&l0.includes('now2'));
+  assert.ok(f.lists.started['0'].every(x=>/•••••-\d{4}$/.test(x.phone)),'telefone mascarado');
+  await assert.rejects(trialFollowupSendNow(db,async()=>{},{stage:'started',attempt:0},'adm'),/CONFIRMACAO/);
+  await assert.rejects(trialFollowupSendNow(db,async()=>{},{stage:'signed',attempt:0,confirm:true},'adm'),/DISPARO_DESLIGADO/);
+  // Envia a 1ª já, sem esperar os 30 minutos; a 2ª fica para 24h a partir de agora.
+  const msgs=[];let r=await trialFollowupSendNow(db,async(ph,t)=>msgs.push(t),{stage:'started',attempt:0,confirm:true},'adm');
+  assert.equal(r.sent,2);assert.ok(msgs.includes('Primeira Agora mensagem'));
+  const row=sql.prepare("SELECT * FROM trial_followup WHERE cpf='now1'").get();
+  assert.equal(row.attempt,1);assert.ok(Math.abs(row.due-Math.floor(Date.now()/1000)-24*3600)<5);
+  f=await trialFunnel(db);assert.ok(f.lists.started['1'].some(x=>x.id==='now1'));assert.ok(!(f.lists.started['0']||[]).some(x=>x.id==='now1'));
+  // A 2ª logo em seguida esbarra na proteção de 20h.
+  r=await trialFollowupSendNow(db,async()=>msgs.push('x'),{stage:'started',attempt:1,confirm:true},'adm');
+  assert.equal(r.sent,0);assert.equal(r.recent,2);
+  // Quem aguarda o resgate vai para o Resgate na hora.
+  sql.exec("UPDATE trial_followup SET attempt=3 WHERE cpf='now2'");
+  r=await trialFollowupSendNow(db,async()=>{},{stage:'started',attempt:3,confirm:true},'adm');
+  assert.equal(r.moved,1);assert.equal(sql.prepare("SELECT state FROM trial_followup WHERE cpf='now2'").get().state,'rescue');
+  f=await trialFunnel(db);assert.ok(f.lists.started.rescue.some(x=>x.id==='now2'));
+}
 console.log('trial-followup ok');
