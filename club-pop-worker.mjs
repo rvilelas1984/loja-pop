@@ -3331,11 +3331,10 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
         if(actor.units?.length&&!actor.units.includes("bike"))return json({ok:false,error:"UNIDADE_NAO_AUTORIZADA"},403);
         try{
           await ensureTrialTables(env.DB);
-          if(request.method==="GET")return json({...await trialFunnel(env.DB,String(url.searchParams.get("days")||"30")),replyReady:!!env.TRIAL_REPLY_SECRET,canConfigure:actor.role==="admin"});
+          if(request.method==="GET")return json({...await trialFunnel(env.DB,String(url.searchParams.get("days")||"30")),canConfigure:actor.role==="admin"});
           const body=await request.json().catch(()=>({}));
           if(body.action==="save-rule"){
             if(actor.role!=="admin")return json({ok:false,error:"NAO_AUTORIZADO"},403);
-            if(body.enabled && !env.TRIAL_REPLY_SECRET)return json({ok:false,error:"Configure o webhook de respostas do ChatPro antes de ativar."},409);
             await ensureFunnelTables(env.DB);
             return json(Array.isArray(body.steps)?await saveRuleSteps(env.DB,body,LOST_STAGES,SEND_MODES):await saveRule(env.DB,body,LOST_STAGES,SEND_MODES));
           }
