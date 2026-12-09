@@ -130,7 +130,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;',
 function kg(v){return String(Number(v).toFixed(1)).replace('.',',')}
 async function request(path,opts={}){const r=await fetch(path,{...opts,headers:{Authorization:'Bearer '+token,...opts.headers},cache:'no-store'});const data=await r.json().catch(()=>({}));if(!r.ok||!data.ok){const e=Error(data.error||'Não foi possível concluir a operação');e.code=data.error||'';throw e}return data}
 const API=u=>'/api/auth?route=pop-live-student&unit='+u;
-const ERR={AULA_NAO_ABERTA:'O professor ainda não abriu esta aula.',AULA_ENCERRADA:'Esta aula já foi encerrada.',AULA_FORA_DA_JANELA_DE_CHECKIN:'Esta aula está fora do horário de check-in.',ALUNO_OU_DISPOSITIVO_JA_ASSOCIADO:'Esse dispositivo acabou de ser escolhido por outra pessoa. Escolha outro.',UNIDADE_NAO_AUTORIZADA:'Esta unidade não está liberada para sua conta Club Pop. Fale com a recepção.',ID_EVO_NAO_VINCULADO:'Seu cadastro ainda não está vinculado nesta unidade. Fale com a recepção.',DISPOSITIVO_NAO_CADASTRADO:'Dispositivo não cadastrado.'};
+const ERR={AULA_NAO_ABERTA:'O professor ainda não abriu esta aula.',AULA_ENCERRADA:'Esta aula já foi encerrada.',AULA_FORA_DA_JANELA_DE_CHECKIN:'Esta aula está fora do horário de check-in.',ALUNO_OU_DISPOSITIVO_JA_ASSOCIADO:'Esse dispositivo acabou de ser escolhido por outra pessoa. Escolha outro.',UNIDADE_NAO_AUTORIZADA:'Esta unidade não está liberada para sua conta Club Pop. Fale com a recepção.',ID_EVO_NAO_VINCULADO:'Seu cadastro ainda não está vinculado nesta unidade. Fale com a recepção.',DISPOSITIVO_NAO_CADASTRADO:'Dispositivo não cadastrado.',SEM_RESERVA_NESTA_AULA:'Não encontramos sua reserva nesta aula. Faça o check-in em grupo ou fale com a recepção.'};
 const friendly=e=>ERR[e.code]||ERR[e.message]||e.message;
 function dayLabel(iso){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso||''));if(!m)return '';const today=new Date(Date.now()-3*3600e3).toISOString().slice(0,10),d=new Date(Date.UTC(+m[1],m[2]-1,+m[3])),t=new Date(today+'T00:00:00Z'),diff=Math.round((d-t)/864e5);if(diff===0)return 'Hoje';if(diff===1)return 'Amanhã';return ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'][d.getUTCDay()]+' '+m[3]+'/'+m[2]}
 function daysAgo(iso){if(!iso)return '';const t=new Date(Date.now()-3*3600e3).toISOString().slice(0,10),n=Math.round((new Date(t)-new Date(iso))/864e5);return n<=0?'informado hoje':n===1?'informado ontem':'informado há '+n+' dias'}
@@ -213,8 +213,11 @@ view.addEventListener('click',async ev=>{const b=ev.target.closest('[data-act]')
  else if(a==='open')await openClass(Number(b.dataset.i));
  else if(a==='toClasses')go('classes');
  else if(a==='cookieNext')go('weight');
- else if(a==='monGroup')go(firstStep());
- else if(a==='monSolo')location.href='/bike-pop-free.html?class='+encodeURIComponent(st.cls.id);
+ else if(a==='monGroup'){request(API('bike')+'&action=free-class',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({class_id:st.cls.id,choice:'group'})}).catch(()=>{});go(firstStep())}
+ else if(a==='monSolo'){if(st.busy)return;st.busy=true;st.msg='';
+  // Registra a escolha antes de abrir o Bike Pop Free: a partir daqui o aluno sai do telão desta aula.
+  try{await request(API('bike')+'&action=free-class',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({class_id:st.cls.id,choice:'individual'})});location.href='/bike-pop-free.html?class='+encodeURIComponent(st.cls.id)}
+  catch(e){st.busy=false;st.msg=friendly(e);render()}}
  else if(a==='wm'){st.weight=Math.max(20,Math.round((st.weight-.5)*10)/10);el('wout').firstChild.nodeValue=kg(st.weight)}
  else if(a==='wp'){st.weight=Math.min(300,Math.round((st.weight+.5)*10)/10);el('wout').firstChild.nodeValue=kg(st.weight)}
  else if(a==='weightOk'){let height=st.height;const hi=el('hgt');if(hi&&hi.value){let n=Number(String(hi.value).replace(',','.'));if(n>=1&&n<=2.5)n*=100;height=Math.round(n*10)/10;if(!(height>=100&&height<=230)){st.msg='Confira a altura: use 183 cm ou 1,83 m.';render();return}}
