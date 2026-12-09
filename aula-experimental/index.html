@@ -100,6 +100,8 @@ try{const u=new URL(location.href),a=u.searchParams.get('acesso');FRESH=u.search
 const saveToken=t=>{if(!FRESH)try{localStorage.setItem(KEY,t)}catch{}};
 // Funnel on the same report as the previous pages (Links Úteis).
 let sid;try{sid=localStorage.getItem('ae2-session')||crypto.randomUUID();localStorage.setItem('ae2-session',sid)}catch{sid=String(Math.random())}
+// Veio pelo link de um WhatsApp de resgate (?r=): registra o clique e tira o código da barra de endereço.
+try{const q=new URLSearchParams(location.search),r=q.get('r');if(r&&/^[a-z2-9]{10}$/.test(r)){fetch('/trial/rescue-click',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({ref:r,session:sid}),keepalive:true}).catch(()=>{});q.delete('r');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash)}}catch{}
 function track(event,detail={}){try{fetch('/api/links-uteis/event',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({event,link:'aula-experimental',session:sid,variant:'v3',...(ORIGIN?{origin:ORIGIN}:{}),...detail}),keepalive:true}).catch(()=>{})}catch{}}
 async function api(path,opts={}){const r=await fetch(path,{...opts,cache:'no-store',headers:{...(st.token?{Authorization:'Bearer '+st.token}:{}),...(opts.body?{'Content-Type':'application/json'}:{})}});const d=await r.json().catch(()=>({}));if(r.status===401&&st.token){if(!FRESH)localStorage.removeItem(KEY);st.token=null}if(!r.ok||d.ok===false)throw Object.assign(Error(d.error||'HTTP_'+r.status),{d});return d}
 const post=(p,b)=>api(p,{method:'POST',body:JSON.stringify(b)});

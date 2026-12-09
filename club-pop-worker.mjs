@@ -24,7 +24,7 @@ import {flashClasses} from './lib/flash-mission-classes.mjs';
 import {journeyAutomationAdmin} from './lib/journey-automations.mjs';
 import {journeyAutomationTick} from './lib/journey-engine.mjs';
 import {newStudentsJourney,newStudentsJourneyAction} from './lib/new-students-journey.mjs';
-import {trialFunnel,trialFunnelSend,trialFollowupSendNow,ensureFunnelTables,tickTrialFollowup,LOST_STAGES,SEND_MODES,recordProgress} from './lib/trial-funnel.mjs';
+import {trialFunnel,trialFunnelSend,trialFollowupSendNow,recordRescueClick,ensureFunnelTables,tickTrialFollowup,LOST_STAGES,SEND_MODES,recordProgress} from './lib/trial-funnel.mjs';
 import {rescueList,rescueAction} from './lib/rescue.mjs';
 import {absencesView,absenceAction} from './lib/absences.mjs';
 import {equipmentMaintenance} from './lib/equipment-maintenance.mjs';
@@ -4461,6 +4461,7 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
         try{
           await ensureTrialTables(env.DB);
           if(request.method==="POST"&&url.pathname==="/trial/start"){const b=await readJson(request);const r=await startTrial(env.DB,await trialDeps(env,"trial_lookup"),b,await sha256(ip));return json({ok:true,leadId:r.leadId,phoneEnd:r.phoneEnd});}
+          if(request.method==="POST"&&url.pathname==="/trial/rescue-click"){const b=await readJson(request);return json({ok:true,counted:await recordRescueClick(env.DB,b)});}
           if(request.method==="POST"&&url.pathname==="/trial/lookup"){const b=await readJson(request);return json({ok:true,...await lookupTrial(env.DB,await trialDeps(env,"trial_lookup"),b,await sha256(ip))});}
           if(request.method==="POST"&&url.pathname==="/trial/return"){const b=await readJson(request);return json({ok:true,...await startTrialReturning(env.DB,await trialDeps(env,null),b,await sha256(ip))});}
           if(request.method==="POST"&&url.pathname==="/trial/verify"){const b=await readJson(request);return json({ok:true,...await verifyTrial(env.DB,await trialDeps(env,"trial_signup:"+String(b.leadId||"").slice(0,8)),b,b.cpf)});}
