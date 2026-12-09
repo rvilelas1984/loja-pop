@@ -116,7 +116,11 @@ assert.equal((await creditBalance(DB,member,NOW)).balance,4);
 mode='ok';
 
 // Started classes and expired credits.
-await assert.rejects(book(DB,evo,member,{idConfiguration:455651,date:'2026-12-08',bike:10,acceptedPolicy:true},{now:Date.parse('2026-12-08T21:20:00-03:00')}),/AULA_JA_INICIADA/);
+// A class stays bookable for 30 minutes after it starts (students running late), then closes.
+{const late=Date.parse('2026-12-08T21:44:00-03:00'),list=await schedule(evo,'2026-12-08',late);assert.deepEqual(list.map(c=>[c.time,c.started]),[['21:15',true]]);
+ const r=await room(evo,member,455651,'2026-12-08',late);assert.equal(r.past,false);assert.equal(r.started,true);
+ assert.deepEqual(await schedule(evo,'2026-12-08',Date.parse('2026-12-08T21:45:00-03:00')),[]);}
+await assert.rejects(book(DB,evo,member,{idConfiguration:455651,date:'2026-12-08',bike:10,acceptedPolicy:true},{now:Date.parse('2026-12-08T21:45:00-03:00')}),/AULA_JA_INICIADA/);
 assert.equal((await creditBalance(DB,member,Date.parse('2027-02-01T10:00:00-03:00'))).balance,3,'30 day credit expired, pack has no expiry');
 
 // A failing WhatsApp never undoes a confirmed booking.
@@ -125,7 +129,7 @@ assert.equal(w.whatsapp,'failed');assert.equal(sql.prepare("SELECT status FROM p
 
 // HTTP route: credits lists only eligible credit offers for the bike unit.
 {const json=(d,s=200)=>({status:s,d});const req=(m,b)=>({method:m,json:async()=>b});
- const r=await popBikeRoute(req('GET'),DB,new URL('https://x/pop-bike/credits'),member,json,{evo,services:async()=>services,eligible:async s=>s.id!=='svc-pack'});
+ const r=await popBikeRoute(req('GET'),DB,new URL('https://x/pop-bike/credits'),member,json,{evo,now:NOW,services:async()=>services,eligible:async s=>s.id!=='svc-pack'});
  assert.equal(r.status,200);assert.deepEqual(r.d.offers.map(o=>o.id),['svc-tp']);assert.equal(r.d.bookings.length,1);assert.equal(r.d.bikesInRoom,34);
  // Pix-only and Fitcoins-capable check-ins are both offered, flagged by how they can be paid.
  const pay=[...services,{id:'svc-40',name:'Check-in 40',unit:'bike',status:'Ativo',price:40,paymentMethod:'mixed',currencyPayment:{enabled:true,maxDiscountPercent:50},popCredits:1},{id:'svc-coins-off',name:'Moedas sem moeda ativa',unit:'bike',status:'Ativo',price:40,paymentMethod:'fitcoins',currencyPayment:{enabled:false},popCredits:1}];
@@ -133,7 +137,7 @@ assert.equal(w.whatsapp,'failed');assert.equal(sql.prepare("SELECT status FROM p
  assert.deepEqual(o.map(x=>[x.id,x.pix,x.fitcoins]),[['svc-tp',true,false],['svc-40',true,true]]);
  assert.equal((await popBikeRoute(req('GET'),DB,new URL('https://x/pop-bike/credits'),null,json,{})).status,401);
  assert.equal((await popBikeRoute(req('GET'),DB,new URL('https://x/pop-bike/credits'),{id:9},json,{})).status,403);
- const bad=await popBikeRoute(req('POST',{idConfiguration:455651,date:'2026-12-08',bike:3,acceptedPolicy:true}),DB,new URL('https://x/pop-bike/book'),member,json,{evo});
+ const bad=await popBikeRoute(req('POST',{idConfiguration:455651,date:'2026-12-08',bike:3,acceptedPolicy:true}),DB,new URL('https://x/pop-bike/book'),member,json,{evo,now:NOW});
  assert.equal(bad.status,409);assert.equal(bad.d.error,'VOCE_JA_ESTA_NESTA_AULA');}
 
 console.log('pop-bike tests passed');
