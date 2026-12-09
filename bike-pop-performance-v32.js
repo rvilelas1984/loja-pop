@@ -83,7 +83,7 @@ put('.route-head span b',distance+' km');
 const date=new Date(p.starts_at||'');
 if(!Number.isNaN(date.getTime()))put('.date span:last-child','▦  '+new Intl.DateTimeFormat('pt-BR',{day:'2-digit',month:'short',year:'numeric',timeZone:'America/Sao_Paulo'}).format(date).toUpperCase());
 put('.student',record.memberName||'Aluno Bike Pop');
-put('.class',isFree?'Bike Pop Free  ·  Treino individual':(p.class_name||'Bike Pop')+'  ·  Aula finalizada');
+put('.class',isFree?(p.workout_name?'Popy  ·  '+p.workout_name:'Bike Pop Free  ·  Treino individual'):(p.class_name||'Bike Pop')+'  ·  Aula finalizada');
 if(isFree){
  // Treino individual: sem turma. O terceiro cartão mostra o tipo de monitoramento.
  const third=sheet.querySelectorAll('.second .metric')[2];
