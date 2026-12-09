@@ -350,6 +350,11 @@ if(String(req.query.route||"")==="tasks"){const unit=String(req.query.unit||"bik
   const query="?unit="+unit+"&id="+encodeURIComponent(id);
   try{const r=await fetch(WORKER+"/admin/student-center-contact"+query,{method:req.method,headers:{"x-clubpop-admin-cookie":String(req.headers.cookie||""),"Content-Type":"application/json"},body:req.method==="POST"?JSON.stringify(req.body||{}):undefined,cache:"no-store"});res.setHeader("Cache-Control","no-store");return res.status(r.status).send(await r.text())}catch{return res.status(502).json({ok:false,error:"CHATPRO_INDISPONIVEL"})}
  }
+ if(req.query.route==="student-center-pop-credits"){
+  const id=String(req.query.id||"").trim();
+  if(!/^\d{1,12}$/.test(id)||!["GET","POST"].includes(req.method))return res.status(400).json({ok:false,error:"PARAMETROS_INVALIDOS"});
+  try{const r=await fetch(WORKER+"/admin/student-center-pop-credits?id="+encodeURIComponent(id),{method:req.method,headers:{"x-clubpop-admin-cookie":String(req.headers.cookie||""),"Content-Type":"application/json"},body:req.method==="POST"?JSON.stringify(req.body||{}):undefined,cache:"no-store"});res.setHeader("Cache-Control","no-store");return res.status(r.status).send(await r.text())}catch{return res.status(502).json({ok:false,error:"POP_CREDITO_INDISPONIVEL"})}
+ }
  if(req.query.route==="student-center-search"){
   if(req.method!=="GET")return res.status(405).json({ok:false,error:"METODO_INVALIDO"});
   const q=String(req.query.q||"").trim().slice(0,80),unit=req.query.unit==="gym"?"gym":"bike";
