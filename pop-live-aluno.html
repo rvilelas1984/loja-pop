@@ -24,6 +24,7 @@ h2{margin:0;font-size:24px;line-height:1.15;text-wrap:balance}
 .unit .ico{font-size:34px;width:60px;height:60px;border-radius:18px;background:var(--panel2);display:grid;place-items:center}
 .unit b{display:block;font-size:21px}.unit small{color:var(--muted);font-size:14px}
 .unit .go{margin-left:auto;font-size:26px;color:var(--muted)}
+.last.new{background:#62f0b6;color:#06281c}
 .last{display:inline-block;margin-top:6px;font-size:12px;font-weight:700;color:var(--pink-ink);background:var(--pink);padding:3px 9px;border-radius:999px}
 
 /* classes carousel */
@@ -139,13 +140,18 @@ function ctx(){const c=st.cls;return '<div class="ctx"><span><b>'+esc(c.name)+'<
 function msgBar(){return st.msg?'<p class="hint" role="alert" style="color:#ffd2e9;font-weight:700">'+esc(st.msg)+'</p>':''}
 function render(){
  let h='';
- if(st.screen==='unit')h=unitView();else if(st.screen==='classes')h=classesView();else if(st.screen==='cookie')h=cookieView();else if(st.screen==='weight')h=weightView();
+ if(st.screen==='unit')h=unitView();else if(st.screen==='bikeMode')h=bikeModeView();else if(st.screen==='classes')h=classesView();else if(st.screen==='cookie')h=cookieView();else if(st.screen==='weight')h=weightView();
  else if(st.screen==='watch')h=watchView();else if(st.screen==='confirm')h=confirmView();else if(st.screen==='done')h=doneView();
  else if(st.screen==='error')h='<div class="err"><p>'+esc(st.msg)+'</p><a class="btn ghost link" href="/pop-live.html">Voltar ao Pop Live</a></div>';
  else h='<div class="loading">'+esc(st.msg||'Carregando…')+'</div>';
  view.innerHTML=h;if(st.screen==='cookie')startSorte();if(st.screen==='classes'){bindRail();if(window.PopLiveFrases)PopLiveFrases.fit(view)}}
 function unitView(){const last=localStorage.getItem('clubpop_active_unit');
  return '<div class="top"><div class="brand">POP <em>LIVE</em></div><a class="back" href="/pop-live.html">‹ Pop Live</a></div><div><div class="eyebrow">Olá, '+esc(st.name)+'</div><h2>Onde você vai treinar hoje?</h2></div><div class="units">'+['gym','bike'].map(k=>{const u=UN[k];return '<button class="unit" type="button" data-act="unit" data-k="'+k+'"><span class="ico" aria-hidden="true">'+u.ico+'</span><span><b>'+u.name+'</b><small>'+u.sub+'</small>'+(last===k?'<span class="last">Seu último treino</span>':'')+'</span><span class="go" aria-hidden="true">›</span></button>'}).join('')+'</div>'+msgBar()}
+// Bike Pop: aulas da grade ou pedal livre (Bike Pop Free, 45 min com o sensor lido pelo celular).
+function bikeModeView(){
+ return '<div class="top"><div class="brand">POP <em>LIVE</em></div><button class="back" type="button" data-act="changeUnit">‹ Voltar</button></div><div><div class="eyebrow">Bike Pop</div><h2>Como você vai pedalar?</h2></div><div class="units">'
+ +'<button class="unit" type="button" data-act="bikeClasses"><span class="ico" aria-hidden="true">📅</span><span><b>Aulas do Bike Pop</b><small>Escolha uma aula da grade e faça o check-in</small></span><span class="go" aria-hidden="true">›</span></button>'
+ +'<a class="unit" href="/bike-pop-free.html"><span class="ico" aria-hidden="true">🚴‍♂️</span><span><b>Bike Pop Free</b><small>Pedale sozinho por até 45 minutos, acompanhando RPM, distância e calorias</small><span class="last new">Novo</span></span><span class="go" aria-hidden="true">›</span></a></div>'+msgBar()}
 function fq(c,first){return window.PopLiveFrases?PopLiveFrases.saved(st.name,PopLiveFrases.dailySeed(),first):'<span style="flex:1"></span>'}
 function fitQuotes(){document.querySelectorAll('.fq').forEach(function(q){var s=15.5;q.style.fontSize=s+'px';while(q.scrollHeight>q.clientHeight+1&&s>11){s-=.5;q.style.fontSize=s+'px'}})}
 function classesView(){const u=UN[st.unit],cl=st.classes;
@@ -195,7 +201,8 @@ async function openClass(i){const c=st.classes[i];if(!c||st.busy)return;st.cls=c
   const h=(await request(API(st.unit)+'&action=health')).health;st.health=h;st.height=h.height||null;st.weight=Number(h.weight)||70;st.busy=false;go(window.PopLiveFrases&&!PopLiveFrases.isOpen(PopLiveFrases.dailySeed())?'cookie':'weight')}
  catch(e){st.busy=false;go('classes',friendly(e))}}
 view.addEventListener('click',async ev=>{const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
- if(a==='unit')await loadClasses(b.dataset.k);
+ if(a==='unit'){if(b.dataset.k==='bike'){st.unit='bike';try{localStorage.setItem('clubpop_active_unit','bike')}catch{}go('bikeMode')}else await loadClasses(b.dataset.k)}
+ else if(a==='bikeClasses')await loadClasses('bike');
  else if(a==='changeUnit'){st.msg='';go('unit')}
  else if(a==='open')await openClass(Number(b.dataset.i));
  else if(a==='toClasses')go('classes');
@@ -218,7 +225,8 @@ view.addEventListener('click',async ev=>{const b=ev.target.closest('[data-act]')
  try{const r=await fetch('/api/auth?route=me',{headers:{Authorization:'Bearer '+token},cache:'no-store'});if(!r.ok)throw Error('Sua sessão expirou. Entre novamente pelo Pop Live.');const d=await r.json();if(!d.ok)throw Error('Acesso não autorizado');
   const m=d.member||{};st.name=String(m.firstName||m.name||'').trim().split(/\s+/)[0]||'';
   const last=localStorage.getItem('clubpop_active_unit');
-  if(wantUnit){await loadClasses(wantUnit);if(wantClass){const i=st.classes.findIndex(c=>String(c.id)===wantClass);wantClass='';if(i>=0&&true)await openClass(i)}}
+  if(wantUnit==='bike'&&!wantClass)go('bikeMode');
+  else if(wantUnit){await loadClasses(wantUnit);if(wantClass){const i=st.classes.findIndex(c=>String(c.id)===wantClass);wantClass='';if(i>=0&&true)await openClass(i)}}
   else{st.unit=last==='bike'?'bike':'gym';go('unit')}
  }catch(e){st.msg=e.message;go('error',e.message)}})();
 </script></body></html>

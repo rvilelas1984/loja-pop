@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e0a17"><title>Bike Pop Free · Club Pop</title>
+<style>
+:root{color-scheme:dark;--pink:#ff4fa8;--card:#211a33;--edge:#3a2d55;--muted:#b9accd;--mint:#62f0b6}
+*{box-sizing:border-box}html,body{margin:0;height:100%}[hidden]{display:none!important}
+body{background:#0d0a16;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.app{height:var(--app-h,100dvh);max-width:520px;margin:0 auto;position:relative;container-type:size;
+ background:radial-gradient(ellipse 90% 40% at 70% -5%,#3b2558 0%,transparent 70%),linear-gradient(180deg,#171024,#0e0a17 70%);
+ padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;padding:calc(18px + env(safe-area-inset-top,0px)) 18px calc(18px + env(safe-area-inset-bottom,0px));overflow:hidden}
+.screen.on{display:flex}
+.back{align-self:flex-start;background:none;border:0;color:#cfc2e6;font-size:15px;padding:2px 0;margin-bottom:10px}
+.eyebrow{color:var(--pink);font-size:13px;font-weight:800;letter-spacing:.2em;margin:6px 0}
+h2{font-size:26px;margin:0 0 8px;letter-spacing:-.02em;line-height:1.15}
+.sub{color:var(--muted);font-size:14px;line-height:1.45;margin:0 0 14px}
+.center{margin:auto 0;text-align:center;display:grid;gap:12px;justify-items:center}
+.bikes{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;align-content:start;padding:2px}
+.bike{aspect-ratio:1;border-radius:16px;background:var(--card);border:2px solid var(--edge);font-size:22px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-variant-numeric:tabular-nums}
+.bike small{font-size:10px;font-weight:600;color:var(--muted)}
+.bike:disabled{opacity:.35;cursor:not-allowed}.bike:disabled small{color:#ff9db4}
+.bike.sel{border-color:var(--pink);background:#3a1a35}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin:10px 0 0;flex:none}
+.cta{margin-top:12px;width:100%;border:0;border-radius:18px;background:var(--pink);color:#2a0a1d;font-weight:800;font-size:18px;padding:16px;flex:none;text-align:center;text-decoration:none;display:block}
+.cta:disabled{opacity:.4;cursor:not-allowed}
+.cta.ghost{background:transparent;color:#fff;border:2px solid var(--edge)}
+.alert{border:1px solid #ffb23e;background:#3a2a14;color:#ffe9c4;border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.45;margin:0 0 12px;flex:none}
+.resume{border:2px solid var(--mint);background:#0f3b2a;border-radius:16px;padding:12px 14px;margin:0 0 12px;flex:none;display:grid;gap:8px;font-size:14px}
+.resume .cta{margin:0;background:var(--mint);color:#06281c;font-size:16px;padding:12px}
+.msg{color:#ffd2e9;font-weight:700;font-size:14px;text-align:center;margin:8px 0 0;flex:none}
+.modal{position:absolute;inset:0;background:#000a;display:none;align-items:flex-end;z-index:5}
+.modal.on{display:flex}
+.sheet{background:#1b1530;border-radius:28px 28px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom,0px));width:100%}
+.sheet h3{margin:0 0 6px;font-size:22px}.sheet p{color:var(--muted);margin:0 0 4px;line-height:1.5;font-size:14px}
+.sheet p b{color:#fff}
+.spin{width:44px;height:44px;border-radius:50%;border:4px solid #3a2d55;border-top-color:var(--pink);animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(1turn)}}
+
+/* Monitoramento: o mesmo painel do "Monitore sua aula", dimensionado pela altura da tela (cqh), sem rolagem. */
+.mon{padding:calc(2cqh + env(safe-area-inset-top,0px)) 3.4cqw calc(2cqh + env(safe-area-inset-bottom,0px));gap:1.1cqh;
+ background:radial-gradient(ellipse 80% 36% at 50% -8%,#522d86 0%,transparent 75%),linear-gradient(180deg,#120c24,#080711 85%)}
+.brand{display:flex;justify-content:space-between;align-items:center;flex:none}
+.mark{display:flex;align-items:center;gap:8px;font-size:1.5cqh;font-weight:900;letter-spacing:.09em}
+.sym{display:grid;place-items:center;width:3.4cqh;height:3.4cqh;border-radius:1cqh;background:linear-gradient(135deg,#d7a5ff,#7743d5);color:#170b2d}
+.lab{font-size:1.1cqh;letter-spacing:.14em;color:#d3b8ff;border:1px solid #65488b;border-radius:50px;padding:.6cqh 1cqh}
+.who{font-size:1.5cqh;color:#ddcaff;display:flex;justify-content:space-between;flex:none}
+.free-tag{color:var(--mint);font-weight:800}
+.timer{border:1px solid #6a3f7e;border-radius:2.2cqh;padding:1.3cqh 4cqw;background:radial-gradient(circle at 90% 0%,#ff4fa83a,transparent 55%),linear-gradient(135deg,#2f1a44,#1a1229);flex:none}
+.timer .tt{display:flex;justify-content:space-between;align-items:center;font-size:1.25cqh;letter-spacing:.16em;color:#f3d6ff;font-weight:800}
+.timer .tl{display:flex;align-items:baseline;gap:2cqw;margin:.3cqh 0 .6cqh}
+.timer .left{font-size:7.4cqh;font-weight:900;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+.timer .of{font-size:1.6cqh;color:#d9c6f0;font-weight:700}
+.tbar{height:1cqh;border-radius:2cqh;background:#0c0923;overflow:hidden}
+.tbf{height:100%;width:100%;background:linear-gradient(90deg,#ff4fa8,#c28aff);border-radius:2cqh;transition:width .9s linear}
+.timer .tf{display:flex;justify-content:space-between;font-size:1.35cqh;color:#d0bfe6;margin-top:.7cqh}
+.timer .tf b{color:#fff;font-variant-numeric:tabular-nums}
+.timer.warn{border-color:var(--pink);box-shadow:0 0 0 1px var(--pink) inset}.timer.warn .left{color:#ff7cc0}
+.hero{flex:1 1 0;min-height:0;display:flex;flex-direction:column;justify-content:space-between;border:1px solid #604383;border-radius:2.2cqh;padding:1.2cqh 4cqw 1cqh;
+ background:radial-gradient(circle at 83% 18%,#603e97a8,transparent 50%),linear-gradient(135deg,#342052,#1c1535 72%)}
+.hero-top{display:flex;justify-content:space-between;align-items:center}
+.ht{font-size:1.2cqh;letter-spacing:.16em;color:#e7d6ff;font-weight:800}
+.live{font-size:1.05cqh;letter-spacing:.1em;color:#83f4c4;background:#1d5e4d66;border:1px solid #68e8b56b;padding:.5cqh 1cqh;border-radius:50px}
+.live.off{color:#ffd3a1;background:#5e3d1d66;border-color:#e8a8686b}
+.rpmw{display:flex;align-items:baseline;gap:10px}
+.rpm{font-size:min(11cqh,26cqw);font-weight:900;line-height:1;letter-spacing:-.08em;color:#65f1b7;font-variant-numeric:tabular-nums}
+.rpmu{font-size:1.7cqh;color:#bff9e1;font-weight:800}
+.bar{height:.6cqh;border-radius:20px;background:#0c0923;overflow:hidden;margin:.6cqh 0}
+.barf{height:100%;width:0;background:linear-gradient(90deg,#9b7aff,#68f2b7);border-radius:20px;transition:width .5s}
+.hb{display:flex;justify-content:space-between;font-size:1.2cqh;color:#c9b9e5}
+.ride{flex:none;border:1px solid #5a3d82;border-radius:2.2cqh;padding:1.1cqh 4cqw;background:radial-gradient(circle at 88% 10%,#55388d99,transparent 60%),linear-gradient(135deg,#2c1d47,#181127)}
+.ride-top{display:flex;justify-content:space-between;font-size:1.2cqh;letter-spacing:.13em;font-weight:800;color:#f0e1ff}
+.strip{display:flex;align-items:center;gap:12px;border:1px solid #8751b3;border-radius:1.6cqh;background:#170f29;padding:.8cqh 3cqw;margin:.8cqh 0 .6cqh}
+.zn{font-size:2.4cqh;font-weight:900;white-space:nowrap}
+.strip svg{flex:1;height:3.6cqh}
+.zinfo{font-size:1.2cqh;color:#d3c1e9;margin-bottom:.6cqh}
+.zones{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}.zones span{height:.7cqh;border-radius:8px;opacity:.25}.zones span.a{opacity:1;transform:scaleY(1.3)}
+.metrics{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:1cqh}
+.metric{border:1px solid #3e3059;border-radius:1.8cqh;background:linear-gradient(150deg,#261a42,#191329);padding:1cqh 3.4cqw}
+.metric .l{font-size:1.4cqh;color:#cbbdde}.metric .v{font-size:3.6cqh;font-weight:850;letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin-top:.2cqh}.metric small{font-size:1.15cqh;color:#9d8eb7}
+.endbtn{flex:none;border:2px solid var(--pink);background:#ff4fa81a;color:#ffd3ea;border-radius:2cqh;padding:1.5cqh;font-weight:800;font-size:1.9cqh}
+.sum{text-align:center}
+.sum .big{font-size:56px;margin:auto 0 0}
+.sumgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
+.sumgrid div{background:var(--card);border:1px solid var(--edge);border-radius:18px;padding:14px}
+.sumgrid b{display:block;font-size:28px;font-variant-numeric:tabular-nums}.sumgrid small{color:var(--muted)}
+.sum .cta:last-child{margin-bottom:auto}
+</style></head><body>
+<div class="app" id="app">
+ <section class="screen on" id="sLoad"><div class="center"><div class="spin" aria-hidden="true"></div><p class="sub" id="loadMsg">Carregando as bikes…</p></div></section>
+
+ <section class="screen" id="sErr"><div class="center"><p id="errMsg" class="sub" style="font-size:16px;color:#fff"></p><a class="cta ghost" href="/pop-live.html">Voltar ao Pop Live</a></div></section>
+
+ <section class="screen" id="sBikes">
+  <button class="back" type="button" id="toPopLive">‹ Voltar</button>
+  <div class="eyebrow">BIKE POP FREE</div><h2>Em qual bike você está?</h2>
+  <p class="sub">Escolha o número que está na sua bike. Você tem 45 minutos para pedalar no seu ritmo.</p>
+  <div id="noBt" class="alert" hidden>O Bike Pop Free lê o sensor da bike pelo Bluetooth do celular. Este navegador não tem essa função: abra o app no <b>Chrome de um celular Android</b>.</div>
+  <div id="resume" class="resume" hidden></div>
+  <div class="bikes" id="bikes" role="group" aria-label="Bikes"></div>
+  <div class="legend"><span>⬜ livre</span><span style="opacity:.6">▫ em uso</span><button type="button" class="back" id="refresh" style="margin:0 0 0 auto;text-decoration:underline">Atualizar</button></div>
+  <p class="msg" id="bikeMsg" role="alert"></p>
+  <button class="cta" type="button" id="useBike" disabled>Escolha uma bike</button>
+ </section>
+
+ <section class="screen mon" id="sMon" aria-label="Monitoramento do pedal livre">
+  <header class="brand"><div class="mark"><span class="sym" aria-hidden="true">↗</span>BIKE POP</div><span class="lab">PEDAL LIVRE</span></header>
+  <div class="who"><span><span id="mName"></span><span class="free-tag">Bike Pop Free</span></span><span id="mBike">Bike</span></div>
+  <section class="timer" id="timer"><div class="tt"><span>TEMPO RESTANTE</span><span id="tstate">⏱ 45 MIN</span></div>
+   <div class="tl"><strong class="left" id="left">45:00</strong><span class="of">de 45:00</span></div>
+   <div class="tbar"><div class="tbf" id="tbf"></div></div>
+   <div class="tf"><span>Pedalando há <b id="el">00:00</b></span><span>Termina às <b id="endAt">--:--</b></span></div></section>
+  <section class="hero"><div class="hero-top"><span class="ht">CADÊNCIA ATUAL</span><span class="live" id="live">AO VIVO</span></div>
+   <div class="rpmw"><strong class="rpm" id="rpm">0</strong><span class="rpmu">RPM</span></div>
+   <div class="bar"><div class="barf" id="barf"></div></div>
+   <div class="hb"><span id="sensorLbl">Sensor da bike</span><span>BIKE POP • FREE</span></div></section>
+  <section class="ride"><div class="ride-top"><span>ZONA DE ESFORÇO</span><span>RPM</span></div>
+   <div class="strip"><span class="zn" id="zn">—</span><svg viewBox="0 0 320 45" preserveAspectRatio="none" aria-hidden="true"><path id="wave" d="M0 23 H320" stroke="#62d9ff" stroke-width="4" fill="none" stroke-linecap="round"/></svg></div>
+   <div class="zinfo" id="zinfo">Comece a pedalar</div>
+   <div class="zones" id="zones" aria-hidden="true"><span style="background:#67d6ff"></span><span style="background:#ff6a3d"></span><span style="background:#ffe052"></span><span style="background:#43f2a4"></span><span style="background:#c28aff"></span><span style="background:#ff55b8"></span></div></section>
+  <div class="metrics">
+   <div class="metric"><div class="l">↗ Velocidade</div><div class="v" id="spd">0,0</div><small>km/h</small></div>
+   <div class="metric"><div class="l">◇ Distância</div><div class="v" id="dist">0,00</div><small>quilômetros</small></div>
+   <div class="metric"><div class="l">✦ Calorias</div><div class="v" id="kcal">0</div><small id="kcalNote">kcal estimadas</small></div>
+   <div class="metric"><div class="l">◎ RPM médio</div><div class="v" id="avg">0</div><small>desde o início</small></div>
+  </div>
+  <button class="endbtn" type="button" id="askEnd">Encerrar pedal livre</button>
+ </section>
+
+ <section class="screen sum" id="sSum">
+  <div class="big" aria-hidden="true">🏁</div><div class="eyebrow">BIKE POP FREE</div><h2 id="sumTitle">Treino concluído!</h2>
+  <p class="sub" style="margin:0">Bike <span id="sumBike"></span> · pedal livre</p>
+  <div class="sumgrid"><div><b id="sTime">00:00</b><small>tempo</small></div><div><b id="sDist">0,00</b><small>km</small></div><div><b id="sKcal">0</b><small>kcal</small></div><div><b id="sRpm">0</b><small>RPM médio</small></div></div>
+  <p class="sub" id="sumNote" style="margin:0 0 6px">Salvando no seu Pop Fit…</p>
+  <button class="cta ghost" type="button" id="retrySave" hidden>Tentar salvar de novo</button>
+  <a class="cta" href="/pop-live.html">Voltar ao Pop Live</a>
+ </section>
+
+ <div class="modal" id="confirm" role="dialog" aria-modal="true" aria-labelledby="cTitle"><div class="sheet"><h3 id="cTitle">Bike <span id="cBike"></span></h3>
+  <p>Suba na bike e dê umas pedaladas para acordar o sensor. Na lista que o celular vai abrir, toque em <b id="cSensor"></b> e depois em <b>Parear</b>.</p>
+  <p class="msg" id="cMsg" role="alert"></p>
+  <button class="cta" type="button" id="connect">Começar a pedalar</button><button class="cta ghost" type="button" data-close>Trocar bike</button></div></div>
+ <div class="modal" id="end" role="dialog" aria-modal="true" aria-labelledby="eTitle"><div class="sheet"><h3 id="eTitle">Encerrar o pedal livre?</h3>
+  <p>Seu treino é salvo e a bike fica livre para outra pessoa. Se não encerrar, ele termina sozinho ao fim dos 45 minutos.</p>
+  <button class="cta" type="button" id="endNow">Encerrar e ver resumo</button><button class="cta ghost" type="button" data-close>Continuar pedalando</button></div></div>
+</div>
+<script>
+(()=>{
+function setH(){document.documentElement.style.setProperty('--app-h',Math.round(window.visualViewport?visualViewport.height:innerHeight)+'px')}
+setH();addEventListener('resize',setH);if(window.visualViewport)visualViewport.addEventListener('resize',setH);
+const $=id=>document.getElementById(id);
+const token=sessionStorage.getItem('clubpop_token');
+const API='/api/auth?route=pop-live-student&unit=bike&action=';
+const LIMIT=45*60,SAVE_KEY='clubpop_free_ride';
+const KMH_PER_RPM=Math.PI*0.44*3*60/1000; // mesma conta do tablet do Pop Live
+const ZN=['RECUPERAÇÃO','SUBIDA ÍNGREME','SUBIDA MODERADA','ESTRADA PLANA','RETA RÁPIDA','SPRINT'],ZC=['#67d6ff','#ff6a3d','#ffe052','#43f2a4','#c28aff','#ff55b8'];
+const ERR={BIKE_EM_USO:'Essa bike acabou de ser escolhida por outra pessoa. Escolha outra.',BIKE_SEM_SENSOR:'Essa bike ainda não tem sensor cadastrado. Escolha outra.',BIKE_INVALIDA:'Bike não encontrada. Atualize a lista.',NAO_AUTORIZADO:'Sua sessão expirou. Entre novamente pelo Pop Live.'};
+const hasBt=!!(navigator.bluetooth&&navigator.bluetooth.requestDevice);
+let bikes=[],pick=null,active=null,weight=null,name='';
+let ride=null,dev=null,chr=null,timer=null,wake=null,ending=false;
+// Estado do pedal: sobrevive a recarregar a página (o pedal continua no servidor até 45 min).
+let S=null;
+const two=n=>String(n).padStart(2,'0'),mmss=x=>two(Math.floor(x/60))+':'+two(Math.floor(x%60));
+const br=(n,d)=>Number(n).toFixed(d).replace('.',',');
+const fmtNum=n=>String(n).length<2?two(n):String(n);
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));document.querySelectorAll('.modal').forEach(m=>m.classList.remove('on'))}
+function fail(msg){$('errMsg').textContent=msg;show('sErr')}
+async function req(action,body){const r=await fetch(API+action,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,cache:'no-store'});
+ const d=await r.json().catch(()=>({}));if(!r.ok||!d.ok){const e=Error(ERR[d.error]||'Não foi possível concluir agora. Tente de novo.');e.code=d.error||'';throw e}return d}
+
+function paintBikes(){
+ $('bikes').innerHTML=bikes.map(b=>{const ok=b.available&&b.has_sensor,n=fmtNum(b.number);return '<button class="bike'+(pick&&pick.number===b.number?' sel':'')+'" type="button" data-b="'+b.number+'"'+(ok?'':' disabled')+' aria-label="Bike '+b.number+(ok?', livre':b.has_sensor?', em uso':', sem sensor')+'">'+n+'<small>'+(ok?'livre':b.has_sensor?'em uso':'sem sensor')+'</small></button>'}).join('')||'<p class="sub">Nenhuma bike com sensor cadastrada.</p>';
+ const btn=$('useBike');btn.disabled=!pick||!hasBt;btn.textContent=pick?'Usar a bike '+fmtNum(pick.number):'Escolha uma bike';
+ const rs=$('resume');
+ if(active){rs.hidden=false;rs.innerHTML='<span>Você tem um pedal livre em andamento na <b>bike '+fmtNum(active.bike_number)+'</b>.</span><button class="cta" type="button" id="resumeBtn"'+(hasBt?'':' disabled')+'>Continuar pedalando</button>';$('resumeBtn').onclick=()=>{pick=bikes.find(b=>b.number===String(active.bike_number))||{number:String(active.bike_number),sensor_name:active.sensor_name};openConfirm()}}
+ else rs.hidden=true}
+async function loadBikes(){$('bikeMsg').textContent='';try{const d=await req('free-bikes');bikes=d.bikes||[];active=d.active||null;if(pick)pick=bikes.find(b=>b.number===pick.number&&b.available)||null;paintBikes();return true}catch(e){if(e.code==='NAO_AUTORIZADO'){fail(e.message);return false}$('bikeMsg').textContent=e.message;return true}}
+$('bikes').onclick=e=>{const b=e.target.closest('[data-b]');if(!b||b.disabled)return;pick=bikes.find(x=>x.number===b.dataset.b);paintBikes()};
+$('refresh').onclick=loadBikes;
+$('toPopLive').onclick=()=>{location.href='/pop-live-aluno.html'};
+function openConfirm(){if(!pick)return;$('cBike').textContent=fmtNum(pick.number);$('cSensor').textContent=pick.sensor_name||'o sensor da bike';$('cMsg').textContent='';$('connect').disabled=false;$('connect').textContent='Começar a pedalar';$('confirm').classList.add('on')}
+$('useBike').onclick=openConfirm;
+document.addEventListener('click',e=>{if(e.target.closest('[data-close]'))document.querySelectorAll('.modal').forEach(m=>m.classList.remove('on'))});
+
+// ---- Sensor de cadência (Bluetooth CSC 0x1816 / 0x2A5B), mesma leitura do tablet ----
+let last=null,rpm=0,lastMove=0;
+function onCsc(ev){const v=ev.target.value;let o=1;const f=v.getUint8(0);if(f&1)o+=6;if(!(f&2)||v.byteLength<o+4)return;
+ const rev=v.getUint16(o,true),tick=v.getUint16(o+2,true);
+ if(last){const dr=(rev-last.rev)&65535,dt=(tick-last.tick)&65535;if(dt>0&&dr<50){const r=dr*61440/dt;if(r>=0&&r<=250){rpm=r;if(dr>0)lastMove=Date.now()}}}
+ last={rev,tick}}
+async function linkSensor(){const server=await dev.gatt.connect();const svc=await server.getPrimaryService('cycling_speed_and_cadence');chr=await svc.getCharacteristic('csc_measurement');chr.addEventListener('characteristicvaluechanged',onCsc);await chr.startNotifications();last=null;setLive(true)}
+function setLive(on){const l=$('live');l.textContent=on?'AO VIVO':'RECONECTANDO…';l.classList.toggle('off',!on)}
+let reconnecting=false;
+async function onLost(){setLive(false);if(reconnecting||ending||!ride)return;reconnecting=true;
+ for(let i=0;i<30&&ride&&!ending;i++){try{await linkSensor();break}catch{await new Promise(r=>setTimeout(r,2000))}}reconnecting=false}
+
+$('connect').onclick=async()=>{if(!pick)return;const btn=$('connect');btn.disabled=true;$('cMsg').textContent='';
+ try{
+  // O requestDevice precisa vir direto do toque: por isso o sensor é escolhido antes de reservar a bike.
+  btn.textContent='Procurando o sensor…';
+  const filters=pick.sensor_name?[{name:pick.sensor_name}]:[{services:['cycling_speed_and_cadence']}];
+  dev=await navigator.bluetooth.requestDevice({filters,optionalServices:['cycling_speed_and_cadence']});
+  dev.addEventListener('gattserverdisconnected',onLost);
+  btn.textContent='Conectando…';await linkSensor();
+  btn.textContent='Reservando a bike…';
+  const d=await req('free-start',{bike:pick.number,weight});
+  startRide(d.ride);
+ }catch(e){try{dev&&dev.gatt.connected&&dev.gatt.disconnect()}catch{}dev=null;
+  btn.disabled=false;btn.textContent='Tentar de novo';
+  $('cMsg').textContent=e.name==='NotFoundError'?'Nenhum sensor escolhido. Pedale um pouco e tente de novo.':e.name==='NetworkError'||e.name==='SecurityError'?'Não conectou com o sensor. Pedale para acordá-lo e tente de novo.':e.message||'Não foi possível conectar.';
+  if(e.code==='BIKE_EM_USO'){pick=null;await loadBikes()}}};
+
+// ---- Pedal ----
+function startRide(r){ride=r;const saved=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
+ S=saved&&saved.id===r.id?saved:{id:r.id,bike:r.bike_number,dist:0,kcal:0,rpmSum:0,moving:0,rpmMax:0,spdMax:0};
+ const skew=Date.now()-Date.parse(r.started_at);S.start=Date.parse(r.started_at);S.end=Date.parse(r.ends_at);if(Math.abs(skew)>12*3600e3){S.start=Date.now();S.end=S.start+LIMIT*1e3}
+ if(r.weight)weight=r.weight;
+ $('mName').textContent=name?name+' · ':'';$('mBike').textContent='Bike '+fmtNum(r.bike_number);$('sensorLbl').textContent='Sensor da bike '+fmtNum(r.bike_number);
+ $('endAt').textContent=new Date(S.end).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+ $('kcalNote').textContent=weight?'kcal estimadas':'informe seu peso no Pop Fit';
+ show('sMon');keepAwake();paint();clearInterval(timer);timer=setInterval(tick,1000)}
+function tick(){const now=Date.now();if(now-lastMove>3000)rpm=0;
+ if(rpm>0){const spd=rpm*KMH_PER_RPM,met=rpm<50?3.5:rpm<70?4.5:rpm<90?6:rpm<110?7.5:9;
+  S.dist+=spd/3600;S.moving++;S.rpmSum+=rpm;S.rpmMax=Math.max(S.rpmMax,rpm);S.spdMax=Math.max(S.spdMax,spd);
+  if(weight>=20&&weight<=300)S.kcal+=(met*3.5*weight/200)/60}
+ localStorage.setItem(SAVE_KEY,JSON.stringify(S));paint();
+ if(now>=S.end)finish('time')}
+function paint(){const now=Date.now(),el=Math.max(0,Math.min(LIMIT,(now-S.start)/1e3)),left=Math.max(0,(S.end-now)/1e3);
+ $('left').textContent=mmss(Math.ceil(left));$('el').textContent=mmss(el);$('tbf').style.width=(left/LIMIT*100)+'%';
+ const warn=left<=300;$('timer').classList.toggle('warn',warn);$('tstate').textContent=warn?'⚠ ÚLTIMOS MINUTOS':'⏱ 45 MIN';
+ const r=Math.round(rpm);$('rpm').textContent=r;$('barf').style.width=Math.min(100,r/160*100)+'%';
+ $('spd').textContent=br(rpm*KMH_PER_RPM,1);$('dist').textContent=br(S.dist,2);$('kcal').textContent=Math.round(S.kcal);$('avg').textContent=S.moving?Math.round(S.rpmSum/S.moving):0;
+ const i=r<30?0:r<50?1:r<70?2:r<90?3:r<110?4:5,c=ZC[i];
+ if(r===0){$('zn').textContent='—';$('zn').style.color='#fff';$('zinfo').textContent='Comece a pedalar';[...$('zones').children].forEach(x=>x.classList.remove('a'));$('wave').setAttribute('d','M0 23 H320');return}
+ $('zn').textContent=ZN[i];$('zn').style.color=c;$('zinfo').textContent=r+' RPM • Zona '+(i+1)+' de 6';[...$('zones').children].forEach((x,k)=>x.classList.toggle('a',k===i));
+ const amp=[1,5,9,3,12,18][i],per=[110,90,72,55,40,27][i];let d='M0 23';for(let x=0;x<=320;x+=4)d+=' L'+x+' '+(23+Math.sin(x/per*6.283)*amp).toFixed(1);$('wave').setAttribute('d',d);$('wave').setAttribute('stroke',c)}
+async function keepAwake(){try{if('wakeLock' in navigator&&document.visibilityState==='visible')wake=await navigator.wakeLock.request('screen')}catch{}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ride&&!ending){keepAwake();if(timer)tick()}});
+$('askEnd').onclick=()=>$('end').classList.add('on');
+$('endNow').onclick=()=>finish('user');
+async function finish(reason){if(ending)return;ending=true;clearInterval(timer);timer=null;
+ try{chr&&chr.removeEventListener('characteristicvaluechanged',onCsc);dev&&dev.gatt.connected&&dev.gatt.disconnect()}catch{}
+ try{wake&&wake.release()}catch{}
+ const secs=Math.round(Math.max(0,Math.min(LIMIT,(Math.min(Date.now(),S.end)-S.start)/1e3)));
+ S.final={seconds:secs,distance:S.dist,calories:S.kcal,rpmAvg:S.moving?S.rpmSum/S.moving:0,rpmMax:S.rpmMax,speedAvg:secs?S.dist/(secs/3600):0,speedMax:S.spdMax,reason};
+ localStorage.setItem(SAVE_KEY,JSON.stringify(S));
+ $('sumTitle').textContent=reason==='time'?'Seus 45 minutos terminaram!':'Treino concluído!';$('sumBike').textContent=fmtNum(S.bike);
+ $('sTime').textContent=mmss(secs);$('sDist').textContent=br(S.dist,2);$('sKcal').textContent=Math.round(S.kcal);$('sRpm').textContent=Math.round(S.final.rpmAvg);
+ show('sSum');save()}
+async function save(){$('retrySave').hidden=true;$('sumNote').textContent='Salvando no seu Pop Fit…';
+ try{const d=await req('free-finish',{ride:S.id,metrics:S.final,reason:S.final.reason});localStorage.removeItem(SAVE_KEY);ride=null;
+  $('sumNote').textContent=d.saved||d.already?'Salvo no seu Pop Fit, em “Outras atividades”.':'Pedal muito curto: não foi salvo no Pop Fit. A bike já está livre.'}
+ catch(e){$('sumNote').textContent='Não conseguimos salvar agora. Confira a internet e tente de novo.';$('retrySave').hidden=false}}
+$('retrySave').onclick=save;
+addEventListener('beforeunload',e=>{if(ride&&!ending){e.preventDefault();e.returnValue=''}});
+
+(async()=>{
+ if(!token){location.replace('/pop-live.html');return}
+ if(!hasBt)$('noBt').hidden=false;
+ // Um pedal encerrado sem internet fica guardado aqui até ser salvo.
+ const pending=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
+ if(pending&&pending.final){S=pending;ending=true;$('sumTitle').textContent='Seu último pedal livre';$('sumBike').textContent=fmtNum(S.bike);$('sTime').textContent=mmss(S.final.seconds);$('sDist').textContent=br(S.final.distance,2);$('sKcal').textContent=Math.round(S.final.calories);$('sRpm').textContent=Math.round(S.final.rpmAvg);show('sSum');save();return}
+ try{const [me,h]=await Promise.all([fetch('/api/auth?route=me',{headers:{Authorization:'Bearer '+token},cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null),req('health').catch(()=>null)]);
+  const m=me&&me.member||{};name=String(m.firstName||m.name||'').trim().split(/\s+/)[0]||'';
+  const w=Number(h&&h.health&&h.health.weight);weight=w>=20&&w<=300?w:null}catch{}
+ if(!await loadBikes())return;
+ if(pending&&active&&pending.id!==active.id)localStorage.removeItem(SAVE_KEY);
+ show('sBikes')})();
+})();
+</script>
+</body></html>
