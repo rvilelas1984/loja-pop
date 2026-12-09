@@ -3332,7 +3332,7 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
         if(actor.units?.length&&!actor.units.includes("bike"))return json({ok:false,error:"UNIDADE_NAO_AUTORIZADA"},403);
         try{
           await ensureTrialTables(env.DB);
-          if(request.method==="GET")return json({...await trialFunnel(env.DB,String(url.searchParams.get("days")||"30")),canConfigure:actor.role==="admin"});
+          if(request.method==="GET")return json({...await trialFunnel(env.DB,String(url.searchParams.get("days")||"")),canConfigure:actor.role==="admin"});
           const body=await request.json().catch(()=>({}));
           if(body.action==="save-rule"){
             if(actor.role!=="admin")return json({ok:false,error:"NAO_AUTORIZADO"},403);

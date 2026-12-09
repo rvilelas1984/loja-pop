@@ -160,3 +160,19 @@ assert.equal(sql.prepare("SELECT stage FROM trial_followup WHERE cpf='reply'").g
   assert.equal(f.counts.cpf,7);assert.equal(f.counts.started,5);assert.equal(f.outside.before,4);
 }
 console.log('trial-followup ok');
+// Período mensal (horário de Brasília): começa no dia 1 às 00:00 BRT e termina no dia 1 do mês seguinte.
+{
+  const {funnelPeriod,currentMonth}=await import('../lib/trial-funnel.mjs');
+  const dec=funnelPeriod('2026-12');
+  assert.equal(dec.key,'2026-12');assert.equal(dec.from,Date.UTC(2026,11,1,3));assert.equal(dec.to,Date.UTC(2027,0,1,3));
+  assert.equal(dec.where('x')," x>='2026-12-01 03:00:00' AND x<'2027-01-01 03:00:00'");
+  // 30/11 às 23:30 em Brasília (01/12 02:30 UTC) ainda é novembro.
+  assert.equal(currentMonth(Date.UTC(2026,11,1,2,30)),'2026-11');assert.equal(currentMonth(Date.UTC(2026,11,1,3,0)),'2026-12');
+  assert.equal(funnelPeriod('lixo',Date.UTC(2026,11,9)).key,'2026-12','invalid → current month');
+  assert.equal(funnelPeriod('',Date.UTC(2027,0,5)).key,'2027-01');
+  const {trialFunnel}=await import('../lib/trial-funnel.mjs');
+  const now=currentMonth(),[y,m]=now.split('-').map(Number),prev=m===1?(y-1)+'-12':y+'-'+String(m-1).padStart(2,'0');
+  assert.ok((await trialFunnel(db,now)).counts.cpf>0,'this month has the test data');
+  const old=await trialFunnel(db,prev);assert.equal(old.counts.cpf,0);assert.equal(old.counts.opened,0);assert.equal(old.counts.started,0);assert.equal(old.period,prev);
+}
+console.log('trial-funnel month ok');
