@@ -1,3 +1,4 @@
+import {freeBikes,freeStart,freeFinish} from "./lib/pop-free.mjs";
 import {saveRule,recordReply,saveRuleSteps,saveFollowupSettings} from './lib/trial-followup.mjs';
 import {studentPopMusic,adminPopMusic,publicPopMusic,ADMIN_PAGE as POP_MUSIC_PAGE} from './lib/pop-music.mjs';
 import {profilePhotoRoute} from './lib/profile-photo.mjs';
@@ -2683,6 +2684,15 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         if(!/^\d+$/.test(memberId))return json({ok:false,error:"ID_EVO_NAO_VINCULADO"},403);
         const homeUnit=crossUnit?(unit==="gym"?"bike":"gym"):unit,homeId=crossUnit?String((unit==="gym"?member.evo_member_id:linkedGym)||""):memberId;
         const action=String(url.searchParams.get("action")||(request.method==="GET"?"classes":"checkin"));
+        if(unit==="bike"&&["free-bikes","free-start","free-finish"].includes(action)){
+          const mid=Number(member.id);
+          if(action==="free-bikes"&&request.method==="GET")return json({ok:true,...await freeBikes(env.DB,mid)});
+          if(request.method!=="POST")return json({ok:false,error:"METODO_INVALIDO"},405);
+          let b;try{b=await request.json()}catch{return json({ok:false,error:"JSON_INVALIDO"},400)}
+          const r=action==="free-start"?await freeStart(env.DB,mid,b||{}):await freeFinish(env.DB,mid,b||{});
+          if(r.error)return json({ok:false,error:r.error},r.status||400);
+          return json({ok:true,...r});
+        }
         if(action==="devices"&&request.method==="GET"){
           const classId=String(url.searchParams.get("class_id")||""),manual=/^manual-([1-9]\d*)$/.exec(classId);
           if(!manual&&!/^\d+$/.test(classId))return json({ok:false,error:"AULA_INVALIDA"},400);
