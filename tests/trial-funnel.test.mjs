@@ -54,7 +54,19 @@ const sent=[];const deps={sendText:async(phone,text)=>{sent.push([phone,text])},
 await assert.rejects(trialFunnelSend(db,deps,{stage:'pix',ids:['d'],text:'Oi {nome}, volte: {link}'},'adm'),/CONFIRMACAO/);
 let r=await trialFunnelSend(db,deps,{stage:'pix',ids:['d','b'],text:'Oi {nome}, volte: {link}',confirm:true},'adm');
 assert.equal(r.sent,1);assert.equal(r.notInStage,1);
-assert.equal(sent[0][1],'Oi Davi, volte: https://clubpopfit.com.br/aula-experimental');
+assert.match(sent[0][1],/^Oi Davi, volte: https:\/\/clubpopfit\.com\.br\/aula-experimental\?r=[a-z2-9]{10}$/);
+// Resgatados: quem clica no link da mensagem; pagou depois do clique conta na conversão.
+{
+  const {recordRescueClick}=await import('../lib/trial-funnel.mjs');
+  const ref=sent[0][1].split('?r=')[1];
+  let g=await trialFunnel(db,'30');assert.deepEqual(g.rescued,{contacted:1,rescued:0,paid:0});
+  assert.equal(await recordRescueClick(db,{ref:'invalido!'}),false);
+  assert.equal(await recordRescueClick(db,{ref,session:'visit-1234'}),true);
+  assert.equal(await recordRescueClick(db,{ref}),true,'second click keeps the first time');
+  sql.prepare("INSERT INTO trial_contacts(id,cpf_hash,stage,status,actor,ref,clicked_at,created_at) VALUES('cE','hE','pix','sent','adm','eeeeeeeeee',datetime('now','-2 hours'),datetime('now','-3 hours'))").run();
+  g=await trialFunnel(db,'30');assert.deepEqual(g.rescued,{contacted:2,rescued:2,paid:1});
+  sql.prepare("DELETE FROM trial_contacts WHERE id='cE'").run();
+}
 r=await trialFunnelSend(db,deps,{stage:'pix',ids:['d'],text:'Oi {nome}, volte: {link}',confirm:true},'adm');
 assert.equal(r.recent,1);assert.equal(sent.length,1);
 f=await trialFunnel(db,'30');
