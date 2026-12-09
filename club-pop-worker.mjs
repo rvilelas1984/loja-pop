@@ -2784,9 +2784,12 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
             ?await env.DB.prepare("SELECT id FROM pop_live_sessions WHERE id=? AND unit=? AND source='manual' LIMIT 1").bind(Number(manual[1]),unit).all()
             :await env.DB.prepare("SELECT id FROM pop_live_sessions WHERE unit=? AND source_class_id=? AND source='d1' AND status IN ('planned','running') ORDER BY id DESC LIMIT 1").bind(unit,classId).all();
           const sid=sessions.results?.[0]?.id;
-          if(!sid)return json({ok:true,already_registered:false});
+          // Bike: aluno agendado nesta aula pode escolher monitoramento individual (Bike Pop Free) em vez do telão.
+          let booked=false;
+          if(unit==="bike"&&!manual&&!crossUnit){try{booked=!!(await env.DB.prepare("SELECT 1 FROM checkin_reservation_snapshots WHERE unit='bike' AND session_id=? AND evo_member_id=? AND removed=0 LIMIT 1").bind(classId,memberId).first())}catch{}}
+          if(!sid)return json({ok:true,already_registered:false,booked});
           const assigned=await env.DB.prepare(`SELECT d.reference_number,d.device_type FROM pop_live_session_devices a JOIN pop_live_devices d ON d.id=a.device_id WHERE a.session_id=? AND a.member_id=? LIMIT 1`).bind(sid,memberId).first();
-          return json({ok:true,already_registered:!!assigned,session_id:sid,device_number:assigned?.reference_number||null,device_type:assigned?.device_type||null});
+          return json({ok:true,already_registered:!!assigned,booked,session_id:sid,device_number:assigned?.reference_number||null,device_type:assigned?.device_type||null});
         }
         if(action==="health"&&request.method==="GET"){
           const master=await env.DB.prepare("SELECT personal_json FROM evo_member_master WHERE unit=? AND evo_member_id=? LIMIT 1").bind(homeUnit,homeId).first();

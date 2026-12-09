@@ -140,7 +140,7 @@ function ctx(){const c=st.cls;return '<div class="ctx"><span><b>'+esc(c.name)+'<
 function msgBar(){return st.msg?'<p class="hint" role="alert" style="color:#ffd2e9;font-weight:700">'+esc(st.msg)+'</p>':''}
 function render(){
  let h='';
- if(st.screen==='unit')h=unitView();else if(st.screen==='bikeMode')h=bikeModeView();else if(st.screen==='classes')h=classesView();else if(st.screen==='cookie')h=cookieView();else if(st.screen==='weight')h=weightView();
+ if(st.screen==='unit')h=unitView();else if(st.screen==='bikeMode')h=bikeModeView();else if(st.screen==='classes')h=classesView();else if(st.screen==='cookie')h=cookieView();else if(st.screen==='monitor')h=monitorView();else if(st.screen==='weight')h=weightView();
  else if(st.screen==='watch')h=watchView();else if(st.screen==='confirm')h=confirmView();else if(st.screen==='done')h=doneView();
  else if(st.screen==='error')h='<div class="err"><p>'+esc(st.msg)+'</p><a class="btn ghost link" href="/pop-live.html">Voltar ao Pop Live</a></div>';
  else h='<div class="loading">'+esc(st.msg||'Carregando…')+'</div>';
@@ -167,6 +167,11 @@ function bindRail(){const rail=el('rail');if(!rail)return;const dots=document.qu
  rail.addEventListener('scroll',()=>requestAnimationFrame(sync));prev.onclick=()=>to(Math.max(0,now()-1));next.onclick=()=>to(Math.min(dots.length-1,now()+1));
  rail.onkeydown=e=>{if(e.key==='ArrowRight'){e.preventDefault();next.click()}else if(e.key==='ArrowLeft'){e.preventDefault();prev.click()}};
  const f=st.classes.findIndex(c=>c.open);if(f>0)rail.scrollLeft=0;sync()}
+// Aluno agendado na aula de Bike: escolhe entre o telão (grupo) e o monitoramento individual no celular (Bike Pop Free).
+function monitorView(){
+ return '<button class="back" type="button" data-act="toClasses">‹ Aulas</button>'+ctx()+'<div><div class="eyebrow">Você está agendado'+(st.name?' · '+esc(st.name):'')+'</div><h2>Como quer acompanhar a aula?</h2></div><div class="units">'
+ +'<button class="unit" type="button" data-act="monGroup"><span class="ico" aria-hidden="true">📺</span><span><b>Em grupo</b><small>Você aparece no telão com a turma, no ranking e nas metas da aula</small></span><span class="go" aria-hidden="true">›</span></button>'
+ +'<button class="unit" type="button" data-act="monSolo"><span class="ico" aria-hidden="true">📱</span><span><b>Individual</b><small>Siga o professor vendo seu RPM, distância e calorias só no seu celular. Você não aparece no telão</small></span><span class="go" aria-hidden="true">›</span></button></div>'+msgBar()}
 function cookieView(){
  return '<button class="back" type="button" data-act="toClasses">‹ Aulas</button><div><div class="eyebrow">Sorte do dia'+(st.name?' · '+esc(st.name):'')+'</div><h2 id="sdttl">Toque para revelar</h2></div><div id="cstage"></div><p class="hint" id="sdhint"></p>'
  +msgBar()+'<div class="stack"><button class="btn" type="button" id="cnext" data-act="cookieNext" disabled>Continuar</button><button class="btn ghost" type="button" id="cskip" data-act="cookieNext">Pular</button></div>'}
@@ -195,10 +200,11 @@ el('closeLive').onclick=()=>{el('liveOverlay').style.display='none';el('liveFram
 async function loadClasses(u){st.unit=u;try{localStorage.setItem('clubpop_active_unit',u)}catch{}st.classes=[];st.screen='boot';st.msg='Carregando aulas…';render();
  try{const d=await request(API(u));st.classes=d.classes||[];go('classes')}catch(e){go('classes',friendly(e))}}
 async function loadDevices(){const c=st.cls,u=st.unit;const d=await request(API(u)+'&action=devices&class_id='+encodeURIComponent(c.id));st.devices=d.devices||[]}
+const firstStep=()=>window.PopLiveFrases&&!PopLiveFrases.isOpen(PopLiveFrases.dailySeed())?'cookie':'weight';
 async function openClass(i){const c=st.classes[i];if(!c||st.busy)return;st.cls=c;st.busy=true;st.screen='boot';st.msg='Verificando sua aula…';render();
  try{const ex=await request(API(st.unit)+'&action=status&class_id='+encodeURIComponent(c.id));
   if(ex.already_registered){st.done={number:ex.device_number,already:true};st.busy=false;go('done');enableBikeMonitor(c.id);return}
-  const h=(await request(API(st.unit)+'&action=health')).health;st.health=h;st.height=h.height||null;st.weight=Number(h.weight)||70;st.busy=false;go(window.PopLiveFrases&&!PopLiveFrases.isOpen(PopLiveFrases.dailySeed())?'cookie':'weight')}
+  const h=(await request(API(st.unit)+'&action=health')).health;st.health=h;st.height=h.height||null;st.weight=Number(h.weight)||70;st.busy=false;go(st.unit==='bike'&&ex.booked?'monitor':firstStep())}
  catch(e){st.busy=false;go('classes',friendly(e))}}
 view.addEventListener('click',async ev=>{const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
  if(a==='unit'){if(b.dataset.k==='bike'){st.unit='bike';try{localStorage.setItem('clubpop_active_unit','bike')}catch{}go('bikeMode')}else await loadClasses(b.dataset.k)}
@@ -207,6 +213,8 @@ view.addEventListener('click',async ev=>{const b=ev.target.closest('[data-act]')
  else if(a==='open')await openClass(Number(b.dataset.i));
  else if(a==='toClasses')go('classes');
  else if(a==='cookieNext')go('weight');
+ else if(a==='monGroup')go(firstStep());
+ else if(a==='monSolo')location.href='/bike-pop-free.html?class='+encodeURIComponent(st.cls.id);
  else if(a==='wm'){st.weight=Math.max(20,Math.round((st.weight-.5)*10)/10);el('wout').firstChild.nodeValue=kg(st.weight)}
  else if(a==='wp'){st.weight=Math.min(300,Math.round((st.weight+.5)*10)/10);el('wout').firstChild.nodeValue=kg(st.weight)}
  else if(a==='weightOk'){let height=st.height;const hi=el('hgt');if(hi&&hi.value){let n=Number(String(hi.value).replace(',','.'));if(n>=1&&n<=2.5)n*=100;height=Math.round(n*10)/10;if(!(height>=100&&height<=230)){st.msg='Confira a altura: use 183 cm ou 1,83 m.';render();return}}
