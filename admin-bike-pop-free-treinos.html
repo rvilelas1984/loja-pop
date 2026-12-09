@@ -1,0 +1,136 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Club Pop — Bike Pop Free - Treinos</title><link rel="stylesheet" href="/admin-common.css"><style>
+[hidden]{display:none!important}*,*::before,*::after{box-sizing:border-box}body{font-family:Inter,system-ui,sans-serif;background:#f5f6f8;color:#171b21;margin:0}main{max-width:1120px;margin:auto;padding:28px 18px 90px}h1{font-size:28px;margin:44px 0 4px}h2{font-size:18px;margin:0 0 10px}
+.panel{background:#fff;border:1px solid #e1e5e9;border-radius:18px;padding:18px;margin:14px 0}.muted{color:#647080;font-size:13px}
+input,button,select{font:inherit;padding:11px 12px;border:1px solid #d8dfe6;border-radius:10px}button{cursor:pointer;background:#15191f;color:#fff;font-weight:700}button.ghost{background:#fff;color:#15191f}button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.between{justify-content:space-between}
+.pink{background:#e6007e;border-color:#e6007e}.danger{background:#fff;color:#9b1c31;border-color:#f3c3cb}
+#notice{min-height:22px;color:#a13d32;font-weight:600}#ok{min-height:0}.okbox{background:#ddf6ea;color:#0f6b45;border-radius:12px;padding:12px;margin-top:10px;font-weight:700}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chip{background:#fff;color:#171b21;border-radius:99px;padding:8px 14px;font-weight:600}.chip.sel{background:#15191f;color:#fff;border-color:#15191f}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:12px}
+.card{border:1px solid #e5e9ed;border-radius:16px;padding:14px;background:#fff;display:flex;flex-direction:column;gap:8px}.card h3{margin:0;font-size:17px}.card .acts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:auto}.card .acts button{padding:9px 6px;font-size:14px}
+.tag{font-size:11px;font-weight:800;padding:3px 8px;border-radius:99px;white-space:nowrap;background:#f1ecff;color:#5b3bb8;text-transform:uppercase}.tag.subidas{background:#ffe6f3;color:#a3005a}.tag.mesclado{background:#fff4d6;color:#7a5500}
+.prof{display:flex;align-items:flex-end;height:46px;gap:2px;background:#0f1218;border-radius:10px;padding:6px}.prof i{display:block;border-radius:3px 3px 0 0;min-width:3px}
+.mins{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:#3f4853}.mins span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:4px}
+.step{border:1px solid #e5e9ed;border-radius:14px;padding:14px;margin-top:10px;opacity:.55}.step.on{opacity:1;border-color:#e6007e;box-shadow:0 0 0 2px #ffd0ea}.step.done{opacity:1;border-color:#9fd9bd}
+.sh{display:flex;align-items:center;gap:10px;font-weight:800}.num{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#e9edf1;font-size:14px;flex:none}.step.on .num{background:#e6007e;color:#fff}.step.done .num{background:#0f6b45;color:#fff}
+.sb{margin:10px 0 0 38px}@media(max-width:560px){.sb{margin-left:0}}.f{display:grid;gap:6px;margin-bottom:10px}.f label{font-size:13px;font-weight:700}.f input{width:100%;box-sizing:border-box}
+.kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}@media(max-width:560px){.kinds{grid-template-columns:1fr}}.kind{background:#fff;color:#171b21;text-align:left;padding:14px;font-weight:400}.kind b{display:block;font-size:15px}.kind.sel{border-color:#e6007e;box-shadow:0 0 0 2px #ffd0ea;background:#fff5fb}
+.add{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.add button{background:#fff;color:#171b21;padding:9px 12px;border-left:6px solid var(--c)}
+.blk{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border:1px solid #e5e9ed;border-left:6px solid var(--c);border-radius:12px;margin-top:6px;background:#fff}
+.blk.fix{background:#f7f9fb}.blk .n{font-weight:800;color:#647080;text-align:center}.blk b{display:block}.blk small{color:#647080}
+.stp{display:flex;align-items:center;border:1px solid #d8dfe6;border-radius:10px;overflow:hidden}.stp button{border:0;border-radius:0;background:#f1f4f7;color:#171b21;padding:8px 12px}.stp output{min-width:56px;text-align:center;font-weight:800}
+.mv{display:flex;gap:4px}.ctl{display:flex;gap:8px;align-items:center}@media(max-width:600px){.blk .ctl{grid-column:1/-1;justify-content:space-between}.stp output{min-width:48px}}.mv button{background:#fff;color:#171b21;padding:7px 10px}
+.meter{height:12px;background:#eef1f4;border-radius:99px;overflow:hidden;margin:8px 0 4px}.meter i{display:block;height:100%;background:#e6007e;transition:width .2s}.meter.ok i{background:#0f6b45}.meter.over i{background:#c2361f}
+.count{font-weight:800}.count.ok{color:#0f6b45}.count.over{color:#c2361f}
+.rev{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:10px 0}.rev div{border:1px solid #e5e9ed;border-radius:12px;padding:10px;border-top:4px solid var(--c)}.rev b{display:block;font-size:20px}.rev small{color:#647080}
+</style></head><body><main>
+<h1>Bike Pop Free - Treinos</h1><p class="muted">A galeria de treinos que o Popy mostra para o aluno no Bike Pop Free. Todo treino tem 45 minutos: 5 de aquecimento, 37 de treino e 3 de volta à calma. O nível do aluno muda só a cadência e a postura, não o tempo.</p>
+<div id="notice" role="status"></div>
+
+<section class="panel" id="galPanel">
+ <div class="row between"><div class="chips" id="filter"></div><button class="pink" id="new" type="button">+ Criar treino novo</button></div>
+ <div id="ok"></div>
+ <div class="gal" id="gal"><p class="muted">Carregando…</p></div>
+</section>
+
+<section class="panel" id="build" hidden>
+ <div class="row between"><h2 id="bTitle" style="margin:0">Criar treino novo</h2><button class="ghost" id="cancel" type="button">Voltar para a galeria</button></div>
+ <div class="step" id="st1"><div class="sh"><span class="num">1</span>Nome e inspiração</div><div class="sb">
+  <div class="f"><label for="name">Nome do treino</label><input id="name" maxlength="40" placeholder="Ex.: Japão" autocomplete="off"></div>
+  <div class="f"><label for="insp">Inspiração (aparece para o aluno)</label><input id="insp" maxlength="90" placeholder="Ex.: Subidas do Monte Fuji" autocomplete="off"></div></div></div>
+ <div class="step" id="st2"><div class="sh"><span class="num">2</span>Estilo</div><div class="sb"><div class="kinds" id="styles"></div></div></div>
+ <div class="step" id="st3"><div class="sh"><span class="num">3</span>Monte os trechos</div><div class="sb">
+  <p class="muted" style="margin:0 0 8px">Toque para adicionar um trecho. Ajuste os minutos com − e +, mude a ordem com ↑ ↓.</p>
+  <div class="add" id="addBar"></div>
+  <div class="blk fix" style="--c:#5fe3ff"><span class="n">🔒</span><div><b>Aquecimento</b><small>Carga leve · fixo</small></div><span class="count">5 min</span></div>
+  <div id="blocks"></div>
+  <div class="blk fix" style="--c:#5fe3ff"><span class="n">🔒</span><div><b>Volta à calma</b><small>Carga leve · fixo</small></div><span class="count">3 min</span></div>
+  <div class="meter" id="meter"><i></i></div>
+  <div class="row between"><span class="count" id="count">0 de 37 min</span><button class="ghost" id="fill" type="button" hidden>Completar no último trecho</button></div>
+ </div></div>
+ <div class="step" id="st4"><div class="sh"><span class="num">4</span>Revisar e salvar</div><div class="sb">
+  <div class="prof" id="pPrev"></div><div class="rev" id="rev"></div>
+  <button class="pink" id="save" type="button" style="width:100%;padding:16px;font-size:17px">Salvar treino</button></div></div>
+</section>
+</main><script src="/admin-common.js"></script><script>
+(()=>{
+const $=id=>document.getElementById(id);
+// Mesmos trechos e cores da tela do aluno (bike-pop-free.html).
+const K={a:['Aquecimento','Carga leve','#5fe3ff',10],r:['Reta','Carga moderada · 90-100 rpm','#b98bff',18],m:['Subida moderada','Carga moderada · 75-85 rpm','#ff9ad6',22],s:['Subida forte','Carga alta · 60-70 rpm','#ff4fa8',30],p:['Sprint','Carga moderada · 110-120 rpm','#ffd25f',26],c:['Recuperação','Carga leve · 70-80 rpm','#5fe3ff',8],v:['Volta à calma','Carga leve','#5fe3ff',6]};
+const ADD=[['r',5],['m',4],['s',3],['p',1],['c',2]],MID=37,ORDER=['a','r','m','s','p','c','v'];
+const STY=[['retas','Retas','Velocidade e cadência alta'],['subidas','Subidas','Força com carga alta'],['mesclado','Mesclado','Um pouco de tudo']];
+const ERR={NAO_AUTORIZADO:'Sem permissão para esta tela.',NOME_OBRIGATORIO:'Dê um nome ao treino (mínimo 3 letras).',NOME_JA_EXISTE:'Já existe um treino com esse nome.',ESTILO_INVALIDO:'Escolha o estilo.',TREINO_DEVE_TER_45_MIN:'O treino precisa ter 37 minutos entre o aquecimento e a volta à calma.',TRECHOS_INVALIDOS:'Confira os trechos (cada um de 1 a 30 minutos).',TREINO_NAO_ENCONTRADO:'Esse treino não existe mais. Atualize a página.',MINIMO_5_TREINOS:'A galeria precisa ter pelo menos 5 treinos.'};
+let all=[],filter='',ed=null;
+const el=(t,txt,cls)=>{const e=document.createElement(t);if(txt!=null)e.textContent=String(txt);if(cls)e.className=cls;return e};
+const notice=t=>{$('notice').textContent=t||''};
+const parse=b=>String(b||'').trim().split(/\s+/).map(x=>({k:x[0],m:+x.slice(1)}));
+const sum=l=>l.reduce((t,x)=>t+x.m,0);
+async function api(body){const r=await fetch('/api/admin-auth?route=pop-free-workouts',{method:body?'POST':'GET',credentials:'include',cache:'no-store',headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const d=await r.json().catch(()=>({}));if(!r.ok||!d.ok)throw Error(ERR[d.error]||'Não foi possível concluir agora. Tente de novo.');return d}
+
+function profile(box,list){box.replaceChildren();const t=sum(list)||1;for(const x of list){const i=el('i');i.style.cssText='flex:'+x.m+' 1 0;height:'+Math.round(K[x.k][3]/30*100)+'%;background:'+K[x.k][2];i.title=K[x.k][0]+' · '+x.m+' min';box.append(i)}}
+function perKind(list){const o={};for(const x of list)o[x.k]=(o[x.k]||0)+x.m;return ORDER.filter(k=>o[k]).map(k=>[k,o[k]])}
+
+// Galeria
+function paintFilter(){$('filter').replaceChildren(...[['','Todos'],...STY].map(([v,l])=>{const b=el('button',l+' ('+(v?all.filter(w=>w.st===v).length:all.length)+')','chip'+(filter===v?' sel':''));b.type='button';b.onclick=()=>{filter=v;paintFilter();paintGal()};return b}))}
+function paintGal(){
+ const g=$('gal'),ws=filter?all.filter(w=>w.st===filter):all;g.replaceChildren();
+ if(!ws.length){g.append(el('p','Nenhum treino nesse estilo.','muted'));return}
+ for(const w of ws){const c=el('div',null,'card'),l=parse(w.b);
+  const h=el('div',null,'row between');h.append(el('h3',w.name),el('span',STY.find(s=>s[0]===w.st)?.[1]||w.st,'tag '+w.st));
+  const p=el('div',null,'prof');profile(p,l);
+  const m=el('div',null,'mins');for(const [k,n] of perKind(l)){const s=el('span',K[k][0]+' '+n+' min');s.style.setProperty('--c',K[k][2]);m.append(s)}
+  const a=el('div',null,'acts');
+  const bE=el('button','Editar');bE.type='button';bE.onclick=()=>openBuilder(w,false);
+  const bC=el('button','Copiar','ghost');bC.type='button';bC.onclick=()=>openBuilder(w,true);
+  const bD=el('button','Excluir','danger');bD.type='button';bD.onclick=()=>del(w,bD);
+  a.append(bE,bC,bD);
+  c.append(h,el('div',w.insp||'—','muted'),p,m,el('div',l.length-2+' trechos · 45 min'+(w.updated_by?' · editado por '+w.updated_by:''),'muted'),a);g.append(c)}
+}
+async function load(){try{const d=await api();all=d.workouts||[];notice('');paintFilter();paintGal()}catch(e){notice(e.message);$('gal').replaceChildren(el('p',e.message,'muted'))}}
+async function del(w,b){if(!confirm('Excluir o treino "'+w.name+'"? Ele some da galeria do aluno. O histórico de quem já fez continua no Pop Fit.'))return;b.disabled=true;try{const d=await api({action:'delete',id:w.id});all=d.workouts||[];okMsg('Treino "'+w.name+'" excluído.');paintFilter();paintGal()}catch(e){notice(e.message);b.disabled=false}}
+function okMsg(t){$('ok').replaceChildren(el('div',t,'okbox'));setTimeout(()=>$('ok').replaceChildren(),5000)}
+
+// Montador passo a passo: cada passo só abre quando os anteriores estão completos.
+function openBuilder(w,copy){
+ ed={id:w&&!copy?w.id:null,name:w?(copy?('Cópia de '+w.name).slice(0,40):w.name):'',insp:w?w.insp||'':'',st:w?w.st:'',list:w?parse(w.b).slice(1,-1):[]};
+ $('bTitle').textContent=!w?'Criar treino novo':copy?'Copiar treino "'+w.name+'"':'Editar treino "'+w.name+'"';
+ $('name').value=ed.name;$('insp').value=ed.insp;notice('');
+ $('galPanel').hidden=true;$('build').hidden=false;paintB();window.scrollTo({top:0,behavior:'smooth'});(copy?$('name'):null)?.select();
+}
+function close(){ed=null;$('build').hidden=true;$('galPanel').hidden=false}
+function paintB(){
+ const m=sum(ed.list),s1=ed.name.trim().length>=3,s2=s1&&!!ed.st,s3=s2&&m===MID&&ed.list.length>0,cur=!s1?1:!s2?2:!s3?3:4;
+ [1,2,3,4].forEach(n=>{const st=$('st'+n);st.classList.toggle('on',n===cur);st.classList.toggle('done',n<cur)});
+ document.querySelectorAll('.kind').forEach(b=>{b.disabled=!s1;b.classList.toggle('sel',b.dataset.s===ed.st)});
+ document.querySelectorAll('#addBar button').forEach(b=>b.disabled=!s2||m>=MID||ed.list.length>=40);
+ const box=$('blocks');box.replaceChildren();
+ ed.list.forEach((x,i)=>{const r=el('div',null,'blk');r.style.setProperty('--c',K[x.k][2]);
+  const t=el('div');t.append(el('b',K[x.k][0]),el('small',K[x.k][1]));
+  const sp=el('div',null,'stp'),mi=el('button','−'),o=el('output',x.m+' min'),pl=el('button','+');mi.type=pl.type='button';
+  mi.setAttribute('aria-label','Menos 1 minuto');pl.setAttribute('aria-label','Mais 1 minuto');
+  mi.disabled=x.m<=1;pl.disabled=x.m>=30||m>=MID;
+  mi.onclick=()=>{x.m--;paintB()};pl.onclick=()=>{x.m++;paintB()};sp.append(mi,o,pl);
+  const mv=el('div',null,'mv'),up=el('button','↑'),dn=el('button','↓'),rm=el('button','✕');up.type=dn.type=rm.type='button';
+  up.title='Subir';dn.title='Descer';rm.title='Remover';up.disabled=i===0;dn.disabled=i===ed.list.length-1;
+  up.onclick=()=>{[ed.list[i-1],ed.list[i]]=[ed.list[i],ed.list[i-1]];paintB()};dn.onclick=()=>{[ed.list[i+1],ed.list[i]]=[ed.list[i],ed.list[i+1]];paintB()};rm.onclick=()=>{ed.list.splice(i,1);paintB()};
+  mv.append(up,dn,rm);const ctl=el('div',null,'ctl');ctl.append(sp,mv);r.append(el('span',i+1,'n'),t,ctl);
+  if(!s2)r.querySelectorAll('button').forEach(b=>b.disabled=true);box.append(r)});
+ if(!ed.list.length&&s2)box.append(el('p','Nenhum trecho ainda. Comece adicionando uma reta ou uma subida.','muted'));
+ const c=$('count'),me=$('meter');c.textContent=m+' de '+MID+' min'+(m<MID?' · faltam '+(MID-m)+' min':m>MID?' · passou '+(m-MID)+' min':' · completo ✓');
+ c.className='count'+(m===MID?' ok':m>MID?' over':'');me.className='meter'+(m===MID?' ok':m>MID?' over':'');me.firstElementChild.style.width=Math.min(100,m/MID*100)+'%';
+ const last=ed.list[ed.list.length-1];$('fill').hidden=!s2||!last||m===MID||last.m+(MID-m)<1||last.m+(MID-m)>30;
+ const full=[{k:'a',m:5},...ed.list,{k:'v',m:3}];profile($('pPrev'),full);
+ $('rev').replaceChildren(...perKind(full).map(([k,n])=>{const d=el('div');d.style.setProperty('--c',K[k][2]);d.append(el('b',n+' min'),el('small',K[k][0]));return d}),(()=>{const d=el('div');d.style.setProperty('--c','#15191f');d.append(el('b',sum(full)+' min'),el('small','Total · '+ed.list.length+' trechos'));return d})());
+ $('save').disabled=cur!==4;$('save').textContent=ed.id?'Salvar alterações':'Salvar treino novo';
+}
+$('name').oninput=()=>{ed.name=$('name').value;paintB()};$('insp').oninput=()=>{ed.insp=$('insp').value};
+$('styles').replaceChildren(...STY.map(([v,l,d])=>{const b=el('button',null,'kind');b.type='button';b.dataset.s=v;b.append(el('b',l),el('span',d,'muted'));b.onclick=()=>{ed.st=v;paintB()};return b}));
+$('addBar').replaceChildren(...ADD.map(([k,n])=>{const b=el('button','+ '+K[k][0]);b.type='button';b.style.setProperty('--c',K[k][2]);b.onclick=()=>{const left=MID-sum(ed.list);if(left<1)return;ed.list.push({k,m:Math.min(n,left)});paintB()};return b}));
+$('fill').onclick=()=>{const last=ed.list[ed.list.length-1];last.m+=MID-sum(ed.list);paintB()};
+$('new').onclick=()=>openBuilder(null,false);$('cancel').onclick=close;
+$('save').onclick=async()=>{const b=$('save');b.disabled=true;notice('');
+ const wk={id:ed.id||undefined,name:ed.name.trim(),insp:ed.insp.trim(),st:ed.st,b:['a5',...ed.list.map(x=>x.k+x.m),'v3'].join(' ')};
+ try{const d=await api({action:'save',workout:wk});all=d.workouts||[];const nm=d.workout.name;close();paintFilter();paintGal();okMsg(d.created?'Treino "'+nm+'" criado. Já aparece para os alunos no Bike Pop Free.':'Treino "'+nm+'" salvo.')}catch(e){notice(e.message);b.disabled=false}};
+load();
+})();
+</script></body></html>

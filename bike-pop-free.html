@@ -313,7 +313,8 @@ async function req(action,body){const r=await fetch(API+action,{method:body?'POS
 
 // ---- Popy, o treinador virtual: biblioteca, nível, estilo e posturas ----
 // Todos os treinos têm 45 min: 5 de aquecimento, 37 de treino e 3 de volta à calma. Códigos: a aquecimento, r reta, m subida moderada, s subida forte, p sprint, c recuperação, v volta à calma.
-const LIB=[
+// Treinos de fábrica: usados até a galeria do admin (Bike Pop Free - Treinos) responder.
+const BUILTIN=[
  {id:'holanda',name:'Retas na Holanda',insp:'Estradas planas e vento: blocos longos de giro firme',st:'retas',b:'a5 r8 c2 r8 c2 r8 c2 r7 v3'},
  {id:'belgica',name:'Retas na Bélgica',insp:'Clássicas belgas: ritmo forte com ataques curtos',st:'retas',b:'a5 r4 p1 r4 p1 c3 r4 p1 r4 p1 c3 r4 p1 r5 p1 v3'},
  {id:'australia',name:'Retas na Austrália',insp:'Contra-relógio: dois blocos de 10 min no ritmo de prova',st:'retas',b:'a5 r12 c4 r12 c4 p1 c2 p1 c1 v3'},
@@ -326,6 +327,8 @@ const LIB=[
  {id:'suica',name:'Mesclado na Suíça',insp:'Pirâmide alpina: a carga sobe e depois desce',st:'mesclado',b:'a5 r4 m5 s6 c2 s6 m5 r4 p1 c2 p1 c1 v3'},
  {id:'portugal',name:'Mesclado em Portugal',insp:'Serra da Estrela: retas rápidas entre subidas',st:'mesclado',b:'a5 r5 m7 c2 r5 p1 s7 c2 r5 p1 c1 p1 v3'},
  {id:'eua',name:'Mesclado nos EUA',insp:'Montanhas do Colorado: altitude e retas longas',st:'mesclado',b:'a5 m8 r8 p1 c2 s8 r8 p1 c1 v3'}];
+let LIB=BUILTIN;const findW=id=>LIB.find(w=>w.id===id)||BUILTIN.find(w=>w.id===id)||null;
+function setLib(ws){if(!Array.isArray(ws)||ws.length<1)return;const ok=ws.filter(w=>w&&/^[a-z]{2,20}$/.test(w.id)&&/^a5( [rmspc]\d{1,2})+ v3$/.test(w.b||''));if(ok.length){const was=LIB;LIB=ok.map(w=>({id:w.id,name:String(w.name),insp:String(w.insp||''),st:w.st,b:w.b}));if(was!==LIB&&workout)workout=findW(workout.id)||workout}}
 const LEVELS=[['iniciante','Iniciante','Comecei agora ou pedalo pouco'],['avancado','Avançado','Pedalo toda semana'],['experiente','Experiente','Treino forte há bastante tempo'],['profissional','Ciclista profissional','Competição e treinos de alto volume']];
 const STYLES=[['retas','Retas intensas','Velocidade e giro alto, com sprints','#b98bff','M2 26 H20 L24 18 L28 26 H62'],['subidas','Subidas longas','Carga alta e força nas pernas','#ff5fc8','M2 30 L22 22 L40 12 L62 4'],['mesclado','Mesclado','Um pouco de tudo no mesmo treino','#ffd25f','M2 26 H14 L26 10 H36 L44 26 H62']];
 // [nome, carga, rpm mín, rpm máx (nível Avançado), cor, altura no perfil, peso da carga]
@@ -381,7 +384,7 @@ function paintLib(){const TAG={retas:['Retas','#b98bff'],subidas:['Subidas','#ff
   return '<button type="button" class="opt wk'+(workout===w?' on':'')+'" data-w="'+w.id+'"><span class="t"><span><b style="font-size:17px">'+w.name+'</b><br><span class="done" style="background:'+(n?'#0f6b45;color:#fff':'#ffd25f;color:#2a0a40')+'">'+(n?'Realizado '+n+'x':'Novo para você')+'</span></span><span class="tag" style="color:'+t[1]+';border-color:'+t[1]+'">'+t[0]+'</span></span>'
   +'<span class="d" style="font-size:13px">'+w.insp+'</span><span class="prof" aria-hidden="true">'+plan.map(b=>'<i style="flex:'+b.sec+';height:'+b.h+'px;background:'+b.color+'"></i>').join('')+'</span>'
   +'<span class="st"><span>'+Math.round(tot/60)+' min</span><span>'+pe+' min em pé</span><span>até '+Math.max(...plan.map(b=>b.hi))+' RPM</span></span></button>'}).join('');$('wNext').disabled=!workout}
-$('lib').onclick=e=>{const b=e.target.closest('[data-w]');if(!b)return;workout=LIB.find(w=>w.id===b.dataset.w);paintLib();openWk()};
+$('lib').onclick=e=>{const b=e.target.closest('[data-w]');if(!b)return;workout=findW(b.dataset.w);paintLib();openWk()};
 // Detalhe do treino: quanto tempo em cada tipo de trecho, em pé/sentado e a sequência, antes de escolher a bike.
 const KORDER=['a','r','m','s','p','c','v'],mins=sec=>{const m=sec/60;return (Number.isInteger(m)?m:m.toFixed(1).replace('.',','))+' min'};
 function openWk(){if(!workout)return;const w=workout,plan=buildPlan(w,level),tot=plan.reduce((a,b)=>a+b.sec,0),pe=plan.reduce((a,b)=>a+b.pos.filter(q=>q.pe).reduce((u,q)=>u+q.sec,0),0);
@@ -421,7 +424,7 @@ function enter(a){classInfo(a);if(CLASS_ID||a&&a.auto){mode='livre';workout=null
 function soonInfo(c){$('waitTitle').textContent='Sua aula das '+c.time+' ainda vai começar';$('waitKinds').hidden=true;$('waitFoot').textContent='Esta tela abre sozinha no horário. Não precisa fechar o app.';
  $('waitHello').textContent='Você está agendado'+(c.bike?' na bike '+fmtNum(c.bike):'')+'. O monitoramento individual abre sozinho às '+c.opens_at+', sem passar pela recepção.'}
 const esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-async function loadBikes(){$('bikeMsg').textContent='';try{const d=await req('free-bikes');bikes=d.bikes||[];active=d.active||null;popyDone=d.popy&&d.popy.done||{};popyLast=d.popy||{};if(pick)pick=bikes.find(b=>b.number===pick.number&&b.available)||null;paintBikes();return true}catch(e){if(e.code==='NAO_AUTORIZADO'){fail(e.message);return false}$('bikeMsg').textContent=e.message;return true}}
+async function loadBikes(){$('bikeMsg').textContent='';try{const d=await req('free-bikes');setLib(d.workouts);bikes=d.bikes||[];active=d.active||null;popyDone=d.popy&&d.popy.done||{};popyLast=d.popy||{};if(pick)pick=bikes.find(b=>b.number===pick.number&&b.available)||null;paintBikes();return true}catch(e){if(e.code==='NAO_AUTORIZADO'){fail(e.message);return false}$('bikeMsg').textContent=e.message;return true}}
 // Tocar na bike já inicia a conexão (o Chrome só abre a janela de Bluetooth a partir de um toque).
 $('bikes').onclick=e=>{const b=e.target.closest('[data-b]');if(!b||b.disabled)return;if(!hasBt){$('bikeMsg').textContent='Abra o app no Chrome de um celular Android para conectar à bike.';return}pick=bikes.find(x=>x.number===b.dataset.b);paintBikes();openConfirm();connectPick(true)};
 $('refresh').onclick=loadBikes;
@@ -471,7 +474,7 @@ async function connectPick(tryKnown){if(!pick||connecting)return;connecting=true
 // Ao conectar, a bike fica reservada; os 45 minutos só começam no "Iniciar treino" (free-go).
 function startRide(r){ride=r;const saved=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
  S=saved&&saved.id===r.id?saved:{id:r.id,bike:r.bike_number,dist:0,kcal:0,rpmSum:0,moving:0,rpmMax:0,spdMax:0,route:[],mode,workout:mode==='popy'&&workout?{id:workout.id,name:workout.name,level,style}:null};
- S.route=S.route||[];if(S.workout){const w=LIB.find(x=>x.id===S.workout.id);S.plan=w?buildPlan(w,S.workout.level):null}else S.plan=null;
+ S.route=S.route||[];if(S.workout){const w=findW(S.workout.id);S.plan=w?buildPlan(w,S.workout.level):null}else S.plan=null;
  setTimes(r);if(r.weight)weight=r.weight;
  $('mName').textContent=name?name+' · ':'';$('mBike').textContent='Bike '+fmtNum(r.bike_number);$('sensorLbl').textContent='Sensor da bike '+fmtNum(r.bike_number);
  $('kcalNote').textContent=weight?'kcal estimadas':'informe seu peso no Pop Fit';
@@ -642,7 +645,7 @@ addEventListener('beforeunload',e=>{if(ride&&!ending){e.preventDefault();e.retur
  if(!await loadBikes())return;
  if(pending&&active&&pending.id!==active.id)localStorage.removeItem(SAVE_KEY);
  const saved=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
- if(active){if(saved&&saved.id===active.id){mode=saved.mode||'livre';if(saved.workout){level=saved.workout.level;style=saved.workout.style;workout=LIB.find(x=>x.id===saved.workout.id)||null}}else mode='livre';show('sBikes');return}
+ if(active){if(saved&&saved.id===active.id){mode=saved.mode||'livre';if(saved.workout){level=saved.workout.level;style=saved.workout.style;workout=findW(saved.workout.id)}}else mode='livre';show('sBikes');return}
  level=localStorage.getItem('clubpop_popy_level')||popyLast.level||'';style=localStorage.getItem('clubpop_popy_style')||popyLast.style||'';
  // Bike Pop Free é pago: sem liberação da recepção, o aluno espera aqui e a tela abre sozinha.
  let acc=null;try{acc=(await req('free-access',{})).access}catch(e){return fail(e.message)}

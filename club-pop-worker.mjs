@@ -1,4 +1,5 @@
 import {freeBikes,freeStart,freeGo,freeFinish,freeShare} from "./lib/pop-free.mjs";
+import {listWorkouts,saveWorkout,deleteWorkout} from "./lib/pop-free-workouts.mjs";
 import {accessState,requestAccess,hasRelease,useRelease,chooseIndividual,chooseGroup,adminList as freeAccessList,adminMember as freeAccessMember,adminRelease as freeAccessRelease,adminCancel as freeAccessCancel} from "./lib/pop-free-access.mjs";
 import {saveRule,recordReply,saveRuleSteps,saveFollowupSettings} from './lib/trial-followup.mjs';
 import {studentPopMusic,adminPopMusic,publicPopMusic,ADMIN_PAGE as POP_MUSIC_PAGE} from './lib/pop-music.mjs';
@@ -2545,6 +2546,21 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         if(!vr.ok||vd.role!=="admin")return json({ok:false,error:"NAO_AUTORIZADO"},403);
         return adminRecords(request,env.DB,url,json);
       }
+      // Bike Pop Free - Treinos: galeria do Popy. Admin, professores e quem tem a página liberada criam, copiam e editam.
+      if(url.pathname==="/admin/pop-free-workouts"&&["GET","POST"].includes(request.method)){
+        const ck=request.headers.get("x-clubpop-admin-cookie")||"";
+        if(!ck)return json({ok:false,error:"NAO_AUTORIZADO"},401);
+        const vr=await fetch("https://loja-pop-green.vercel.app/api/admin-auth?route=me&includeTeacher=1",{headers:{Cookie:ck,Accept:"application/json"},cache:"no-store"});
+        const vd=await vr.json().catch(()=>({}));
+        const perms=vd.permissions||[];
+        if(!vr.ok||!(vd.role==="admin"||vd.role==="teacher"||perms.some(p=>p==="*"||p==="/admin-bike-pop-free-treinos.html")))return json({ok:false,error:"NAO_AUTORIZADO"},403);
+        if(request.method==="GET")return json({ok:true,workouts:await listWorkouts(env.DB)});
+        let b;try{b=await request.json()}catch{return json({ok:false,error:"JSON_INVALIDO"},400)}
+        const op=String(b?.action||""),by=String(vd.name||vd.email||vd.username||vd.role||"");
+        const r=op==="save"?await saveWorkout(env.DB,b.workout||{},by):op==="delete"?await deleteWorkout(env.DB,b.id,by):{error:"ACAO_INVALIDA",status:400};
+        if(r.error)return json({ok:false,error:r.error},r.status||400);
+        return json({ok:true,...r,workouts:await listWorkouts(env.DB)});
+      }
       // Bike Pop Free: a recepção encontra o aluno, sincroniza com a EVO (1 consulta) e libera o pedal.
       if(url.pathname==="/admin/pop-free-access"&&["GET","POST"].includes(request.method)){
         const ck=request.headers.get("x-clubpop-admin-cookie")||"";
@@ -2742,7 +2758,7 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
             return json({ok:true,...r});
           }
           if(action==="free-access")return json({ok:true,access:request.method==="POST"?await requestAccess(env.DB,mid,Date.now(),evoOwn):await accessState(env.DB,mid,Date.now(),evoOwn)});
-          if(action==="free-bikes"&&request.method==="GET")return json({ok:true,...await freeBikes(env.DB,mid,Date.now(),evoOwn)});
+          if(action==="free-bikes"&&request.method==="GET")return json({ok:true,...await freeBikes(env.DB,mid,Date.now(),evoOwn),workouts:await listWorkouts(env.DB).catch(()=>null)});
           if(request.method!=="POST")return json({ok:false,error:"METODO_INVALIDO"},405);
           let b;try{b=await request.json()}catch{return json({ok:false,error:"JSON_INVALIDO"},400)}
           if(action==="free-share"){
