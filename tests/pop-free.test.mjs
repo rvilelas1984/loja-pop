@@ -51,3 +51,28 @@ assert.equal(late.metrics.seconds,2700);
 const q=await freeStart(db,14,{bike:'21'},t0+2*3600e3);
 assert.equal((await freeFinish(db,14,{ride:q.ride.id,metrics:{seconds:30,rpmAvg:60}},t0+2*3600e3+30e3)).saved,false);
 console.log('pop-free ok');
+
+// ---- Envio pelo WhatsApp ----
+{
+  const {freeShare,shareText,decodeImage}=await import('../lib/pop-free.mjs');
+  const png='data:image/png;base64,'+Buffer.from([0x89,0x50,0x4e,0x47,1,2,3]).toString('base64');
+  assert.equal(decodeImage('data:image/png;base64,'+Buffer.from('GIF89a').toString('base64')),null);
+  assert.equal(decodeImage(png).ext,'png');
+  const sent=[];let puts=0,imgFail=false;
+  const deps={name:'Ana',token:()=>'abc',phone:async()=>'11987654321',imageUrl:k=>'https://x/'+k,putImage:async()=>{puts++},
+    sendImage:async(p,u)=>{if(imgFail)throw Error('CHATPRO_HTTP_400');sent.push(['img',u])},sendText:async(p,t)=>sent.push(['txt',t])};
+  const ride=s.ride.id; // finished above by member 10
+  assert.equal((await freeShare(db,11,{ride},deps)).error,'PEDAL_INVALIDO');
+  const r1=await freeShare(db,10,{ride,image:png},deps);
+  assert.deepEqual([r1.image_sent,r1.phone],[true,'(11) •••••-4321']);
+  assert.equal(sent[0][1],'https://x/pop-free/abc.png');
+  assert.match(sent[1][1],/12,35 km/);assert.match(sent[1][1],/pop-fit\.html/);assert.match(sent[1][1],/20:00/);
+  imgFail=true;const r2=await freeShare(db,10,{ride,image:png},deps);assert.equal(r2.image_sent,false);assert.equal(sent.at(-1)[0],'txt');
+  await freeShare(db,10,{ride},deps);
+  assert.equal((await freeShare(db,10,{ride},deps)).error,'LIMITE_DE_ENVIOS');
+  assert.equal((await freeShare(db,12,{ride:g.ride.id},{...deps,phone:async()=>''})).error,'SEM_CELULAR');
+  const open=await freeStart(db,20,{bike:'1'},Date.now());
+  assert.equal((await freeShare(db,20,{ride:open.ride.id},deps)).error,'PEDAL_NAO_ENCERRADO');
+  assert.match(shareText('',{seconds:65,distance:1,calories:3,rpmAvg:70,speedAvg:20}),/01:05/);
+  console.log('pop-free share ok');
+}
