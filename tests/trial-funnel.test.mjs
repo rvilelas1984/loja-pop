@@ -33,7 +33,7 @@ sql.prepare("INSERT INTO useful_link_tracking_v2(link_slug,session_id,event_type
 
 let f=await trialFunnel(db,'30');
 assert.deepEqual(f.counts,{opened:6,morning:1,cpf:0,started:5,signed:4,bike:3,pix:2,paid:1,booked:1});
-assert.deepEqual(Object.fromEntries(Object.entries(f.groups).map(([k,v])=>[k,v.map(p=>p.name)])),{started:['Ana Silva'],signed:['Bruno Silva'],bike:['Carla Silva'],pix:['Davi Silva']});
+assert.deepEqual(Object.fromEntries(Object.entries(f.groups).map(([k,v])=>[k,v.map(p=>p.name)])),{started:['Ana Silva'],signed:['Bruno Silva'],bike:['Carla Silva'],pix:['Davi Silva'],rescue:[]});
 assert.match(f.groups.signed[0].detail,/10\/12 · 18:30/);
 assert.match(f.groups.bike[0].detail,/bike 07/);
 assert.match(f.groups.pix[0].detail,/expirou/);
@@ -73,7 +73,7 @@ assert.equal(r.partial,1);assert.equal(r.failed,0);
 assert.ok((await trialFunnel(db,'30')).groups.signed[0].contacted);
 console.log('trial-funnel ok');
 
-const {saveRule,recordReply}=await import('../lib/trial-followup.mjs');
+const {saveRule,recordReply,saveRuleSteps,saveFollowupSettings,inWindow,FOLLOWUP_DEFAULTS}=await import('../lib/trial-followup.mjs');
 const {tickTrialFollowup,LOST_STAGES,SEND_MODES}=await import('../lib/trial-funnel.mjs');
 await saveRule(db,{stage:'started',enabled:true,mode:'text',text:'Teste de mensagem'},LOST_STAGES,SEND_MODES);
 sql.exec("UPDATE trial_rules SET enabled_at=unixepoch()-7200");
@@ -81,11 +81,26 @@ lead('new','new','Nova',false,null);
 sql.exec("UPDATE trial_leads SET created_at=datetime('now','-31 minutes'),evo_prospect_id='91' WHERE id='new'");
 const due=()=>sql.exec("UPDATE trial_followup SET due=unixepoch()-1 WHERE cpf='new'");
 const get=()=>sql.prepare("SELECT * FROM trial_followup WHERE cpf='new'").get();
-let delivered=0;
+// Sending window open all day for this test; the window itself is tested below.
+await saveFollowupSettings(db,{firstMin:30,secondH:24,thirdH:48,rescueH:24,windowFrom:'00:00',windowTo:'23:59'},'adm');
+// One message per attempt: text, text, ChatPro flow.
+await saveRuleSteps(db,{stage:'started',enabled:true,steps:[{mode:'text',text:'Primeira {nome} mensagem'},{mode:'text',text:'Segunda {nome} mensagem'},{mode:'flow',flowId:'42'}]},LOST_STAGES,SEND_MODES);
+await assert.rejects(saveRuleSteps(db,{stage:'started',enabled:true,steps:[{mode:'text',text:'Primeira mensagem'},{mode:'flow',flowId:''},{mode:'text',text:'Terceira mensagem'}]},LOST_STAGES,SEND_MODES),/FLUXO_INVALIDO_TENTATIVA_2/);
+sql.exec("UPDATE trial_rules SET enabled_at=unixepoch()-7200");
+let delivered=0;const got=[];const gap=()=>get().due-Math.floor(Date.now()/1000);
 for(let i=1;i<=3;i++){
-  due();await tickTrialFollowup(db,async()=>{delivered++});assert.equal(get().attempt,i);
+  due();await tickTrialFollowup(db,async(ph,text,name,flow)=>{delivered++;got.push(flow||text)});assert.equal(get().attempt,i);
+  // 2ª tentativa 24h depois da 1ª; 3ª 48h depois da 2ª; resgate 24h depois da 3ª.
+  const want=[0,24,48,24][i]*3600;assert.ok(Math.abs(gap()-want)<5,'attempt '+i+' next in '+gap());
   await tickTrialFollowup(db,async()=>{delivered++});assert.equal(delivered,i);
 }
+assert.deepEqual(got,['Primeira Nova mensagem','Segunda Nova mensagem',42]);
+// Fora do horário de envio, espera a abertura da janela (horário de Brasília).
+const at=(h,m)=>Date.UTC(2026,11,9,h+3,m)/1000;
+assert.equal(inWindow(FOLLOWUP_DEFAULTS,at(10,0)),at(10,0));
+assert.equal(inWindow(FOLLOWUP_DEFAULTS,at(6,30)),at(8,0));
+assert.equal(inWindow(FOLLOWUP_DEFAULTS,at(22,15)),at(8,0)+86400);
+await assert.rejects(saveFollowupSettings(db,{firstMin:10,secondH:24,thirdH:48,rescueH:24,windowFrom:'08:00',windowTo:'21:00'},'adm'),/INTERVALO/);
 due();await tickTrialFollowup(db,async()=>{delivered++});assert.equal(get().state,'rescue');
 const reception=(unit,date,status)=>sql.prepare("INSERT OR REPLACE INTO evo_prospect_reservations(unit,session_id,prospect_id,activity_date,start_time,status) VALUES(?,'session','91',?,'18:00',?)").run(unit,date,status);
 const future='2099-01-01';
