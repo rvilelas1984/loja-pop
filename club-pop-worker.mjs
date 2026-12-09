@@ -2856,7 +2856,8 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         const name=type==="cadence"?"Sensor Bike "+number:"Relógio "+number;
         const manufacturer=type==="cadence"?"Bluetooth":"COOSPO";
         const model=type==="cadence"?"Cadence":"HW807";
-        const result=await env.DB.prepare("INSERT INTO pop_live_devices(reference_number,device_type,manufacturer,model,display_name,ble_identifier,ble_name,unit_bike,unit_gym,active) VALUES(?,?,?,?,?,?,?,1,1,1)").bind(number,type,manufacturer,model,name,address,String(data?.ble_name||model).slice(0,80)).run();
+        let result;try{result=await env.DB.prepare("INSERT INTO pop_live_devices(reference_number,device_type,manufacturer,model,display_name,ble_identifier,ble_name,unit_bike,unit_gym,active) VALUES(?,?,?,?,?,?,?,1,1,1)").bind(number,type,manufacturer,model,name,address,String(data?.ble_name||model).slice(0,80)).run();}
+        catch(e){if(/UNIQUE/i.test(String(e.message)))return json({ok:false,error:"DISPOSITIVO_JA_CADASTRADO"},409);throw e;}
         if(!result.meta?.changes)return json({ok:false,error:"FALHA_AO_SALVAR"},500);
         return json({ok:true,reference_number:number,device_type:type,ble_identifier:address});
       }
