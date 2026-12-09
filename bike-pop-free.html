@@ -228,7 +228,7 @@ async function connectPick(tryKnown){if(!pick||connecting)return;connecting=true
 
 // ---- Pedal ----
 function startRide(r){ride=r;const saved=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
- S=saved&&saved.id===r.id?saved:{id:r.id,bike:r.bike_number,dist:0,kcal:0,rpmSum:0,moving:0,rpmMax:0,spdMax:0};
+ S=saved&&saved.id===r.id?saved:{id:r.id,bike:r.bike_number,dist:0,kcal:0,rpmSum:0,moving:0,rpmMax:0,spdMax:0,route:[]};S.route=S.route||[];
  const skew=Date.now()-Date.parse(r.started_at);S.start=Date.parse(r.started_at);S.end=Date.parse(r.ends_at);if(Math.abs(skew)>12*3600e3){S.start=Date.now();S.end=S.start+LIMIT*1e3}
  if(r.weight)weight=r.weight;
  $('mName').textContent=name?name+' · ':'';$('mBike').textContent='Bike '+fmtNum(r.bike_number);$('sensorLbl').textContent='Sensor da bike '+fmtNum(r.bike_number);
@@ -237,10 +237,14 @@ function startRide(r){ride=r;const saved=JSON.parse(localStorage.getItem(SAVE_KE
  show('sMon');keepAwake();paint();clearInterval(timer);timer=setInterval(tick,1000)}
 function tick(){const now=Date.now();if(now-lastMove>3000)rpm=0;
  if(rpm>0){const spd=rpm*KMH_PER_RPM,met=rpm<50?3.5:rpm<70?4.5:rpm<90?6:rpm<110?7.5:9;
-  S.dist+=spd/3600;S.moving++;S.rpmSum+=rpm;S.rpmMax=Math.max(S.rpmMax,rpm);S.spdMax=Math.max(S.spdMax,spd);
+  S.dist+=spd/3600;S.moving++;addRoute(rpm,spd/3600);S.rpmSum+=rpm;S.rpmMax=Math.max(S.rpmMax,rpm);S.spdMax=Math.max(S.spdMax,spd);
   if(weight>=20&&weight<=300)S.kcal+=(met*3.5*weight/200)/60}
  localStorage.setItem(SAVE_KEY,JSON.stringify(S));paint();
  if(now>=S.end)finish('time')}
+// Percurso virtual (mesmo formato da aula): trechos seguidos por faixa de RPM, com segundos e km.
+const KINDS=['recuperacao','subida_ingreme','subida_moderada','plano','reta_rapida','sprint'];
+function addRoute(r,km){const kind=KINDS[r<30?0:r<50?1:r<70?2:r<90?3:r<110?4:5],R=S.route,l=R[R.length-1];
+ if(l&&(l.kind===kind||R.length>=400)){l.seconds++;l.km=Math.round((l.km+km)*10000)/10000}else R.push({kind,seconds:1,km:Math.round(km*10000)/10000})}
 function paint(){const now=Date.now(),el=Math.max(0,Math.min(LIMIT,(now-S.start)/1e3)),left=Math.max(0,(S.end-now)/1e3);
  $('left').textContent=mmss(Math.ceil(left));$('el').textContent=mmss(el);$('tbf').style.width=(left/LIMIT*100)+'%';
  const warn=left<=300;$('timer').classList.toggle('warn',warn);$('tstate').textContent=warn?'⚠ ÚLTIMOS MINUTOS':'⏱ 45 MIN';
@@ -258,40 +262,82 @@ async function finish(reason){if(ending)return;ending=true;clearInterval(timer);
  try{chr&&chr.removeEventListener('characteristicvaluechanged',onCsc);dev&&dev.gatt.connected&&dev.gatt.disconnect()}catch{}
  try{wake&&wake.release()}catch{}
  const secs=Math.round(Math.max(0,Math.min(LIMIT,(Math.min(Date.now(),S.end)-S.start)/1e3)));
- S.final={seconds:secs,distance:S.dist,calories:S.kcal,rpmAvg:S.moving?S.rpmSum/S.moving:0,rpmMax:S.rpmMax,speedAvg:secs?S.dist/(secs/3600):0,speedMax:S.spdMax,reason};
+ S.final={seconds:secs,distance:S.dist,calories:S.kcal,rpmAvg:S.moving?S.rpmSum/S.moving:0,rpmMax:S.rpmMax,speedAvg:secs?S.dist/(secs/3600):0,speedMax:S.spdMax,route:S.route,reason};
  localStorage.setItem(SAVE_KEY,JSON.stringify(S));
  $('sumTitle').textContent=reason==='time'?'Seus 45 minutos terminaram!':'Treino concluído!';$('sumBike').textContent=fmtNum(S.bike);
  $('sTime').textContent=mmss(secs);$('sDist').textContent=br(S.dist,2);$('sKcal').textContent=Math.round(S.kcal);$('sRpm').textContent=Math.round(S.final.rpmAvg);
  show('sSum');save()}
 async function save(){$('retrySave').hidden=true;$('sumNote').textContent='Salvando no seu Pop Fit…';
  try{const d=await req('free-finish',{ride:S.id,metrics:S.final,reason:S.final.reason});localStorage.removeItem(SAVE_KEY);ride=null;
-  $('sumNote').textContent=d.saved||d.already?'Salvo no seu Pop Fit, em “Outras atividades”.':'Pedal muito curto: não foi salvo no Pop Fit. A bike já está livre.';
+  $('sumNote').textContent=d.saved||d.already?'Salvo no seu Pop Fit, junto com as suas atividades.':'Pedal muito curto: não foi salvo no Pop Fit. A bike já está livre.';
   $('share').hidden=!(d.saved||d.already)}
  catch(e){$('sumNote').textContent='Não conseguimos salvar agora. Confira a internet e tente de novo.';$('retrySave').hidden=false}}
 $('retrySave').onclick=save;
 
 // ---- Enviar o treino pelo WhatsApp: imagem do desempenho + link do Pop Fit ----
 function rr(c,x,y,w,h,r){c.beginPath();c.roundRect(x,y,w,h,r)}
-function shareImage(){const f=S.final,W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
- let g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#24143f');g.addColorStop(.6,'#120c22');g.addColorStop(1,'#0a0712');c.fillStyle=g;c.fillRect(0,0,W,H);
- g=c.createRadialGradient(900,80,0,900,80,620);g.addColorStop(0,'#ff4fa855');g.addColorStop(1,'#ff4fa800');c.fillStyle=g;c.fillRect(0,0,W,H);
- const F=(w,s)=>w+' '+s+'px Inter,system-ui,-apple-system,Roboto,sans-serif';
- c.fillStyle='#ff4fa8';c.font=F(800,34);c.letterSpacing='8px';c.fillText('BIKE POP FREE',80,130);c.letterSpacing='0px';
- c.fillStyle='#fff';c.font=F(900,84);c.fillText(f.reason==='time'?'45 minutos completos!':'Treino concluído!',80,240);
- const d=new Date(S.start).toLocaleDateString('pt-BR');c.fillStyle='#cbbcdf';c.font=F(600,38);c.fillText((name?name+' · ':'')+d+' · Bike '+fmtNum(S.bike),80,305);
- rr(c,80,360,920,300,44);g=c.createLinearGradient(80,360,1000,660);g.addColorStop(0,'#3a2160');g.addColorStop(1,'#1d1536');c.fillStyle=g;c.fill();c.strokeStyle='#6a4a96';c.lineWidth=3;c.stroke();
- c.fillStyle='#e7d6ff';c.font=F(800,30);c.letterSpacing='6px';c.fillText('TEMPO PEDALADO',130,430);c.letterSpacing='0px';
- c.fillStyle='#65f1b7';c.font=F(900,200);c.fillText(mmss(f.seconds),120,615);
- const cards=[['◇ Distância',br(f.distance,2),'km'],['✦ Calorias',String(Math.round(f.calories)),'kcal'],['◎ RPM médio',String(Math.round(f.rpmAvg)),'máx. '+Math.round(f.rpmMax)],['↗ Velocidade média',br(f.speedAvg,1),'km/h']];
- cards.forEach((k,i)=>{const x=80+(i%2)*470,y=700+Math.floor(i/2)*250;rr(c,x,y,450,225,36);c.fillStyle='#211a38';c.fill();c.strokeStyle='#3e3059';c.lineWidth=3;c.stroke();
-  c.fillStyle='#cbbdde';c.font=F(600,34);c.fillText(k[0],x+40,y+65);c.fillStyle='#fff';c.font=F(900,92);c.fillText(k[1],x+40,y+165);
-  const w=c.measureText(k[1]).width;c.fillStyle='#9d8eb7';c.font=F(700,32);c.fillText(k[2],x+52+w,y+165)});
- c.fillStyle='#fff';c.font=F(900,40);c.fillText('CLUB ',80,1265);const cw=c.measureText('CLUB ').width;c.fillStyle='#ff4fa8';c.fillText('POP',80+cw,1265);
- c.fillStyle='#cbbcdf';c.font=F(600,32);c.textAlign='right';c.fillText('Detalhes no seu Pop Fit',1000,1263);c.textAlign='left';
+function loadImg(src){return new Promise(ok=>{const i=new Image();const t=setTimeout(()=>ok(null),2500);i.onload=()=>{clearTimeout(t);ok(i)};i.onerror=()=>{clearTimeout(t);ok(null)};i.src=src})}
+// Grupos da rota virtual, iguais aos da tela de desempenho do Bike Pop.
+const ROUTE_GROUPS=[['Montanha',['subida_ingreme','subida_moderada'],'#ff5fc8'],['Reta',['plano','reta_rapida'],'#b98bff'],['Recuperação',['recuperacao'],'#5fe3ff'],['Sprint',['sprint'],'#ffd25f']];
+const ROUTE_Y={recuperacao:10,plano:0,reta_rapida:0,subida_moderada:-14,subida_ingreme:-28,sprint:23};
+async function shareImage(){const f=S.final,W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
+ const F=(w,s,it)=>(it?'italic ':'')+w+' '+s+'px Arial,Helvetica,sans-serif',PINK='#ff55b5';
+ // Fundo roxo com brilhos rosa, como o card do Bike Pop.
+ let g=c.createLinearGradient(0,0,W,H);g.addColorStop(0,'#1c032e');g.addColorStop(.67,'#11041e');g.addColorStop(1,'#310039');c.fillStyle=g;c.fillRect(0,0,W,H);
+ for(const [x,y,r,col] of [[780,190,520,'#8e058e'],[60,770,560,'#46045b']]){g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,col+'00');c.fillStyle=g;c.fillRect(0,0,W,H)}
+ c.save();c.globalAlpha=.16;c.strokeStyle='#e41fd1';c.lineWidth=26;c.beginPath();c.moveTo(-40,260);c.lineTo(520,-40);c.stroke();c.lineWidth=14;c.beginPath();c.moveTo(560,1400);c.lineTo(1120,1060);c.stroke();c.restore();
+ const glow=(col,b)=>{c.shadowColor=col;c.shadowBlur=b},noGlow=()=>{c.shadowBlur=0};
+ const box=(x,y,w,h,r,strong)=>{rr(c,x,y,w,h,r);g=c.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,strong?'#51105d':'#532064');g.addColorStop(.5,strong?'#230c36':'#2a1239');g.addColorStop(1,strong?'#49115e':'#241034');c.fillStyle=g;glow(strong?'#fb43f5':'#b53ac9',strong?26:12);c.fill();noGlow();c.strokeStyle=strong?'#f75dfa':'#a73cb8';c.lineWidth=strong?3:2;c.stroke()};
+ const logo=await loadImg('/assets/bike-pop-logo-original.png');
+ // Marca
+ if(logo){glow('#ac4ef0',18);c.drawImage(logo,56,44,104,96);noGlow()}
+ c.fillStyle='#fff';c.font=F(900,56,1);c.fillText('BIKE POP',176,100);c.font=F(400,20);c.letterSpacing='4px';c.fillText('CICLISMO INDOOR',178,132);c.letterSpacing='0px';
+ c.save();c.translate(180,166);c.rotate(-.12);c.fillStyle='#ff39ac';rr(c,0,0,190,5,3);c.fill();c.restore();
+ c.fillStyle=PINK;c.fillRect(800,58,5,72);c.fillStyle='#fff';c.font=F(900,26);c.fillText('TREINO',822,88);c.fillText('INDIVIDUAL',822,120);
+ // Título
+ c.save();c.transform(1,0,-.09,1,0,0);glow('#09020c',10);c.font=F(900,124,1);c.fillStyle='#fff';c.fillText('PEDALEI.',84,280);c.fillStyle=PINK;c.fillText('SUPEREI!',84,392);noGlow();c.restore();
+ c.save();c.translate(150,414);c.rotate(-.1);c.fillStyle='#ff36b3';rr(c,0,0,300,6,3);c.fill();c.restore();
+ c.fillStyle='#fff';c.font=F(400,32);c.fillText('Cada giro conta',80,466);c.fillText('uma nova conquista.',80,504);
+ // Selo do tempo no lugar da foto
+ const cx=826,cy=350,R=160;glow('#ff0cfa',50);c.beginPath();c.arc(cx,cy,R,0,7);g=c.createRadialGradient(cx-50,cy-60,10,cx,cy,R);g.addColorStop(0,'#7a1a92');g.addColorStop(1,'#2a0838');c.fillStyle=g;c.fill();noGlow();
+ c.lineWidth=7;c.strokeStyle='#ff88ff';glow('#fff',12);c.stroke();noGlow();
+ c.lineWidth=12;c.strokeStyle='#ffffff22';c.beginPath();c.arc(cx,cy,R-30,0,7);c.stroke();
+ c.strokeStyle=PINK;glow(PINK,16);c.beginPath();c.arc(cx,cy,R-30,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.min(1,f.seconds/LIMIT));c.stroke();noGlow();
+ c.textAlign='center';c.fillStyle='#ffd0ef';c.font=F(700,24);c.letterSpacing='4px';c.fillText('TEMPO',cx+2,cy-48);c.letterSpacing='0px';
+ c.fillStyle='#fff';c.font=F(900,84,1);c.fillText(mmss(f.seconds),cx,cy+28);c.fillStyle='#ffb9e8';c.font=F(600,24);c.fillText('de 45 min',cx,cy+70);c.textAlign='left';
+ // Pílula, data e nome
+ const d=new Date(S.start).toLocaleDateString('pt-BR');const pY=548;rr(c,80,pY,250,54,27);g=c.createLinearGradient(80,0,330,0);g.addColorStop(0,'#6e19d0');g.addColorStop(1,'#c61bea');c.fillStyle=g;glow('#e324e5',16);c.fill();noGlow();
+ c.fillStyle='#fff';c.font=F(800,28);c.textAlign='center';c.fillText('Bike Pop Free',205,pY+37);c.textAlign='left';c.font=F(400,28);c.fillText(d+'  ·  Bike '+fmtNum(S.bike),356,pY+37);
+ if(name){c.font=F(900,50);c.fillText(name,80,pY+116)}
+ // Distância em destaque
+ const top=pY+(name?146:84);box(40,top,1000,116,36,true);
+ c.fillStyle='#fff';c.font=F(900,32);c.fillText('DISTÂNCIA',96,top+70);c.fillStyle='#fd5bc5';c.fillRect(330,top+28,4,60);
+ const dv=br(f.distance,2);c.font=F(900,88,1);g=c.createLinearGradient(380,0,820,0);g.addColorStop(0,'#ffb2e6');g.addColorStop(.4,'#ff72c7');g.addColorStop(1,'#e98be9');c.fillStyle=g;c.fillText(dv,380,top+90);
+ const dw=c.measureText(dv).width;c.fillStyle='#fff';c.font=F(700,40,1);c.fillText('km',394+dw,top+90);
+ // RPM e velocidade
+ const m=[['RPM','médio',Math.round(f.rpmAvg),''],['RPM','máximo',Math.round(f.rpmMax),''],['Velocidade','média',br(f.speedAvg,1),'km/h'],['Velocidade','máxima',br(f.speedMax,1),'km/h']];
+ const y2=top+136;m.forEach((k,i)=>{const x=40+i*254,w=238;box(x,y2,w,150,26);c.fillStyle='#ffd6f2';c.font=F(400,22);c.fillText(k[0],x+20,y2+38);c.fillText(k[1],x+20,y2+64);
+  c.textAlign='center';c.fillStyle='#fff';c.font=F(900,50);const t=String(k[2]);c.fillText(t,x+w/2-(k[3]?22:0),y2+126);if(k[3]){const tw=c.measureText(t).width;c.font=F(400,20);c.textAlign='left';c.fillText(k[3],x+w/2-22+tw/2+6,y2+126)}c.textAlign='left'});
+ // Rota virtual
+ const y3=y2+168,rh=1218-y3;box(40,y3,1000,rh,32,true);
+ c.fillStyle='#fff';c.font=F(900,32);c.fillText('Sua rota virtual',80,y3+48);
+ c.textAlign='right';c.fillStyle='#ffd6f2';c.font=F(700,26);c.fillText(Math.round(f.calories)+' kcal',1000,y3+46);c.textAlign='left';
+ const route=(f.route||[]).filter(x=>x&&x.seconds>0),tot=route.reduce((a,x)=>a+x.seconds,0);
+ const cx0=80,cw=920,cyb=y3+92;
+ if(tot){c.save();c.lineJoin='round';c.lineWidth=6;glow('#f53ef4',14);let t=0;c.beginPath();
+  route.forEach((x,i)=>{const x1=cx0+cw*t/tot,x2=cx0+cw*(t+x.seconds)/tot,yy=cyb+(ROUTE_Y[x.kind]||0);if(!i)c.moveTo(x1,yy);else c.lineTo(x1,yy);c.lineTo(x2,yy);t+=x.seconds});
+  g=c.createLinearGradient(cx0,0,cx0+cw,0);g.addColorStop(0,'#ff5fc8');g.addColorStop(.5,'#b98bff');g.addColorStop(1,'#5fe3ff');c.strokeStyle=g;c.stroke();c.restore();noGlow()}
+ else{c.fillStyle='#ffd6f2';c.font=F(400,26);c.fillText('Pedal livre no seu ritmo.',cx0,cyb+10)}
+ const segY=y3+rh-104,sw=226;ROUTE_GROUPS.forEach(([lab,kinds,col],i)=>{const x=80+i*(sw+5);const s=route.filter(r=>kinds.includes(r.kind)).reduce((a,r)=>a+r.seconds,0);
+  rr(c,x,segY,sw-10,90,22);c.fillStyle='#1b0d2f';c.fill();c.strokeStyle=col;c.lineWidth=3;glow(col,14);c.stroke();noGlow();
+  c.textAlign='center';c.fillStyle='#fff';c.font=F(800,24);c.fillText(lab,x+(sw-10)/2,segY+38);c.fillStyle=col;c.font=F(900,30);c.fillText(tot?Math.round(s/60)+' min':'—',x+(sw-10)/2,segY+74);c.textAlign='left'});
+ // Rodapé
+ c.fillStyle='#fff';c.font=F(900,44,1);c.fillText('CLUB ',60,1296);const cw2=c.measureText('CLUB ').width;c.fillStyle=PINK;c.fillText('POP',60+cw2,1296);
+ c.fillStyle=PINK;c.fillRect(640,1258,4,52);c.fillStyle='#ffd6f2';c.font=F(600,26);c.fillText('Detalhes no seu',664,1279);c.fillStyle='#fff';c.font=F(900,26);c.fillText('POP FIT',664,1309);
  return cv.toDataURL('image/jpeg',.9)}
 const SHARE_ERR={SEM_CELULAR:'Não encontramos um celular no seu cadastro. Fale com a recepção.',LIMITE_DE_ENVIOS:'Este treino já foi enviado algumas vezes. Confira seu WhatsApp.',WHATSAPP_FALHOU:'Não conseguimos enviar agora. Tente de novo em instantes.'};
 $('share').onclick=async()=>{const b=$('share'),n=$('shareNote');b.disabled=true;b.textContent='Enviando…';n.hidden=true;
- try{let image='';try{image=shareImage()}catch{}const d=await req('free-share',{ride:S.id,image});
+ try{let image='';try{image=await shareImage()}catch{}const d=await req('free-share',{ride:S.id,image});
   n.textContent='Enviado para '+d.phone+'. Abra o WhatsApp para ver seu desempenho e o link do Pop Fit.';n.hidden=false;b.textContent='✓ Treino enviado'}
  catch(e){n.textContent=SHARE_ERR[e.code]||e.message;n.hidden=false;b.disabled=false;b.textContent='📲 Enviar meu treino por WhatsApp'}};
 addEventListener('beforeunload',e=>{if(ride&&!ending){e.preventDefault();e.returnValue=''}});

@@ -14,8 +14,10 @@ const fail=message=>{
  sheet.style.display='none';
 };
 if(!id){fail('Não foi possível identificar a aula. Abra novamente pelo botão Ver seu desempenho.');return;}
+const isFree=/^free-\d+$/.test(String(id));
+if(isFree&&(!record||String(record.sessionId)!==String(id))){fail('Não foi possível abrir este treino. Abra novamente pelo botão Ver desempenho.');return;}
 // Atualiza os indicadores da aula a cada abertura: evita posição antiga no sessionStorage.
-try{
+if(!isFree)try{
  const token=sessionStorage.getItem('clubpop_token');
  if(!token)throw Error('Sessão expirada');
  const response=await fetch('/api/auth?route=pop-fit&action=performance&id='+encodeURIComponent(id),{headers:{Authorization:'Bearer '+token},cache:'no-store'});
@@ -63,7 +65,7 @@ if(second[1]){
  const seat=[p.bike_position,p.bike_number,p.bike_slot,p.seat_number,p.device_number,p.sensor_position,quality.bike_position,quality.bike_number].find(v=>v!==null&&v!==undefined&&/^(?:[1-9]|[12][0-9]|3[0-4])$/.test(String(v).trim()));
  second[1].textContent=seat==null?'—':'Bike '+String(Number(seat));
 }
-if(second[2])second[2].textContent=number(p.monitored_members);
+if(second[2]&&!isFree)second[2].textContent=number(p.monitored_members);
 // Ajuste exclusivo dos três cartões da segunda linha, preservando a posição da seção seguinte.
 const row=sheet.querySelector('.second');
 if(row){
@@ -81,7 +83,15 @@ put('.route-head span b',distance+' km');
 const date=new Date(p.starts_at||'');
 if(!Number.isNaN(date.getTime()))put('.date span:last-child','▦  '+new Intl.DateTimeFormat('pt-BR',{day:'2-digit',month:'short',year:'numeric',timeZone:'America/Sao_Paulo'}).format(date).toUpperCase());
 put('.student',record.memberName||'Aluno Bike Pop');
-put('.class',(p.class_name||'Bike Pop')+'  ·  Aula finalizada');
+put('.class',isFree?'Bike Pop Free  ·  Treino individual':(p.class_name||'Bike Pop')+'  ·  Aula finalizada');
+if(isFree){
+ // Treino individual: sem turma. O terceiro cartão mostra o tipo de monitoramento.
+ const third=sheet.querySelectorAll('.second .metric')[2];
+ if(third){const t=third.querySelector('.title');if(t)t.innerHTML='Monitora-<br>mento';const v=third.querySelector('.val');if(v){v.textContent='Individual';v.style.fontSize='3.2cqw'}}
+ const parts=sheet.querySelectorAll('.summary .part');
+ const head=parts[0]?.querySelector('strong');if(head){const icon=head.querySelector('svg');head.textContent=' Resumo do Treino';if(icon)head.prepend(icon)}
+ const kcal=parts[2]?.querySelector('span');if(kcal){kcal.innerHTML='Calorias<br><b>'+number(p.calories_estimated)+' kcal</b>'}
+}
 const summary=sheet.querySelectorAll('.summary .part b');
 if(summary[0])summary[0].textContent=p.duration_seconds==null?'—':Math.round(Number(p.duration_seconds)/60)+' min';
 if(summary[1])summary[1].textContent=number(p.class_calories)+' kcal';

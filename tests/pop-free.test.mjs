@@ -36,7 +36,8 @@ const f=await freeFinish(db,10,{ride:s.ride.id,metrics:{seconds:99999,distance:1
 assert.equal(f.saved,true);assert.equal(f.metrics.seconds,1200);assert.equal(f.metrics.distance,12.35);
 const a=sql.prepare("SELECT * FROM pop_fit_manual_activities").get();
 assert.equal(a.activity_name,'Bike Pop Free');assert.equal(a.activity_date,'2026-12-10');assert.equal(a.start_time,'18:00');assert.equal(a.calories,410);
-assert.deepEqual(JSON.parse(a.extra_metrics),{unit:'bike',source:'bike-pop-free',bike:'21',distance:12.35,speedAvg:20.4,speedMax:33.3,duration:20,rpmAvg:82,rpmMax:131});
+assert.deepEqual(JSON.parse(a.extra_metrics),{unit:'bike',source:'bike-pop-free',bike:'21',distance:12.35,speedAvg:20.4,speedMax:33.3,duration:20,rpmAvg:82,rpmMax:131,route:[]});
+{const {cleanRoute}=await import('../lib/pop-free.mjs');assert.deepEqual(cleanRoute([{kind:'plano',seconds:50,km:0.3},{kind:'hack',seconds:5},{kind:'sprint',seconds:100,km:9}],120),[{kind:'plano',seconds:50,km:0.3},{kind:'sprint',seconds:70,km:2.333}]);}
 assert.equal((await freeFinish(db,10,{ride:s.ride.id,metrics:{seconds:5}},t0+21*60e3)).already,true);
 assert.equal(sql.prepare("SELECT COUNT(*) n FROM pop_fit_manual_activities").get().n,1);
 assert.equal((await freeBikes(db,11,t0+21*60e3)).bikes.find(b=>b.number==='21').available,true);
