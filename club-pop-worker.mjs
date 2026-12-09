@@ -1,4 +1,5 @@
 import {freeBikes,freeStart,freeGo,freeFinish,freeShare} from "./lib/pop-free.mjs";
+import {accessState,requestAccess,hasRelease,useRelease,adminList as freeAccessList,adminMember as freeAccessMember,adminRelease as freeAccessRelease,adminCancel as freeAccessCancel} from "./lib/pop-free-access.mjs";
 import {saveRule,recordReply,saveRuleSteps,saveFollowupSettings} from './lib/trial-followup.mjs';
 import {studentPopMusic,adminPopMusic,publicPopMusic,ADMIN_PAGE as POP_MUSIC_PAGE} from './lib/pop-music.mjs';
 import {profilePhotoRoute} from './lib/profile-photo.mjs';
@@ -2544,6 +2545,39 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         if(!vr.ok||vd.role!=="admin")return json({ok:false,error:"NAO_AUTORIZADO"},403);
         return adminRecords(request,env.DB,url,json);
       }
+      // Bike Pop Free: a recepção encontra o aluno, sincroniza com a EVO (1 consulta) e libera o pedal.
+      if(url.pathname==="/admin/pop-free-access"&&["GET","POST"].includes(request.method)){
+        const ck=request.headers.get("x-clubpop-admin-cookie")||"";
+        if(!ck)return json({ok:false,error:"NAO_AUTORIZADO"},401);
+        const vr=await fetch("https://loja-pop-green.vercel.app/api/admin-auth?route=me",{headers:{Cookie:ck,Accept:"application/json"},cache:"no-store"});
+        const vd=await vr.json().catch(()=>({}));
+        const perms=vd.permissions||[];
+        if(!vr.ok||!(vd.role==="admin"||vd.role==="reception"&&perms.some(p=>p==="*"||p==="/admin-bike-pop-free.html")&&(!Array.isArray(vd.units)||vd.units.includes("bike"))))return json({ok:false,error:"NAO_AUTORIZADO"},403);
+        if(request.method==="GET")return json({ok:true,...await freeAccessList(env.DB,{q:url.searchParams.get("q")||""})});
+        let b;try{b=await request.json()}catch{return json({ok:false,error:"JSON_INVALIDO"},400)}
+        const op=String(b?.action||"");
+        if(op==="search"){
+          const cpf=normalizeCpf(b.cpf);if(!/^\d{11}$/.test(cpf))return json({ok:false,error:"CPF_INVALIDO"},400);
+          return json({ok:true,...await freeAccessList(env.DB,{cpfHash:await sha256(cpf)})});
+        }
+        if(op==="sync"){
+          const m=await freeAccessMember(env.DB,b.memberId);if(!m)return json({ok:false,error:"ALUNO_NAO_ENCONTRADO"},404);
+          let r;
+          if(m.evo_member_id)r=await popLiveEvoImport(env,"bike","id",String(m.evo_member_id));
+          else{
+            const cpf=normalizeCpf(b.cpf);if(!/^\d{11}$/.test(cpf))return json({ok:false,error:"INFORME_CPF"},400);
+            if(await sha256(cpf)!==m.cpf_hash)return json({ok:false,error:"CPF_NAO_CONFERE"},409);
+            r=await popLiveEvoImport(env,"bike","cpf",cpf);
+          }
+          if(!r.ok)return json({ok:false,error:r.error},r.status||400);
+          if(r.memberId&&Number(r.memberId)!==Number(m.id))return json({ok:false,error:"CADASTROS_CONFLITANTES"},409);
+          return json({ok:true,synced:true,evo_id:String(r.idMember),name:r.name||""});
+        }
+        const by=String(vd.name||vd.email||vd.username||vd.role||"");
+        const r=op==="release"?await freeAccessRelease(env.DB,{memberId:b.memberId,kind:String(b.kind||""),by}):op==="cancel"?await freeAccessCancel(env.DB,{id:b.id}):{error:"ACAO_INVALIDA",status:400};
+        if(r.error)return json({ok:false,error:r.error},r.status||400);
+        return json({ok:true,...r});
+      }
       if(url.pathname==="/admin/pop-live-events"){
         const ck=request.headers.get("x-clubpop-admin-cookie")||"";
         if(!ck)return json({ok:false,error:"NAO_AUTORIZADO"},401);
@@ -2693,15 +2727,13 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         // Own EVO id in that unit; with shared access (e.g. Bike Pop recurring plan that also opens Gym Pop) the student
         // has no id in the other unit and checks in with the cross-unit id 800000000000+members.id, the same one the
         // tablet uses when the teacher adds that student by CPF (names, photo and results resolve from the home unit).
-        const ownId=String((unit==="gym"?linkedGym:member.evo_member_id)||"");
-        const crossUnit=!/^\d+$/.test(ownId)&&Number.isSafeInteger(Number(member.id))&&Number(member.id)>0;
-        const memberId=crossUnit?String(800000000000+Number(member.id)):ownId;
-        if(!/^\d+$/.test(memberId))return json({ok:false,error:"ID_EVO_NAO_VINCULADO"},403);
-        const homeUnit=crossUnit?(unit==="gym"?"bike":"gym"):unit,homeId=crossUnit?String((unit==="gym"?member.evo_member_id:linkedGym)||""):memberId;
-        const action=String(url.searchParams.get("action")||(request.method==="GET"?"classes":"checkin"));
-        if(unit==="bike"&&["free-bikes","free-start","free-go","free-finish","free-share"].includes(action)){
-          const mid=Number(member.id);
-          if(action==="free-bikes"&&request.method==="GET")return json({ok:true,...await freeBikes(env.DB,mid)});
+        const freeAction=String(url.searchParams.get("action")||"");
+        if(unit==="bike"&&["free-access","free-bikes","free-start","free-go","free-finish","free-share"].includes(freeAction)){
+          const mid=Number(member.id),action=freeAction;
+          // Bike Pop Free é pago: o aluno pede a liberação (mesmo antes do vínculo com a EVO) e a recepção libera.
+          const evoOwn=member.evo_member_id?String(member.evo_member_id):null;
+          if(action==="free-access")return json({ok:true,access:request.method==="POST"?await requestAccess(env.DB,mid,Date.now(),evoOwn):await accessState(env.DB,mid,Date.now(),evoOwn)});
+          if(action==="free-bikes"&&request.method==="GET")return json({ok:true,...await freeBikes(env.DB,mid,Date.now(),evoOwn)});
           if(request.method!=="POST")return json({ok:false,error:"METODO_INVALIDO"},405);
           let b;try{b=await request.json()}catch{return json({ok:false,error:"JSON_INVALIDO"},400)}
           if(action==="free-share"){
@@ -2718,10 +2750,16 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
               return json({ok:true,...r});
             }catch(e){console.error("POP_FREE_SHARE",String(e.message||e).slice(0,120));return json({ok:false,error:"WHATSAPP_FALHOU"},502)}
           }
-          const r=action==="free-start"?await freeStart(env.DB,mid,b||{}):action==="free-go"?await freeGo(env.DB,mid,b||{}):await freeFinish(env.DB,mid,b||{});
+          const r=action==="free-start"?await freeStart(env.DB,mid,b||{},Date.now(),async()=>await hasRelease(env.DB,mid,Date.now(),evoOwn)?null:{error:"AGUARDANDO_LIBERACAO",status:403},evoOwn):action==="free-go"?await freeGo(env.DB,mid,b||{},Date.now(),rideId=>useRelease(env.DB,mid,rideId,Date.now(),evoOwn)):await freeFinish(env.DB,mid,b||{});
           if(r.error)return json({ok:false,error:r.error},r.status||400);
           return json({ok:true,...r});
         }
+        const ownId=String((unit==="gym"?linkedGym:member.evo_member_id)||"");
+        const crossUnit=!/^\d+$/.test(ownId)&&Number.isSafeInteger(Number(member.id))&&Number(member.id)>0;
+        const memberId=crossUnit?String(800000000000+Number(member.id)):ownId;
+        if(!/^\d+$/.test(memberId))return json({ok:false,error:"ID_EVO_NAO_VINCULADO"},403);
+        const homeUnit=crossUnit?(unit==="gym"?"bike":"gym"):unit,homeId=crossUnit?String((unit==="gym"?member.evo_member_id:linkedGym)||""):memberId;
+        const action=String(url.searchParams.get("action")||(request.method==="GET"?"classes":"checkin"));
         if(action==="devices"&&request.method==="GET"){
           const classId=String(url.searchParams.get("class_id")||""),manual=/^manual-([1-9]\d*)$/.exec(classId);
           if(!manual&&!/^\d+$/.test(classId))return json({ok:false,error:"AULA_INVALIDA"},400);
@@ -2746,9 +2784,12 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
             ?await env.DB.prepare("SELECT id FROM pop_live_sessions WHERE id=? AND unit=? AND source='manual' LIMIT 1").bind(Number(manual[1]),unit).all()
             :await env.DB.prepare("SELECT id FROM pop_live_sessions WHERE unit=? AND source_class_id=? AND source='d1' AND status IN ('planned','running') ORDER BY id DESC LIMIT 1").bind(unit,classId).all();
           const sid=sessions.results?.[0]?.id;
-          if(!sid)return json({ok:true,already_registered:false});
+          // Bike: aluno agendado nesta aula pode escolher monitoramento individual (Bike Pop Free) em vez do telão.
+          let booked=false;
+          if(unit==="bike"&&!manual&&!crossUnit){try{booked=!!(await env.DB.prepare("SELECT 1 FROM checkin_reservation_snapshots WHERE unit='bike' AND session_id=? AND evo_member_id=? AND removed=0 LIMIT 1").bind(classId,memberId).first())}catch{}}
+          if(!sid)return json({ok:true,already_registered:false,booked});
           const assigned=await env.DB.prepare(`SELECT d.reference_number,d.device_type FROM pop_live_session_devices a JOIN pop_live_devices d ON d.id=a.device_id WHERE a.session_id=? AND a.member_id=? LIMIT 1`).bind(sid,memberId).first();
-          return json({ok:true,already_registered:!!assigned,session_id:sid,device_number:assigned?.reference_number||null,device_type:assigned?.device_type||null});
+          return json({ok:true,already_registered:!!assigned,booked,session_id:sid,device_number:assigned?.reference_number||null,device_type:assigned?.device_type||null});
         }
         if(action==="health"&&request.method==="GET"){
           const master=await env.DB.prepare("SELECT personal_json FROM evo_member_master WHERE unit=? AND evo_member_id=? LIMIT 1").bind(homeUnit,homeId).first();
