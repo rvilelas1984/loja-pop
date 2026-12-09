@@ -19,6 +19,12 @@ if(route==="vendas"){
  if(req.method!=="GET")return send(res,405,{ok:false,error:"METODO_INVALIDO"});
  const q=new URLSearchParams();for(const key of ["unit","from","to"]){const v=req.query[key];if(typeof v!=="string"||v.length>20)return send(res,400,{ok:false,error:"PARAMETROS_INVALIDOS"});q.set(key,v)}
  try{const r=await fetch(WORKER+"/admin/sales-dashboard?"+q,{headers:{"x-clubpop-admin-cookie":String(req.headers.cookie||"")},cache:"no-store",signal:AbortSignal.timeout(25000)});const d=await r.json();return send(res,r.status,d)}catch{return send(res,502,{ok:false,error:"FALHA_D1"})}
+}if(route==="pop-free-access"){
+ // Bike Pop Free: o worker confere o papel (admin ou recepção com a página liberada).
+ if(!session(req))return send(res,401,{ok:false,error:"NAO_AUTORIZADO"});
+ if(!["GET","POST"].includes(req.method))return send(res,405,{ok:false,error:"METODO_INVALIDO"});
+ const q=new URLSearchParams();const v=req.query.q;if(v!==undefined){if(typeof v!=="string"||v.length>80)return send(res,400,{ok:false,error:"PARAMETROS_INVALIDOS"});q.set("q",v)}
+ try{const body=req.method==="POST"?JSON.stringify(typeof req.body==="string"?JSON.parse(req.body||"{}"):req.body||{}):undefined;const r=await fetch(WORKER+"/admin/pop-free-access?"+q,{method:req.method,headers:{"x-clubpop-admin-cookie":String(req.headers.cookie||""),"content-type":"application/json"},body,cache:"no-store",signal:AbortSignal.timeout(25000)});return send(res,r.status,await r.json())}catch{return send(res,502,{ok:false,error:"FALHA_CONEXAO_WORKER"})}
 }if(route==="activity-center"){
  const sess=session(req);if(!sess||sess.role!=="admin")return send(res,401,{ok:false,error:"Sessão administrativa inválida"});
  if(req.method!=="GET")return send(res,405,{ok:false,error:"METODO_INVALIDO"});

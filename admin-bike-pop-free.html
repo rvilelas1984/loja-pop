@@ -1,0 +1,92 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Club Pop — Bike Pop Free</title><link rel="stylesheet" href="/admin-common.css"><style>
+[hidden]{display:none!important}body{font-family:Inter,system-ui,sans-serif;background:#f5f6f8;color:#171b21;margin:0}main{max-width:1120px;margin:auto;padding:28px 18px 90px}h1{font-size:28px;margin:0 0 4px}h2{font-size:18px;margin:0 0 10px}
+.panel{background:#fff;border:1px solid #e1e5e9;border-radius:18px;padding:18px;margin:14px 0}.muted{color:#647080;font-size:13px}
+input,button{font:inherit;padding:11px 12px;border:1px solid #d8dfe6;border-radius:10px}button{cursor:pointer;background:#15191f;color:#fff;font-weight:700}button.ghost{background:#fff;color:#15191f}button:disabled{opacity:.45;cursor:not-allowed}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:14px}@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.req{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;border:1px solid #e5e9ed;border-radius:12px;margin-top:8px;background:#fff;color:#171b21;width:100%;text-align:left;font-weight:400}.req:hover{border-color:#9aa6b2}.req.sel{border-color:#e6007e;box-shadow:0 0 0 2px #ffd0ea}
+.req b{display:block}.tag{font-size:11px;font-weight:800;padding:3px 8px;border-radius:99px;white-space:nowrap}.t-wait{background:#fff4d6;color:#7a5500}.t-ok{background:#ddf6ea;color:#0f6b45}.t-no{background:#fde4e7;color:#9b1c31}.t-use{background:#e3ecff;color:#1d4bb8}.t-off{background:#eceff2;color:#59636e}
+.step{border:1px solid #e5e9ed;border-radius:14px;padding:14px;margin-top:10px;opacity:.55}.step.on{opacity:1;border-color:#e6007e;box-shadow:0 0 0 2px #ffd0ea}.step.done{opacity:1;border-color:#9fd9bd}
+.sh{display:flex;align-items:center;gap:10px;font-weight:800}.num{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#e9edf1;font-size:14px;flex:none}.step.on .num{background:#e6007e;color:#fff}.step.done .num{background:#0f6b45;color:#fff}
+.sb{margin:10px 0 0 38px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row input{flex:1 1 180px}
+.kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}@media(max-width:560px){.kinds{grid-template-columns:1fr}}.kind{background:#fff;color:#171b21;text-align:left;padding:14px;font-weight:400}.kind b{display:block;font-size:15px}.kind.sel{border-color:#e6007e;box-shadow:0 0 0 2px #ffd0ea;background:#fff5fb}
+.go{width:100%;padding:16px;font-size:17px;background:#e6007e;border-color:#e6007e}.okbox{background:#ddf6ea;color:#0f6b45;border-radius:12px;padding:12px;margin-top:10px;font-weight:700}
+#notice{min-height:22px;color:#a13d32;font-weight:600}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:9px 6px;border-bottom:1px solid #eef1f4}th{font-size:12px;color:#647080;font-weight:700}
+</style></head><body><main>
+<h1>Bike Pop Free</h1><p class="muted">Libere o pedal dos alunos. O aluno escolhe Bike Pop Free no Pop Live, a tela dele fica em “aguardando liberação” e abre sozinha assim que você liberar aqui.</p>
+<div id="notice" role="status"></div>
+<div class="grid">
+ <section class="panel"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Aguardando liberação</h2><button class="ghost" id="refresh" type="button">Atualizar</button></div>
+  <p class="muted" id="pendHint">Carregando…</p><div id="pending"></div></section>
+ <section class="panel"><h2>Liberar acesso</h2>
+  <div class="step" id="st1"><div class="sh"><span class="num">1</span>Encontre o aluno</div><div class="sb">
+   <p class="muted" style="margin:0 0 8px">Toque em um pedido ao lado ou busque pelo nome, ID EVO ou CPF.</p>
+   <div class="row"><input id="q" placeholder="Nome ou ID EVO" autocomplete="off"><button id="qGo" type="button">Buscar</button></div>
+   <div class="row" style="margin-top:8px"><input id="qCpf" inputmode="numeric" placeholder="CPF (somente números)" autocomplete="off"><button id="cpfGo" class="ghost" type="button">Buscar por CPF</button></div>
+   <div id="found"></div><div id="who" class="okbox" hidden></div></div></div>
+  <div class="step" id="st2"><div class="sh"><span class="num">2</span>Sincronize com a EVO</div><div class="sb">
+   <p class="muted" id="syncInfo" style="margin:0 0 8px">Traz o cadastro desse aluno da EVO para o Club Pop (1 consulta).</p>
+   <div class="row" id="syncCpfRow" hidden><input id="syncCpf" inputmode="numeric" placeholder="CPF do aluno (para achar na EVO)" autocomplete="off"></div>
+   <div class="row" style="margin-top:8px"><button id="sync" type="button">Sincronizar com a EVO</button></div><div id="syncOk" class="okbox" hidden></div></div></div>
+  <div class="step" id="st3"><div class="sh"><span class="num">3</span>Escolha a liberação</div><div class="sb"><div class="kinds" id="kinds"></div></div></div>
+  <div class="step" id="st4"><div class="sh"><span class="num">4</span>Libere o pedal</div><div class="sb">
+   <button class="go" id="release" type="button">Liberar Bike Pop Free</button><div id="relOk" class="okbox" hidden></div>
+   <p class="muted" style="margin:8px 0 0">A liberação vale para um pedal de até 45 minutos, até o fim do dia.</p></div></div>
+ </section>
+</div>
+<section class="panel"><h2>Liberações de hoje</h2><div id="today" class="muted">Carregando…</div></section>
+</main><script src="/admin-common.js"></script><script>
+(()=>{
+const $=id=>document.getElementById(id);
+const KINDS=[['totalpass','Check-in TotalPass','O aluno fez check-in pelo app TotalPass'],['wellhub','Check-in Wellhub (Gympass)','O aluno fez check-in pelo app Wellhub/Gympass'],['avulsa','Aula avulsa','Pagamento feito aqui na recepção']];
+const ERR={NAO_AUTORIZADO:'Sem permissão para esta tela.',CPF_INVALIDO:'CPF inválido.',INFORME_CPF:'Informe o CPF do aluno para achar o cadastro na EVO.',CPF_NAO_CONFERE:'Esse CPF não é o da conta do aluno no Pop Live.',ALUNO_NAO_ENCONTRADO:'Aluno não encontrado na EVO. Confira se o cadastro foi feito na unidade Bike Pop.',SINCRONIZE_COM_EVO:'Sincronize o aluno com a EVO antes de liberar.',JA_LIBERADO:'Esse aluno já está liberado hoje.',LIBERACAO_JA_USADA:'Essa liberação já foi usada.',CADASTROS_CONFLITANTES:'Há dois cadastros para esse aluno. Fale com o administrador.',CONFLITO_CPF_ID_EVO:'O CPF não confere com o cadastro EVO vinculado. Fale com o administrador.',CPF_VINCULADO_A_OUTRO_EVO:'Esse CPF já está vinculado a outro cadastro EVO. Fale com o administrador.'};
+const STATUS={pending:['Aguardando','t-wait'],released:['Liberado · ainda não pedalou','t-ok'],used:['Usado','t-use'],cancelled:['Cancelado','t-off'],expired:['Vencido','t-off']};
+let sel=null,kind='',syncedNow=false,released=null,items=[];
+const el=(t,txt,cls)=>{const e=document.createElement(t);if(txt!=null)e.textContent=String(txt);if(cls)e.className=cls;return e};
+const hm=s=>s?new Date(s).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'}):'';
+const ago=s=>{const m=Math.max(0,Math.round((Date.now()-Date.parse(s))/60000));return m<1?'agora':m<60?'há '+m+' min':'há '+Math.floor(m/60)+' h'};
+const notice=t=>{$('notice').textContent=t||''};
+async function api(body,q){const r=await fetch('/api/admin-auth?route=pop-free-access'+(q?'&q='+encodeURIComponent(q):''),{method:body?'POST':'GET',credentials:'include',cache:'no-store',headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const d=await r.json().catch(()=>({}));if(!r.ok||!d.ok){const e=Error(ERR[d.error]||'Não foi possível concluir agora. Tente de novo.');e.code=d.error;throw e}return d}
+const digits=v=>String(v||'').replace(/\D/g,'');
+
+// Passo a passo: só o passo atual fica em destaque e cada ação só abre quando os anteriores estão completos.
+function paint(){
+ const s1=!!sel,s2=s1&&(sel.synced||syncedNow),s3=s2&&!!kind,s4=!!released;
+ const cur=!s1?1:!s2?2:!s3?3:4;
+ [1,2,3,4].forEach(n=>{const st=$('st'+n);st.classList.toggle('on',n===cur&&!s4);st.classList.toggle('done',n<cur||s4&&n===4)});
+ $('who').hidden=!s1;if(s1)$('who').textContent='✓ '+sel.name+(sel.cpf?' · CPF '+sel.cpf:'')+(sel.evo_id?' · ID EVO '+sel.evo_id:'');
+ $('sync').disabled=!s1;$('syncCpfRow').hidden=!s1||!!sel.evo_id;
+ $('syncInfo').textContent=!s1?'Traz o cadastro desse aluno da EVO para o Club Pop (1 consulta).':sel.evo_id?'Cadastro já vinculado à EVO (ID '+sel.evo_id+'). Sincronize para trazer os dados mais recentes, se quiser.':'Esse aluno ainda não está vinculado à EVO. Informe o CPF dele para buscar o cadastro.';
+ $('syncOk').hidden=!syncedNow;
+ document.querySelectorAll('.kind').forEach(b=>{b.disabled=!s2||s4;b.classList.toggle('sel',b.dataset.k===kind)});
+ $('release').disabled=!s3||s4;$('relOk').hidden=!s4;
+ if(s4)$('relOk').textContent='✓ Liberado ('+(KINDS.find(k=>k[0]===released.kind)||[,''])[1]+'). A tela do aluno abre sozinha em alguns segundos.';
+}
+function choose(m){sel={...m};kind='';syncedNow=false;released=null;$('syncCpf').value='';$('found').replaceChildren();
+ const a=m.access||items.find(i=>i.member_id===m.member_id&&['pending','released'].includes(i.status));
+ if(a&&a.status==='released'){released=a;kind=a.kind}
+ notice(a&&a.status==='released'?'Esse aluno já está liberado hoje.':'');paintPending();paint()}
+function card(m,extra){const b=el('button',null,'req'+(sel&&sel.member_id===m.member_id?' sel':''));b.type='button';const l=el('span');l.append(el('b',m.name),el('span',[m.cpf&&'CPF '+m.cpf,m.evo_id&&'ID EVO '+m.evo_id].filter(Boolean).join(' · ')||'Sem vínculo EVO','muted'));b.append(l);if(extra)b.append(extra);b.onclick=()=>choose(m);return b}
+function paintPending(){const host=$('pending');host.replaceChildren();const list=items.filter(i=>i.status==='pending');
+ $('pendHint').textContent=list.length?list.length+(list.length>1?' alunos esperando':' aluno esperando'):'Nenhum aluno aguardando agora. A lista atualiza sozinha.';
+ for(const i of list){const t=el('span',ago(i.requested_at),'tag t-wait');host.append(card(i,t))}}
+function paintToday(){const host=$('today');const list=items.filter(i=>i.status!=='pending');if(!list.length){host.textContent='Nenhuma liberação hoje.';return}
+ const t=el('table'),h=el('tr');['Aluno','Liberação','Situação','Por','Hora',''].forEach(x=>h.append(el('th',x)));t.append(h);
+ for(const i of list){const r=el('tr'),st=i.status==='used'&&i.ride_status==='active'?['Pedalando agora','t-use']:STATUS[i.status]||[i.status,'t-off'];const sc=el('td');sc.append(el('span',st[0],'tag '+st[1]));const act=el('td');
+  if(i.status==='released'){const c=el('button','Cancelar','ghost');c.type='button';c.onclick=async()=>{if(!confirm('Cancelar a liberação de '+i.name+'?'))return;c.disabled=true;try{await api({action:'cancel',id:i.id});if(released&&released.id===i.id){released=null;kind=''}await load()}catch(e){notice(e.message);c.disabled=false}};act.append(c)}
+  r.append(el('td',i.name),el('td',i.kind_label),sc,el('td',i.released_by),el('td',hm(i.released_at)),act);t.append(r)}
+ host.replaceChildren(t)}
+async function load(){try{const d=await api();items=d.items||[];if(sel&&!released){const a=items.find(i=>i.member_id===sel.member_id&&i.status==='released');if(a){released=a;kind=a.kind}}paintPending();paintToday();paint()}catch(e){notice(e.message)}}
+function showFound(list){const host=$('found');host.replaceChildren();if(!list.length){host.append(el('p','Nenhum aluno encontrado. O aluno precisa ter conta no Pop Live (CPF e PIN) para pedir a liberação.','muted'));return}
+ for(const m of list){const a=m.access&&m.access.status!=='none'?el('span',(STATUS[m.access.status]||['',''])[0],'tag '+(STATUS[m.access.status]||['','t-off'])[1]):null;host.append(card(m,a))}}
+$('qGo').onclick=async()=>{const q=$('q').value.trim();if(q.length<3&&!/^\d+$/.test(q))return notice('Digite pelo menos 3 letras do nome ou o ID EVO.');notice('');try{showFound((await api(null,q)).found||[])}catch(e){notice(e.message)}};
+$('q').onkeydown=e=>{if(e.key==='Enter')$('qGo').click()};
+$('cpfGo').onclick=async()=>{const cpf=digits($('qCpf').value);if(cpf.length!==11)return notice('Digite os 11 números do CPF.');notice('');try{const d=await api({action:'search',cpf});$('qCpf').value='';showFound(d.found||[]);if((d.found||[]).length===1)choose(d.found[0])}catch(e){notice(e.message)}};
+$('sync').onclick=async()=>{const b=$('sync');const cpf=digits($('syncCpf').value);if(!sel.evo_id&&cpf.length!==11)return notice('Informe os 11 números do CPF do aluno.');b.disabled=true;b.textContent='Sincronizando…';notice('');
+ try{const d=await api({action:'sync',memberId:sel.member_id,...(sel.evo_id?{}:{cpf})});sel.evo_id=d.evo_id;sel.synced=true;syncedNow=true;$('syncCpf').value='';$('syncOk').textContent='✓ Sincronizado com a EVO'+(d.name?' · '+d.name:'')+' · ID '+d.evo_id}catch(e){notice(e.message)}finally{b.textContent='Sincronizar com a EVO';paint()}};
+for(const [k,t,d] of KINDS){const b=el('button',null,'kind');b.type='button';b.dataset.k=k;b.append(el('b',t),el('span',d,'muted'));b.onclick=()=>{kind=k;paint()};$('kinds').append(b)}
+$('release').onclick=async()=>{const b=$('release');b.disabled=true;b.textContent='Liberando…';notice('');
+ try{const d=await api({action:'release',memberId:sel.member_id,kind});released=d.access;await load()}catch(e){notice(e.message);if(e.code==='JA_LIBERADO')await load()}finally{b.textContent='Liberar Bike Pop Free';paint()}};
+$('refresh').onclick=load;
+load();setInterval(()=>{if(!document.hidden)load()},10000);
+})();
+</script></body></html>

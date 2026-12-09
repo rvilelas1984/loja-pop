@@ -39,6 +39,7 @@ h2{font-size:26px;margin:0 0 8px;letter-spacing:-.02em;line-height:1.15}
 .howto li{counter-increment:s;display:flex;gap:10px;align-items:flex-start;color:#e9def7;font-size:15px;line-height:1.4}
 .howto li::before{content:counter(s);flex:none;width:24px;height:24px;border-radius:50%;background:var(--pink);color:#2a0a1d;font-weight:800;font-size:13px;display:grid;place-items:center}
 .howto b{color:#fff}.sheet .small{font-size:12px}
+.wbox{display:grid;gap:6px;text-align:left;background:#1b0d2f;border:1px solid #3a2d55;border-radius:16px;padding:14px 16px;font-size:15px;color:#fff;width:100%;box-sizing:border-box}.wbox b{color:var(--pink);font-size:13px;letter-spacing:.08em;text-transform:uppercase}
 .spin{width:44px;height:44px;border-radius:50%;border:4px solid #3a2d55;border-top-color:var(--pink);animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(1turn)}}
 
 /* Monitoramento: o mesmo painel do "Monitore sua aula", dimensionado pela altura da tela (cqh), sem rolagem. */
@@ -143,6 +144,18 @@ h2{font-size:26px;margin:0 0 8px;letter-spacing:-.02em;line-height:1.15}
  <section class="screen on" id="sLoad"><div class="center"><div class="spin" aria-hidden="true"></div><p class="sub" id="loadMsg">Carregando as bikes…</p></div></section>
 
  <section class="screen" id="sErr"><div class="center"><p id="errMsg" class="sub" style="font-size:16px;color:#fff"></p><a class="cta ghost" href="/pop-live.html">Voltar ao Pop Live</a></div></section>
+
+ <section class="screen" id="sWait">
+  <button class="back" type="button" data-pop>‹ Voltar</button>
+  <div class="center">
+   <div class="eyebrow">BIKE POP FREE</div>
+   <div class="spin" aria-hidden="true"></div>
+   <h2 style="margin:0">Aguardando liberação da recepção</h2>
+   <p class="sub" id="waitHello">Vá até a recepção e informe seu nome para liberar o seu pedal.</p>
+   <div class="wbox"><b>Formas de liberação</b><span>✔ Check-in TotalPass</span><span>✔ Check-in Wellhub (Gympass)</span><span>✔ Aula avulsa, paga na recepção</span></div>
+   <p class="sub" style="font-size:13px">Esta tela abre sozinha assim que a recepção liberar. Não precisa fechar o app.</p>
+  </div>
+ </section>
 
  <section class="screen" id="sMode">
   <button class="back" type="button" data-pop>‹ Voltar</button>
@@ -268,7 +281,7 @@ const API='/api/auth?route=pop-live-student&unit=bike&action=';
 const LIMIT=45*60,SAVE_KEY='clubpop_free_ride';
 const KMH_PER_RPM=Math.PI*0.44*3*60/1000; // mesma conta do tablet do Pop Live
 const ZN=['RECUPERAÇÃO','SUBIDA ÍNGREME','SUBIDA MODERADA','ESTRADA PLANA','RETA RÁPIDA','SPRINT'],ZC=['#67d6ff','#ff6a3d','#ffe052','#43f2a4','#c28aff','#ff55b8'];
-const ERR={BIKE_EM_USO:'Essa bike acabou de ser escolhida por outra pessoa. Escolha outra.',BIKE_SEM_SENSOR:'Essa bike ainda não tem sensor cadastrado. Escolha outra.',BIKE_INVALIDA:'Bike não encontrada. Atualize a lista.',NAO_AUTORIZADO:'Sua sessão expirou. Entre novamente pelo Pop Live.'};
+const ERR={BIKE_EM_USO:'Essa bike acabou de ser escolhida por outra pessoa. Escolha outra.',BIKE_SEM_SENSOR:'Essa bike ainda não tem sensor cadastrado. Escolha outra.',BIKE_INVALIDA:'Bike não encontrada. Atualize a lista.',NAO_AUTORIZADO:'Sua sessão expirou. Entre novamente pelo Pop Live.',AGUARDANDO_LIBERACAO:'A recepção ainda não liberou o seu pedal (ou a liberação foi cancelada). Fale com a recepção.'};
 const hasBt=!!(navigator.bluetooth&&navigator.bluetooth.requestDevice);
 let bikes=[],pick=null,active=null,weight=null,name='';
 let ride=null,dev=null,chr=null,timer=null,wake=null,ending=false;
@@ -584,7 +597,14 @@ addEventListener('beforeunload',e=>{if(ride&&!ending){e.preventDefault();e.retur
  const saved=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
  if(active){if(saved&&saved.id===active.id){mode=saved.mode||'livre';if(saved.workout){level=saved.workout.level;style=saved.workout.style;workout=LIB.find(x=>x.id===saved.workout.id)||null}}else mode='livre';show('sBikes');return}
  level=localStorage.getItem('clubpop_popy_level')||popyLast.level||'';style=localStorage.getItem('clubpop_popy_style')||popyLast.style||'';
- show('sMode')})();
+ // Bike Pop Free é pago: sem liberação da recepção, o aluno espera aqui e a tela abre sozinha.
+ let acc=null;try{acc=(await req('free-access',{})).access}catch(e){return fail(e.message)}
+ if(acc&&acc.status==='released'){show('sMode');return}
+ if(name)$('waitHello').textContent=name+', vá até a recepção e informe seu nome para liberar o seu pedal.';
+ show('sWait');
+ let waiting=true;
+ const poll=async()=>{if(document.hidden||!waiting)return;try{const a=(await req('free-access')).access;if(!waiting)return;if(a&&a.status==='released'){waiting=false;clearInterval(waitTimer);buzz();show('sMode')}else if(a&&a.status==='none')await req('free-access',{})}catch{}};
+ const waitTimer=setInterval(poll,4000);document.addEventListener('visibilitychange',poll)})();
 })();
 </script>
 </body></html>
