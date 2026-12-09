@@ -35,6 +35,10 @@ h2{font-size:26px;margin:0 0 8px;letter-spacing:-.02em;line-height:1.15}
 .sheet{background:#1b1530;border-radius:28px 28px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom,0px));width:100%}
 .sheet h3{margin:0 0 6px;font-size:22px}.sheet p{color:var(--muted);margin:0 0 4px;line-height:1.5;font-size:14px}
 .sheet p b{color:#fff}
+.howto{margin:8px 0 10px;padding:0;list-style:none;counter-reset:s;display:grid;gap:8px}
+.howto li{counter-increment:s;display:flex;gap:10px;align-items:flex-start;color:#e9def7;font-size:15px;line-height:1.4}
+.howto li::before{content:counter(s);flex:none;width:24px;height:24px;border-radius:50%;background:var(--pink);color:#2a0a1d;font-weight:800;font-size:13px;display:grid;place-items:center}
+.howto b{color:#fff}.sheet .small{font-size:12px}
 .spin{width:44px;height:44px;border-radius:50%;border:4px solid #3a2d55;border-top-color:var(--pink);animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(1turn)}}
 
 /* Monitoramento: o mesmo painel do "Monitore sua aula", dimensionado pela altura da tela (cqh), sem rolagem. */
@@ -95,13 +99,12 @@ h2{font-size:26px;margin:0 0 8px;letter-spacing:-.02em;line-height:1.15}
  <section class="screen" id="sBikes">
   <button class="back" type="button" id="toPopLive">‹ Voltar</button>
   <div class="eyebrow">BIKE POP FREE</div><h2>Em qual bike você está?</h2>
-  <p class="sub">Escolha o número que está na sua bike. Você tem 45 minutos para pedalar no seu ritmo.</p>
+  <p class="sub">Toque no número da sua bike para conectar. Você tem 45 minutos para pedalar no seu ritmo.</p>
   <div id="noBt" class="alert" hidden>O Bike Pop Free lê o sensor da bike pelo Bluetooth do celular. Este navegador não tem essa função: abra o app no <b>Chrome de um celular Android</b>.</div>
   <div id="resume" class="resume" hidden></div>
   <div class="bikes" id="bikes" role="group" aria-label="Bikes"></div>
   <div class="legend"><span>⬜ livre</span><span style="opacity:.6">▫ em uso</span><button type="button" class="back" id="refresh" style="margin:0 0 0 auto;text-decoration:underline">Atualizar</button></div>
   <p class="msg" id="bikeMsg" role="alert"></p>
-  <button class="cta" type="button" id="useBike" disabled>Escolha uma bike</button>
  </section>
 
  <section class="screen mon" id="sMon" aria-label="Monitoramento do pedal livre">
@@ -139,8 +142,9 @@ h2{font-size:26px;margin:0 0 8px;letter-spacing:-.02em;line-height:1.15}
   <a class="cta ghost" href="/pop-live.html">Voltar ao Pop Live</a>
  </section>
 
- <div class="modal" id="confirm" role="dialog" aria-modal="true" aria-labelledby="cTitle"><div class="sheet"><h3 id="cTitle">Bike <span id="cBike"></span></h3>
-  <p>Suba na bike e dê umas pedaladas para acordar o sensor. Na lista que o celular vai abrir, toque em <b id="cSensor"></b> e depois em <b>Parear</b>.</p>
+ <div class="modal" id="confirm" role="dialog" aria-modal="true" aria-labelledby="cTitle"><div class="sheet"><h3 id="cTitle">Conectando à bike <span id="cBike"></span></h3>
+  <ol class="howto"><li><span>Dê umas pedaladas para acordar o sensor.</span></li><li><span>Na janela do Chrome que vai abrir, toque em <b id="cSensor"></b>.</span></li><li><span>Depois toque em <b>Parear</b>.</span></li></ol>
+  <p class="small">Essa janela é uma proteção do Chrome para conexões Bluetooth. Ela confirma que você está conectando ao sensor da sua bike.</p>
   <p class="msg" id="cMsg" role="alert"></p>
   <button class="cta" type="button" id="connect">Começar a pedalar</button><button class="cta ghost" type="button" data-close>Trocar bike</button></div></div>
  <div class="modal" id="end" role="dialog" aria-modal="true" aria-labelledby="eTitle"><div class="sheet"><h3 id="eTitle">Encerrar o pedal livre?</h3>
@@ -173,16 +177,15 @@ async function req(action,body){const r=await fetch(API+action,{method:body?'POS
 
 function paintBikes(){
  $('bikes').innerHTML=bikes.map(b=>{const ok=b.available&&b.has_sensor,n=fmtNum(b.number);return '<button class="bike'+(pick&&pick.number===b.number?' sel':'')+'" type="button" data-b="'+b.number+'"'+(ok?'':' disabled')+' aria-label="Bike '+b.number+(ok?', livre':b.has_sensor?', em uso':', sem sensor')+'">'+n+'<small>'+(ok?'livre':b.has_sensor?'em uso':'sem sensor')+'</small></button>'}).join('')||'<p class="sub">Nenhuma bike com sensor cadastrada.</p>';
- const btn=$('useBike');btn.disabled=!pick||!hasBt;btn.textContent=pick?'Usar a bike '+fmtNum(pick.number):'Escolha uma bike';
  const rs=$('resume');
- if(active){rs.hidden=false;rs.innerHTML='<span>Você tem um pedal livre em andamento na <b>bike '+fmtNum(active.bike_number)+'</b>.</span><button class="cta" type="button" id="resumeBtn"'+(hasBt?'':' disabled')+'>Continuar pedalando</button>';$('resumeBtn').onclick=()=>{pick=bikes.find(b=>b.number===String(active.bike_number))||{number:String(active.bike_number),sensor_name:active.sensor_name};openConfirm()}}
+ if(active){rs.hidden=false;rs.innerHTML='<span>Você tem um pedal livre em andamento na <b>bike '+fmtNum(active.bike_number)+'</b>.</span><button class="cta" type="button" id="resumeBtn"'+(hasBt?'':' disabled')+'>Continuar pedalando</button>';$('resumeBtn').onclick=()=>{pick=bikes.find(b=>b.number===String(active.bike_number))||{number:String(active.bike_number),sensor_name:active.sensor_name};openConfirm();connectPick(true)}}
  else rs.hidden=true}
 async function loadBikes(){$('bikeMsg').textContent='';try{const d=await req('free-bikes');bikes=d.bikes||[];active=d.active||null;if(pick)pick=bikes.find(b=>b.number===pick.number&&b.available)||null;paintBikes();return true}catch(e){if(e.code==='NAO_AUTORIZADO'){fail(e.message);return false}$('bikeMsg').textContent=e.message;return true}}
-$('bikes').onclick=e=>{const b=e.target.closest('[data-b]');if(!b||b.disabled)return;pick=bikes.find(x=>x.number===b.dataset.b);paintBikes()};
+// Tocar na bike já inicia a conexão (o Chrome só abre a janela de Bluetooth a partir de um toque).
+$('bikes').onclick=e=>{const b=e.target.closest('[data-b]');if(!b||b.disabled)return;if(!hasBt){$('bikeMsg').textContent='Abra o app no Chrome de um celular Android para conectar à bike.';return}pick=bikes.find(x=>x.number===b.dataset.b);paintBikes();openConfirm();connectPick(true)};
 $('refresh').onclick=loadBikes;
 $('toPopLive').onclick=()=>{location.href='/pop-live.html'};
 function openConfirm(){if(!pick)return;$('cBike').textContent=fmtNum(pick.number);$('cSensor').textContent=pick.sensor_name||'o sensor da bike';$('cMsg').textContent='';$('connect').disabled=false;$('connect').textContent='Começar a pedalar';$('confirm').classList.add('on')}
-$('useBike').onclick=openConfirm;
 document.addEventListener('click',e=>{if(e.target.closest('[data-close]'))document.querySelectorAll('.modal').forEach(m=>m.classList.remove('on'))});
 
 // ---- Sensor de cadência (Bluetooth CSC 0x1816 / 0x2A5B), mesma leitura do tablet ----
@@ -197,21 +200,31 @@ let reconnecting=false;
 async function onLost(){setLive(false);if(reconnecting||ending||!ride)return;reconnecting=true;
  for(let i=0;i<30&&ride&&!ending;i++){try{await linkSensor();break}catch{await new Promise(r=>setTimeout(r,2000))}}reconnecting=false}
 
-$('connect').onclick=async()=>{if(!pick)return;const btn=$('connect');btn.disabled=true;$('cMsg').textContent='';
+// Sensor que o Chrome já autorizou antes neste celular: conecta direto, sem a janela de pareamento.
+async function knownSensor(name){try{if(!name||!navigator.bluetooth.getDevices)return null;return (await navigator.bluetooth.getDevices()).find(d=>d.name===name)||null}catch{return null}}
+const within=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(Object.assign(Error('timeout'),{name:'NetworkError'})),ms))]);
+let connecting=false;
+$('connect').onclick=()=>connectPick(false);
+async function connectPick(tryKnown){if(!pick||connecting)return;connecting=true;const btn=$('connect');btn.disabled=true;$('cMsg').textContent='';
  try{
-  // O requestDevice precisa vir direto do toque: por isso o sensor é escolhido antes de reservar a bike.
-  btn.textContent='Procurando o sensor…';
-  const filters=pick.sensor_name?[{name:pick.sensor_name}]:[{services:['cycling_speed_and_cadence']}];
-  dev=await navigator.bluetooth.requestDevice({filters,optionalServices:['cycling_speed_and_cadence']});
-  dev.addEventListener('gattserverdisconnected',onLost);
-  btn.textContent='Conectando…';await linkSensor();
+  dev=null;
+  if(tryKnown){const k=await knownSensor(pick.sensor_name);if(k){btn.textContent='Conectando…';try{dev=k;await within(linkSensor(),3500)}catch{dev=null}}}
+  if(!dev){
+   // O requestDevice precisa vir do toque: por isso o sensor é escolhido antes de reservar a bike.
+   btn.textContent='Aguardando o pareamento…';
+   const filters=pick.sensor_name?[{name:pick.sensor_name}]:[{services:['cycling_speed_and_cadence']}];
+   dev=await navigator.bluetooth.requestDevice({filters,optionalServices:['cycling_speed_and_cadence']});
+   btn.textContent='Conectando…';await linkSensor();
+  }
+  dev.ongattserverdisconnected=onLost;
   btn.textContent='Reservando a bike…';
   const d=await req('free-start',{bike:pick.number,weight});
   startRide(d.ride);
  }catch(e){try{dev&&dev.gatt.connected&&dev.gatt.disconnect()}catch{}dev=null;
-  btn.disabled=false;btn.textContent='Tentar de novo';
-  $('cMsg').textContent=e.name==='NotFoundError'?'Nenhum sensor escolhido. Pedale um pouco e tente de novo.':e.name==='NetworkError'||e.name==='SecurityError'?'Não conectou com o sensor. Pedale para acordá-lo e tente de novo.':e.message||'Não foi possível conectar.';
-  if(e.code==='BIKE_EM_USO'){pick=null;await loadBikes()}}};
+  btn.disabled=false;btn.textContent='Conectar de novo';
+  $('cMsg').textContent=e.name==='NotFoundError'?'A conexão não foi concluída. Pedale um pouco, toque em Conectar de novo e escolha o sensor na janela.':e.name==='NetworkError'?'O sensor não respondeu. Pedale para acordá-lo e toque em Conectar de novo.':e.name==='SecurityError'?'Toque em Conectar de novo para abrir a janela do Chrome.':e.message||'Não foi possível conectar.';
+  if(e.code==='BIKE_EM_USO'){pick=null;await loadBikes()}}
+ finally{connecting=false}}
 
 // ---- Pedal ----
 function startRide(r){ride=r;const saved=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
