@@ -26,6 +26,7 @@ import {luckyDrawTick,luckyDrawStatus} from './lib/lucky-draw-official.mjs';
 import {flashClasses} from './lib/flash-mission-classes.mjs';
 import {journeyAutomationAdmin} from './lib/journey-automations.mjs';
 import {journeyAutomationTick} from './lib/journey-engine.mjs';
+import {switchBike} from './lib/pop-live-switch.mjs';
 import {birthdayTick,birthdayPeople,ensureBirthdayTables,birthdayFlagIds} from './lib/birthday-whatsapp.mjs';
 import {newStudentsJourney,newStudentsJourneyAction} from './lib/new-students-journey.mjs';
 import {trialFunnel,trialFunnelSend,trialFollowupSendNow,recordRescueClick,ensureFunnelTables,tickTrialFollowup,LOST_STAGES,SEND_MODES,recordProgress} from './lib/trial-funnel.mjs';
@@ -2845,6 +2846,12 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         if(["events","event","buy","enroll","leave"].includes(action)){
           let eb={};if(request.method==="POST"){try{eb=await request.json()}catch{return json({ok:false,error:"JSON_INVALIDO"},400)}}
           try{return json({ok:true,...await studentEventRoute(env.DB,member,action,request.method,url,eb)})}catch(e){if(e.status)return json({ok:false,error:e.message},e.status);throw e}
+        }
+        if(action==="switch-bike"&&request.method==="POST"){
+          // Bike broke mid-class: the student moves their check-in to another free bike; the tablet keeps the workout.
+          let b;try{b=await request.json()}catch{return json({ok:false,error:"JSON_INVALIDO"},400)}
+          const r=await switchBike(env.DB,{unit,memberId,classId:String(b?.class_id||""),number:String(b?.device_number||"").trim()});
+          const {status,...body}=r;return json(r.ok?body:{ok:false,error:r.error},status);
         }
         if(!["classes","checkin"].includes(action))return json({ok:false,error:"ACAO_INVALIDA"},400);
         if(request.method==="GET"){
