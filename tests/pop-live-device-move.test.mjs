@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import {DatabaseSync} from "node:sqlite";
+import {syncBikeReference} from "../lib/pop-live-device-remove.mjs";
+const raw=new DatabaseSync(":memory:");
+raw.exec(`CREATE TABLE pop_live_devices(id INTEGER PRIMARY KEY,reference_number TEXT,device_type TEXT,manufacturer TEXT,active INTEGER,bike_number INTEGER,UNIQUE(device_type,manufacturer,reference_number));
+CREATE UNIQUE INDEX pop_live_active_number ON pop_live_devices(device_type,reference_number) WHERE active=1;
+INSERT INTO pop_live_devices VALUES(37,'20','cadence','Bluetooth (removido #37)',0,NULL),(52,'34','cadence','Bluetooth',1,20),(39,'21','cadence','Bluetooth',1,NULL),(60,'5','cadence','Bluetooth',0,NULL),(61,'33','cadence','Bluetooth',1,5);`);
+const db={prepare:sql=>({bind:(...a)=>({run:async()=>{const r=raw.prepare(sql).run(...a);return{meta:{changes:Number(r.changes)}}}})})};
+const ref=id=>raw.prepare("SELECT reference_number r FROM pop_live_devices WHERE id=?").get(id).r;
+assert.equal(await syncBikeReference(db,52,20),true);assert.equal(ref(52),"20","nº livre (só removido) passa a ser o da bike");
+assert.equal(await syncBikeReference(db,52,20),false);assert.equal(ref(52),"20","sem mudança quando já igual");
+assert.equal(await syncBikeReference(db,52,21),false);assert.equal(ref(52),"20","nº de outro sensor ativo é mantido");
+assert.equal(await syncBikeReference(db,61,5),false);assert.equal(ref(61),"33","inativo do mesmo fabricante bloqueia (UNIQUE)");
+console.log("pop-live-device-move ok");

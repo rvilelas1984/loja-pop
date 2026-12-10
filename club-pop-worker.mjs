@@ -1,4 +1,4 @@
-import {removePopLiveDevice,ensureDeviceRemovedColumn} from "./lib/pop-live-device-remove.mjs";
+import {removePopLiveDevice,ensureDeviceRemovedColumn,syncBikeReference} from "./lib/pop-live-device-remove.mjs";
 import {freeBikes,freeStart,freeGo,freeFinish,freeShare} from "./lib/pop-free.mjs";
 import {listWorkouts,saveWorkout,deleteWorkout} from "./lib/pop-free-workouts.mjs";
 import {accessState,requestAccess,hasRelease,useRelease,chooseIndividual,chooseGroup,adminList as freeAccessList,adminMember as freeAccessMember,adminRelease as freeAccessRelease,adminCancel as freeAccessCancel} from "./lib/pop-free-access.mjs";
@@ -2939,10 +2939,11 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         if(!/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(mac)||(!hasBike&&!hasCode)||(hasBike&&(!Number.isInteger(bike)||bike<1||bike>34))||(hasCode&&!/^S[1-9][0-9]{0,3}$/.test(code)))return json({ok:false,error:"DADOS_INVALIDOS"},400);
         const sensor=await env.DB.prepare("SELECT id FROM pop_live_devices WHERE device_type='cadence' AND active=1 AND upper(ble_identifier)=?").bind(mac).first();
         if(!sensor)return json({ok:false,error:"SENSOR_NAO_ENCONTRADO"},404);
-        const conflict=hasBike?await env.DB.prepare("SELECT id FROM pop_live_devices WHERE device_type='cadence' AND active=1 AND bike_number=? AND id<>? LIMIT 1").bind(bike,sensor.id).first():null;
+        const conflict=hasBike?await env.DB.prepare("SELECT id FROM pop_live_devices WHERE device_type='cadence' AND active=1 AND COALESCE(bike_number,CAST(reference_number AS INTEGER))=? AND id<>? LIMIT 1").bind(bike,sensor.id).first():null;
         if(conflict)return json({ok:false,error:"BIKE_OCUPADA"},409);
         if(hasCode){const duplicate=await env.DB.prepare("SELECT id FROM pop_live_devices WHERE device_type='cadence' AND active=1 AND upper(sensor_code)=? AND id<>? LIMIT 1").bind(code,sensor.id).first();if(duplicate)return json({ok:false,error:"CODIGO_SENSOR_EM_USO"},409)}
         await env.DB.prepare("UPDATE pop_live_devices SET bike_number=COALESCE(?,bike_number),sensor_code=COALESCE(?,sensor_code),updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(hasBike?bike:null,hasCode?code:null,sensor.id).run();
+        if(hasBike)await syncBikeReference(env.DB,sensor.id,bike);
         return json({ok:true,id:sensor.id,bike_number:hasBike?bike:undefined,sensor_code:hasCode?code:undefined,ble_identifier:mac});
       }
       if(url.pathname==="/pop-live/devices"&&request.method==="POST"){
