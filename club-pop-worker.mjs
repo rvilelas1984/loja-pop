@@ -26,6 +26,7 @@ import {luckyDrawTick,luckyDrawStatus} from './lib/lucky-draw-official.mjs';
 import {flashClasses} from './lib/flash-mission-classes.mjs';
 import {journeyAutomationAdmin} from './lib/journey-automations.mjs';
 import {journeyAutomationTick} from './lib/journey-engine.mjs';
+import {birthdayTick,birthdayPeople,ensureBirthdayTables,birthdayFlagIds} from './lib/birthday-whatsapp.mjs';
 import {newStudentsJourney,newStudentsJourneyAction} from './lib/new-students-journey.mjs';
 import {trialFunnel,trialFunnelSend,trialFollowupSendNow,recordRescueClick,ensureFunnelTables,tickTrialFollowup,LOST_STAGES,SEND_MODES,recordProgress} from './lib/trial-funnel.mjs';
 import {rescueList,rescueAction} from './lib/rescue.mjs';
@@ -461,14 +462,14 @@ async function chatproAdminConfig(request,env,url,json){
  if(action==="birthday-status"&&request.method==="GET"){
   const unit=url.searchParams.get("unit")||"bike";
   if(!["bike","gym","club"].includes(unit))return respond({ok:false,error:"UNIDADE_INVALIDA"},400);
-  await env.DB.prepare("CREATE TABLE IF NOT EXISTS club_whatsapp_birthday_config(unit TEXT PRIMARY KEY,enabled INTEGER NOT NULL DEFAULT 0,flow_id TEXT NOT NULL DEFAULT '',times_json TEXT NOT NULL DEFAULT '[]',updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
-  await env.DB.prepare("CREATE TABLE IF NOT EXISTS club_whatsapp_birthday_dispatch(id INTEGER PRIMARY KEY AUTOINCREMENT,unit TEXT NOT NULL,send_date TEXT NOT NULL,member_id INTEGER NOT NULL,scheduled_time TEXT NOT NULL,flow_id TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'reserved',sent_at TEXT,error TEXT,UNIQUE(unit,send_date,member_id))").run();
+  await ensureBirthdayTables(env.DB);
   const cfg=await env.DB.prepare("SELECT enabled,flow_id,times_json FROM club_whatsapp_birthday_config WHERE unit=?").bind(unit).first();
-  const active=await env.DB.prepare("SELECT COUNT(DISTINCT c.evo_member_id) n FROM evo_member_contracts c JOIN evo_member_master mm ON mm.unit=c.unit AND CAST(mm.evo_member_id AS TEXT)=CAST(c.evo_member_id AS TEXT) AND mm.is_current=1 WHERE c.unit=? AND lower(c.membership_status) IN ('active','1') AND (c.end_date IS NULL OR date(c.end_date)>=date('now','-3 hours'))").bind(unit).first();
-  const birthdaySql="FROM evo_member_master mm JOIN members m ON CAST(m.evo_member_id AS TEXT)=CAST(mm.evo_member_id AS TEXT) WHERE mm.unit=? AND mm.is_current=1 AND m.status='ACTIVE' AND strftime('%m-%d',COALESCE(json_extract(mm.personal_json,'$.birthDate'),json_extract(mm.personal_json,'$.dateBirth'),json_extract(mm.raw_json,'$.birthDate')))=strftime('%m-%d',date('now','-3 hours')) AND EXISTS (SELECT 1 FROM evo_member_contracts c WHERE c.unit=mm.unit AND CAST(c.evo_member_id AS TEXT)=CAST(mm.evo_member_id AS TEXT) AND lower(c.membership_status) IN ('active','1') AND (c.end_date IS NULL OR date(c.end_date)>=date('now','-3 hours')))";
-  const birthdays=await env.DB.prepare("SELECT COUNT(DISTINCT m.id) n "+birthdaySql).bind(unit).first();
-  const people=await env.DB.prepare("SELECT DISTINCT m.id,m.first_name,m.last_name "+birthdaySql+" ORDER BY m.first_name,m.last_name LIMIT 500").bind(unit).all();
-  const logs=await env.DB.prepare("SELECT scheduled_time,COUNT(*) total,SUM(CASE WHEN status='sent' THEN 1 ELSE 0 END) sent,SUM(CASE WHEN status='failed' THEN 1 ELSE 0 END) failed FROM club_whatsapp_birthday_dispatch WHERE unit=? AND send_date=date('now','-3 hours') GROUP BY scheduled_time ORDER BY scheduled_time").bind(unit).all();
+  const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}).format(new Date());
+  // Indexed reads only: contracts by unit, today's birthdays by the birth-day index.
+  const active=await env.DB.prepare("SELECT COUNT(DISTINCT evo_member_id) n FROM evo_member_contracts WHERE unit=? AND lower(membership_status) IN ('active','1') AND (end_date IS NULL OR date(end_date)>=?)").bind(unit,today).first();
+  const list=unit==="club"?[]:await birthdayPeople(env.DB,unit,today);
+  const birthdays={n:list.length},people={results:list.slice(0,500).map(p=>({id:p.id,first_name:p.name,last_name:""}))};
+  const logs=await env.DB.prepare("SELECT scheduled_time,COUNT(*) total,SUM(CASE WHEN status='sent' THEN 1 ELSE 0 END) sent,SUM(CASE WHEN status='failed' THEN 1 ELSE 0 END) failed FROM club_whatsapp_birthday_dispatch WHERE unit=? AND send_date=? GROUP BY scheduled_time ORDER BY scheduled_time").bind(unit,today).all();
   return respond({ok:true,unit,activeMembers:Number(active?.n||0),birthdays:Number(birthdays?.n||0),birthdayNames:(people.results||[]).map(m=>({id:m.id,name:[m.first_name,m.last_name].filter(Boolean).join(" ").trim()||"Aluno sem nome"})),flowId:cfg?.flow_id||"",enabled:!!cfg?.enabled,times:JSON.parse(cfg?.times_json||"[]"),logs:logs.results||[],dispatchEngineActive:true,preview:(JSON.parse(cfg?.times_json||"[]")).map((time,i,arr)=>({time,planned:Math.floor(Number(birthdays?.n||0)/arr.length)+(i<Number(birthdays?.n||0)%arr.length?1:0),sent:0})),enabledUnits});
  }
  if(action==="birthday-save"&&request.method==="PUT"){
@@ -1035,46 +1036,26 @@ async function whatsappNewStudentsTick(env){
  }
 }
 async function whatsappBirthdayTick(env){
- // Temporarily disabled by operator due to extreme D1 rows-read costs. Do not query or dispatch.
- return;
+ // Low-read version (lib/birthday-whatsapp.mjs): indexed lookup of today's birthdays, once per send time.
  if(!env.DB||!env.MERCADOPAGO_CONFIG_ENCRYPTION_KEY)return;
- const now=new Date(),parts=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(now);
- const get=k=>parts.find(x=>x.type===k)?.value||"",date=get("year")+"-"+get("month")+"-"+get("day"),time=get("hour")+":"+get("minute");
- const configs=(await env.DB.prepare("SELECT unit,flow_id,times_json FROM club_whatsapp_birthday_config WHERE enabled=1").all()).results||[];
- if(!configs.length)return;
- const config=await env.DB.prepare("SELECT api_key_cipher,base_url,enabled,enabled_units FROM club_chatpro_config WHERE id=1").first();
- if(!config?.enabled||!config.api_key_cipher||!chatproSafeApiUrl(config.base_url))return;
- const allowed=JSON.parse(config.enabled_units||'["bike"]');
- const bytes=Uint8Array.from(atob(env.MERCADOPAGO_CONFIG_ENCRYPTION_KEY),x=>x.charCodeAt(0));
- const key=await crypto.subtle.importKey("raw",bytes,"AES-GCM",false,["decrypt"]);
- const [iv,cipher]=config.api_key_cipher.split(".");
- const dec=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
- const token=new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:dec(iv),additionalData:new TextEncoder().encode("chatpro:config")},key,dec(cipher)));
- const call=async(path,method="GET",body)=>{const r=await fetch(config.base_url.replace(/\/$/,"")+path,{method,redirect:"manual",headers:{"API-KEY":token,Accept:"application/json","Content-Type":"application/json"},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error("CHATPRO_HTTP_"+r.status);return r.json()};
- for(const cfg of configs){
-  if(!allowed.includes(cfg.unit)||!/^\d+$/.test(cfg.flow_id))continue;
-  let times;try{times=JSON.parse(cfg.times_json)}catch{continue}
-  if(!Array.isArray(times)||!times.length)continue;
-  times=[...new Set(times.filter(x=>/^([01]\d|2[0-3]):[0-5]\d$/.test(String(x))))].sort();
-  const due=times.filter(x=>x<=time);
-  if(!due.length)continue;
-  const people=(await env.DB.prepare("SELECT DISTINCT m.id,mm.contacts_json FROM members m JOIN evo_member_master mm ON mm.unit=? AND mm.is_current=1 AND CAST(mm.evo_member_id AS TEXT)=CAST(m.evo_member_id AS TEXT) WHERE m.status='ACTIVE' AND strftime('%m-%d',COALESCE(json_extract(mm.personal_json,'$.birthDate'),json_extract(mm.personal_json,'$.dateBirth'),json_extract(mm.raw_json,'$.birthDate')))=substr(?,6,5) AND EXISTS(SELECT 1 FROM evo_member_contracts c WHERE c.unit=? AND CAST(c.evo_member_id AS TEXT)=CAST(m.evo_member_id AS TEXT) AND lower(c.membership_status) IN ('active','1') AND (c.end_date IS NULL OR date(c.end_date)>=?)) ORDER BY m.id").bind(cfg.unit,date,cfg.unit,date).all()).results||[];
-  const pending=[];
-  for(let index=0;index<times.length;index++){
-   const scheduledTime=times[index];
-   if(scheduledTime>time)continue;
-   for(let i=index;i<people.length;i+=times.length)pending.push({person:people[i],scheduledTime});
+ let call=null;
+ const sendFlow=async(phone,flow)=>{
+  if(!call){
+   const config=await env.DB.prepare("SELECT api_key_cipher,base_url,enabled FROM club_chatpro_config WHERE id=1").first();
+   if(!config?.enabled||!config.api_key_cipher||!chatproSafeApiUrl(config.base_url))throw Error("CHATPRO_DESATIVADO");
+   const bytes=Uint8Array.from(atob(env.MERCADOPAGO_CONFIG_ENCRYPTION_KEY),x=>x.charCodeAt(0));
+   const key=await crypto.subtle.importKey("raw",bytes,"AES-GCM",false,["decrypt"]);
+   const [iv,cipher]=config.api_key_cipher.split(".");
+   const dec=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
+   const token=new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:dec(iv),additionalData:new TextEncoder().encode("chatpro:config")},key,dec(cipher)));
+   call=async(path,method="GET",body)=>{const r=await fetch(config.base_url.replace(/\/$/,"")+path,{method,redirect:"manual",headers:{"API-KEY":token,Accept:"application/json","Content-Type":"application/json"},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error("CHATPRO_HTTP_"+r.status);return r.json()};
   }
-  for(const job of pending){
-   const p=job.person,scheduledTime=job.scheduledTime;
-   let phone="";try{const contacts=JSON.parse(p.contacts_json||"[]");const cell=contacts.find(x=>String(x.contactType||"").toLowerCase()==="cellphone");phone=String(cell?.ddi||"55")+String(cell?.description||"").replace(/\D/g,"");phone=phone.replace(/\D/g,"");if(phone.length<12||phone.length>13)phone=""}catch{}
-   if(!phone)continue;
-   const claim=await env.DB.prepare("INSERT OR IGNORE INTO club_whatsapp_birthday_dispatch(unit,send_date,member_id,scheduled_time,flow_id,status) VALUES(?,?,?,?,?,'reserved')").bind(cfg.unit,date,p.id,scheduledTime,cfg.flow_id).run();
-   if(!claim.meta?.changes)continue;
-   try{const sub=await call("/subscriber/get_by_phone/"+encodeURIComponent(phone)+"/");if(!sub?.id)throw Error("CONTATO_NAO_ENCONTRADO");await call("/subscriber/"+encodeURIComponent(String(sub.id))+"/send_flow/","POST",{flow:Number(cfg.flow_id)});await env.DB.prepare("UPDATE club_whatsapp_birthday_dispatch SET status='sent',sent_at=CURRENT_TIMESTAMP WHERE unit=? AND send_date=? AND member_id=?").bind(cfg.unit,date,p.id).run()}
-   catch(e){await env.DB.prepare("UPDATE club_whatsapp_birthday_dispatch SET status='failed',error=? WHERE unit=? AND send_date=? AND member_id=?").bind(String(e.message||e).slice(0,300),cfg.unit,date,p.id).run()}
-  }
- }
+  const sub=await call("/subscriber/get_by_phone/"+encodeURIComponent(phone)+"/");if(!sub?.id)throw Error("CONTATO_NAO_ENCONTRADO");
+  await call("/subscriber/"+encodeURIComponent(String(sub.id))+"/send_flow/","POST",{flow});
+ };
+ // ChatPro must be on for the unit (admin "unidades liberadas"), as before.
+ const allowUnit=async unit=>{const c=await env.DB.prepare("SELECT enabled,enabled_units FROM club_chatpro_config WHERE id=1").first();let u=[];try{u=JSON.parse(c?.enabled_units||'["bike"]')}catch{}return !!c?.enabled&&Array.isArray(u)&&u.includes(unit)};
+ return birthdayTick(env.DB,{sendFlow,allowUnit});
 }
 
 function registrationLookbackStart(day,days=3){const d=new Date(day+"T12:00:00Z");d.setUTCDate(d.getUTCDate()-(days-1));return d.toISOString().slice(0,10)}
@@ -1118,7 +1099,7 @@ async function runScheduledRegistrationSync(env,kind="opportunity"){
  }
 }
 export default {
-  async scheduled(event, env, ctx) { ctx.waitUntil(Promise.allSettled([captureConquestEvents(env.DB).catch(error=>console.error('EVENT_CONQUEST_CAPTURE_FAILED',error.message)),autoFinishStaleSessions(env.DB).catch(e=>console.error('POP_LIVE_AUTO_FINISH',e.message)),popDrawTick(env),journeyAutomationTick(env,journeyChatproAdapters(env)),reconcileAbandonedAutomaticRuns(env.DB),scheduledServiceSales(env,getEvoConfig).catch(e=>console.error('SERVICE_SALES_SYNC',e.message)),runScheduledStudentSync(env),runScheduledContractSync(env),runScheduledAttendanceSync(env),luckyDrawTick(env,{generate:async(p,skip)=>{const r=await generatePromotionBatch(new Request('https://internal/promotion-numbers/admin/generate-batch',{method:'POST',headers:{'Content-Type':'application/json','x-auto-sync-secret':env.AUTO_SYNC_SECRET},body:JSON.stringify({promotionId:p.id,take:10,...(skip==null?{}:{skip})})}),env);const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'GERACAO_HTTP_'+r.status);return d;},profile:(id,unit,beforeRequest)=>evoProfile(env,id,unit,{beforeRequest}),attendance:(id,start,end,unit,beforeRequest)=>evoAttendance(env,id,start,end,null,unit,{beforeRequest,paginate:true}),syncNow:async(kind,unit,key,date)=>{if(kind==="student")await runScheduledStudentSync(env,unit,key);else if(kind==="contract")await runScheduledContractSync(env,unit,key);else if(kind==="attendance")await runScheduledAttendanceSync(env,unit,key,date);const row=await env.DB.prepare("SELECT status,detail FROM evo_sync_schedule_runs WHERE unit=? AND kind=? AND scheduled_minute=?").bind(unit,kind,key).first();if(row?.status!=="done")throw Error("SINCRONIZACAO_"+kind+"_"+unit+"_"+String(row?.detail||row?.status||"SEM_RESULTADO").slice(0,180));return row;}}),runScheduledRegistrationSync(env,"opportunity"),runScheduledRegistrationSync(env,"client"),runScheduledReservationSync(env),runScheduledCatalogSync(env),backfillMissingAttendanceInstructors(env),voucherBatchTick(env),currencyRewardTick(env),whatsappNewStudentsTick(env),ensureTrialTables(env.DB).then(()=>tickTrialFollowup(env.DB,(...args)=>chatproSendText(env,...args))),productSalesTick(env)]).then(results=>{results.forEach((result,index)=>{if(result.status==="rejected")console.error("SCHEDULED_TASK_FAILED",index,String(result.reason?.message||result.reason))})})); },
+  async scheduled(event, env, ctx) { ctx.waitUntil(Promise.allSettled([captureConquestEvents(env.DB).catch(error=>console.error('EVENT_CONQUEST_CAPTURE_FAILED',error.message)),autoFinishStaleSessions(env.DB).catch(e=>console.error('POP_LIVE_AUTO_FINISH',e.message)),popDrawTick(env),journeyAutomationTick(env,journeyChatproAdapters(env)),reconcileAbandonedAutomaticRuns(env.DB),scheduledServiceSales(env,getEvoConfig).catch(e=>console.error('SERVICE_SALES_SYNC',e.message)),runScheduledStudentSync(env),runScheduledContractSync(env),runScheduledAttendanceSync(env),luckyDrawTick(env,{generate:async(p,skip)=>{const r=await generatePromotionBatch(new Request('https://internal/promotion-numbers/admin/generate-batch',{method:'POST',headers:{'Content-Type':'application/json','x-auto-sync-secret':env.AUTO_SYNC_SECRET},body:JSON.stringify({promotionId:p.id,take:10,...(skip==null?{}:{skip})})}),env);const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'GERACAO_HTTP_'+r.status);return d;},profile:(id,unit,beforeRequest)=>evoProfile(env,id,unit,{beforeRequest}),attendance:(id,start,end,unit,beforeRequest)=>evoAttendance(env,id,start,end,null,unit,{beforeRequest,paginate:true}),syncNow:async(kind,unit,key,date)=>{if(kind==="student")await runScheduledStudentSync(env,unit,key);else if(kind==="contract")await runScheduledContractSync(env,unit,key);else if(kind==="attendance")await runScheduledAttendanceSync(env,unit,key,date);const row=await env.DB.prepare("SELECT status,detail FROM evo_sync_schedule_runs WHERE unit=? AND kind=? AND scheduled_minute=?").bind(unit,kind,key).first();if(row?.status!=="done")throw Error("SINCRONIZACAO_"+kind+"_"+unit+"_"+String(row?.detail||row?.status||"SEM_RESULTADO").slice(0,180));return row;}}),runScheduledRegistrationSync(env,"opportunity"),runScheduledRegistrationSync(env,"client"),runScheduledReservationSync(env),runScheduledCatalogSync(env),backfillMissingAttendanceInstructors(env),voucherBatchTick(env),currencyRewardTick(env),whatsappNewStudentsTick(env),whatsappBirthdayTick(env),ensureTrialTables(env.DB).then(()=>tickTrialFollowup(env.DB,(...args)=>chatproSendText(env,...args))),productSalesTick(env)]).then(results=>{results.forEach((result,index)=>{if(result.status==="rejected")console.error("SCHEDULED_TASK_FAILED",index,String(result.reason?.message||result.reason))})})); },
   async fetch(request, env, ctx) {
     try {
       const url = new URL(request.url);
@@ -5509,8 +5490,7 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
       if(url.pathname==="/checkin-birthday-flags"&&request.method==="POST"){
        const b=await request.json().catch(()=>({})),unit=b.unit;
        if(!["bike","gym"].includes(unit)||!Array.isArray(b.ids)||b.ids.length>200)return json({ok:false,error:"PARAMETROS_INVALIDOS"},400);
-       const ids=[...new Set(b.ids.map(x=>String(x)).filter(x=>/^\d+$/.test(x)))],found=[];
-       for(const id of ids){const p=await env.DB.prepare("SELECT 1 ok FROM evo_member_master WHERE unit=? AND evo_member_id=? AND strftime('%m-%d',COALESCE(json_extract(personal_json,'$.birthDate'),json_extract(personal_json,'$.dateBirth'),json_extract(raw_json,'$.birthDate')))=strftime('%m-%d',date('now','-3 hours')) LIMIT 1").bind(unit,id).first();if(p)found.push(id)}
+       const found=await birthdayFlagIds(env.DB,unit,b.ids,new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}).format(new Date()));
        return json({ok:true,ids:found});
       }
       if(url.pathname==="/admin/chatpro-config")return await chatproAdminConfig(request,env,url,json);
