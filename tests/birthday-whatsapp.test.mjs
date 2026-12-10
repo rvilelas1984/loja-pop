@@ -1,6 +1,6 @@
 import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
-import {birthdayTick,birthdayPeople,ensureBirthdayTables,cellPhone,cleanTimes} from '../lib/birthday-whatsapp.mjs';
+import {birthdayTick,birthdayPeople,ensureBirthdayTables,cellPhone,cleanTimes,birthdayFlagIds} from '../lib/birthday-whatsapp.mjs';
 
 const sql=new DatabaseSync(':memory:');
 const queries=[];
@@ -79,4 +79,11 @@ sql.prepare("UPDATE club_whatsapp_birthday_config SET times_json='[\"10:00\"]' W
 await birthdayTick(DB,{now:Date.parse('2026-12-11T10:00:00-03:00'),sendFlow:async()=>{throw Error('CONTATO_NAO_ENCONTRADO')}});
 const fails=sql.prepare("SELECT member_id,status,error FROM club_whatsapp_birthday_dispatch WHERE send_date='2026-12-11' ORDER BY member_id").all();
 assert.deepEqual(fails.map(f=>[f.member_id,f.status,f.error]),[[1003,'failed','CONTATO_NAO_ENCONTRADO'],[1009,'failed','CONTATO_NAO_ENCONTRADO']]);
+// Check-in 🎂: any student of the class with a birthday today (contract or app
+// account not required), in one query per 90 ids.
+queries.length=0;
+const classIds=[...Array.from({length:150},(_,i)=>String(5000+i)),'1','3','4','6','7','x',1];
+assert.deepEqual((await birthdayFlagIds(DB,'bike',classIds,'2026-12-10')).sort(),['1','4','6','7']);
+assert.equal(queries.length,2);
+assert.deepEqual(await birthdayFlagIds(DB,'gym',['1'],'2026-12-10'),[]);
 console.log('birthday-whatsapp ok');

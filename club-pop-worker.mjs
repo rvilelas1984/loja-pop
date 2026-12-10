@@ -26,7 +26,7 @@ import {luckyDrawTick,luckyDrawStatus} from './lib/lucky-draw-official.mjs';
 import {flashClasses} from './lib/flash-mission-classes.mjs';
 import {journeyAutomationAdmin} from './lib/journey-automations.mjs';
 import {journeyAutomationTick} from './lib/journey-engine.mjs';
-import {birthdayTick,birthdayPeople,ensureBirthdayTables} from './lib/birthday-whatsapp.mjs';
+import {birthdayTick,birthdayPeople,ensureBirthdayTables,birthdayFlagIds} from './lib/birthday-whatsapp.mjs';
 import {newStudentsJourney,newStudentsJourneyAction} from './lib/new-students-journey.mjs';
 import {trialFunnel,trialFunnelSend,trialFollowupSendNow,recordRescueClick,ensureFunnelTables,tickTrialFollowup,LOST_STAGES,SEND_MODES,recordProgress} from './lib/trial-funnel.mjs';
 import {rescueList,rescueAction} from './lib/rescue.mjs';
@@ -5490,8 +5490,7 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
       if(url.pathname==="/checkin-birthday-flags"&&request.method==="POST"){
        const b=await request.json().catch(()=>({})),unit=b.unit;
        if(!["bike","gym"].includes(unit)||!Array.isArray(b.ids)||b.ids.length>200)return json({ok:false,error:"PARAMETROS_INVALIDOS"},400);
-       const ids=[...new Set(b.ids.map(x=>String(x)).filter(x=>/^\d+$/.test(x)))],found=[];
-       for(const id of ids){const p=await env.DB.prepare("SELECT 1 ok FROM evo_member_master WHERE unit=? AND evo_member_id=? AND strftime('%m-%d',COALESCE(json_extract(personal_json,'$.birthDate'),json_extract(personal_json,'$.dateBirth'),json_extract(raw_json,'$.birthDate')))=strftime('%m-%d',date('now','-3 hours')) LIMIT 1").bind(unit,id).first();if(p)found.push(id)}
+       const found=await birthdayFlagIds(env.DB,unit,b.ids,new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}).format(new Date()));
        return json({ok:true,ids:found});
       }
       if(url.pathname==="/admin/chatpro-config")return await chatproAdminConfig(request,env,url,json);
