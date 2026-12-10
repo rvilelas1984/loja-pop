@@ -2784,7 +2784,7 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
             session=await env.DB.prepare("SELECT id,status FROM pop_live_sessions WHERE unit=? AND source='d1' AND source_class_id=? AND starts_at=?").bind(unit,classId,c.activity_date+"T"+String(c.start_time).slice(0,5)+":00").first();
             if(session&&!["planned","running"].includes(session.status))return json({ok:false,error:"AULA_ENCERRADA"},409);
           }
-          const rows=await env.DB.prepare("SELECT d.reference_number,d.device_type,d.bike_number,d.sensor_code,CASE WHEN a.device_id IS NULL THEN 1 ELSE 0 END available FROM pop_live_devices d LEFT JOIN pop_live_session_devices a ON a.device_id=d.id AND a.session_id=? WHERE d.active=1 AND ((?='bike' AND d.unit_bike=1 AND d.device_type IN ('cadence','heart_rate')) OR (?='gym' AND d.unit_gym=1 AND d.device_type='heart_rate')) ORDER BY d.device_type,CAST(d.reference_number AS INTEGER)").bind(session?.id??null,unit,unit).all();
+          const rows=await env.DB.prepare("SELECT d.reference_number,d.device_type,d.bike_number,d.sensor_code,CASE WHEN a.device_id IS NULL THEN 1 ELSE 0 END available FROM pop_live_devices d LEFT JOIN pop_live_session_devices a ON a.device_id=d.id AND a.session_id=? WHERE d.active=1 AND ((?='bike' AND d.unit_bike=1 AND d.device_type IN ('cadence','heart_rate')) OR (?='gym' AND d.unit_gym=1 AND d.device_type='heart_rate')) ORDER BY d.device_type,CASE WHEN d.device_type='cadence' THEN COALESCE(d.bike_number,CAST(d.reference_number AS INTEGER)) ELSE CAST(d.reference_number AS INTEGER) END").bind(session?.id??null,unit,unit).all();
           return json({ok:true,devices:rows.results||[]});
         }
         if(action==="status"&&request.method==="GET"){
@@ -2914,6 +2914,8 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         const ins=await env.DB.prepare(`INSERT INTO pop_live_session_devices(session_id,device_id,member_id,connected_at)
           SELECT ?,?,?,CURRENT_TIMESTAMP WHERE NOT EXISTS(SELECT 1 FROM pop_live_session_devices WHERE session_id=? AND (member_id=? OR device_id=?))`).bind(session.id,d.id,memberId,session.id,memberId,d.id).run();
         if(!ins.meta?.changes)return json({ok:false,error:"ALUNO_OU_DISPOSITIVO_JA_ASSOCIADO"},409);
+        // Check-in feito pelo próprio aluno desfaz uma remoção anterior feita no tablet; senão ele fica fora do telão.
+        await env.DB.prepare("DELETE FROM pop_live_session_exclusions WHERE session_id=? AND member_id=?").bind(session.id,memberId).run().catch(()=>{});
         return json({ok:true,session_id:session.id,member_id:memberId,device_number:number});
       }
       // Remote control of a running class (administrator login) and the tablet's request poll.
