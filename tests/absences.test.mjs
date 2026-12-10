@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {absencesView,absenceAction,absenceTick,candidates,dueSlot} from '../lib/absences.mjs';
+import {absencesView,absenceAction,absenceTick,candidates,dueSlot,samePeriod} from '../lib/absences.mjs';
 
 function d1(){
  const s=new DatabaseSync(':memory:');
@@ -169,21 +169,24 @@ test('prévia da lista antes de salvar (também para recepção)',async()=>{
  assert.deepEqual(r3.list.map(c=>c.id),['2']);
 });
 
-test('atrasou, levou falta e fez a aula seguinte no mesmo dia: sai da lista',async()=>{
+test('fez outra aula no mesmo período do dia, antes ou depois da falta: sai da lista',async()=>{
  const db=seed(),t=new Date('2026-12-05T09:00:00Z');
  // Ana: falta às 07:00, presente às 08:00 no mesmo dia.
  db.raw.prepare("INSERT INTO evo_member_attendance_states(unit,evo_member_id,id_activity_session,attendance_date,start_time,activity_name,evo_status,justified_absence,raw_json) VALUES('bike','1','s1b','2026-12-05','08:00','Bike Pop',0,0,'{}')").run();
- // Bruno: presente às 06:00, falta às 07:00 — falta de verdade.
+ // Bruno: presente às 06:00, falta às 07:00 — também não recebe.
  db.raw.prepare("INSERT INTO evo_member_attendance_states(unit,evo_member_id,id_activity_session,attendance_date,start_time,activity_name,evo_status,justified_absence,raw_json) VALUES('bike','2','early','2026-12-05','06:00','Bike Pop',0,0,'{}')").run();
+ // Davi: falta às 07:00, presente às 19:15 — outro período, é outra reserva: falta conta.
+ db.raw.prepare("INSERT INTO evo_member_attendance_states(unit,evo_member_id,id_activity_session,attendance_date,start_time,activity_name,evo_status,justified_absence,raw_json) VALUES('bike','4','night','2026-12-05','19:15','Bike Pop',0,0,'{}')").run();
  await absenceAction(db,'bike',auto({spamDays:0}),admin,{},t);
  const a=db.raw.prepare('SELECT * FROM club_absence_automations').get();
  const list=await candidates(db,'bike',a,now),ana=list.find(c=>c.id==='1');
+ assert.equal(list.find(c=>c.id==='4').cameLater,null);assert.notEqual(list.find(c=>c.id==='4').blocked,'VEIO_EM_OUTRA_AULA');
  assert.equal(ana.blocked,'VEIO_EM_OUTRA_AULA');assert.equal(ana.cameLater.time,'08:00');
- assert.equal(list.find(c=>c.id==='2').blocked,null);
+ assert.equal(list.find(c=>c.id==='2').blocked,'VEIO_EM_OUTRA_AULA');assert.equal(list.find(c=>c.id==='2').cameLater.time,'06:00');
  const sent=[],adapters={send:async(b,before)=>{await before();sent.push(b.studentId);return {}},recordContact:async()=>({})};
  await absenceTick(db,adapters,new Date('2026-12-06T13:00:00Z'));
- assert.deepEqual(sent,['2']);
- assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM club_absence_sends WHERE student_id='1'").get().n,0);
+ assert.deepEqual(sent,[]);
+ assert.equal(db.raw.prepare("SELECT COUNT(*) n FROM club_absence_sends WHERE student_id IN ('1','2')").get().n,0);
  // Check-in arrives after the list was queued: checked again right before sending.
  const db2=seed();await absenceAction(db2,'bike',auto({spamDays:0}),admin,{},t);
  await absenceTick(db2,adapters,new Date('2026-12-06T13:00:00Z'),{canSend:false});
@@ -191,4 +194,7 @@ test('atrasou, levou falta e fez a aula seguinte no mesmo dia: sai da lista',asy
  const sent2=[];await absenceTick(db2,{...adapters,send:async(b,before)=>{await before();sent2.push(b.studentId);return {}}},new Date('2026-12-06T13:01:00Z'));
  assert.equal(sent2.includes('2'),false);
  assert.equal(db2.raw.prepare("SELECT detail FROM club_absence_sends WHERE student_id='2'").get().detail,'VEIO_EM_OUTRA_AULA');
+ // Períodos: manhã (antes das 12:00) e tarde/noite (a partir das 12:00).
+ assert.equal(samePeriod('19:15','17:15'),true);assert.equal(samePeriod('19:15','18:15'),true);assert.equal(samePeriod('12:00','21:15'),true);
+ assert.equal(samePeriod('19:15','08:30'),false);assert.equal(samePeriod('11:59','12:00'),false);assert.equal(samePeriod('06:00','07:00'),true);assert.equal(samePeriod('','07:00'),false);
 });
