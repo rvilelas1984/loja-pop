@@ -27,6 +27,7 @@ import {flashClasses} from './lib/flash-mission-classes.mjs';
 import {journeyAutomationAdmin} from './lib/journey-automations.mjs';
 import {journeyAutomationTick} from './lib/journey-engine.mjs';
 import {switchBike} from './lib/pop-live-switch.mjs';
+import {popLiveRemote} from './lib/pop-live-remote.mjs';
 import {birthdayTick,birthdayPeople,ensureBirthdayTables,birthdayFlagIds} from './lib/birthday-whatsapp.mjs';
 import {newStudentsJourney,newStudentsJourneyAction} from './lib/new-students-journey.mjs';
 import {trialFunnel,trialFunnelSend,trialFollowupSendNow,recordRescueClick,ensureFunnelTables,tickTrialFollowup,LOST_STAGES,SEND_MODES,recordProgress} from './lib/trial-funnel.mjs';
@@ -2913,6 +2914,8 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         if(!ins.meta?.changes)return json({ok:false,error:"ALUNO_OU_DISPOSITIVO_JA_ASSOCIADO"},409);
         return json({ok:true,session_id:session.id,member_id:memberId,device_number:number});
       }
+      // Remote control of a running class (administrator login) and the tablet's request poll.
+      if(url.pathname.startsWith('/pop-live/remote/')||/^\/pop-live\/sessions\/\d+\/remote-poll$/.test(url.pathname))return await popLiveRemote(request,env,url,json,{operation:(r,e,u,j)=>popLiveOperation(r,e,u,j,{refreshReservations:s=>popLiveRefreshReservations(env,s),evoImport:(un,m,v)=>popLiveEvoImport(env,un,m,v)})});
       if(url.pathname.startsWith('/pop-live/')&&url.pathname!=='/pop-live/devices')return await popLiveOperation(request,env,url,json,{refreshReservations:s=>popLiveRefreshReservations(env,s),evoImport:(u,m,v)=>popLiveEvoImport(env,u,m,v)});
       if(url.pathname==="/pop-live/devices"&&request.method==="GET"){
         const token=String(request.headers.get("authorization")||"").replace(/^Bearer /i,"").trim();
