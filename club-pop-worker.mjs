@@ -1,3 +1,4 @@
+import {removePopLiveDevice,ensureDeviceRemovedColumn} from "./lib/pop-live-device-remove.mjs";
 import {freeBikes,freeStart,freeGo,freeFinish,freeShare} from "./lib/pop-free.mjs";
 import {listWorkouts,saveWorkout,deleteWorkout} from "./lib/pop-free-workouts.mjs";
 import {accessState,requestAccess,hasRelease,useRelease,chooseIndividual,chooseGroup,adminList as freeAccessList,adminMember as freeAccessMember,adminRelease as freeAccessRelease,adminCancel as freeAccessCancel} from "./lib/pop-free-access.mjs";
@@ -2670,7 +2671,7 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         const table=devices?"pop_live_devices":"pop_live_sessions";
         try{
           if(request.method==="GET"){
-            if(devices){const r=await env.DB.prepare("SELECT * FROM pop_live_devices ORDER BY device_type,reference_number").all();const drafts=await env.DB.prepare("SELECT id,unit,session_id,full_name,birth_date,status,created_at FROM pop_live_manual_drafts WHERE status='pending_review' ORDER BY id DESC LIMIT 100").all();return json({ok:true,devices:r.results||[],pending_drafts:drafts.results||[]})}
+            if(devices){await ensureDeviceRemovedColumn(env.DB);const r=await env.DB.prepare("SELECT * FROM pop_live_devices WHERE removed_at IS NULL ORDER BY device_type,reference_number").all();const drafts=await env.DB.prepare("SELECT id,unit,session_id,full_name,birth_date,status,created_at FROM pop_live_manual_drafts WHERE status='pending_review' ORDER BY id DESC LIMIT 100").all();return json({ok:true,devices:r.results||[],pending_drafts:drafts.results||[]})}
             const unit=url.searchParams.get("unit"),date=url.searchParams.get("date");
             if(!["bike","gym"].includes(unit)||!/^\d{4}-\d{2}-\d{2}$/.test(date||""))return json({ok:false,error:"FILTROS_INVALIDOS"},400);
             const r=await env.DB.prepare("SELECT * FROM pop_live_sessions WHERE unit=? AND substr(starts_at,1,10)=? ORDER BY starts_at").bind(unit,date).all();
@@ -2696,6 +2697,7 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
           if(!Number.isSafeInteger(id)||id<1)return json({ok:false,error:"ID_INVALIDO"},400);
           if(request.method==="DELETE"){
             if(!devices){const row=await env.DB.prepare("SELECT source FROM pop_live_sessions WHERE id=?").bind(id).first();if(row?.source!=="manual")return json({ok:false,error:"APENAS_AULAS_MANUAIS"},400)}
+            if(devices)return json(await removePopLiveDevice(env.DB,id));
             const r=await env.DB.prepare("DELETE FROM "+table+" WHERE id=?").bind(id).run();return json({ok:true,deleted:r.meta?.changes||0});
           }
           if(devices){
