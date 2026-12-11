@@ -24,9 +24,10 @@ const admin=(body,actor={name:'Adm',role:'admin'},deps={})=>demandAdminRoute({me
 // Texto: variáveis preenchidas, bike só no Bike Pop.
 const c0={name:'Bike Pop Sunrise',class_date:'2026-12-13',start_time:'06:00',duration_min:45,teacher:'Camila',unit:'bike',deadline_at:startsAtMs('2026-12-12','18:00'),fee_cents:2500,goal:5,interested:3};
 assert.equal(fillTemplate('{nome}|{aula}|{dia}|{hora}|{professor}|{bike}|{prazo}|{quando}|{taxa}|{faltam}',c0,{first_name:'Ana Maria',bike:7},NOW),
-  'Ana|Bike Pop Sunrise|dom 13/12|06:00|Camila| · 🚲 Bike 07|18:00|amanhã|R$ 25,00|2');
-// Sem professor: some o " com {professor}"; o {professor} solto vira "a equipe".
-assert.equal(fillTemplate('⏰ {hora} com {professor}{bike} / {professor}',{...c0,teacher:''},{first_name:'Ana',bike:7},NOW),'⏰ 06:00 · 🚲 Bike 07 / a equipe');
+  'Ana|Bike Pop Sunrise|dom 13/12|06:00|Camila|07|18:00|amanhã|R$ 25,00|2');
+// Uma informação por linha: sem professor some o " com {professor}" e a linha "Professor:"; sem bike (academia) some a linha da bike.
+assert.equal(fillTemplate('Oi {nome}\n\n⏰ {hora} com {professor}\n\nProfessor: {professor}\n\nBike: {bike}\n\nFim',{...c0,teacher:''},{first_name:'Ana',bike:7},NOW),'Oi Ana\n\n⏰ 06:00\n\nBike: 07\n\nFim');
+assert.equal(fillTemplate('Oi {nome}\n\nProfessor: {professor}\n\nBike: {bike}\n\nFim',{...c0,unit:'gym'},{first_name:'Ana'},NOW),'Oi Ana\n\nProfessor: Camila\n\nFim');
 assert.equal(fillTemplate('⏰ {hora} com {professor}',c0,{first_name:'Ana'},NOW),'⏰ 06:00 com Camila');
 // Lembrete do prazo: 8h do dia; 20h da véspera se o prazo for antes das 10h.
 assert.equal(lastcallAt(startsAtMs('2026-12-12','18:00')),startsAtMs('2026-12-12','08:00'));
@@ -43,7 +44,7 @@ await student(1,A,1,deps);await student(2,A,2,deps);
 await Promise.all(events);assert.deepEqual(sent,[],'quase lá desligado por padrão');
 await student(4,A,4,deps);await Promise.all(events);
 assert.deepEqual(sent.map(m=>[m.memberId,m.label]),[[1,'Turma fechou: confirmar reservas'],[2,'Turma fechou: confirmar reservas'],[4,'Turma fechou: confirmar reservas']]);
-assert.match(sent[0].text,/Oi, Ana! A aula sob demanda \*Sunrise\* vai acontecer![\s\S]*Bike 01/);
+assert.match(sent[0].text,/Oi, Ana! A aula sob demanda \*Sunrise\* vai acontecer!\n\nData: [\s\S]*Bike: 🚲 01/);
 assert.equal(sent[0].unit,'bike');
 assert.equal(sql.prepare("SELECT state FROM demand_notifications WHERE interest_id=(SELECT id FROM demand_interests WHERE member_id=4 AND class_id=?) AND kind='confirm'").get(A).state,'no_phone');
 // Repetir o evento não reenvia.
@@ -85,7 +86,7 @@ sent=[];await demandTick(db,send,startsAtMs('2026-12-12','19:23'));assert.deepEq
 // 3 h antes da aula confirmada: lembrete uma vez.
 sent=[];await demandTick(db,send,startsAtMs('2026-12-13','02:23'));assert.deepEqual(sent,[]);
 t=await demandTick(db,send,startsAtMs('2026-12-13','03:23'));assert.equal(t.remind,2);
-assert.deepEqual(sent.map(m=>m.memberId),[1,2,4]);assert.match(sent[0].text,/sua aula \*Sunrise\* é hoje às 06:00/);
+assert.deepEqual(sent.map(m=>m.memberId),[1,2,4]);assert.match(sent[0].text,/sua aula \*Sunrise\* é hoje!\n\nHora: ⏰ 06:00\n\nProfessor: Camila/);
 sent=[];await demandTick(db,send,startsAtMs('2026-12-13','04:23'));assert.deepEqual(sent,[]);
 
 // Motor desligado: nem cancela nem envia.
@@ -104,4 +105,14 @@ await Promise.all(after);assert.deepEqual(sent.map(m=>[m.memberId,m.label]),[[8,
 NOW=startsAtMs('2026-12-21','14:30');const Q=await createDemandClass(db,{unit:'bike',name:'Relâmpago',date:'2026-12-21',time:'16:30',goal:5,deadlineAt:startsAtMs('2026-12-21','15:30')},NOW);
 await student(8,Q,9);sent=[];t=await demandTick(db,send,startsAtMs('2026-12-21','15:03'));assert.equal(t.lastcall,0);assert.deepEqual(sent,[]);
 t=await demandTick(db,send,startsAtMs('2026-12-21','15:33'));assert.equal(t.cancelled,1);assert.deepEqual(sent.map(m=>m.memberId),[8]);
+// Texto + fluxo: a mensagem leva o fluxo escolhido; voltar para "Texto" tira o fluxo. Só admin escolhe.
+assert.equal((await admin({action:'automation_flow',key:'cancelled',flow:55,flowName:'Promo'},{name:'R',role:'reception'})).body.error,'SO_ADMIN_ALTERA_AUTOMACOES');
+let fw=await admin({action:'automation_flow',key:'cancelled',flow:55,flowName:'Promo'},{name:'Adm',role:'admin'});
+assert.deepEqual((({flow,flowName})=>({flow,flowName}))(fw.body.whatsapp.automations.find(a=>a.key==='cancelled')),{flow:55,flowName:'Promo'});
+NOW=startsAtMs('2026-12-21','16:00');const F=await createDemandClass(db,{unit:'bike',name:'Flow',date:'2026-12-23',time:'10:00',goal:3,deadlineHours:12},NOW);
+await student(8,F,10);sent=[];{const after2=[];
+await admin({action:'cancel',class_id:F},{name:'Adm',role:'admin'},{onCancelled:id=>after2.push((async()=>{const {onDemandCancelled}=await import('../lib/demand-whatsapp.mjs');return onDemandCancelled(db,send,id,NOW)})())});
+await Promise.all(after2);}assert.equal(sent[0].flow,55);
+fw=await admin({action:'automation_flow',key:'cancelled',flow:null},{name:'Adm',role:'admin'});
+assert.equal(fw.body.whatsapp.automations.find(a=>a.key==='cancelled').flow,null);
 console.log('ok demand-whatsapp');

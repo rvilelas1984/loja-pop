@@ -12,7 +12,8 @@ const db={prepare:q=>stmt(q),batch:async l=>{for(const s of l)await s.run()}};
 const json=(d,status=200)=>({status,body:d});
 sql.exec(readFileSync(new URL('../migrations/20261211_demand_classes.sql',import.meta.url),'utf8'));
 sql.exec(readFileSync(new URL('../migrations/20261212_demand_admin.sql',import.meta.url),'utf8'));
-sql.exec(`CREATE TABLE members(id INTEGER PRIMARY KEY,evo_member_id TEXT,gym_client_id TEXT,first_name TEXT,last_name TEXT);
+sql.exec(`CREATE TABLE evo_attendance_sessions(unit TEXT,id_activity_session TEXT,activity_date TEXT,instructor_name TEXT);INSERT INTO evo_attendance_sessions VALUES('bike','1','2026-12-01',' Camila '),('bike','2','2026-12-02','Will'),('gym','3','2026-12-02','Matheus'),('bike','4','2025-01-01','Antigo');
+CREATE TABLE members(id INTEGER PRIMARY KEY,evo_member_id TEXT,gym_client_id TEXT,first_name TEXT,last_name TEXT);
 CREATE TABLE evo_service_catalog(unit TEXT,evo_service_id TEXT,service_name TEXT,price REAL,is_active INTEGER);
 INSERT INTO evo_service_catalog VALUES('bike','19828','Pré Reserva (Gympass / Wellhub)',0,1),('bike','19829','Pré Reserva (Totalpass)',0,1),('bike','28008','Pré reserva Wellhub Massagem (10 Minutos)',0,1),('bike','30001','Falta em aula sob demanda',25,1),('gym','22581','Pré reserva Totalpass',0,1);`);
 for(const [id,evo,name] of [[1,'9001','Ana Souza'],[2,'9002','Bia Lima'],[3,'9003','Caio Dias'],[4,null,'Duda Semevo'],[5,'9005','Enzo Reis'],[6,'9006','Fabi Melo']])sql.prepare('INSERT INTO members VALUES(?,?,?,?,?)').run(id,evo,null,...name.split(' ').slice(0,2));
@@ -35,6 +36,9 @@ const admin=(method,body,q='')=>demandAdminRoute({method,json:async()=>body},db,
 const student=(id,body)=>demandRoute({method:'POST',json:async()=>body},db,new URL('https://w/demand/interest'),{id},json,{now:NOW});
 
 // Criar (stepper do admin) e listar.
+// Professores: só os da grade da EVO (últimos 90 dias), por unidade; nome fora da lista é recusado.
+{const t=await admin('GET',null,'?teachers=1');assert.deepEqual(t.body.teachers,{bike:['Camila','Will'],gym:['Matheus']});}
+assert.equal((await admin('POST',{action:'create',unit:'bike',name:'X',teacher:'Camilla',date:'2026-12-13',time:'06:00',goal:4})).body.error,'PROFESSOR_INVALIDO');
 let r=await admin('POST',{action:'create',unit:'bike',name:'Bike Pop Sunrise',teacher:'Camila',date:'2026-12-13',time:'06:00',goal:4,deadlineHours:12});
 assert.equal(r.status,200,JSON.stringify(r.body));const cid=r.body.id;
 assert.equal((await admin('POST',{action:'create',unit:'bike',name:'X',date:'2026-12-13',time:'06:00',goal:99})).body.error,'META_INVALIDA');

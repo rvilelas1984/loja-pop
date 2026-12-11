@@ -45,12 +45,12 @@ assert.equal(sent.find(m=>m.memberId===1).buttons.code,codeOf(1));
 // "Vou": marca a confirmação (uma vez).
 NOW=startsAtMs('2026-12-13','08:10');
 let x=await handleDemandReply(db,JSON.stringify({codigo:codeOf(1),resposta:'vou'}),NOW);
-assert.equal(x.resultado,'confirmado');assert.match(x.mensagem,/Bike 03/);
+assert.equal(x.resultado,'confirmado');assert.match(x.mensagem,/Bike: 🚲 03/);
 assert.deepEqual(x.notify,{memberId:1,unit:'bike',name:'Ana'});// o sistema responde o aluno pelo WhatsApp
 assert.equal((await handleDemandReply(db,JSON.stringify({codigo:codeOf(1),resposta:'vou'}),NOW)).resultado,'ja_respondido');
 // "Não vou" antes do prazo: retira o interesse sem custo e libera a vaga.
 x=await handleDemandReply(db,JSON.stringify({codigo:codeOf(2),resposta:'nao_vou'}),NOW);
-assert.equal(x.resultado,'desistiu');
+assert.equal(x.resultado,'desistiu');assert.match(x.mensagem,/Nada foi cobrado e a bike foi liberada/);
 assert.equal(sql.prepare('SELECT status FROM demand_interests WHERE class_id=? AND member_id=2').get(A).status,'withdrawn');
 assert.equal(sql.prepare('SELECT interested FROM demand_classes WHERE id=?').get(A).interested,2);
 assert.equal((await handleDemandReply(db,JSON.stringify({codigo:codeOf(2),resposta:'vou'}),NOW)).resultado,'reserva_inativa');

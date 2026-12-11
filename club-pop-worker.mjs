@@ -179,7 +179,7 @@ async function demandChatproOptions(env){
 }
 const DEMAND_BUTTONS_DELAY_MS=4000;
 function demandSender(env){
- return async({memberId,unit,text,label,name,buttons})=>{
+ return async({memberId,unit,text,label,name,buttons,flow})=>{
   const m=await env.DB.prepare("SELECT id,evo_member_id,gym_client_id FROM members WHERE id=?").bind(memberId).first();
   const evoId=m&&(unit==="gym"?m.gym_client_id:m.evo_member_id);
   const who={source:'demand',unit,member:memberId,name,label};
@@ -205,6 +205,11 @@ function demandSender(env){
     await new Promise(r=>setTimeout(r,DEMAND_BUTTONS_DELAY_MS));
     await call("/subscriber/"+encodeURIComponent(sub.id)+"/custom_fields/"+encodeURIComponent(buttons.field)+"/","POST",{value:buttons.code});
     await call("/subscriber/"+encodeURIComponent(sub.id)+"/send_flow/","POST",{flow:Number(buttons.flow)});
+   }
+   // Texto + fluxo: o fluxo do ChatPro escolhido para esta mensagem sai depois do texto.
+   else if(Number(flow)>0){
+    await new Promise(r=>setTimeout(r,DEMAND_BUTTONS_DELAY_MS));
+    await call("/subscriber/"+encodeURIComponent(sub.id)+"/send_flow/","POST",{flow:Number(flow)});
    }
   });}catch{return "failed"}
   return "sent";
