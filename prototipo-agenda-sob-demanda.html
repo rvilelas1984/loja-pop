@@ -178,7 +178,7 @@ body.compact .logo{width:78px}
 <div class="title"><h1 id="title">Agenda <span>sob Demanda</span></h1></div>
 <p class="sub" id="subtitle">Aulas extras que acontecem quando a turma fecha</p>
 </header>
-<div class="steps" id="steps" style="grid-template-columns:repeat(3,1fr)"><i></i><i></i><i></i></div>
+<div class="steps" id="steps"><i></i><i></i><i></i><i></i></div>
 
 <section class="screen" id="s-grade">
 <div class="how" aria-label="Como funciona"><div><b>🙋</b>Você marca interesse</div><div><b>🎯</b>A turma bate a meta</div><div><b>✅</b>Reserva confirmada no WhatsApp</div></div>
@@ -186,6 +186,13 @@ body.compact .logo{width:78px}
 <div id="mine"></div>
 <div class="days" id="days" style="margin-top:6px"></div>
 <div id="classes"></div>
+</section>
+
+<section class="screen" id="s-room" hidden>
+<div class="info"><div><svg viewBox="0 0 48 32" style="stroke:#fff;width:40px;height:27px"><use href="#ic-bike"/></svg><span><b id="roomTotal">34 Bikes</b>no estúdio</span></div><i></i><div><svg viewBox="0 0 24 24" style="color:#fff;width:30px;height:30px"><use href="#ic-cal"/></svg><span id="roomFree">Carregando…</span></div></div>
+<div class="glass room"><div class="stage">PALCO · PROFESSOR</div><div id="map"></div><div class="roomfoot"><span>SAÍDA</span><span>ENTRADA ▸</span></div></div>
+<div class="legend"><span><svg viewBox="0 0 48 32" style="stroke:var(--green);filter:drop-shadow(0 0 4px #3dff8a)"><use href="#ic-bike"/></svg>Disponível</span><i></i><span><svg viewBox="0 0 48 32" style="stroke:var(--red);filter:drop-shadow(0 0 4px #ff3d5a)"><use href="#ic-bike"/></svg>Ocupada</span></div>
+<p class="fine" style="margin-top:12px">As bikes vermelhas já foram escolhidas por outros interessados. A sua fica guardada enquanto você estiver na lista.</p>
 </section>
 
 <section class="screen" id="s-rules" hidden>
@@ -236,18 +243,26 @@ function seed(){return[
  {id:4,unit:"gym",date:spDay(2),time:"20:30",end:"21:15",name:"Gym Pop HIIT Tardão",teacher:"Lu",goal:8,count:5,deadlineH:12},
  {id:5,unit:"gym",date:spDay(4),time:"07:00",end:"07:50",name:"Gym Pop Funcional",teacher:"Dani",goal:8,count:1,deadlineH:24}]}
 const PAYS=[{k:"totalpass",t:"Check-in TotalPass",d:"Vou usar meu plano TotalPass",lg:"TP",bg:"linear-gradient(135deg,#1f4fa8,#4f8cff)"},{k:"wellhub",t:"Check-in Wellhub",d:"Vou usar meu plano Wellhub (Gympass)",lg:"W",bg:"linear-gradient(135deg,#9b1c55,#ff4f8b)"},{k:"credits",t:"Pop Créditos",d:"Vou usar meus créditos do Bike Pop",lg:"🎟️",bg:"linear-gradient(135deg,#7b3dff,#22e4f0)"}];
+const ROWS=[[1,8],[9,16],[17,25],[26,34]],TOTAL=34,BIKE='<svg viewBox="0 0 48 32"><use href="#ic-bike"/></svg>';
+// Bikes já escolhidas por outros interessados (exemplo determinístico por aula).
+function takenOf(c){const t=new Set(),mine=(st.mine[c.id]||{}).bike,n=Math.min(c.count-(mine?1:0),TOTAL-1);for(let i=0;t.size<n&&i<TOTAL;i++){const k=((c.id*7+i*13)%TOTAL)+1;if(k!==mine)t.add(k)}return t}
 const payName=k=>(PAYS.find(x=>x.k===k)||{}).t||"—";
-let st={pay:null,unit:"bike",day:null,list:seed(),mine:{},cls:null,step:0};
+let st={bike:null,pay:null,unit:"bike",day:null,list:seed(),mine:{},cls:null,step:0};
 function deadlineText(c){const d=asDate(c.date),[h,m]=c.time.split(":").map(Number);const t=new Date(d.getFullYear(),d.getMonth(),d.getDate(),h,m)-c.deadlineH*3600e3,x=new Date(t);return WD[x.getDay()]+" "+pad(x.getDate())+"/"+pad(x.getMonth()+1)+" às "+pad(x.getHours())+":"+pad(x.getMinutes())}
 function toast(t){const x=$("toast");x.textContent=t;x.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>x.hidden=true,4200)}
 function meter(c){const pct=Math.min(100,Math.round(c.count/c.goal*100)),done=c.status==="confirmed",left=Math.max(0,c.goal-c.count);
  return '<div class="tr'+(done?' done':'')+'" role="progressbar" aria-valuemin="0" aria-valuemax="'+c.goal+'" aria-valuenow="'+c.count+'"><i style="width:'+pct+'%"></i></div><div class="lg"><span><b>'+c.count+'</b> de '+c.goal+' interessados</span><span>'+(done?'Turma fechada ✓':left===1?'Falta 1 pessoa':'Faltam '+left)+'</span></div>'}
 function pill(c){const mine=st.mine[c.id];if(c.status==="confirmed")return mine?'<span class="pill">Reserva confirmada ✓</span>':'<span class="pill">Confirmada</span>';if(mine)return '<span class="pill int">Seu interesse ✓</span>';const left=c.goal-c.count;return left<=2?'<span class="pill few">Quase lá</span>':'<span class="pill int">Coletando</span>'}
-function go(step){st.step=step;["s-grade","s-rules","s-done"].forEach((s,i)=>$(s).hidden=i!==step);[...$("steps").children].forEach((x,i)=>x.classList.toggle("on",i<=step));$("back").hidden=step===0;document.body.classList.toggle("compact",step>0);
- const t=[['Agenda <span>sob Demanda</span>',"Aulas extras que acontecem quando a turma fecha"],['Entenda as <span>Regras</span>',st.cls?fmtDate(st.cls.date)+" · "+st.cls.time+" com "+st.cls.teacher:""],[st.cls&&st.cls.status==="confirmed"&&st.mine[st.cls.id]?'Reserva <span>Confirmada</span>':'Interesse <span>Registrado</span>',"Acompanhe a sua aula sob demanda"]][step];
+function go(step){st.step=step;["s-grade","s-room","s-rules","s-done"].forEach((s,i)=>$(s).hidden=i!==step);const bike=!st.cls||st.cls.unit==="bike";$("steps").style.gridTemplateColumns="repeat("+(bike?4:3)+",1fr)";[...$("steps").children].forEach((x,i)=>{x.hidden=!bike&&i===1;x.classList.toggle("on",i<=step)});$("back").hidden=step===0;document.body.classList.toggle("compact",step>0);
+ const c=st.cls,mine=c&&st.mine[c.id],t=[['Agenda <span>sob Demanda</span>',"Aulas extras que acontecem quando a turma fecha"],['Escolha sua <span>Bike</span>',c?fmtDate(c.date)+" · "+c.time+" com "+c.teacher:""],['Entenda as <span>Regras</span>',c?fmtDate(c.date)+" · "+c.time+(st.bike?" · Bike "+pad(st.bike):""):""],[c&&c.status==="confirmed"&&mine?'Reserva <span>Confirmada</span>':'Interesse <span>Registrado</span>',"Acompanhe a sua aula sob demanda"]][step];
  $("title").innerHTML=t[0];$("subtitle").textContent=t[1];renderBar();window.scrollTo({top:0,behavior:"smooth"})}
+function openRoom(){st.bike=null;go(1);renderMap()}
+function renderMap(){const c=st.cls;if(!c)return;const taken=takenOf(c),m=$("map");m.innerHTML="";const w=Math.min(520,window.innerWidth)-32-20-4,free=TOTAL-taken.size;
+ $("roomFree").innerHTML="<b>"+free+" livres</b>Selecione a sua bike";
+ ROWS.forEach(([a,z])=>{const n=z-a+1,gap=6,size=Math.floor((w-gap*8)/9);const row=document.createElement("div");row.className="row";row.style.gridTemplateColumns="repeat("+n+","+size+"px)";
+  for(let k=a;k<=z;k++){const b=document.createElement("button"),busy=taken.has(k);b.className="bike"+(busy?" taken":"")+(st.bike===k?" sel":"");b.innerHTML=BIKE+"<span>"+pad(k)+"</span>";b.style.fontSize=Math.max(11,Math.round(size*.3))+"px";b.disabled=busy;b.setAttribute("aria-label","Bike "+k+(busy?" ocupada":" disponível"));b.onclick=()=>{st.bike=k;renderMap();renderBar()};row.appendChild(b)}m.appendChild(row)})}
 function renderUnits(){$("units").querySelectorAll("button").forEach(b=>{b.classList.toggle("on",b.dataset.u===st.unit);b.onclick=()=>{st.unit=b.dataset.u;renderUnits();renderMine();renderDays();renderClasses()}})}
-function renderMine(){const l=st.list.filter(c=>st.mine[c.id]&&c.unit===st.unit);$("mine").innerHTML=l.length?'<div class="sec">MINHAS AULAS SOB DEMANDA</div>'+l.map(c=>'<button class="glass mybook" style="width:100%;text-align:left;border:1.5px solid var(--line)" data-open="'+c.id+'"><div class="bk" style="font-size:15px">'+esc(c.time)+'</div><div><b>'+esc(fmtDate(c.date))+'</b><small>'+esc(c.name)+' · '+c.count+'/'+c.goal+'</small></div>'+pill(c)+'</button>').join("")+'<div class="sec">TODAS AS AULAS</div>':"";
+function renderMine(){const l=st.list.filter(c=>st.mine[c.id]&&c.unit===st.unit);$("mine").innerHTML=l.length?'<div class="sec">MINHAS AULAS SOB DEMANDA</div>'+l.map(c=>'<button class="glass mybook" style="width:100%;text-align:left;border:1.5px solid var(--line)" data-open="'+c.id+'"><div class="bk" style="font-size:'+(st.mine[c.id].bike?22:15)+'px">'+(st.mine[c.id].bike?pad(st.mine[c.id].bike):esc(c.time))+'</div><div><b>'+esc(fmtDate(c.date))+' · '+esc(c.time)+'</b><small>'+esc(c.name)+' · '+c.count+'/'+c.goal+'</small></div>'+pill(c)+'</button>').join("")+'<div class="sec">TODAS AS AULAS</div>':"";
  $("mine").querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{st.cls=st.list.find(c=>c.id===Number(b.dataset.open));showDone()})}
 function renderDays(){$("days").innerHTML="";for(let i=0;i<8;i++){const d=spDay(i),x=asDate(d),b=document.createElement("button"),n=st.list.filter(c=>c.unit===st.unit&&c.date===d).length;b.className="day"+(d===st.day?" on":"");b.innerHTML=(i===0?"hoje":i===1?"amanhã":WD[x.getDay()])+"<b>"+x.getDate()+"</b>"+(n?'<span style="width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 6px var(--cyan)"></span>':'<span style="height:6px"></span>');b.onclick=()=>{st.day=d;renderDays();renderClasses()};$("days").appendChild(b)}}
 function renderClasses(){const box=$("classes"),list=st.list.filter(c=>c.unit===st.unit&&c.date===st.day);
@@ -255,26 +270,28 @@ function renderClasses(){const box=$("classes"),list=st.list.filter(c=>c.unit===
  box.innerHTML="";list.forEach(c=>{const b=document.createElement("button");b.className="glass dclass";b.innerHTML='<div class="hr">'+esc(c.time)+'<small>até '+esc(c.end)+'</small></div><div class="nm"><span>'+esc(c.name)+'<small>com '+esc(c.teacher)+'</small></span>'+pill(c)+'</div><div class="meter">'+meter(c)+'</div>';b.onclick=()=>open(c);box.appendChild(b)})}
 function open(c){st.cls=c;if(st.mine[c.id]){showDone();return}if(c.status==="confirmed"){toast("Essa turma já fechou. Escolha outra aula ou fale com a recepção.");return}
  $("rName").textContent=c.name;$("rWhen").textContent=fmtDate(c.date)+" · "+c.time+" às "+c.end+" com "+c.teacher;$("rMeter").innerHTML=meter(c);$("rGoal").textContent=c.goal+" interessados";$("rDeadline").textContent=deadlineText(c);
- st.pay=null;renderPays();$("policyChk").checked=false;$("policyBox").classList.remove("ok");$("policyWhen").textContent="Decisão da turma: "+deadlineText(c)+".";go(1)}
+ st.pay=null;renderPays();$("policyChk").checked=false;$("policyBox").classList.remove("ok");$("policyWhen").textContent="Decisão da turma: "+deadlineText(c)+".";if(c.unit==="bike")openRoom();else{st.bike=null;go(2)}}
 function renderPays(){$("pays").innerHTML=PAYS.map(x=>'<button type="button" class="pay'+(st.pay===x.k?" on":"")+'" data-p="'+x.k+'" aria-pressed="'+(st.pay===x.k)+'"><span class="lg" style="background:'+x.bg+'">'+x.lg+'</span><span><b>'+esc(x.t)+'</b><small>'+esc(x.d)+'</small></span><span class="rd"></span></button>').join("");$("pays").querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{st.pay=b.dataset.p;renderPays();renderBar()})}
 function renderBar(){const bar=$("bar"),btn=$("barBtn"),sum=$("barSum");
- if(st.step===1&&st.cls){bar.hidden=false;sum.innerHTML='<span>'+esc(st.cls.time)+' · '+esc(st.cls.name)+'</span><span class="c">'+(st.cls.count+1)+'/'+st.cls.goal+' com você</span>';btn.className="cta";btn.innerHTML='<svg viewBox="0 0 24 24"><use href="#ic-cal"/></svg>Quero esta aula';btn.disabled=!st.pay||!$("policyChk").checked;if(!st.pay)sum.innerHTML='<span>Escolha como vai fazer a reserva</span><span class="c">'+(st.cls.count)+'/'+st.cls.goal+'</span>';else if(!$("policyChk").checked)sum.innerHTML='<span>'+esc(payName(st.pay))+'</span><span class="c">Aceite as regras</span>'}
+ if(st.step===1&&st.cls){bar.hidden=false;btn.className="cta";btn.disabled=!st.bike;sum.innerHTML=st.bike?'<span>Bike <b>'+pad(st.bike)+'</b> · '+esc(st.cls.time)+'</span><span class="c">'+(st.cls.count+1)+'/'+st.cls.goal+' com você</span>':'<span>Toque em uma bike verde</span>';btn.innerHTML='<svg viewBox="0 0 24 24"><use href="#ic-cal"/></svg>Continuar com esta bike'}
+ else if(st.step===2&&st.cls){bar.hidden=false;sum.innerHTML='<span>'+(st.bike?'Bike <b>'+pad(st.bike)+'</b> · ':'')+esc(st.cls.time)+'</span><span class="c">'+(st.cls.count+1)+'/'+st.cls.goal+' com você</span>';btn.className="cta";btn.innerHTML='<svg viewBox="0 0 24 24"><use href="#ic-cal"/></svg>Quero esta aula';btn.disabled=!st.pay||!$("policyChk").checked;if(!st.pay)sum.innerHTML='<span>Escolha como vai fazer a reserva</span><span class="c">'+(st.cls.count)+'/'+st.cls.goal+'</span>';else if(!$("policyChk").checked)sum.innerHTML='<span>'+esc(payName(st.pay))+'</span><span class="c">Aceite as regras</span>'}
  else bar.hidden=true}
-function waText(c){return c.status==="confirmed"?"🎉 A aula sob demanda <b>"+esc(c.name)+"</b> vai acontecer!\n\n📅 "+esc(fmtDate(c.date))+"\n⏰ "+esc(c.time)+" com "+esc(c.teacher)+"\n✅ Sua reserva está <b>confirmada</b>.\n\nLembrete: se faltar, será cobrada a taxa de aula avulsa de R$ 25,00. Não pode ir? Fale com a recepção. 💜"
+function waText(c){return c.status==="confirmed"?"🎉 A aula sob demanda <b>"+esc(c.name)+"</b> vai acontecer!\n\n📅 "+esc(fmtDate(c.date))+"\n⏰ "+esc(c.time)+" com "+esc(c.teacher)+((st.mine[c.id]||{}).bike?"\n🚲 Bike <b>"+pad(st.mine[c.id].bike)+"</b>":"")+"\n✅ Sua reserva está <b>confirmada</b>.\n\nLembrete: se faltar, será cobrada a taxa de aula avulsa de R$ 25,00. Não pode ir? Fale com a recepção. 💜"
  :"Quando a turma bater "+c.goal+" interessados, você recebe:\n\n🎉 A aula sob demanda <b>"+esc(c.name)+"</b> vai acontecer!\n📅 "+esc(fmtDate(c.date))+" · ⏰ "+esc(c.time)+"\n✅ Sua reserva está confirmada."}
 function showDone(){const c=st.cls,d=asDate(c.date),conf=c.status==="confirmed";
  $("doneTitle").textContent=conf?"Aula confirmada!":"Interesse registrado!";$("doneSub").textContent=conf?"A turma fechou e a sua reserva está garantida.":"Avisaremos no WhatsApp quando a turma fechar.";
- $("ticket").innerHTML='<div class="bikebox"><span>'+(conf?'RESERVA CONFIRMADA':'INTERESSADOS')+'</span><b>'+(conf?'✓':c.count+'/'+c.goal)+'</b></div><div><span>DIA</span><b>'+pad(d.getDate())+'/'+pad(d.getMonth()+1)+'</b></div><div><span>HORÁRIO</span><b>'+esc(c.time)+'</b></div><div><span>PROFESSOR</span><b>'+esc(c.teacher)+'</b></div><div><span>RESERVA VIA</span><b style="font-size:15px">'+esc(payName(st.mine[c.id]))+'</b></div><div style="grid-column:1/-1"><span>SE FALTAR COM A AULA CONFIRMADA</span><b style="color:var(--amber)">R$ 25,00 (aula avulsa)</b></div>';
+ const my=st.mine[c.id]||{};$("ticket").innerHTML=(my.bike?'<div class="bikebox"><span>SUA BIKE</span><b>'+pad(my.bike)+'</b></div>':'')+'<div class="bikebox"><span>'+(conf?'RESERVA CONFIRMADA':'INTERESSADOS')+'</span><b style="font-size:'+(conf?40:30)+'px">'+(conf?'✓':c.count+'/'+c.goal)+'</b></div><div><span>DIA</span><b>'+pad(d.getDate())+'/'+pad(d.getMonth()+1)+'</b></div><div><span>HORÁRIO</span><b>'+esc(c.time)+'</b></div><div><span>PROFESSOR</span><b>'+esc(c.teacher)+'</b></div><div><span>RESERVA VIA</span><b style="font-size:15px">'+esc(payName(my.pay))+'</b></div><div style="grid-column:1/-1"><span>SE FALTAR COM A AULA CONFIRMADA</span><b style="color:var(--amber)">R$ 25,00 (aula avulsa)</b></div>';
  $("doneStatus").innerHTML=conf?'<div class="status sok">✅<span>Reserva confirmada<small>Chegue 10 minutos antes. Falta gera a taxa de aula avulsa.</small></span></div>':'<div class="status sw8">⏳<span>Aguardando a turma: faltam '+Math.max(0,c.goal-c.count)+'<small>Decisão até '+esc(deadlineText(c))+'. Se não fechar, a aula é cancelada sem custo.</small></span></div>';
  $("waTitle").textContent=conf?"Enviamos para o seu WhatsApp":"Você vai receber no WhatsApp";$("waMsg").innerHTML=waText(c);
- $("leaveBtn").hidden=conf;$("leaveFine").innerHTML=conf?'Aula confirmada: para desistir, fale com a recepção. <b>Falta gera a taxa de R$ 25,00.</b>':"Sem custo enquanto a aula não for confirmada.";go(2)}
+ $("leaveBtn").hidden=conf;$("leaveFine").innerHTML=conf?'Aula confirmada: para desistir, fale com a recepção. <b>Falta gera a taxa de R$ 25,00.</b>':"Sem custo enquanto a aula não for confirmada. A bike fica livre para outra pessoa.";go(3)}
 $("policyChk").onchange=()=>{$("policyBox").classList.toggle("ok",$("policyChk").checked);renderBar()};
-$("barBtn").onclick=()=>{if(st.step!==1||!st.pay||!$("policyChk").checked)return;const c=st.cls;st.mine[c.id]=st.pay;c.count++;if(c.count>=c.goal)c.status="confirmed";toast(c.status==="confirmed"?"Você fechou a turma! 🎉 Aula confirmada.":"Interesse registrado ✓");renderMine();showDone()};
+$("barBtn").onclick=()=>{if(st.step===1){if(st.bike)go(2);return}if(st.step!==2||!st.pay||!$("policyChk").checked)return;const c=st.cls;st.mine[c.id]={pay:st.pay,bike:st.bike};c.count++;if(c.count>=c.goal)c.status="confirmed";toast(c.status==="confirmed"?"Você fechou a turma! 🎉 Aula confirmada.":"Interesse registrado ✓");renderMine();showDone()};
 $("leaveBtn").onclick=()=>$("leaveSheet").hidden=false;$("leaveNo").onclick=()=>$("leaveSheet").hidden=true;
 $("leaveYes").onclick=()=>{const c=st.cls;delete st.mine[c.id];c.count--;$("leaveSheet").hidden=true;toast("Interesse retirado. Sem custo.");renderMine();go(0);renderClasses()};
-$("back").onclick=()=>{go(0);renderMine();renderClasses()};$("again").onclick=()=>{go(0);renderMine();renderClasses()};
+$("back").onclick=()=>{if(st.step===2&&st.cls&&st.cls.unit==="bike"&&!st.mine[st.cls.id]){go(1);renderMap();return}go(0);renderMine();renderClasses()};$("again").onclick=()=>{go(0);renderMine();renderClasses()};
 $("simGoal").onclick=()=>{const c=st.cls&&st.mine[st.cls.id]?st.cls:st.list.find(x=>st.mine[x.id]&&x.status!=="confirmed");if(!c){toast("Marque interesse em uma aula primeiro.");return}c.count=Math.max(c.count,c.goal);c.status="confirmed";st.cls=c;renderMine();showDone();toast("Simulação: a turma bateu a meta e o WhatsApp foi disparado.")};
 $("simReset").onclick=()=>{st.list=seed();st.mine={};st.cls=null;st.day=spDay(1);go(0);renderMine();renderDays();renderClasses()};
+window.addEventListener("resize",()=>{if(st.step===1)renderMap()});
 st.day=spDay(1);renderUnits();renderDays();go(0);renderMine();renderClasses();
 </script>
 </body>
