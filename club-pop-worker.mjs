@@ -61,6 +61,7 @@ import { currencyAdmin, currencyStudent, currencyRewardTick, currencyMissionProg
 import {demandRoute} from "./lib/demand-classes.mjs";
 import {demandAdminRoute} from "./lib/demand-admin.mjs";
 import {demandTick,onDemandConfirmed,onDemandCancelled,onDemandFee,onDemandInterest} from "./lib/demand-whatsapp.mjs";
+import {handleDemandReply} from "./lib/demand-reply.mjs";
 
 // Same unit credentials, endpoint and request accounting as the existing Fitcoins transport.
 // Each EVO call can carry the transaction that caused it (order, booking, cancel), so the
@@ -158,8 +159,26 @@ function demandEvo(env,unit,ref){
 }
 // Agenda sob Demanda: WhatsApp ao aluno pelo único celular do cadastro EVO da unidade (ou o do link da aula experimental).
 // Registra na Central do WhatsApp com a origem "Aula sob demanda".
+// Cliente do ChatPro com a chave guardada (criptografada) no D1. Sem configuração: erro WHATSAPP_NAO_CONFIGURADO.
+async function demandChatproCall(env){
+ const cfg=await env.DB.prepare("SELECT * FROM club_chatpro_config WHERE id=1").first();
+ if(!cfg?.enabled||!chatproSafeApiUrl(cfg.base_url)||!cfg.api_key_cipher||!env.MERCADOPAGO_CONFIG_ENCRYPTION_KEY)throw Error("WHATSAPP_NAO_CONFIGURADO");
+ const decode=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
+ const key=await crypto.subtle.importKey("raw",decode(env.MERCADOPAGO_CONFIG_ENCRYPTION_KEY),"AES-GCM",false,["decrypt"]);
+ const [iv,cipher]=cfg.api_key_cipher.split(".");
+ const apiKey=new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:decode(iv),additionalData:new TextEncoder().encode("chatpro:config")},key,decode(cipher)));
+ return (path,method,payload)=>chatproRequest(cfg.base_url,apiKey,path,method,payload);
+}
+// Fluxos e campos personalizados do ChatPro para a tela de automações (só nomes e ids).
+async function demandChatproOptions(env){
+ const call=await demandChatproCall(env);
+ const list=d=>Array.isArray(d)?d:(d?.results||d?.data||d?.flows||[]);
+ const [flows,fields]=await Promise.all([call("/flows/"),call("/custom_fields/")]);
+ return {flows:list(flows).map(f=>({id:Number(f.id),name:String(f.name||f.title||"Fluxo "+f.id)})).filter(f=>f.id>0).slice(0,300),
+  fields:list(fields).map(f=>({id:Number(f.id),name:String(f.key||f.name||"Campo "+f.id),type:f.type})).filter(f=>f.id>0).slice(0,300)};
+}
 function demandSender(env){
- return async({memberId,unit,text,label,name})=>{
+ return async({memberId,unit,text,label,name,buttons})=>{
   const m=await env.DB.prepare("SELECT id,evo_member_id,gym_client_id FROM members WHERE id=?").bind(memberId).first();
   const evoId=m&&(unit==="gym"?m.gym_client_id:m.evo_member_id);
   const who={source:'demand',unit,member:memberId,name,label};
@@ -179,6 +198,11 @@ function demandSender(env){
   try{await trackWhatsapp(env.DB,{...who,phone:phones[0],kind:'text'},async()=>{
    const sub=await resolveChatproSubscriber(call,"55"+phones[0],{allowCreate:false});
    await call("/subscriber/"+encodeURIComponent(sub.id)+"/send_message/","POST",{type:"text",value:text});
+   // Botões: grava o código da reserva no campo personalizado e dispara o fluxo com "Vou" / "Não vou".
+   if(buttons?.flow&&buttons?.field&&buttons?.code){
+    await call("/subscriber/"+encodeURIComponent(sub.id)+"/custom_fields/"+encodeURIComponent(buttons.field)+"/","POST",{value:buttons.code});
+    await call("/subscriber/"+encodeURIComponent(sub.id)+"/send_flow/","POST",{flow:Number(buttons.flow)});
+   }
   });}catch{return "failed"}
   return "sent";
  };
@@ -2617,7 +2641,7 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         const perms=vd.permissions||[];
         if(!vr.ok||!(vd.role==="admin"||vd.role==="reception"&&perms.some(p=>p==="*"||p==="/admin-agenda-sob-demanda.html")))return json({ok:false,error:"NAO_AUTORIZADO"},403);
         const send=demandSender(env),later=(n,p)=>ctx.waitUntil(p.catch(e=>console.error("DEMAND_WHATSAPP",n,e.message)));
-        return await demandAdminRoute(request,env.DB,url,{name:String(vd.name||vd.email||vd.username||vd.role||""),role:vd.role,units:vd.role==="admin"?null:vd.units},json,{evo:(unit,ref)=>demandEvo(env,unit,ref),onConfirmed:id=>later("confirm",onDemandConfirmed(env.DB,send,id)),onCancelled:id=>later("cancelled",onDemandCancelled(env.DB,send,id)),onFee:(cid,iid)=>later("fee",onDemandFee(env.DB,send,cid,iid))});
+        return await demandAdminRoute(request,env.DB,url,{name:String(vd.name||vd.email||vd.username||vd.role||""),role:vd.role,units:vd.role==="admin"?null:vd.units},json,{evo:(unit,ref)=>demandEvo(env,unit,ref),chatproOptions:()=>demandChatproOptions(env),onConfirmed:id=>later("confirm",onDemandConfirmed(env.DB,send,id)),onCancelled:id=>later("cancelled",onDemandCancelled(env.DB,send,id)),onFee:(cid,iid)=>later("fee",onDemandFee(env.DB,send,cid,iid))});
       }
       // Bike Pop Free: a recepção encontra o aluno, sincroniza com a EVO (1 consulta) e libera o pedal.
       if(url.pathname==="/admin/pop-free-access"&&["GET","POST"].includes(request.method)){
@@ -5160,6 +5184,13 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
         try{return json(await receptionAction(env.DB,o,String(b.action||''),['refund','coins_check','coins_retry'].includes(String(b.action||''))?await checkoutEvo(env,o.unit,"refund:"+o.id):null,{...b,actor:String(auth.id||auth.email||auth.name||'recepcao')}));}catch(e){return json({ok:false,error:e.checkoutError?e.message:"FITCOINS_REQUER_CONFERENCIA"},409)}
       }
 
+      // Agenda sob Demanda: resposta do aluno pelos botões do WhatsApp (webhook do fluxo do ChatPro).
+      // Sem login: a credencial é o código aleatório da reserva que o sistema gravou no contato.
+      if(url.pathname==="/demand-whatsapp/reply"){
+        if(request.method!=="POST")return json({ok:false,error:"METODO_INVALIDO"},405);
+        const raw=(await request.text()).slice(0,4000);
+        return json(await handleDemandReply(env.DB,raw));
+      }
       // Agenda sob Demanda (aluno): aulas extras que acontecem quando a turma bate a meta.
       if(url.pathname.startsWith("/demand/")){
         const member=await authenticatedMember(request,env);
