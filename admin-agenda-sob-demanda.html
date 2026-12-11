@@ -145,6 +145,12 @@ table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;font
 
 <!-- FALTAS -->
 <section id="tab-faltas" hidden>
+<div class="card"><h2>Serviço da EVO para a cobrança <small id="svcState"></small></h2>
+<p class="hint">A cobrança de falta é lançada na EVO como a venda de um serviço próprio, para chegar identificada como <b>falta em aula sob demanda</b>.</p>
+<div class="stepper" style="grid-template-columns:repeat(3,minmax(0,1fr))" id="svcSteps"></div>
+<div class="f"><label for="svcSel">Serviço usado na cobrança</label><select id="svcSel"></select></div>
+<div class="acts" style="margin-top:10px"><button type="button" class="btn" id="svcSync">Atualizar serviços da EVO</button><button type="button" class="btn pri" id="svcSave" disabled>Salvar serviço</button></div>
+<div class="calc" id="svcInfo" hidden></div></div>
 <div class="card"><h2>Faltas em aulas confirmadas <small id="feeTotal"></small></h2><p class="hint">Quem tinha reserva confirmada e faltou recebe a taxa de aula avulsa. Marque a presença na aba Aulas depois que a aula acontecer.</p>
 <div class="tablewrap"><table><thead><tr><th>Aluno</th><th>Aula</th><th>Taxa</th><th>Situação</th><th></th></tr></thead><tbody id="fees"></tbody></table></div></div>
 </section>
@@ -212,9 +218,21 @@ function renderClassesKeep(c){const b=document.querySelector('[data-act="evo"][d
 function paintPresence(c){const box=$("pp"+c.id);box.innerHTML='<p class="hint">Marque quem veio. Quem faltar entra em "Faltas e taxas" com '+money(c.fee)+'.</p><div class="people">'+c.people.map((p,i)=>'<div class="person"><div><b>'+(c.unit==="bike"?'<span class="chip c-done" style="margin-right:6px">Bike '+pad(p.bike)+'</span>':'')+esc(p.name)+'</b><small>'+esc(p.phone)+'</small></div><div class="att"><button type="button" class="p" aria-pressed="'+(p.att==="p")+'" data-i="'+i+'" data-v="p">Veio</button><button type="button" class="f" aria-pressed="'+(p.att==="f")+'" data-i="'+i+'" data-v="f">Faltou</button></div></div>').join("")+'</div>';
  box.querySelectorAll(".att button").forEach(b=>b.onclick=()=>{c.people[Number(b.dataset.i)].att=b.dataset.v;paintPresence(c);kpis();renderFees()})}
 function*feeRows(){for(const c of classes)for(const p of c.people)if(p.att==="f")yield {c,p,fee:c.fee,key:c.id+"|"+p.name,st:fees.get(c.id+"|"+p.name)||"pendente"}}
+// ---- Serviço da EVO usado na cobrança de falta ----
+let svcList=[{id:"1201",name:"Aula avulsa Bike Pop",price:45},{id:"1188",name:"Check-in adicional",price:35},{id:"1302",name:"Pré-reserva TotalPass",price:0},{id:"1303",name:"Pré-reserva Wellhub",price:0}],svcSaved=null,svcSynced=false;
+function paintSvc(){const sel=$("svcSel"),cur=sel.value;sel.innerHTML='<option value="">Escolha o serviço…</option>'+svcList.map(x=>'<option value="'+x.id+'">'+esc(x.name)+' · '+money(x.price)+' (ID '+x.id+')</option>').join("");sel.value=svcSaved?.id||cur||"";
+ const steps=[["1","Crie o serviço na EVO",svcSynced],["2","Atualize os serviços",svcSynced],["3","Escolha e salve",!!svcSaved]];
+ $("svcSteps").innerHTML=steps.map(([n,l,d],i)=>'<button type="button" disabled class="'+(d?"done":i===(svcSynced?2:0)?"on":"")+'">Passo '+n+'<span>'+l+'</span></button>').join("");
+ $("svcSave").disabled=!sel.value||sel.value===svcSaved?.id;
+ $("svcState").textContent=svcSaved?"configurado":"não configurado";
+ const info=$("svcInfo");info.hidden=false;info.innerHTML=svcSaved?'Cobranças de falta serão lançadas como <b>'+esc(svcSaved.name)+'</b> (ID '+svcSaved.id+') no valor de <b>'+money(svcSaved.price)+'</b>.'+(svcSaved.price!==25?' <span style="color:#a61d24">O valor na EVO é diferente da taxa de R$ 25,00 das regras.</span>':''):'Crie na EVO um serviço como <b>"Falta em aula sob demanda"</b> (R$ 25,00), toque em <b>Atualizar serviços da EVO</b> e escolha-o aqui. Até lá, o botão "Lançar cobrança" fica bloqueado.';
+ renderFees()}
+$("svcSel").onchange=paintSvc;
+$("svcSync").onclick=()=>{const b=$("svcSync");b.disabled=true;b.textContent="Atualizando…";setTimeout(()=>{if(!svcList.some(x=>x.id==="1310"))svcList.push({id:"1310",name:"Falta em aula sob demanda",price:25});svcSynced=true;b.disabled=false;b.textContent="Atualizar serviços da EVO";paintSvc();$("svcSel").value="1310";paintSvc();toast("Serviços atualizados: 1 serviço novo encontrado na EVO.")},900)};
+$("svcSave").onclick=()=>{svcSaved=svcList.find(x=>x.id===$("svcSel").value)||null;paintSvc();toast("Serviço da cobrança salvo.")};
 function renderFees(){const rows=[...feeRows()];$("feeTotal").textContent=rows.length+" falta"+(rows.length===1?"":"s");
- $("fees").innerHTML=rows.length?rows.map(r=>'<tr><td><b>'+esc(r.p.name)+'</b><br><small class="muted">'+esc(r.p.phone)+'</small></td><td>'+esc(r.c.name)+'<br><small class="muted">'+fmtD(r.c.date)+' '+esc(r.c.time)+'</small></td><td>'+money(r.fee)+'</td><td><span class="chip '+(r.st==="cobrada"?"c-confirmed":r.st==="isenta"?"c-cancelled":"c-goal")+'">'+({pendente:"Pendente",cobrada:"Lançada na EVO",isenta:"Isentada"}[r.st])+'</span></td><td><div class="acts">'+(r.st==="pendente"?'<button type="button" class="btn ok" data-k="'+esc(r.key)+'" data-v="cobrada">Lançar cobrança</button><button type="button" class="btn" data-k="'+esc(r.key)+'" data-v="isenta">Isentar</button>':'')+'</div></td></tr>').join(""):'<tr><td colspan="5" class="muted">Nenhuma falta registrada.</td></tr>';
- $("fees").querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{fees.set(b.dataset.k,b.dataset.v);toast(b.dataset.v==="cobrada"?"No sistema real: venda da aula avulsa lançada na EVO para o aluno.":"Taxa isentada (fica registrado quem isentou).");renderFees();kpis()})}
+ $("fees").innerHTML=rows.length?rows.map(r=>'<tr><td><b>'+esc(r.p.name)+'</b><br><small class="muted">'+esc(r.p.phone)+'</small></td><td>'+esc(r.c.name)+'<br><small class="muted">'+fmtD(r.c.date)+' '+esc(r.c.time)+'</small></td><td>'+money(r.fee)+'</td><td><span class="chip '+(r.st==="cobrada"?"c-confirmed":r.st==="isenta"?"c-cancelled":"c-goal")+'">'+({pendente:"Pendente",cobrada:"Lançada na EVO"+(svcSaved?" · "+svcSaved.name:""),isenta:"Isentada"}[r.st])+'</span></td><td><div class="acts">'+(r.st==="pendente"?'<button type="button" class="btn ok" data-k="'+esc(r.key)+'" data-v="cobrada"'+(svcSaved?'':' disabled title="Configure o serviço da EVO acima"')+'>Lançar cobrança</button><button type="button" class="btn" data-k="'+esc(r.key)+'" data-v="isenta">Isentar</button>':'')+'</div></td></tr>').join(""):'<tr><td colspan="5" class="muted">Nenhuma falta registrada.</td></tr>';
+ $("fees").querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{fees.set(b.dataset.k,b.dataset.v);toast(b.dataset.v==="cobrada"?"No sistema real: venda do serviço "+(svcSaved?svcSaved.name:"")+" lançada na EVO para o aluno.":"Taxa isentada (fica registrado quem isentou).");renderFees();kpis()})}
 // ---- Nova aula (stepper) ----
 const RULES="• Seu interesse é um compromisso: ele conta para a aula acontecer.\n• A aula só acontece se bater a meta de interessados até o prazo de decisão. Se não bater, é cancelada e nada é cobrado.\n• Batendo a meta, sua reserva é confirmada automaticamente e você recebe a confirmação no WhatsApp.\n• Você pode retirar o interesse sem custo até o prazo de decisão. No dia, mandamos um lembrete no WhatsApp.\n• Depois que a aula é confirmada, não é possível desistir.\n• Depois de confirmada, se você faltar, será cobrada a taxa de uma aula avulsa: R$ {taxa}.";
 let step=1;const STEPS=[["1","Aula"],["2","Meta"],["3","Regras"],["4","Publicar"]];
@@ -258,7 +276,7 @@ $("simGo").onclick=()=>{const c=classes.find(x=>x.id===Number($("simCls").value)
 function tab(t){document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.tab===t)));["aulas","nova","motor","faltas"].forEach(x=>$("tab-"+x).hidden=x!==t)}
 document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 function refresh(){kpis();renderClasses();renderFees();renderSim();renderAutos()}
-$("nDate").value=day(5);$("nRules").value=RULES.replace("{taxa}","25,00");paintSteps();paintEngine();refresh();
+$("nDate").value=day(5);$("nRules").value=RULES.replace("{taxa}","25,00");paintSteps();paintEngine();refresh();paintSvc();
 </script>
 </body>
 </html>
