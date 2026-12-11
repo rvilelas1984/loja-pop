@@ -60,6 +60,7 @@ import { options as checkoutOptions, quote as checkoutQuote, validateChoice, che
 import { currencyAdmin, currencyStudent, currencyRewardTick, currencyMissionProgress, activeCurrency, ledgerStatements, localToday } from './lib/currency-ledger.mjs';
 import {demandRoute} from "./lib/demand-classes.mjs";
 import {demandAdminRoute} from "./lib/demand-admin.mjs";
+import {demandTick,onDemandConfirmed,onDemandCancelled,onDemandFee,onDemandInterest} from "./lib/demand-whatsapp.mjs";
 
 // Same unit credentials, endpoint and request accounting as the existing Fitcoins transport.
 // Each EVO call can carry the transaction that caused it (order, booking, cancel), so the
@@ -155,6 +156,34 @@ function demandEvo(env,unit,ref){
   return {ok:response.ok,status:response.status,data};
  };
 }
+// Agenda sob Demanda: WhatsApp ao aluno pelo único celular do cadastro EVO da unidade (ou o do link da aula experimental).
+// Registra na Central do WhatsApp com a origem "Aula sob demanda".
+function demandSender(env){
+ return async({memberId,unit,text,label,name})=>{
+  const m=await env.DB.prepare("SELECT id,evo_member_id,gym_client_id FROM members WHERE id=?").bind(memberId).first();
+  const evoId=m&&(unit==="gym"?m.gym_client_id:m.evo_member_id);
+  const who={source:'demand',unit,member:memberId,name,label};
+  let phones=[];
+  if(evoId){const person=await env.DB.prepare("SELECT contacts_json FROM evo_member_master WHERE unit=? AND evo_member_id=? LIMIT 1").bind(unit,String(evoId)).first();let contacts=[];try{contacts=JSON.parse(person?.contacts_json||"[]")}catch{}
+   phones=[...new Set(contacts.filter(x=>/cell|celular|mobile/i.test(String(x.contactType||""))).map(x=>String(x.description||"").replace(/\D/g,"")).filter(x=>/^\d{10,11}$/.test(x)))];}
+  if(!phones.length){try{const t=await env.DB.prepare("SELECT phone FROM trial_leads WHERE member_id=? AND verified_at IS NOT NULL ORDER BY created_at DESC LIMIT 1").bind(memberId).first();if(t?.phone)phones=[String(t.phone)]}catch{}}
+  if(phones.length!==1){await logWhatsapp(env.DB,{...who,status:'skipped',error:phones.length?'CELULAR_AMBIGUO':'SEM_CELULAR'});return "no_phone";}
+  const cfg=await env.DB.prepare("SELECT * FROM club_chatpro_config WHERE id=1").first();
+  let enabled=[];try{enabled=JSON.parse(cfg?.enabled_units||"[]")}catch{}
+  if(!cfg?.enabled||!enabled.includes(unit)||!chatproSafeApiUrl(cfg.base_url)||!env.MERCADOPAGO_CONFIG_ENCRYPTION_KEY){await logWhatsapp(env.DB,{...who,phone:phones[0],status:'skipped',error:'WHATSAPP_NAO_CONFIGURADO'});return "not_configured";}
+  const decode=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
+  const key=await crypto.subtle.importKey("raw",decode(env.MERCADOPAGO_CONFIG_ENCRYPTION_KEY),"AES-GCM",false,["decrypt"]);
+  const [iv,cipher]=cfg.api_key_cipher.split(".");
+  const apiKey=new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:decode(iv),additionalData:new TextEncoder().encode("chatpro:config")},key,decode(cipher)));
+  const call=(path,method,payload)=>chatproRequest(cfg.base_url,apiKey,path,method,payload);
+  try{await trackWhatsapp(env.DB,{...who,phone:phones[0],kind:'text'},async()=>{
+   const sub=await resolveChatproSubscriber(call,"55"+phones[0],{allowCreate:false});
+   await call("/subscriber/"+encodeURIComponent(sub.id)+"/send_message/","POST",{type:"text",value:text});
+  });}catch{return "failed"}
+  return "sent";
+ };
+}
+async function demandWhatsappTick(env){try{const r=await demandTick(env.DB,demandSender(env));if(r.confirmed||r.cancelled||r.lastcall||r.remind)console.log("DEMAND_TICK",JSON.stringify(r))}catch(e){console.error("DEMAND_TICK",e.message)}}
 function popBikeEvo(env,ref){
  return async(path,method="GET",opts={})=>{
   const ttl=method==="GET"?Number(opts.cacheSeconds||0):0,now=Date.now();
@@ -1133,7 +1162,7 @@ async function runScheduledRegistrationSync(env,kind="opportunity"){
  }
 }
 export default {
-  async scheduled(event, env, ctx) { ctx.waitUntil(Promise.allSettled([captureConquestEvents(env.DB).catch(error=>console.error('EVENT_CONQUEST_CAPTURE_FAILED',error.message)),autoFinishStaleSessions(env.DB).catch(e=>console.error('POP_LIVE_AUTO_FINISH',e.message)),popDrawTick(env),journeyAutomationTick(env,journeyChatproAdapters(env)),reconcileAbandonedAutomaticRuns(env.DB),scheduledServiceSales(env,getEvoConfig).catch(e=>console.error('SERVICE_SALES_SYNC',e.message)),runScheduledStudentSync(env),runScheduledContractSync(env),runScheduledAttendanceSync(env),luckyDrawTick(env,{generate:async(p,skip)=>{const r=await generatePromotionBatch(new Request('https://internal/promotion-numbers/admin/generate-batch',{method:'POST',headers:{'Content-Type':'application/json','x-auto-sync-secret':env.AUTO_SYNC_SECRET},body:JSON.stringify({promotionId:p.id,take:10,...(skip==null?{}:{skip})})}),env);const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'GERACAO_HTTP_'+r.status);return d;},profile:(id,unit,beforeRequest)=>evoProfile(env,id,unit,{beforeRequest}),attendance:(id,start,end,unit,beforeRequest)=>evoAttendance(env,id,start,end,null,unit,{beforeRequest,paginate:true}),syncNow:async(kind,unit,key,date)=>{if(kind==="student")await runScheduledStudentSync(env,unit,key);else if(kind==="contract")await runScheduledContractSync(env,unit,key);else if(kind==="attendance")await runScheduledAttendanceSync(env,unit,key,date);const row=await env.DB.prepare("SELECT status,detail FROM evo_sync_schedule_runs WHERE unit=? AND kind=? AND scheduled_minute=?").bind(unit,kind,key).first();if(row?.status!=="done")throw Error("SINCRONIZACAO_"+kind+"_"+unit+"_"+String(row?.detail||row?.status||"SEM_RESULTADO").slice(0,180));return row;}}),runScheduledRegistrationSync(env,"opportunity"),runScheduledRegistrationSync(env,"client"),runScheduledReservationSync(env),runScheduledCatalogSync(env),backfillMissingAttendanceInstructors(env),voucherBatchTick(env),currencyRewardTick(env),whatsappNewStudentsTick(env),(new Date().getUTCMinutes()===17?purgeWhatsappLog(env.DB):Promise.resolve()),whatsappBirthdayTick(env),ensureTrialTables(env.DB).then(()=>tickTrialFollowup(env.DB,(phone,text,name,flow)=>chatproSendText(env,phone,text,name,flow,{source:'trial',unit:'bike',label:'Follow-up automático'}))),productSalesTick(env)]).then(results=>{results.forEach((result,index)=>{if(result.status==="rejected")console.error("SCHEDULED_TASK_FAILED",index,String(result.reason?.message||result.reason))})})); },
+  async scheduled(event, env, ctx) { ctx.waitUntil(Promise.allSettled([captureConquestEvents(env.DB).catch(error=>console.error('EVENT_CONQUEST_CAPTURE_FAILED',error.message)),autoFinishStaleSessions(env.DB).catch(e=>console.error('POP_LIVE_AUTO_FINISH',e.message)),popDrawTick(env),journeyAutomationTick(env,journeyChatproAdapters(env)),reconcileAbandonedAutomaticRuns(env.DB),scheduledServiceSales(env,getEvoConfig).catch(e=>console.error('SERVICE_SALES_SYNC',e.message)),runScheduledStudentSync(env),runScheduledContractSync(env),runScheduledAttendanceSync(env),luckyDrawTick(env,{generate:async(p,skip)=>{const r=await generatePromotionBatch(new Request('https://internal/promotion-numbers/admin/generate-batch',{method:'POST',headers:{'Content-Type':'application/json','x-auto-sync-secret':env.AUTO_SYNC_SECRET},body:JSON.stringify({promotionId:p.id,take:10,...(skip==null?{}:{skip})})}),env);const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'GERACAO_HTTP_'+r.status);return d;},profile:(id,unit,beforeRequest)=>evoProfile(env,id,unit,{beforeRequest}),attendance:(id,start,end,unit,beforeRequest)=>evoAttendance(env,id,start,end,null,unit,{beforeRequest,paginate:true}),syncNow:async(kind,unit,key,date)=>{if(kind==="student")await runScheduledStudentSync(env,unit,key);else if(kind==="contract")await runScheduledContractSync(env,unit,key);else if(kind==="attendance")await runScheduledAttendanceSync(env,unit,key,date);const row=await env.DB.prepare("SELECT status,detail FROM evo_sync_schedule_runs WHERE unit=? AND kind=? AND scheduled_minute=?").bind(unit,kind,key).first();if(row?.status!=="done")throw Error("SINCRONIZACAO_"+kind+"_"+unit+"_"+String(row?.detail||row?.status||"SEM_RESULTADO").slice(0,180));return row;}}),runScheduledRegistrationSync(env,"opportunity"),runScheduledRegistrationSync(env,"client"),runScheduledReservationSync(env),runScheduledCatalogSync(env),backfillMissingAttendanceInstructors(env),voucherBatchTick(env),currencyRewardTick(env),whatsappNewStudentsTick(env),(new Date().getUTCMinutes()===17?purgeWhatsappLog(env.DB):Promise.resolve()),(new Date().getUTCMinutes()===23?demandWhatsappTick(env):Promise.resolve()),whatsappBirthdayTick(env),ensureTrialTables(env.DB).then(()=>tickTrialFollowup(env.DB,(phone,text,name,flow)=>chatproSendText(env,phone,text,name,flow,{source:'trial',unit:'bike',label:'Follow-up automático'}))),productSalesTick(env)]).then(results=>{results.forEach((result,index)=>{if(result.status==="rejected")console.error("SCHEDULED_TASK_FAILED",index,String(result.reason?.message||result.reason))})})); },
   async fetch(request, env, ctx) {
     try {
       const url = new URL(request.url);
@@ -2587,7 +2616,8 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         const vd=await vr.json().catch(()=>({}));
         const perms=vd.permissions||[];
         if(!vr.ok||!(vd.role==="admin"||vd.role==="reception"&&perms.some(p=>p==="*"||p==="/admin-agenda-sob-demanda.html")))return json({ok:false,error:"NAO_AUTORIZADO"},403);
-        return await demandAdminRoute(request,env.DB,url,{name:String(vd.name||vd.email||vd.username||vd.role||""),units:vd.role==="admin"?null:vd.units},json,{evo:(unit,ref)=>demandEvo(env,unit,ref)});
+        const send=demandSender(env),later=(n,p)=>ctx.waitUntil(p.catch(e=>console.error("DEMAND_WHATSAPP",n,e.message)));
+        return await demandAdminRoute(request,env.DB,url,{name:String(vd.name||vd.email||vd.username||vd.role||""),role:vd.role,units:vd.role==="admin"?null:vd.units},json,{evo:(unit,ref)=>demandEvo(env,unit,ref),onConfirmed:id=>later("confirm",onDemandConfirmed(env.DB,send,id)),onCancelled:id=>later("cancelled",onDemandCancelled(env.DB,send,id)),onFee:(cid,iid)=>later("fee",onDemandFee(env.DB,send,cid,iid))});
       }
       // Bike Pop Free: a recepção encontra o aluno, sincroniza com a EVO (1 consulta) e libera o pedal.
       if(url.pathname==="/admin/pop-free-access"&&["GET","POST"].includes(request.method)){
@@ -5133,7 +5163,8 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
       // Agenda sob Demanda (aluno): aulas extras que acontecem quando a turma bate a meta.
       if(url.pathname.startsWith("/demand/")){
         const member=await authenticatedMember(request,env);
-        return await demandRoute(request,env.DB,url,member,json);
+        const send=demandSender(env),later=(n,p)=>ctx.waitUntil(p.catch(e=>console.error("DEMAND_WHATSAPP",n,e.message)));
+        return await demandRoute(request,env.DB,url,member,json,{onConfirmed:id=>later("confirm",onDemandConfirmed(env.DB,send,id)),onInterest:id=>later("almost",onDemandInterest(env.DB,send,id))});
       }
       if(url.pathname.startsWith("/pop-bike/")){
         const member=await authenticatedMember(request,env);
