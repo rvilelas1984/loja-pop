@@ -46,6 +46,7 @@ assert.equal(sent.find(m=>m.memberId===1).buttons.code,codeOf(1));
 NOW=startsAtMs('2026-12-13','08:10');
 let x=await handleDemandReply(db,JSON.stringify({codigo:codeOf(1),resposta:'vou'}),NOW);
 assert.equal(x.resultado,'confirmado');assert.match(x.mensagem,/Bike 03/);
+assert.deepEqual(x.notify,{memberId:1,unit:'bike',name:'Ana'});// o sistema responde o aluno pelo WhatsApp
 assert.equal((await handleDemandReply(db,JSON.stringify({codigo:codeOf(1),resposta:'vou'}),NOW)).resultado,'ja_respondido');
 // "Não vou" antes do prazo: retira o interesse sem custo e libera a vaga.
 x=await handleDemandReply(db,JSON.stringify({codigo:codeOf(2),resposta:'nao_vou'}),NOW);
@@ -54,7 +55,7 @@ assert.equal(sql.prepare('SELECT status FROM demand_interests WHERE class_id=? A
 assert.equal(sql.prepare('SELECT interested FROM demand_classes WHERE id=?').get(A).interested,2);
 assert.equal((await handleDemandReply(db,JSON.stringify({codigo:codeOf(2),resposta:'vou'}),NOW)).resultado,'reserva_inativa');
 // Código errado ou ausente.
-assert.equal((await handleDemandReply(db,JSON.stringify({codigo:newReplyCode(),resposta:'vou'}),NOW)).resultado,'codigo_invalido');
+{const y=await handleDemandReply(db,JSON.stringify({codigo:newReplyCode(),resposta:'vou'}),NOW);assert.equal(y.resultado,'codigo_invalido');assert.equal(y.notify,null);}
 assert.equal((await handleDemandReply(db,JSON.stringify({codigo:null,resposta:'vou'}),NOW)).resultado,'sem_codigo');
 // Painel mostra a resposta e a última chamada recebida.
 const people=(await demandAdminRoute({method:'GET'},db,new URL('https://w/admin/demand?class_id='+A),{name:'Adm',role:'admin'},json,{now:NOW})).body.people;

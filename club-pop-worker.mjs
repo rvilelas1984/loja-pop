@@ -177,6 +177,7 @@ async function demandChatproOptions(env){
  return {flows:list(flows).map(f=>({id:Number(f.id),name:String(f.name||f.title||"Fluxo "+f.id)})).filter(f=>f.id>0).slice(0,300),
   fields:list(fields).map(f=>({id:Number(f.id),name:String(f.key||f.name||"Campo "+f.id),type:f.type})).filter(f=>f.id>0).slice(0,300)};
 }
+const DEMAND_BUTTONS_DELAY_MS=4000;
 function demandSender(env){
  return async({memberId,unit,text,label,name,buttons})=>{
   const m=await env.DB.prepare("SELECT id,evo_member_id,gym_client_id FROM members WHERE id=?").bind(memberId).first();
@@ -200,6 +201,8 @@ function demandSender(env){
    await call("/subscriber/"+encodeURIComponent(sub.id)+"/send_message/","POST",{type:"text",value:text});
    // Botões: grava o código da reserva no campo personalizado e dispara o fluxo com "Vou" / "Não vou".
    if(buttons?.flow&&buttons?.field&&buttons?.code){
+    // Pausa para o WhatsApp entregar o texto antes dos botões.
+    await new Promise(r=>setTimeout(r,DEMAND_BUTTONS_DELAY_MS));
     await call("/subscriber/"+encodeURIComponent(sub.id)+"/custom_fields/"+encodeURIComponent(buttons.field)+"/","POST",{value:buttons.code});
     await call("/subscriber/"+encodeURIComponent(sub.id)+"/send_flow/","POST",{flow:Number(buttons.flow)});
    }
@@ -5189,7 +5192,10 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
       if(url.pathname==="/demand-whatsapp/reply"){
         if(request.method!=="POST")return json({ok:false,error:"METODO_INVALIDO"},405);
         const raw=(await request.text()).slice(0,4000);
-        return json(await handleDemandReply(env.DB,raw));
+        const r=await handleDemandReply(env.DB,raw);
+        // O próprio sistema responde o aluno pelo WhatsApp (não depende do mapeamento de resposta do fluxo).
+        if(r.notify&&r.mensagem)ctx.waitUntil(demandSender(env)({...r.notify,text:r.mensagem,label:"Resposta pelo botão do WhatsApp"}).catch(e=>console.error("DEMAND_REPLY_WHATSAPP",e.message)));
+        return json({ok:r.ok,resultado:r.resultado,mensagem:r.mensagem});
       }
       // Agenda sob Demanda (aluno): aulas extras que acontecem quando a turma bate a meta.
       if(url.pathname.startsWith("/demand/")){

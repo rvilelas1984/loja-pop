@@ -144,7 +144,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;font
 <p class="hint">O motor reage quando a aula é confirmada ou cancelada, quando um aluno marca interesse e quando a taxa é lançada. Uma checagem a cada 10 minutos olha só as aulas perto do prazo ou do início. Cada aluno recebe cada mensagem uma vez só, e tudo aparece na Central do WhatsApp na origem "Aula sob demanda".</p>
 <div id="autos"></div></div>
 <div class="card" id="btnCard"><h2>Botões no WhatsApp <small>lembrete do dia do prazo</small></h2>
-<p class="hint">Junto com o lembrete do prazo, o aluno recebe um fluxo do ChatPro com os botões <b>✅ Vou</b> e <b>❌ Não vou</b>. "Vou" marca a confirmação aqui no painel; "Não vou" retira o interesse na hora, sem custo (só antes do prazo). Depois do prazo, os botões não mudam nada.</p>
+<p class="hint">Logo depois do lembrete do prazo (alguns segundos), o aluno recebe um fluxo do ChatPro com os botões <b>✅ Vou</b> e <b>❌ Não vou</b>. "Vou" marca a confirmação aqui no painel; "Não vou" retira o interesse na hora, sem custo (só antes do prazo). Depois do prazo, os botões não mudam nada.</p>
 <div id="btnBox"></div></div>
 </section>
 
@@ -301,7 +301,7 @@ function renderButtons(){const w=S.wa;if(!w)return;const bt=w.buttons||{},ro=!w.
   +'<li>Crie o fluxo com a pergunta e os botões <b>✅ Vou</b> e <b>❌ Não vou</b>.</li>'
   +'<li>Em cada botão, adicione <b>Integração → Webhook</b>: método <b>POST</b>, URL abaixo.</li>'
   +'<li>Na aba <b>Corpo</b>, crie a chave <b>codigo</b> com o valor do campo <b>codigo-demanda</b> (seletor de variáveis, "Is número?" desmarcado) e a chave <b>resposta</b> com o texto <b>vou</b> (ou <b>nao_vou</b> no outro botão).</li>'
-  +'<li>Opcional: em <b>Mapeamento de resposta</b>, use o campo <b>mensagem</b> da resposta para responder o aluno.</li></ol>'
+  +'<li>Não precisa configurar o <b>Mapeamento de resposta</b>: o próprio sistema responde o aluno pelo WhatsApp depois do clique.</li></ol>'
   +'<div class="f"><label for="btnUrl">URL do webhook</label><div class="acts" style="margin:0"><input id="btnUrl" readonly value="'+WEBHOOK+'" style="flex:1"><button type="button" class="btn" id="btnCopy">Copiar</button></div></div></details>'
   +'<div class="hint" style="margin-top:12px"><b>Última chamada recebida:</b> '+(last?esc(fmtT(last.at))+' · '+esc(RES[last.result]||last.result)+'<pre style="white-space:pre-wrap;word-break:break-all;background:#f4f6f8;padding:8px;border-radius:8px;margin:6px 0 0;font-size:12px">'+esc(last.body)+'</pre>':'nenhuma ainda. Use "Testar Requisição" no ChatPro e recarregue esta tela.')+'</div>';
  const c=$("btnCopy");if(c)c.onclick=()=>{navigator.clipboard?.writeText(WEBHOOK);toast("URL copiada.")};
