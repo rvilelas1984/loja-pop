@@ -65,7 +65,7 @@ h1{margin:0;font-size:28px;line-height:1.05;font-weight:900;letter-spacing:-.02e
 .preview .tr{height:10px;border-radius:9px;background:#ffffff1f;margin-top:10px;overflow:hidden}.preview .tr i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7b3dff,#22e4f0)}
 .auto{border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:10px;display:grid;gap:10px}
 .auto .hd{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
-.auto .hd b{display:block;font-size:15px}.auto .hd small{display:block;color:var(--muted);font-size:13px}
+.auto .hd b{display:block;font-size:15px}.auto .hd small b{display:inline;font-size:inherit;color:var(--ink)}.auto .hd small{display:block;color:var(--muted);font-size:13px}
 .when{display:inline-block;margin-top:4px;font-size:11.5px;font-weight:800;border-radius:8px;padding:2px 8px;background:var(--soft);color:var(--muted)}
 .sw{position:relative;width:52px;height:30px;flex:none}.sw input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
 .sw i{position:absolute;inset:0;border-radius:99px;background:#cfd6dd;transition:.15s}.sw i::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:.15s}
@@ -159,7 +159,7 @@ const WD=["dom","seg","ter","qua","qui","sex","sáb"];
 function day(plus){return new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(Date.now()+plus*864e5))}
 const fmtD=d=>{const x=new Date(d+"T12:00:00-03:00");return WD[x.getDay()]+" "+pad(x.getDate())+"/"+pad(x.getMonth()+1)};
 const NAMES=["Ana Souza","Bruno Lima","Carla Dias","Diego Alves","Elisa Rocha","Felipe Melo","Gabi Nunes","Hugo Reis","Isabela Cruz","João Pinto","Karen Lopes","Lucas Prado","Marina Costa","Nina Vaz"];
-const PAY={totalpass:["TotalPass","c-totalpass"],wellhub:["Wellhub","c-wellhub"],credits:["Pop Créditos","c-credits"]},PK=["credits","wellhub","totalpass","credits","totalpass"];
+const PAY={totalpass:["TotalPass","c-totalpass"],wellhub:["Wellhub","c-wellhub"],credits:["Pop Créditos / avulsa","c-credits"]},PK=["credits","wellhub","totalpass","credits","totalpass"];
 const people=(n,o=0)=>Array.from({length:n},(_,i)=>({bike:((i*5+o*3)%34)+1,pay:PK[(i+o)%PK.length],name:NAMES[(i+o)%NAMES.length],phone:"(21) •••••-"+String(1000+((i+o)*731)%9000).slice(-4),at:pad(8+i%10)+":"+pad((i*7)%60),att:null}));
 let classes=[
  {id:1,unit:"bike",name:"Bike Pop Sunrise",teacher:"Camila",date:day(1),time:"06:00",goal:10,cap:34,deadline:12,fee:25,status:"open",people:people(7)},
@@ -174,7 +174,7 @@ function kpis(){const open=classes.filter(c=>c.status==="open"),conf=classes.fil
  $("kpis").innerHTML=[[open.length,"Coletando interesse"],[int,"Interessados agora"],[conf.length,"Confirmadas"],[money(owed),"Taxas de falta"]].map(([v,l])=>'<div class="kpi"><b>'+v+'</b><span>'+l+'</span></div>').join("")}
 function renderClasses(){$("mixAll").innerHTML=mix(classes.filter(c=>c.status==="open"||c.status==="confirmed").flatMap(c=>c.people)).replace("Forma de reserva:","Todas as aulas abertas e confirmadas:");$("clsCount").textContent=classes.length+" aulas";$("classes").innerHTML=classes.map(c=>{const n=c.people.length,pct=Math.min(100,Math.round(n/c.goal*100)),s=ST[c.status],left=Math.max(0,c.goal-n);
  const acts=c.status==="open"?'<button type="button" class="btn" data-act="people" data-id="'+c.id+'">Ver interessados ('+n+')</button><button type="button" class="btn ok" data-act="confirm" data-id="'+c.id+'"'+(n?'':' disabled')+'>Confirmar agora</button><button type="button" class="btn warn" data-act="cancel" data-id="'+c.id+'">Cancelar aula</button>'
-  :c.status==="confirmed"?'<button type="button" class="btn" data-act="people" data-id="'+c.id+'">Lista de reservas ('+n+')</button><button type="button" class="btn pri" data-act="presence" data-id="'+c.id+'">Marcar presença</button>'
+  :c.status==="confirmed"?'<button type="button" class="btn ok" data-act="evo" data-id="'+c.id+'">'+evoLabel(c)+'</button><button type="button" class="btn" data-act="people" data-id="'+c.id+'">Lista de reservas ('+n+')</button><button type="button" class="btn pri" data-act="presence" data-id="'+c.id+'">Marcar presença</button>'
   :c.status==="done"?'<button type="button" class="btn" data-act="presence" data-id="'+c.id+'">Presenças e faltas</button>':'';
  return '<div class="cls"><div class="hd"><div><b>'+esc(c.name)+'</b><small>'+UNIT[c.unit]+' · '+fmtD(c.date)+' às '+esc(c.time)+' · '+esc(c.teacher)+'</small></div><span class="chip '+s[1]+'">'+s[0]+'</span></div>'
   +'<div class="track'+(n>=c.goal?' ok':'')+'"><i style="width:'+pct+'%"></i></div><div class="meta"><span><b>'+n+'</b> de '+c.goal+' (meta) · '+c.cap+' vagas</span><span>'+(c.status==="open"?(left?'Faltam '+left+' · decide '+c.deadline+' h antes':'Meta batida'):'')+'</span></div>'
@@ -184,8 +184,31 @@ function mix(list){if(!list.length)return"";const n={};list.forEach(p=>n[p.pay]=
 function act(a,c){const box=$("pp"+c.id);
  if(a==="people"){box.hidden=!box.hidden;box.innerHTML='<div class="people">'+c.people.map(p=>'<div class="person"><div><b>'+(c.unit==="bike"?'<span class="chip c-done" style="margin-right:6px">Bike '+pad(p.bike)+'</span>':'')+esc(p.name)+'</b><small>'+esc(p.phone)+' · aceitou as regras às '+esc(p.at)+'</small></div><span class="chip '+PAY[p.pay][1]+'">'+PAY[p.pay][0]+'</span></div>').join("")+'</div>'}
  else if(a==="presence"){box.hidden=!box.hidden;paintPresence(c)}
+ else if(a==="evo"){box.hidden=!box.hidden;paintEvo(c)}
  else if(a==="confirm"){c.status="confirmed";toast("Aula confirmada. "+c.people.length+" WhatsApps de confirmação entrariam na fila.");refresh()}
  else if(a==="cancel"){if(!confirm("Cancelar a aula e avisar os "+c.people.length+" interessados?"))return;c.status="cancelled";toast("Aula cancelada. Os interessados seriam avisados sem custo.");refresh()}}
+// ---- Lançar na EVO (aula confirmada): passo a passo ----
+const AUTO_PAY={totalpass:"Pré-reserva TotalPass",wellhub:"Pré-reserva Wellhub"};
+function evoOf(c){return c.evo||(c.evo={launched:false,found:null,syncing:false,adding:false,res:{},manual:{}})}
+function evoLabel(c){const e=evoOf(c),done=c.people.filter(p=>e.res[p.name]==="ok"||e.manual[p.name]).length;return done===c.people.length?"EVO ✓ todos lançados":done?"Lançar na EVO ("+done+"/"+c.people.length+")":"Lançar na EVO"}
+function paintEvo(c){const e=evoOf(c),box=$("pp"+c.id),auto=c.people.filter(p=>AUTO_PAY[p.pay]),man=c.people.filter(p=>!AUTO_PAY[p.pay]),autoDone=auto.length&&auto.every(p=>e.res[p.name]),s1=e.launched,s2=!!e.found,s3=autoDone,manDone=man.every(p=>e.manual[p.name]);
+ const st=(n,on,done)=>'<span class="chip '+(done?'c-confirmed':on?'c-open':'c-cancelled')+'">Passo '+n+(done?' ✓':'')+'</span>';
+ const row=(p,right)=>'<div class="person"><div><b><span class="chip c-done" style="margin-right:6px">Bike '+pad(p.bike)+'</span>'+esc(p.name)+'</b><small><span class="chip '+PAY[p.pay][1]+'">'+PAY[p.pay][0]+'</span></small></div>'+right+'</div>';
+ box.innerHTML='<div class="auto" style="margin-top:4px">'
+ +'<div class="hd"><div><b>1. Lance a aula na agenda da EVO</b><small>Crie a aula na EVO com estes dados: <b>'+esc(c.name)+'</b> · '+fmtD(c.date)+' às '+esc(c.time)+' · '+esc(c.teacher)+' · '+c.cap+' vagas.</small></div>'+st(1,true,s1)+'</div>'
+ +'<label class="person" style="grid-template-columns:auto 1fr;cursor:pointer;border:0"><input type="checkbox" id="evoL'+c.id+'"'+(s1?' checked':'')+' style="width:22px;height:22px"><b>Já lancei a aula na EVO</b></label></div>'
+ +'<div class="auto"><div class="hd"><div><b>2. Atualize a grade</b><small>Busca na EVO a aula nova e liga com esta aula sob demanda.</small></div>'+st(2,s1,s2)+'</div>'
+ +(e.found?'<div class="calc" style="margin:0;background:var(--green-soft);color:var(--green)">Aula encontrada na EVO: '+esc(e.found)+'</div>':'<div class="acts"><button type="button" class="btn pri" id="evoS'+c.id+'"'+(s1&&!e.syncing?'':' disabled')+'>'+(e.syncing?'Atualizando grade…':'Atualizar grade da EVO')+'</button></div>')+'</div>'
+ +'<div class="auto"><div class="hd"><div><b>3. Adicione os alunos Wellhub e TotalPass ('+auto.length+')</b><small>Para cada aluno: vende o serviço gratuito <b>Pré-reserva Wellhub</b> ou <b>Pré-reserva TotalPass</b> e reserva a bike que ele escolheu.</small></div>'+st(3,s2,s3)+'</div>'
+ +'<div class="people">'+auto.map(p=>{const r=e.res[p.name];return row(p,r==="ok"?'<span class="ok-t" style="font-size:12.5px">✓ '+AUTO_PAY[p.pay]+' · bike reservada</span>':r==="err"?'<span style="color:var(--red);font-size:12.5px;font-weight:800">Sem cadastro na EVO → manual</span>':r==="run"?'<span class="muted" style="font-size:12.5px">Lançando…</span>':'<span class="muted" style="font-size:12.5px">'+AUTO_PAY[p.pay]+'</span>')}).join('')+'</div>'
+ +(s3?'':'<div class="acts"><button type="button" class="btn ok" id="evoA'+c.id+'"'+(s2&&!e.adding?'':' disabled')+'>'+(e.adding?'Adicionando…':'Adicionar '+auto.length+' alunos Wellhub e TotalPass')+'</button></div>')+'</div>'
+ +'<div class="auto"><div class="hd"><div><b>4. Coloque na EVO manualmente ('+man.length+(auto.some(p=>e.res[p.name]==="err")?' + '+auto.filter(p=>e.res[p.name]==="err").length+' com erro':'')+')</b><small>Pop Créditos e aula avulsa: cada caso é diferente, então a recepção lança na EVO e marca aqui.</small></div>'+st(4,s3,s3&&manDone&&auto.every(p=>e.res[p.name]!=="err"||e.manual[p.name]))+'</div>'
+ +'<div class="people">'+[...man,...auto.filter(p=>e.res[p.name]==="err")].map(p=>row(p,'<label style="display:flex;gap:6px;align-items:center;font-size:12.5px;font-weight:800;cursor:pointer"><input type="checkbox" data-man="'+esc(p.name)+'"'+(e.manual[p.name]?' checked':'')+'>Coloquei na EVO</label>')).join('')+'</div></div>';
+ $("evoL"+c.id).onchange=ev=>{e.launched=ev.target.checked;paintEvo(c)};
+ const sb=$("evoS"+c.id);if(sb)sb.onclick=()=>{e.syncing=true;paintEvo(c);setTimeout(()=>{e.syncing=false;e.found=esc(c.name)+" · "+fmtD(c.date)+" "+c.time+" · "+c.teacher+" (ID EVO 48"+String(c.id).padStart(3,"0")+")";paintEvo(c)},900)};
+ const ab=$("evoA"+c.id);if(ab)ab.onclick=async()=>{e.adding=true;for(const [i,p] of auto.entries()){e.res[p.name]="run";paintEvo(c);await new Promise(r=>setTimeout(r,260));e.res[p.name]=i===auto.length-1&&auto.length>3?"err":"ok"}e.adding=false;paintEvo(c);renderClassesKeep(c)};
+ box.querySelectorAll("[data-man]").forEach(i=>i.onchange=()=>{e.manual[i.dataset.man]=i.checked;paintEvo(c);renderClassesKeep(c)})}
+function renderClassesKeep(c){const b=document.querySelector('[data-act="evo"][data-id="'+c.id+'"]');if(b)b.textContent=evoLabel(c)}
 function paintPresence(c){const box=$("pp"+c.id);box.innerHTML='<p class="hint">Marque quem veio. Quem faltar entra em "Faltas e taxas" com '+money(c.fee)+'.</p><div class="people">'+c.people.map((p,i)=>'<div class="person"><div><b>'+(c.unit==="bike"?'<span class="chip c-done" style="margin-right:6px">Bike '+pad(p.bike)+'</span>':'')+esc(p.name)+'</b><small>'+esc(p.phone)+'</small></div><div class="att"><button type="button" class="p" aria-pressed="'+(p.att==="p")+'" data-i="'+i+'" data-v="p">Veio</button><button type="button" class="f" aria-pressed="'+(p.att==="f")+'" data-i="'+i+'" data-v="f">Faltou</button></div></div>').join("")+'</div>';
  box.querySelectorAll(".att button").forEach(b=>b.onclick=()=>{c.people[Number(b.dataset.i)].att=b.dataset.v;paintPresence(c);kpis();renderFees()})}
 function*feeRows(){for(const c of classes)for(const p of c.people)if(p.att==="f")yield {c,p,fee:c.fee,key:c.id+"|"+p.name,st:fees.get(c.id+"|"+p.name)||"pendente"}}

@@ -243,7 +243,7 @@ function seed(){return[
  {id:3,unit:"bike",date:spDay(3),time:"10:00",end:"10:45",name:"Bike Pop Domingo Longo",teacher:"Bruno",goal:10,count:3,deadlineH:24},
  {id:4,unit:"gym",date:spDay(2),time:"20:30",end:"21:15",name:"Gym Pop HIIT Tardão",teacher:"Lu",goal:8,count:5,deadlineH:12},
  {id:5,unit:"gym",date:spDay(4),time:"07:00",end:"07:50",name:"Gym Pop Funcional",teacher:"Dani",goal:8,count:1,deadlineH:24}]}
-const PAYS=[{k:"totalpass",t:"Check-in TotalPass",d:"Vou usar meu plano TotalPass",lg:"TP",bg:"linear-gradient(135deg,#1f4fa8,#4f8cff)"},{k:"wellhub",t:"Check-in Wellhub",d:"Vou usar meu plano Wellhub (Gympass)",lg:"W",bg:"linear-gradient(135deg,#9b1c55,#ff4f8b)"},{k:"credits",t:"Pop Créditos",d:"Vou usar meus créditos do Bike Pop",lg:"🎟️",bg:"linear-gradient(135deg,#7b3dff,#22e4f0)"}];
+const PAYS=[{k:"totalpass",t:"Check-in TotalPass",d:"Vou usar meu plano TotalPass",lg:"TP",bg:"linear-gradient(135deg,#1f4fa8,#4f8cff)"},{k:"wellhub",t:"Check-in Wellhub",d:"Vou usar meu plano Wellhub (Gympass)",lg:"W",bg:"linear-gradient(135deg,#9b1c55,#ff4f8b)"},{k:"credits",t:"Pop Créditos / aula avulsa",d:"Vou usar meus créditos do Bike Pop ou pagar a aula avulsa",lg:"🎟️",bg:"linear-gradient(135deg,#7b3dff,#22e4f0)"}];
 const ROWS=[[1,8],[9,16],[17,25],[26,34]],TOTAL=34,BIKE='<svg viewBox="0 0 48 32"><use href="#ic-bike"/></svg>';
 // Bikes já escolhidas por outros interessados (exemplo determinístico por aula).
 function takenOf(c){const t=new Set(),mine=(st.mine[c.id]||{}).bike,n=Math.min(c.count-(mine?1:0),TOTAL-1);for(let i=0;t.size<n&&i<TOTAL;i++){const k=((c.id*7+i*13)%TOTAL)+1;if(k!==mine)t.add(k)}return t}
