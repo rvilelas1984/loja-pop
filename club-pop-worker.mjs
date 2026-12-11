@@ -59,6 +59,7 @@ import { freeMorningClass, ensureTrialTables, lookupTrial, startTrial, startTria
 import { options as checkoutOptions, quote as checkoutQuote, validateChoice, checkoutError, customerOrderStatus, storeEligibility, eligibleForItem } from './lib/checkout.mjs';
 import { currencyAdmin, currencyStudent, currencyRewardTick, currencyMissionProgress, activeCurrency, ledgerStatements, localToday } from './lib/currency-ledger.mjs';
 import {demandRoute} from "./lib/demand-classes.mjs";
+import {demandAdminRoute} from "./lib/demand-admin.mjs";
 
 // Same unit credentials, endpoint and request accounting as the existing Fitcoins transport.
 // Each EVO call can carry the transaction that caused it (order, booking, cancel), so the
@@ -144,6 +145,16 @@ async function popCreditEvoSale(env,order,service){
 }
 // Booking and cancel are one transaction each; schedule/room views are summed per day.
 function popBikeRef(url,request){const p=url.pathname.replace(/^\/pop-bike\/?/,"");if(request.method==="POST"&&["book","cancel"].includes(p))return evoRef(p);if(["schedule","room"].includes(p))return "view:"+localToday();return null}
+// Agenda sob Demanda: chamadas à EVO da unidade da aula (sem cache; cada chamada fica no log da EVO).
+function demandEvo(env,unit,ref){
+ return async(path,method="GET",opts={})=>{
+  const cfg=await getEvoConfig(env,unit);let response;
+  try{response=await fetch("https://evo-integracao-api.w12app.com.br"+path,{method,headers:{Authorization:"Basic "+btoa(cfg.dns+":"+cfg.token),Accept:"application/json",...(opts.body?{"Content-Type":"application/json"}:{})},...(opts.body?{body:JSON.stringify(opts.body)}:{}),cache:"no-store",signal:AbortSignal.timeout(15000)});}
+  finally{try{await logEvoRequest(env.DB,unit,"demand",method,path,response?.status||0,response?.ok,ref)}catch{}}
+  const text=await response.text();let data=null;try{data=text?JSON.parse(text):null}catch{data={raw:text.slice(0,300)}}
+  return {ok:response.ok,status:response.status,data};
+ };
+}
 function popBikeEvo(env,ref){
  return async(path,method="GET",opts={})=>{
   const ttl=method==="GET"?Number(opts.cacheSeconds||0):0,now=Date.now();
@@ -2567,6 +2578,16 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         const r=op==="save"?await saveWorkout(env.DB,b.workout||{},by):op==="delete"?await deleteWorkout(env.DB,b.id,by):{error:"ACAO_INVALIDA",status:400};
         if(r.error)return json({ok:false,error:r.error},r.status||400);
         return json({ok:true,...r,workouts:await listWorkouts(env.DB)});
+      }
+      // Agenda sob Demanda (admin): admin, ou recepção com a página liberada (respeita as unidades dela).
+      if(url.pathname==="/admin/demand"&&["GET","POST"].includes(request.method)){
+        const ck=request.headers.get("x-clubpop-admin-cookie")||"";
+        if(!ck)return json({ok:false,error:"NAO_AUTORIZADO"},401);
+        const vr=await fetch("https://loja-pop-green.vercel.app/api/admin-auth?route=me",{headers:{Cookie:ck,Accept:"application/json"},cache:"no-store"});
+        const vd=await vr.json().catch(()=>({}));
+        const perms=vd.permissions||[];
+        if(!vr.ok||!(vd.role==="admin"||vd.role==="reception"&&perms.some(p=>p==="*"||p==="/admin-agenda-sob-demanda.html")))return json({ok:false,error:"NAO_AUTORIZADO"},403);
+        return await demandAdminRoute(request,env.DB,url,{name:String(vd.name||vd.email||vd.username||vd.role||""),units:vd.role==="admin"?null:vd.units},json,{evo:(unit,ref)=>demandEvo(env,unit,ref)});
       }
       // Bike Pop Free: a recepção encontra o aluno, sincroniza com a EVO (1 consulta) e libera o pedal.
       if(url.pathname==="/admin/pop-free-access"&&["GET","POST"].includes(request.method)){
