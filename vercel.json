@@ -101,6 +101,10 @@
       "destination": "https://club-pop-api.renato-vilelas-personal.workers.dev/pop-bike/:path*"
     },
     {
+      "source": "/demand/:path*",
+      "destination": "https://club-pop-api.renato-vilelas-personal.workers.dev/demand/:path*"
+    },
+    {
       "source": "/checkout/pix/:path*",
       "destination": "https://club-pop-api.renato-vilelas-personal.workers.dev/checkout/pix/:path*"
     },

@@ -58,6 +58,7 @@ import { popBikeRoute, schedule as popBikeSchedule, room as popBikeRoom, book as
 import { freeMorningClass, ensureTrialTables, lookupTrial, startTrial, startTrialReturning, verifyTrial, prepareTrial, afterTrialPayment, trialStatus, trialUsed, isTrialService, localPhone } from './lib/trial-class.mjs';
 import { options as checkoutOptions, quote as checkoutQuote, validateChoice, checkoutError, customerOrderStatus, storeEligibility, eligibleForItem } from './lib/checkout.mjs';
 import { currencyAdmin, currencyStudent, currencyRewardTick, currencyMissionProgress, activeCurrency, ledgerStatements, localToday } from './lib/currency-ledger.mjs';
+import {demandRoute} from "./lib/demand-classes.mjs";
 
 // Same unit credentials, endpoint and request accounting as the existing Fitcoins transport.
 // Each EVO call can carry the transaction that caused it (order, booking, cancel), so the
@@ -5108,6 +5109,11 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
         try{return json(await receptionAction(env.DB,o,String(b.action||''),['refund','coins_check','coins_retry'].includes(String(b.action||''))?await checkoutEvo(env,o.unit,"refund:"+o.id):null,{...b,actor:String(auth.id||auth.email||auth.name||'recepcao')}));}catch(e){return json({ok:false,error:e.checkoutError?e.message:"FITCOINS_REQUER_CONFERENCIA"},409)}
       }
 
+      // Agenda sob Demanda (aluno): aulas extras que acontecem quando a turma bate a meta.
+      if(url.pathname.startsWith("/demand/")){
+        const member=await authenticatedMember(request,env);
+        return await demandRoute(request,env.DB,url,member,json);
+      }
       if(url.pathname.startsWith("/pop-bike/")){
         const member=await authenticatedMember(request,env);
         return await popBikeRoute(request,env.DB,url,member,json,{
