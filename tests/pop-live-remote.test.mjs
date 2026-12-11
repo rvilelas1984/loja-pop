@@ -78,7 +78,12 @@ await call('/pop-live/remote/sessions/1/members/321/health',{method:'POST',body:
 assert.equal(forwarded.path,'/pop-live/sessions/1/members/321/health');
 for(const r of ['participants','suggested','devices'])assert.equal((await call('/pop-live/remote/sessions/1/'+r,{cookie:COOKIE})).forwarded,true);
 assert.equal((await call('/pop-live/remote/sessions/2/devices',{cookie:COOKIE})).error,'AULA_NAO_ESTA_EM_ANDAMENTO');
-assert.equal((await call('/pop-live/remote/sessions/1/remove-member',{method:'POST',body:{member_id:'1'},cookie:COOKIE})).status,404);
+// Removing a student is allowed from the phone while the class runs.
+assert.equal((await call('/pop-live/remote/sessions/1/remove-member',{method:'POST',body:{member_id:'1'},cookie:COOKIE})).forwarded,true);
+assert.deepEqual(forwarded,{path:'/pop-live/sessions/1/remove-member',body:{member_id:'1'}});
+assert.equal((await call('/pop-live/remote/sessions/2/remove-member',{method:'POST',body:{member_id:'1'},cookie:COOKIE})).error,'AULA_NAO_ESTA_EM_ANDAMENTO');
+assert.equal((await call('/pop-live/remote/sessions/1/remove-member',{method:'POST',body:{member_id:'1'}})).error,'LOGIN_ADMIN_NECESSARIO');
+assert.equal((await call('/pop-live/remote/sessions/1/apagar-aluno',{method:'POST',body:{member_id:'1'},cookie:COOKIE})).status,404);
 // Login with e-mail works the same way (staff admin).
 assert.equal((await remoteLogin({email:'x@y.z',password:'senha-admin'},fetcher)).ok,true);
 console.log('PASS: Pop Live remote control (admin login, commands, tablet poll, proxied class routes)');
