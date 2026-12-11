@@ -100,4 +100,8 @@ NOW=startsAtMs('2026-12-12','19:00');const E=await createDemandClass(db,{unit:'b
 await student(8,E,8);sent=[];const after=[];
 await admin({action:'cancel',class_id:E},{name:'Adm',role:'admin'},{onCancelled:id=>after.push((async()=>{const {onDemandCancelled}=await import('../lib/demand-whatsapp.mjs');return onDemandCancelled(db,send,id,NOW)})())});
 await Promise.all(after);assert.deepEqual(sent.map(m=>[m.memberId,m.label]),[[8,'Aula cancelada pela equipe']]);
+// Aula relâmpago: prazo exato 1h depois de criada. Sem lembrete de prazo; checagem a cada 10 min cancela logo após o prazo.
+NOW=startsAtMs('2026-12-21','14:30');const Q=await createDemandClass(db,{unit:'bike',name:'Relâmpago',date:'2026-12-21',time:'16:30',goal:5,deadlineAt:startsAtMs('2026-12-21','15:30')},NOW);
+await student(8,Q,9);sent=[];t=await demandTick(db,send,startsAtMs('2026-12-21','15:03'));assert.equal(t.lastcall,0);assert.deepEqual(sent,[]);
+t=await demandTick(db,send,startsAtMs('2026-12-21','15:33'));assert.equal(t.cancelled,1);assert.deepEqual(sent.map(m=>m.memberId),[8]);
 console.log('ok demand-whatsapp');

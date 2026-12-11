@@ -23,6 +23,12 @@ const ana={id:1},bia={id:2},caio={id:3},duda={id:4};
 // Criação: validações e prazo.
 await assert.rejects(createDemandClass(db,{unit:'bike',name:'X',date:'2026-12-12',time:'06:00',goal:40},NOW),/META_INVALIDA/);
 await assert.rejects(createDemandClass(db,{unit:'bike',name:'X',date:'2026-12-11',time:'10:00',goal:3,deadlineHours:12},NOW),/PRAZO_JA_PASSOU/);
+// Prazo exato (dia e hora escolhidos): até o início da aula e no futuro.
+await assert.rejects(createDemandClass(db,{unit:'bike',name:'X',date:'2026-12-12',time:'10:00',goal:3,deadlineAt:startsAtMs('2026-12-12','10:30')},NOW),/PRAZO_DEPOIS_DA_AULA/);
+await assert.rejects(createDemandClass(db,{unit:'bike',name:'X',date:'2026-12-12',time:'10:00',goal:3,deadlineAt:NOW-1},NOW),/PRAZO_JA_PASSOU/);
+{const id=await createDemandClass(db,{unit:'bike',name:'Relâmpago',date:'2026-12-12',time:'10:00',goal:3,deadlineAt:startsAtMs('2026-12-12','09:30')},NOW);
+ const r=sql.prepare('SELECT deadline_at,deadline_hours FROM demand_classes WHERE id=?').get(id);assert.equal(r.deadline_at,startsAtMs('2026-12-12','09:30'));assert.equal(r.deadline_hours,1);
+ sql.prepare('DELETE FROM demand_classes WHERE id=?').run(id);}
 const bikeId=await createDemandClass(db,{unit:'bike',name:'Bike Pop Sunrise',teacher:'Camila',date:'2026-12-13',time:'06:00',goal:3,deadlineHours:12},NOW);
 const gymId=await createDemandClass(db,{unit:'gym',name:'HIIT Tardão',date:'2026-12-14',time:'20:30',goal:2,capacity:2},NOW);
 const c0=sql.prepare('SELECT * FROM demand_classes WHERE id=?').get(bikeId);
