@@ -24,6 +24,12 @@ if(route==="vendas"){
  if(!session(req))return send(res,401,{ok:false,error:"NAO_AUTORIZADO"});
  if(!["GET","POST"].includes(req.method))return send(res,405,{ok:false,error:"METODO_INVALIDO"});
  try{const body=req.method==="POST"?JSON.stringify(typeof req.body==="string"?JSON.parse(req.body||"{}"):req.body||{}):undefined;const r=await fetch(WORKER+"/admin/pop-free-workouts",{method:req.method,headers:{"x-clubpop-admin-cookie":String(req.headers.cookie||""),"content-type":"application/json"},body,cache:"no-store",signal:AbortSignal.timeout(25000)});return send(res,r.status,await r.json())}catch{return send(res,502,{ok:false,error:"FALHA_CONEXAO_WORKER"})}
+}if(route==="demand"){
+ // Agenda sob Demanda: o worker confere o papel (admin ou recepção com a página liberada).
+ if(!session(req))return send(res,401,{ok:false,error:"NAO_AUTORIZADO"});
+ if(!["GET","POST"].includes(req.method))return send(res,405,{ok:false,error:"METODO_INVALIDO"});
+ const q=new URLSearchParams();const v=req.query.class_id;if(v!==undefined){if(typeof v!=="string"||!/^\d{1,10}$/.test(v))return send(res,400,{ok:false,error:"PARAMETROS_INVALIDOS"});q.set("class_id",v)}
+ try{const body=req.method==="POST"?JSON.stringify(typeof req.body==="string"?JSON.parse(req.body||"{}"):req.body||{}):undefined;const r=await fetch(WORKER+"/admin/demand?"+q,{method:req.method,headers:{"x-clubpop-admin-cookie":String(req.headers.cookie||""),"content-type":"application/json"},body,cache:"no-store",signal:AbortSignal.timeout(28000)});return send(res,r.status,await r.json())}catch{return send(res,502,{ok:false,error:"FALHA_CONEXAO_WORKER"})}
 }if(route==="pop-free-access"){
  // Bike Pop Free: o worker confere o papel (admin ou recepção com a página liberada).
  if(!session(req))return send(res,401,{ok:false,error:"NAO_AUTORIZADO"});
