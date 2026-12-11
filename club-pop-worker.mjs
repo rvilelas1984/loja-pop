@@ -33,6 +33,7 @@ import {birthdayTick,birthdayPeople,ensureBirthdayTables,birthdayFlagIds} from '
 import {newStudentsJourney,newStudentsJourneyAction} from './lib/new-students-journey.mjs';
 import {trialFunnel,trialFunnelSend,trialFollowupSendNow,recordRescueClick,ensureFunnelTables,tickTrialFollowup,LOST_STAGES,SEND_MODES,recordProgress} from './lib/trial-funnel.mjs';
 import {rescueList,rescueAction} from './lib/rescue.mjs';
+import {logWhatsapp,trackWhatsapp,whatsappLogList,whatsappLogSummary,purgeWhatsappLog} from './lib/whatsapp-log.mjs';
 import {absencesView,absenceAction} from './lib/absences.mjs';
 import {equipmentMaintenance} from './lib/equipment-maintenance.mjs';
 import { ensureLayoutSchema, findLayout, layoutShape, rememberSessionActivity, activityIdOf } from './lib/checkin-layout.mjs';
@@ -165,7 +166,12 @@ function popBikeEvo(env,ref){
 }
 // Booking confirmation by WhatsApp (ChatPro), only to the single mobile number on the EVO profile.
 // WhatsApp text to any phone (creates the ChatPro contact when the person opted in on the trial page).
-async function chatproSendText(env,phone11,text,name,flow){
+// meta ({source,unit,member,label,actor}): records the send in the Central do WhatsApp (club_whatsapp_log).
+async function chatproSendText(env,phone11,text,name,flow,meta){
+ if(!meta)return chatproSendTextRaw(env,phone11,text,name,flow);
+ return trackWhatsapp(env.DB,{phone:phone11,name,flow,kind:flow?'flow':(text&&typeof text==='object'?text.type:'text'),...meta},()=>chatproSendTextRaw(env,phone11,text,name,flow));
+}
+async function chatproSendTextRaw(env,phone11,text,name,flow){
  const cfg=await env.DB.prepare("SELECT * FROM club_chatpro_config WHERE id=1").first();
  let enabled=[];try{enabled=JSON.parse(cfg?.enabled_units||"[]")}catch{}
  if(!cfg?.enabled||!enabled.includes("bike")||!chatproSafeApiUrl(cfg.base_url)||!env.MERCADOPAGO_CONFIG_ENCRYPTION_KEY)throw Error("WHATSAPP_NAO_CONFIGURADO");
@@ -193,7 +199,7 @@ const TRIAL_LINK="https://clubpopfit.com.br/aula-experimental/";
 async function trialDeps(env,ref){
  return {
   sha256,now:()=>Date.now(),evo:popBikeEvo(env,ref),
-  sendText:(phone,text,name)=>chatproSendText(env,phone,text,name),
+  sendText:(phone,text,name,meta)=>chatproSendText(env,phone,text,name,undefined,{source:'trial',unit:'bike',label:meta?.label||'Mensagem da aula experimental'}),
   services:async()=>(await clubContent(env)).services||[],
   createSession:id=>createSession(env,id,true,"trial"),
   activeBike:async m=>(await memberUnitAccess(env.DB,m.evo_member_id,m.gym_client_id)).activeUnits.includes("bike"),
@@ -233,18 +239,21 @@ async function popBikeNotify(env,member,booking,text){
  let contacts=[];try{contacts=JSON.parse(person?.contacts_json||"[]")}catch{}
  let phones=[...new Set(contacts.filter(x=>/cell|celular|mobile/i.test(String(x.contactType||""))).map(x=>String(x.description||"").replace(/\D/g,"")).filter(x=>/^\d{10,11}$/.test(x)))];
  // New trial students are not in the EVO sync yet: use the phone confirmed by code on the trial link.
- if(!phones.length&&member.id){try{const t=await env.DB.prepare("SELECT phone FROM trial_leads WHERE member_id=? AND verified_at IS NOT NULL ORDER BY created_at DESC LIMIT 1").bind(member.id).first();if(t?.phone)return await chatproSendText(env,t.phone,text||bookingMessage(member.first_name,booking),member.first_name).then(()=>"sent")}catch{}}
- if(phones.length!==1)return "no_phone";
+ if(!phones.length&&member.id){try{const t=await env.DB.prepare("SELECT phone FROM trial_leads WHERE member_id=? AND verified_at IS NOT NULL ORDER BY created_at DESC LIMIT 1").bind(member.id).first();if(t?.phone)return await chatproSendText(env,t.phone,text||bookingMessage(member.first_name,booking),undefined,undefined,{source:'booking',unit:'bike',member:member.id,label:'Confirmação de reserva'},member.first_name).then(()=>"sent")}catch{}}
+ const who={source:'booking',unit:'bike',member:member.id,name:[member.first_name,member.last_name].filter(Boolean).join(' '),label:'Confirmação de reserva'};
+ if(phones.length!==1){await logWhatsapp(env.DB,{...who,status:'skipped',error:phones.length?'CELULAR_AMBIGUO':'SEM_CELULAR'});return "no_phone";}
  const cfg=await env.DB.prepare("SELECT * FROM club_chatpro_config WHERE id=1").first();
  let enabled=[];try{enabled=JSON.parse(cfg?.enabled_units||"[]")}catch{}
- if(!cfg?.enabled||!enabled.includes("bike")||!chatproSafeApiUrl(cfg.base_url)||!env.MERCADOPAGO_CONFIG_ENCRYPTION_KEY)return "not_configured";
+ if(!cfg?.enabled||!enabled.includes("bike")||!chatproSafeApiUrl(cfg.base_url)||!env.MERCADOPAGO_CONFIG_ENCRYPTION_KEY){await logWhatsapp(env.DB,{...who,phone:phones[0],status:'skipped',error:'WHATSAPP_NAO_CONFIGURADO'});return "not_configured";}
  const decode=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
  const key=await crypto.subtle.importKey("raw",decode(env.MERCADOPAGO_CONFIG_ENCRYPTION_KEY),"AES-GCM",false,["decrypt"]);
  const [iv,cipher]=cfg.api_key_cipher.split(".");
  const apiKey=new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:decode(iv),additionalData:new TextEncoder().encode("chatpro:config")},key,decode(cipher)));
  const call=(path,method,payload)=>chatproRequest(cfg.base_url,apiKey,path,method,payload);
- const sub=await resolveChatproSubscriber(call,"55"+phones[0],{allowCreate:false});
- await call("/subscriber/"+encodeURIComponent(sub.id)+"/send_message/","POST",{type:"text",value:text||bookingMessage(member.first_name,booking)});
+ await trackWhatsapp(env.DB,{...who,phone:phones[0],kind:'text'},async()=>{
+  const sub=await resolveChatproSubscriber(call,"55"+phones[0],{allowCreate:false});
+  await call("/subscriber/"+encodeURIComponent(sub.id)+"/send_message/","POST",{type:"text",value:text||bookingMessage(member.first_name,booking)});
+ });
  return "sent";
 }
 // Pix refund confirmed by Mercado Pago (from the Central or done straight in Mercado Pago, arriving by webhook):
@@ -389,11 +398,16 @@ function journeyChatproAdapters(env){
  return {
   async validateFlow(unit,flow){const call=await transport(unit),data=await call('/flows/');const items=Array.isArray(data)?data:data.results||data.flows||data.data||[];if(!Array.isArray(items)||!items.some(x=>String(x.id||x.flow_id)===String(flow)))throw Error('FLUXO_NAO_ENCONTRADO_NO_CHATPRO');},
   async send(b,beforeSend){
+   const batch=String(b.batchId||''),source=batch.startsWith('absence-')?'absence':batch.startsWith('rescue-')?'rescue':'journey';
+   // A last-moment re-check that stops the send is recorded as "não enviado", not as an error.
+   const guard=async()=>{try{await beforeSend()}catch(e){e.skipped=true;throw e}};
+   return trackWhatsapp(env.DB,{source,unit:b.unit,member:b.studentId,name:b.studentName,phone:b.phone,flow:b.flow,label:{absence:'Automação de faltas',rescue:'Resgate e conversão',journey:'Jornada de novos alunos'}[source]},async()=>{
    let call,sub;
-   try{call=await transport(b.unit);await beforeSend();sub=await resolveChatproSubscriber(call,b.phone,{allowCreate:true,hasOptIn:b.hasOptIn,name:b.studentName});await beforeSend();}
+   try{call=await transport(b.unit);await guard();sub=await resolveChatproSubscriber(call,b.phone,{allowCreate:true,hasOptIn:b.hasOptIn,name:b.studentName});await guard();}
    catch(e){e.beforeSend=true;throw e;}
    // Once send_flow begins, every ambiguous failure requires manual review.
    const result=await call('/subscriber/'+encodeURIComponent(sub.id)+'/send_flow/','POST',{flow:b.flow});return {contactCreated:sub.created,providerId:result?.message_id||result?.id||null};
+   });
   },
   recordContact:(b,flow)=>recordJourneyChatproContact(env,b,flow)
  };
@@ -521,6 +535,8 @@ async function chatproAdminConfig(request,env,url,json){
    if(b.hasOptIn!==true)return respond({ok:false,error:'AUTORIZACAO_WHATSAPP_NECESSARIA'},403);
   }
   let dispatch;
+  const manualTag={source:b.source!=="student-management"&&b.journey===true?'journey':'manual',unit:b.unit,member:b.studentId,name:b.studentName,phone,flow,
+   label:b.source==="student-management"?'Disparo em lote (Gestão de alunos)':b.journey===true?'Envio manual na jornada':'Envio manual de fluxo'};
   if(action==="send"&&b.source==="student-management"){
    dispatch=await claimStudentDispatch(env,b,phone,flow,enabledUnits);
    if(dispatch.error)return respond({ok:false,error:dispatch.error},dispatch.status);
@@ -532,11 +548,12 @@ async function chatproAdminConfig(request,env,url,json){
    let contactCreated=false;
    if(!sid){const sub=await resolveChatproSubscriber(call,phone,{allowCreate:b.journey===true,hasOptIn:b.hasOptIn,name:b.studentName});sid=sub.id;contactCreated=sub.created;}
    let result;try{result=await call("/subscriber/"+encodeURIComponent(sid)+"/send_flow/","POST",{flow});}catch(e){throw new Error("ENVIO_FLUXO: "+e.message);}
+   await logWhatsapp(env.DB,{...manualTag,status:'sent'});
    // Never turn a successful provider response into a retryable send failure.
    let dispatchWarning;try{if(dispatch)await dispatch.finish("accepted");}catch{dispatchWarning="ENVIO_ACEITO_REGISTRO_DO_LOTE_PENDENTE";}
    const contact=await recordJourneyChatproContact(env,b,flow);
    return respond({ok:true,subscriber_id:sid,flow,result,contactCreated,dispatchWarning,...contact});
-  }catch(e){if(dispatch)await dispatch.finish("review").catch(()=>{});return respond({ok:false,error:e.message||"CHATPRO_INDISPONIVEL"},502)}
+  }catch(e){if(dispatch)await dispatch.finish("review").catch(()=>{});if(action==="send")await logWhatsapp(env.DB,{...manualTag,status:'failed',error:e.message||"CHATPRO_INDISPONIVEL"});return respond({ok:false,error:e.message||"CHATPRO_INDISPONIVEL"},502)}
  }
  if(request.method==="POST"&&action==="test"){
   if(!record?.api_key_cipher)return respond({ok:false,error:"CREDENCIAIS_AUSENTES"},400);
@@ -1031,10 +1048,11 @@ async function whatsappNewStudentsTick(env){
   const all=(await env.DB.prepare("SELECT mm.evo_member_id id,COALESCE(json_extract(mm.raw_json,'$.registerDate'),'') registered,CASE WHEN EXISTS(SELECT 1 FROM evo_member_contracts c WHERE c.unit=mm.unit AND c.evo_member_id=mm.evo_member_id AND (c.category_id='5' OR upper(c.membership_name) LIKE '%TOTALPASS%') AND lower(COALESCE(c.membership_status,'')) IN ('active','1') AND (c.end_date IS NULL OR date(c.end_date)>=date('now','-3 hours'))) THEN 'totalpass' WHEN EXISTS(SELECT 1 FROM evo_member_contracts c WHERE c.unit=mm.unit AND c.evo_member_id=mm.evo_member_id AND (c.category_id='4' OR upper(c.membership_name) LIKE '%WELLHUB%' OR upper(c.membership_name) LIKE '%GYMPASS%') AND lower(COALESCE(c.membership_status,'')) IN ('active','1') AND (c.end_date IS NULL OR date(c.end_date)>=date('now','-3 hours'))) THEN 'wellhub' ELSE 'common' END category,COALESCE(m.first_name,'') first_name,COALESCE(m.last_name,'') last_name,mm.contacts_json contacts FROM evo_member_master mm LEFT JOIN members m ON CAST(m.evo_member_id AS TEXT)=CAST(mm.evo_member_id AS TEXT) WHERE mm.unit=? AND mm.is_current=1 AND EXISTS(SELECT 1 FROM evo_member_contracts c WHERE c.unit=mm.unit AND c.evo_member_id=mm.evo_member_id AND lower(COALESCE(c.membership_status,'')) IN ('active','1') AND (c.end_date IS NULL OR date(c.end_date)>=date('now','-3 hours')))").bind(cfg.unit).all()).results||[],today=all.filter(p=>String(p.registered||"").slice(0,10)===date),slot=times.indexOf(time);
   for(let i=0;i<today.length;i++){if(i%times.length!==slot)continue;const p=today[i],flow=String(flows[p.category]||"");if(!/^\d+$/.test(flow))continue;
    let phone="";try{const contacts=JSON.parse(p.contacts||"[]"),cell=contacts.find(x=>String(x.contactType||"").toLowerCase()==="cellphone");phone=(String(cell?.ddi||"55")+String(cell?.description||"")).replace(/\D/g,"");if(phone.length<12||phone.length>13)phone=""}catch{}
-   if(!phone)continue;
+   const who={source:'new_students',unit:cfg.unit,member:p.id,name:[p.first_name,p.last_name].filter(Boolean).join(' '),phone,flow,label:'Boas-vindas · '+({wellhub:'Wellhub',totalpass:'TotalPass',common:'Contrato comum'}[p.category]||p.category)};
+   if(!phone){await logWhatsapp(env.DB,{...who,status:'skipped',error:'SEM_CELULAR'});continue;}
    const claim=await env.DB.prepare("INSERT OR IGNORE INTO club_whatsapp_new_dispatch(unit,send_date,evo_member_id,category,scheduled_time,flow_id,status) VALUES(?,?,?,?,?,?,'reserved')").bind(cfg.unit,date,String(p.id),p.category,time,flow).run();if(!claim.meta?.changes)continue;
-   try{const sub=await call("/subscriber/get_by_phone/"+encodeURIComponent(phone)+"/");if(!sub?.id)throw Error("CONTATO_NAO_ENCONTRADO");await call("/subscriber/"+encodeURIComponent(String(sub.id))+"/send_flow/","POST",{flow:Number(flow)});await env.DB.prepare("UPDATE club_whatsapp_new_dispatch SET status='sent',sent_at=CURRENT_TIMESTAMP WHERE unit=? AND evo_member_id=?").bind(cfg.unit,String(p.id)).run()}
-   catch(e){await env.DB.prepare("UPDATE club_whatsapp_new_dispatch SET status='failed',error=? WHERE unit=? AND evo_member_id=?").bind(String(e.message||e).slice(0,300),cfg.unit,String(p.id)).run()}
+   try{const sub=await call("/subscriber/get_by_phone/"+encodeURIComponent(phone)+"/");if(!sub?.id)throw Error("CONTATO_NAO_ENCONTRADO");await call("/subscriber/"+encodeURIComponent(String(sub.id))+"/send_flow/","POST",{flow:Number(flow)});await env.DB.prepare("UPDATE club_whatsapp_new_dispatch SET status='sent',sent_at=CURRENT_TIMESTAMP WHERE unit=? AND evo_member_id=?").bind(cfg.unit,String(p.id)).run();await logWhatsapp(env.DB,{...who,status:'sent'})}
+   catch(e){await logWhatsapp(env.DB,{...who,status:'failed',error:String(e.message||e)});await env.DB.prepare("UPDATE club_whatsapp_new_dispatch SET status='failed',error=? WHERE unit=? AND evo_member_id=?").bind(String(e.message||e).slice(0,300),cfg.unit,String(p.id)).run()}
   }
  }
 }
@@ -1042,7 +1060,7 @@ async function whatsappBirthdayTick(env){
  // Low-read version (lib/birthday-whatsapp.mjs): indexed lookup of today's birthdays, once per send time.
  if(!env.DB||!env.MERCADOPAGO_CONFIG_ENCRYPTION_KEY)return;
  let call=null;
- const sendFlow=async(phone,flow)=>{
+ const sendFlow=(phone,flow,who={})=>trackWhatsapp(env.DB,{source:'birthday',unit:who.unit,member:who.id,name:who.name,phone,flow,label:'Parabéns de aniversário'},async()=>{
   if(!call){
    const config=await env.DB.prepare("SELECT api_key_cipher,base_url,enabled FROM club_chatpro_config WHERE id=1").first();
    if(!config?.enabled||!config.api_key_cipher||!chatproSafeApiUrl(config.base_url))throw Error("CHATPRO_DESATIVADO");
@@ -1055,10 +1073,11 @@ async function whatsappBirthdayTick(env){
   }
   const sub=await call("/subscriber/get_by_phone/"+encodeURIComponent(phone)+"/");if(!sub?.id)throw Error("CONTATO_NAO_ENCONTRADO");
   await call("/subscriber/"+encodeURIComponent(String(sub.id))+"/send_flow/","POST",{flow});
- };
+ });
+ const onSkip=(p,unit,error)=>logWhatsapp(env.DB,{source:'birthday',unit,member:p.id,name:p.name,status:'skipped',error,label:'Parabéns de aniversário'});
  // ChatPro must be on for the unit (admin "unidades liberadas"), as before.
  const allowUnit=async unit=>{const c=await env.DB.prepare("SELECT enabled,enabled_units FROM club_chatpro_config WHERE id=1").first();let u=[];try{u=JSON.parse(c?.enabled_units||'["bike"]')}catch{}return !!c?.enabled&&Array.isArray(u)&&u.includes(unit)};
- return birthdayTick(env.DB,{sendFlow,allowUnit});
+ return birthdayTick(env.DB,{sendFlow,allowUnit,onSkip});
 }
 
 function registrationLookbackStart(day,days=3){const d=new Date(day+"T12:00:00Z");d.setUTCDate(d.getUTCDate()-(days-1));return d.toISOString().slice(0,10)}
@@ -1102,7 +1121,7 @@ async function runScheduledRegistrationSync(env,kind="opportunity"){
  }
 }
 export default {
-  async scheduled(event, env, ctx) { ctx.waitUntil(Promise.allSettled([captureConquestEvents(env.DB).catch(error=>console.error('EVENT_CONQUEST_CAPTURE_FAILED',error.message)),autoFinishStaleSessions(env.DB).catch(e=>console.error('POP_LIVE_AUTO_FINISH',e.message)),popDrawTick(env),journeyAutomationTick(env,journeyChatproAdapters(env)),reconcileAbandonedAutomaticRuns(env.DB),scheduledServiceSales(env,getEvoConfig).catch(e=>console.error('SERVICE_SALES_SYNC',e.message)),runScheduledStudentSync(env),runScheduledContractSync(env),runScheduledAttendanceSync(env),luckyDrawTick(env,{generate:async(p,skip)=>{const r=await generatePromotionBatch(new Request('https://internal/promotion-numbers/admin/generate-batch',{method:'POST',headers:{'Content-Type':'application/json','x-auto-sync-secret':env.AUTO_SYNC_SECRET},body:JSON.stringify({promotionId:p.id,take:10,...(skip==null?{}:{skip})})}),env);const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'GERACAO_HTTP_'+r.status);return d;},profile:(id,unit,beforeRequest)=>evoProfile(env,id,unit,{beforeRequest}),attendance:(id,start,end,unit,beforeRequest)=>evoAttendance(env,id,start,end,null,unit,{beforeRequest,paginate:true}),syncNow:async(kind,unit,key,date)=>{if(kind==="student")await runScheduledStudentSync(env,unit,key);else if(kind==="contract")await runScheduledContractSync(env,unit,key);else if(kind==="attendance")await runScheduledAttendanceSync(env,unit,key,date);const row=await env.DB.prepare("SELECT status,detail FROM evo_sync_schedule_runs WHERE unit=? AND kind=? AND scheduled_minute=?").bind(unit,kind,key).first();if(row?.status!=="done")throw Error("SINCRONIZACAO_"+kind+"_"+unit+"_"+String(row?.detail||row?.status||"SEM_RESULTADO").slice(0,180));return row;}}),runScheduledRegistrationSync(env,"opportunity"),runScheduledRegistrationSync(env,"client"),runScheduledReservationSync(env),runScheduledCatalogSync(env),backfillMissingAttendanceInstructors(env),voucherBatchTick(env),currencyRewardTick(env),whatsappNewStudentsTick(env),whatsappBirthdayTick(env),ensureTrialTables(env.DB).then(()=>tickTrialFollowup(env.DB,(...args)=>chatproSendText(env,...args))),productSalesTick(env)]).then(results=>{results.forEach((result,index)=>{if(result.status==="rejected")console.error("SCHEDULED_TASK_FAILED",index,String(result.reason?.message||result.reason))})})); },
+  async scheduled(event, env, ctx) { ctx.waitUntil(Promise.allSettled([captureConquestEvents(env.DB).catch(error=>console.error('EVENT_CONQUEST_CAPTURE_FAILED',error.message)),autoFinishStaleSessions(env.DB).catch(e=>console.error('POP_LIVE_AUTO_FINISH',e.message)),popDrawTick(env),journeyAutomationTick(env,journeyChatproAdapters(env)),reconcileAbandonedAutomaticRuns(env.DB),scheduledServiceSales(env,getEvoConfig).catch(e=>console.error('SERVICE_SALES_SYNC',e.message)),runScheduledStudentSync(env),runScheduledContractSync(env),runScheduledAttendanceSync(env),luckyDrawTick(env,{generate:async(p,skip)=>{const r=await generatePromotionBatch(new Request('https://internal/promotion-numbers/admin/generate-batch',{method:'POST',headers:{'Content-Type':'application/json','x-auto-sync-secret':env.AUTO_SYNC_SECRET},body:JSON.stringify({promotionId:p.id,take:10,...(skip==null?{}:{skip})})}),env);const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'GERACAO_HTTP_'+r.status);return d;},profile:(id,unit,beforeRequest)=>evoProfile(env,id,unit,{beforeRequest}),attendance:(id,start,end,unit,beforeRequest)=>evoAttendance(env,id,start,end,null,unit,{beforeRequest,paginate:true}),syncNow:async(kind,unit,key,date)=>{if(kind==="student")await runScheduledStudentSync(env,unit,key);else if(kind==="contract")await runScheduledContractSync(env,unit,key);else if(kind==="attendance")await runScheduledAttendanceSync(env,unit,key,date);const row=await env.DB.prepare("SELECT status,detail FROM evo_sync_schedule_runs WHERE unit=? AND kind=? AND scheduled_minute=?").bind(unit,kind,key).first();if(row?.status!=="done")throw Error("SINCRONIZACAO_"+kind+"_"+unit+"_"+String(row?.detail||row?.status||"SEM_RESULTADO").slice(0,180));return row;}}),runScheduledRegistrationSync(env,"opportunity"),runScheduledRegistrationSync(env,"client"),runScheduledReservationSync(env),runScheduledCatalogSync(env),backfillMissingAttendanceInstructors(env),voucherBatchTick(env),currencyRewardTick(env),whatsappNewStudentsTick(env),(new Date().getUTCMinutes()===17?purgeWhatsappLog(env.DB):Promise.resolve()),whatsappBirthdayTick(env),ensureTrialTables(env.DB).then(()=>tickTrialFollowup(env.DB,(phone,text,name,flow)=>chatproSendText(env,phone,text,name,flow,{source:'trial',unit:'bike',label:'Follow-up automático'}))),productSalesTick(env)]).then(results=>{results.forEach((result,index)=>{if(result.status==="rejected")console.error("SCHEDULED_TASK_FAILED",index,String(result.reason?.message||result.reason))})})); },
   async fetch(request, env, ctx) {
     try {
       const url = new URL(request.url);
@@ -1464,9 +1483,10 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
           const [iv,cipher]=cfg.api_key_cipher.split(".");
           const apiKey=new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:decode(iv),additionalData:new TextEncoder().encode("chatpro:config")},key,decode(cipher)));
           const call=(path,method,payload)=>chatproRequest(cfg.base_url,apiKey,path,method,payload);
-          const sub=await resolveChatproSubscriber(call,phone,{allowCreate:false});
+          const pinTag={source:'pin',unit,member:member.id,name:[member.first_name,member.last_name].filter(Boolean).join(' '),phone,kind:'text',label:'PIN enviado pelo admin',actor:String(admin.email||admin.name||admin.id||'admin')};
+          const sub=await resolveChatproSubscriber(call,phone,{allowCreate:false}).catch(async e=>{await logWhatsapp(env.DB,{...pinTag,status:'failed',error:e.message});throw e});
           const message=["🔐 *CLUB POP | Recuperação de acesso*","","Olá! Recebemos uma solicitação de alteração do seu PIN de acesso ao Club Pop.","","🔑 *Seu novo PIN:* "+pin,"","Utilize esse código para acessar sua conta no aplicativo Club Pop.","","🔒 *Sua segurança é importante:* não compartilhe seu PIN com outras pessoas.","","Caso não tenha solicitado essa alteração, entre em contato com nossa equipe.","","*Equipe Club Pop* 💜"].join("\n");
-          await call("/subscriber/"+encodeURIComponent(sub.id)+"/send_message/","POST",{type:"text",value:message});
+          await trackWhatsapp(env.DB,pinTag,()=>call("/subscriber/"+encodeURIComponent(sub.id)+"/send_message/","POST",{type:"text",value:message}));
           await audit(env,"ADMIN",String(admin.id||admin.name||"staff"),"STUDENT_PIN_WHATSAPP:"+String(member.id));
           return json({ok:true,message:"Mensagem aceita pelo serviço de WhatsApp."});
         }catch(e){return json({ok:false,error:"ENVIO_CHATPRO_FALHOU",detail:String(e.message||"").slice(0,100)},502)}
@@ -1577,8 +1597,9 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
            const decode=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));const key=await crypto.subtle.importKey("raw",decode(env.MERCADOPAGO_CONFIG_ENCRYPTION_KEY),"AES-GCM",false,["decrypt"]);const [iv,cipher]=cfg.api_key_cipher.split(".");
            const apiKey=new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:decode(iv),additionalData:new TextEncoder().encode("chatpro:config")},key,decode(cipher)));
            const call=(p,m,b)=>chatproRequest(cfg.base_url,apiKey,p,m,b);
-           const sub=await resolveChatproSubscriber(call,phone,{allowCreate:opt?.optIn===true,hasOptIn:opt?.optIn===true,name:opt?.name});
-           await call("/subscriber/"+encodeURIComponent(sub.id)+"/send_message/","POST",{type:"text",value:message});}});
+           await trackWhatsapp(env.DB,{source:'partner',phone,name:opt?.name,kind:'text',label:'Mensagem do portal do parceiro'},async()=>{
+            const sub=await resolveChatproSubscriber(call,phone,{allowCreate:opt?.optIn===true,hasOptIn:opt?.optIn===true,name:opt?.name});
+            await call("/subscriber/"+encodeURIComponent(sub.id)+"/send_message/","POST",{type:"text",value:message});});}});
       }
       if(url.pathname==="/admin/partner-performance"&&request.method==="GET"){
         const ck=request.headers.get("x-clubpop-admin-cookie")||"";
@@ -2755,8 +2776,8 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
                 putImage:(key,bytes,type)=>env.MEDIA_BUCKET.put(key,bytes,{httpMetadata:{contentType:type,cacheControl:"public, max-age=2592000"}}),
                 imageUrl:key=>POP_FREE_IMG_BASE+key.slice("pop-free/".length),
                 // Imagem: tenta como imagem e, se o ChatPro recusar, como arquivo. Se nada passar, segue só o texto.
-                sendImage:async(phone,url,nm)=>{try{await chatproSendText(env,phone,{type:"image",value:url},nm)}catch(e){await chatproSendText(env,phone,{type:"file",value:url},nm)}},
-                sendText:(phone,text,nm)=>chatproSendText(env,phone,text,nm)});
+                sendImage:(phone,url,nm)=>trackWhatsapp(env.DB,{source:'pop_free',unit:'bike',member:mid,name:nm,phone,kind:'image',label:'Imagem do treino'},async()=>{try{await chatproSendText(env,phone,{type:"image",value:url},nm)}catch(e){await chatproSendText(env,phone,{type:"file",value:url},nm)}}),
+                sendText:(phone,text,nm)=>chatproSendText(env,phone,text,nm,undefined,{source:'pop_free',unit:'bike',member:mid,label:'Texto do Pop Free'})});
               if(r.error)return json({ok:false,error:r.error},r.status||400);
               return json({ok:true,...r});
             }catch(e){console.error("POP_FREE_SHARE",String(e.message||e).slice(0,120));return json({ok:false,error:"WHATSAPP_FALHOU"},502)}
@@ -3429,6 +3450,22 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
       if(url.pathname==="/admin/flash-mission-classes")return flashClasses(request,env,url);
       if(url.pathname==="/admin/journey-automations")return journeyAutomationAdmin(request,env,url,journeyChatproAdapters(env));
       // Funil da aula experimental (página Links): números por etapa, quem parou e WhatsApp para o grupo.
+      // Central do WhatsApp: everything the system sent (or tried to send) by WhatsApp, with filters and errors.
+      if(url.pathname==="/admin/whatsapp-log"&&["GET","POST"].includes(request.method)){
+        const ck=request.headers.get("x-clubpop-admin-cookie")||"";
+        if(!ck)return json({ok:false,error:"NAO_AUTORIZADO"},401);
+        let actor={};try{const vr=await fetch("https://loja-pop-green.vercel.app/api/admin-auth?route=me",{headers:{Cookie:ck,Accept:"application/json"},cache:"no-store"});actor=vr.ok?await vr.json().catch(()=>({})):{}}catch{}
+        if(actor.role!=="admin")return json({ok:false,error:"NAO_AUTORIZADO"},403);
+        if(request.method==="POST"){
+          // The "Teste WhatsApp" tool sends from the admin site (Vercel) and records its result here.
+          const b=await readJson(request);
+          await logWhatsapp(env.DB,{source:'test',phone:b.phone,flow:b.flow,kind:'flow',label:'Teste WhatsApp',status:b.ok===true?'sent':'failed',error:b.ok===true?null:String(b.error||'FALHA_NO_ENVIO'),actor:String(actor.email||actor.name||'admin')});
+          return json({ok:true});
+        }
+        const f=Object.fromEntries(url.searchParams);
+        const list=await whatsappLogList(env.DB,f);
+        return json({ok:true,...list,summary:f.before?undefined:await whatsappLogSummary(env.DB)});
+      }
       if(url.pathname==="/admin/trial-funnel"&&["GET","POST"].includes(request.method)){
         const ck=request.headers.get("x-clubpop-admin-cookie")||"";
         if(!ck)return json({ok:false,error:"NAO_AUTORIZADO"},401);
@@ -3449,8 +3486,9 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
             await ensureFunnelTables(env.DB);
             return json(await saveFollowupSettings(env.DB,body,String(actor.email||actor.username||actor.id||"admin")));
           }
-          if(body.action==="send-now")return json(await trialFollowupSendNow(env.DB,(phone,text,name,flow)=>chatproSendText(env,phone,text,name,flow),body,String(actor.email||actor.username||actor.id||"admin")));
-          return json(await trialFunnelSend(env.DB,{sendText:(phone,text,name)=>chatproSendText(env,phone,text,name),sendFlow:(phone,flow,name)=>chatproSendText(env,phone,"",name,flow),now:()=>Date.now()},body,String(actor.email||actor.username||actor.id||"admin")));
+          const who=String(actor.email||actor.username||actor.id||"admin"),tag=label=>({source:'trial',unit:'bike',label,actor:who});
+          if(body.action==="send-now")return json(await trialFollowupSendNow(env.DB,(phone,text,name,flow)=>chatproSendText(env,phone,text,name,flow,tag('Follow-up enviado agora')),body,who));
+          return json(await trialFunnelSend(env.DB,{sendText:(phone,text,name)=>chatproSendText(env,phone,text,name,undefined,tag('Funil: mensagem')),sendFlow:(phone,flow,name)=>chatproSendText(env,phone,"",name,flow,tag('Funil: fluxo')),now:()=>Date.now()},body,String(actor.email||actor.username||actor.id||"admin")));
         }catch(e){return json({ok:false,error:String(e.message||"FALHA_FUNIL").slice(0,160)},400);}
       }
       if(url.pathname==="/admin/new-students-journey"&&["GET","POST"].includes(request.method)){
@@ -4673,12 +4711,13 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
           const [iv,cipher]=cfg.api_key_cipher.split(".");
           const apiKey=new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:decode(iv),additionalData:new TextEncoder().encode("chatpro:config")},key,decode(cipher)));
           const call=(path,method,payload)=>chatproRequest(cfg.base_url,apiKey,path,method,payload);
-          const sub=await resolveChatproSubscriber(call,selected.phone,{allowCreate:false});
+          const recTag={source:'pin',unit:selected.unit,member:member.id,name:[member.first_name,member.last_name].filter(Boolean).join(' '),phone:selected.phone,kind:'text',label:'Recuperação de PIN (pelo aluno)'};
+          const sub=await resolveChatproSubscriber(call,selected.phone,{allowCreate:false}).catch(async e=>{await logWhatsapp(env.DB,{...recTag,status:'failed',error:e.message});throw e});
           const bytes=new Uint32Array(1);crypto.getRandomValues(bytes);
           const pin=String(100000+(bytes[0]%900000));
           const message=["🔐 *CLUB POP | Recuperação de acesso*","","Olá! Recebemos uma solicitação de alteração do seu PIN de acesso ao Club Pop.","","🔑 *Seu novo PIN:* "+pin,"","Utilize esse código para acessar sua conta no aplicativo Club Pop.","","🔒 *Sua segurança é importante:* não compartilhe seu PIN com outras pessoas.","","Caso não tenha solicitado essa alteração, entre em contato com nossa equipe.","","*Equipe Club Pop* 💜"].join("\n");
           const salt=randomToken(16),hash=await hashPin(pin,salt);
-          await call("/subscriber/"+encodeURIComponent(sub.id)+"/send_message/","POST",{type:"text",value:message});
+          await trackWhatsapp(env.DB,recTag,()=>call("/subscriber/"+encodeURIComponent(sub.id)+"/send_message/","POST",{type:"text",value:message}));
           await env.DB.batch([
             env.DB.prepare("UPDATE members SET pin_hash=?,pin_salt=?,pin_created_at=CURRENT_TIMESTAMP,failed_login_attempts=0,locked_until=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(hash,salt,member.id),
             env.DB.prepare("UPDATE auth_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE member_id=? AND revoked_at IS NULL").bind(member.id)
@@ -6381,7 +6420,8 @@ async function clubMissionWhatsappEvent(env,member,unit,event){
       const send=await fetch(base+"/subscriber/"+encodeURIComponent(sid)+"/send_flow/",{method:"POST",headers,body:JSON.stringify({flow}),redirect:"manual",signal:AbortSignal.timeout(10000)});
       state=send.ok?"sent":"send_uncertain";
      }catch{state="send_uncertain"}
-     finally{await env.DB.prepare("UPDATE club_whatsapp_mission_dispatch SET state=?,updated_at=CURRENT_TIMESTAMP WHERE member_id=? AND mission_id=? AND rule_key=?").bind(state,member.id,String(m.id),ruleKey).run()}
+     finally{await env.DB.prepare("UPDATE club_whatsapp_mission_dispatch SET state=?,updated_at=CURRENT_TIMESTAMP WHERE member_id=? AND mission_id=? AND rule_key=?").bind(state,member.id,String(m.id),ruleKey).run();
+      await logWhatsapp(env.DB,{source:'mission',unit,member:member.id,name:[member.first_name,member.last_name].filter(Boolean).join(' '),phone:numbers[0],flow,label:'Missão: '+String(m.name||m.title||m.id).slice(0,80),status:state==='sent'?'sent':'failed',error:state==='sent'?null:'MISSAO_'+state.toUpperCase()})}
     }
    }
   }
