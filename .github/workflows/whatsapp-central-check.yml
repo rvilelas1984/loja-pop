@@ -1,0 +1,23 @@
+name: Validate Central do WhatsApp
+on:
+  push:
+    branches: [main]
+    paths: [lib/whatsapp-log.mjs, club-pop-worker.mjs, api/promo-numbers.js, lib/birthday-whatsapp.mjs, lib/trial-class.mjs, lib/trial-funnel.mjs, lib/pop-free.mjs, tests/whatsapp-log.test.mjs, .github/workflows/whatsapp-central-check.yml]
+  pull_request:
+    paths: [lib/whatsapp-log.mjs, club-pop-worker.mjs, api/promo-numbers.js, lib/birthday-whatsapp.mjs, lib/trial-class.mjs, lib/trial-funnel.mjs, lib/pop-free.mjs, tests/whatsapp-log.test.mjs, .github/workflows/whatsapp-central-check.yml]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node tests/whatsapp-log.test.mjs
+      - run: node tests/birthday-whatsapp.test.mjs
+      - run: node tests/trial-funnel.test.mjs
+      - run: node tests/pop-free.test.mjs
+      - run: node tests/rescue.test.mjs
+      - run: node tests/trial-class.test.mjs
+      - run: node tests/partner-portal.test.mjs
+      - run: node tests/new-students-journey.test.mjs
