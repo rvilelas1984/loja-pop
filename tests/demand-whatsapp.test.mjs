@@ -25,6 +25,9 @@ const admin=(body,actor={name:'Adm',role:'admin'},deps={})=>demandAdminRoute({me
 const c0={name:'Bike Pop Sunrise',class_date:'2026-12-13',start_time:'06:00',duration_min:45,teacher:'Camila',unit:'bike',deadline_at:startsAtMs('2026-12-12','18:00'),fee_cents:2500,goal:5,interested:3};
 assert.equal(fillTemplate('{nome}|{aula}|{dia}|{hora}|{professor}|{bike}|{prazo}|{quando}|{taxa}|{faltam}',c0,{first_name:'Ana Maria',bike:7},NOW),
   'Ana|Bike Pop Sunrise|dom 13/12|06:00|Camila| · 🚲 Bike 07|18:00|amanhã|R$ 25,00|2');
+// Sem professor: some o " com {professor}"; o {professor} solto vira "a equipe".
+assert.equal(fillTemplate('⏰ {hora} com {professor}{bike} / {professor}',{...c0,teacher:''},{first_name:'Ana',bike:7},NOW),'⏰ 06:00 · 🚲 Bike 07 / a equipe');
+assert.equal(fillTemplate('⏰ {hora} com {professor}',c0,{first_name:'Ana'},NOW),'⏰ 06:00 com Camila');
 // Lembrete do prazo: 8h do dia; 20h da véspera se o prazo for antes das 10h.
 assert.equal(lastcallAt(startsAtMs('2026-12-12','18:00')),startsAtMs('2026-12-12','08:00'));
 assert.equal(lastcallAt(startsAtMs('2026-12-13','06:00')),startsAtMs('2026-12-12','20:00'));

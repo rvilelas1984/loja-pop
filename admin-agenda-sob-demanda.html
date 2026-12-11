@@ -78,6 +78,7 @@ h1{margin:0;font-size:28px;line-height:1.05;font-weight:900;letter-spacing:-.02e
 .ok-t{color:var(--green);font-weight:800}.muted{color:var(--muted)}
 table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;font-size:12px;color:var(--muted);padding:8px 6px;border-bottom:1px solid var(--line)}td{padding:10px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
 .tablewrap{overflow-x:auto}
+.dlinfo{margin:-4px 0 12px;font-size:13px;color:var(--muted,#5b6470)}.dlinfo.late{padding:12px 14px;border-radius:12px;background:#fdecee;border:1px solid #e7b8bc;color:#a61d24;font-weight:700;font-size:14px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:50;background:#111318;color:#fff;border-radius:12px;padding:11px 15px;font-size:14px;max-width:92%;box-shadow:0 10px 30px #0004}
 .toast[hidden],[hidden]{display:none!important}
 .err-t{color:var(--red);font-weight:800;font-size:12.5px}.small{font-size:12.5px}
@@ -90,7 +91,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;font
 <main>
 <div class="top"><div><h1>Agenda sob Demanda</h1><p class="sub">Aulas extras que só acontecem quando a turma bate a meta de interessados.</p></div></div>
 <div class="kpis" id="kpis"></div>
-<div class="seg" role="tablist" id="tabs">
+<div class="seg" role="tablist" id="tabs" data-cp-plain>
 <button type="button" data-tab="aulas" aria-pressed="true">Aulas</button>
 <button type="button" data-tab="nova" aria-pressed="false">+ Nova aula</button>
 <button type="button" data-tab="motor" aria-pressed="false">Motor de automações</button>
@@ -113,7 +114,8 @@ table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;font
  <div class="row2"><div class="f"><label for="nDur">Duração</label><select id="nDur"><option value="45">45 min</option><option value="50">50 min</option><option value="60">60 min</option></select></div><div class="f"><label for="nCap">Vagas máximas</label><input id="nCap" type="number" inputmode="numeric" min="1" value="34"></div></div>
 </div>
 <div id="step2" hidden>
- <div class="row2"><div class="f"><label for="nGoal">Meta: mínimo de interessados</label><input id="nGoal" type="number" inputmode="numeric" min="1" value="10"></div><div class="f"><label for="nDeadline">Decidir até</label><select id="nDeadline"><option value="12">12 h antes da aula</option><option value="24">24 h antes</option><option value="48">48 h antes</option></select></div></div>
+ <div class="row2"><div class="f"><label for="nGoal">Meta: mínimo de interessados</label><input id="nGoal" type="number" inputmode="numeric" min="1" value="10"></div><div class="f"><label for="nDeadline">Decidir até</label><select id="nDeadline"><option value="1">1 h antes da aula</option><option value="2">2 h antes</option><option value="3">3 h antes</option><option value="6">6 h antes</option><option value="12" selected>12 h antes</option><option value="24">24 h antes</option><option value="48">48 h antes</option></select></div></div>
+ <div id="dlInfo" class="dlinfo" role="status"></div>
  <div class="row2"><div class="f"><label for="nPrice">Valor de referência por aluno (só para o cálculo)</label><input id="nPrice" type="number" inputmode="decimal" min="0" step="0.01" value="25"></div><div class="f"><label for="nCost">Custo da aula (só para o cálculo)</label><input id="nCost" type="number" inputmode="decimal" min="0" step="0.01" value="180"></div></div>
  <div class="calc" id="calc"></div>
  <div class="f"><label for="nMiss">Se não bater a meta no prazo</label><select id="nMiss"><option value="cancel">Cancelar a aula e avisar os interessados</option><option value="manual">Me avisar para decidir</option></select></div>
@@ -256,13 +258,14 @@ function renderFees(){const rows=S.fees;$("feeTotal").textContent=rows.length+" 
 const RULES=["Seu interesse é um compromisso: ele conta para a aula acontecer.","A aula só acontece se bater a meta de interessados até o prazo de decisão. Se não bater, é cancelada e nada é cobrado.","Batendo a meta, a reserva é confirmada automaticamente e o aluno recebe a confirmação no WhatsApp.","Dá para retirar o interesse sem custo até o prazo de decisão. No dia, vai um lembrete no WhatsApp.","Depois que a aula é confirmada, não é possível desistir.","Depois de confirmada, se faltar, é cobrada a taxa de uma aula avulsa: {taxa}."];
 let step=1;const STEPS=[["1","Aula"],["2","Meta"],["3","Regras"],["4","Publicar"]];
 const capMax=()=>$("nUnit").value==="bike"?34:200;
-function stepOk(n){if(n===1)return $("nName").value.trim()&&$("nDate").value&&$("nTime").value&&Number($("nCap").value)>0&&Number($("nCap").value)<=capMax();if(n===2)return Number($("nGoal").value)>0&&Number($("nGoal").value)<=Number($("nCap").value);if(n===3)return Number($("nFee").value)>=0;return true}
+function stepOk(n){if(n===1)return $("nName").value.trim()&&$("nDate").value&&$("nTime").value&&Number($("nCap").value)>0&&Number($("nCap").value)<=capMax();if(n===2){const dl=deadlineOf();return Number($("nGoal").value)>0&&Number($("nGoal").value)<=Number($("nCap").value)&&dl!==null&&dl>Date.now()}if(n===3)return Number($("nFee").value)>=0;return true}
 function paintSteps(){$("stepper").innerHTML=STEPS.map(([n,l],i)=>{const k=i+1,can=k<=step||[...Array(k-1)].every((_,j)=>stepOk(j+1));return '<button type="button" data-s="'+k+'" class="'+(k===step?"on":k<step&&stepOk(k)?"done":"")+'"'+(can?"":" disabled")+'>Passo '+n+'<span>'+l+'</span></button>'}).join("");
  $("stepper").querySelectorAll("button").forEach(b=>b.onclick=()=>{step=Number(b.dataset.s);showStep()});
- [1,2,3,4].forEach(k=>$("step"+k).hidden=k!==step);$("stepBack").hidden=step===1;$("stepNext").textContent=step===4?"Publicar aula":"Avançar";$("stepNext").disabled=!stepOk(step)||S.creating;calc();$("nRules").innerHTML=RULES.map(r=>'<li>'+esc(r.replace("{taxa}",money($("nFee").value)))+'</li>').join("");if(step===4)preview()}
+ [1,2,3,4].forEach(k=>$("step"+k).hidden=k!==step);$("stepBack").hidden=step===1;$("stepNext").textContent=step===4?"Publicar aula":"Avançar";$("stepNext").disabled=!stepOk(step)||S.creating;calc();paintDeadline();$("nRules").innerHTML=RULES.map(r=>'<li>'+esc(r.replace("{taxa}",money($("nFee").value)))+'</li>').join("");if(step===4)preview()}
 function showStep(){paintSteps();window.scrollTo({top:0,behavior:"smooth"})}
 function calc(){const g=Number($("nGoal").value)||0,p=Number($("nPrice").value)||0,c=Number($("nCost").value)||0,be=p>0?Math.ceil(c/p):0;
  $("calc").innerHTML="Com "+g+" alunos × "+money(p)+" = <b>"+money(g*p)+"</b> para cobrir "+money(c)+" de custo."+(be?" Ponto de equilíbrio: <b>"+be+" alunos</b>."+(g<be?' <span style="color:#a61d24">A meta está abaixo do equilíbrio.</span>':''):"")}
+function paintDeadline(){const dl=deadlineOf(),b=$("dlInfo");if(dl===null){b.className="dlinfo";b.textContent="";return}const late=dl<=Date.now();b.className="dlinfo"+(late?" late":"");b.textContent=late?"⚠️ O prazo de decisão ("+fmtT(dl)+") já passou. Escolha um prazo menor ou um dia/horário mais à frente.":"A turma decide em "+fmtT(dl)+"."}
 function deadlineOf(){const t=Date.parse($("nDate").value+"T"+$("nTime").value+":00-03:00")-Number($("nDeadline").value)*36e5;return isNaN(t)?null:t}
 function preview(){const g=Number($("nGoal").value),dl=deadlineOf();$("preview").innerHTML='<div class="k">AULA SOB DEMANDA · '+UNIT[$("nUnit").value].toUpperCase()+'</div><b>'+esc($("nName").value)+'</b><small>'+fmtD($("nDate").value)+' · '+esc($("nTime").value)+($("nTeacher").value.trim()?' com '+esc($("nTeacher").value.trim()):'')+'</small><div class="tr"><i></i></div><small>0 de '+g+' interessados · decide '+(dl?fmtT(dl):'')+'</small>';
  $("summary").innerHTML="Meta <b>"+g+"</b> de "+$("nCap").value+" vagas · taxa de falta <b>"+money($("nFee").value)+"</b> · sem meta: "+($("nMiss").value==="cancel"?"cancela e avisa":"avisa você para decidir")+"."+(dl&&dl<=Date.now()?' <span style="color:#a61d24">O prazo de decisão já passou: escolha outro dia ou horário.</span>':'')}
@@ -277,7 +280,7 @@ document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>tab(b.dataset
 // ---- Motor de automações (WhatsApp) ----
 function sampleClass(){const c=S.classes.find(x=>x.status==="open")||S.classes[0];return c?{...c}:{name:"Bike Pop Sunrise",unit:"bike",date:day(2),time:"06:00",teacher:"Camila",deadlineAt:Date.parse(day(1)+"T18:00:00-03:00"),feeCents:2500,goal:10,interested:7}}
 function fillWa(t,c){const dl=new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit"}).format(new Date(c.deadlineAt));
- return String(t).replace(/\{nome\}/g,"Ana").replace(/\{aula\}/g,c.name).replace(/\{dia\}/g,fmtD(c.date)).replace(/\{hora\}/g,c.time).replace(/\{professor\}/g,c.teacher||"a equipe").replace(/\{bike\}/g,c.unit==="bike"?" · 🚲 Bike 07":"").replace(/\{prazo\}/g,dl).replace(/\{quando\}/g,"hoje").replace(/\{taxa\}/g,cents(c.feeCents)).replace(/\{faltam\}/g,Math.max(0,c.goal-c.interested))}
+ return String(t).replace(/\{nome\}/g,"Ana").replace(/\{aula\}/g,c.name).replace(/\{dia\}/g,fmtD(c.date)).replace(/\{hora\}/g,c.time).replace(/ com \{professor\}/g,c.teacher?" com "+c.teacher:"").replace(/\{professor\}/g,c.teacher||"a equipe").replace(/\{bike\}/g,c.unit==="bike"?" · 🚲 Bike 07":"").replace(/\{prazo\}/g,dl).replace(/\{quando\}/g,"hoje").replace(/\{taxa\}/g,cents(c.feeCents)).replace(/\{faltam\}/g,Math.max(0,c.goal-c.interested))}
 function paintEngine(){const w=S.wa;if(!w)return;const on=w.engine;$("engOn").checked=on;$("engOn").disabled=!w.canEdit;$("engRo").hidden=w.canEdit;$("engine").classList.toggle("off",!on);$("engTitle").textContent=on?"Motor ligado":"Motor desligado";
  $("engSub").textContent=on?"As automações ligadas abaixo rodam sozinhas para todas as aulas sob demanda.":"Nenhum WhatsApp sai e nenhuma aula é cancelada automaticamente no prazo. Aulas que batem a meta continuam sendo confirmadas."}
 function renderAutos(){const w=S.wa;if(!w)return;const c=sampleClass(),ro=!w.canEdit;
