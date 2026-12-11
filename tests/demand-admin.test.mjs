@@ -95,7 +95,9 @@ r=await admin('POST',{action:'evo_launch',class_id:cid});assert.deepEqual(r.body
 // Venda sem resposta: confere pelo código da venda e não duplica.
 const c2=(await admin('POST',{action:'create',unit:'bike',name:'Night',date:'2026-12-13',time:'06:00',goal:1})).body.id;
 await student(1,{class_id:c2,pay_method:'wellhub',bike:5,accept_rules:true});
-await admin('POST',{action:'evo_link',class_id:c2,activity:{idConfiguration:777,name:'Bike Pop Sunrise',time:'06:00'}});
+await admin('POST',{action:'evo_link',class_id:c2,activity:{idConfiguration:777,name:'Bike Pop Sunrise',time:'06:00',instructor:'Will'}});
+assert.equal(sql.prepare('SELECT teacher FROM demand_classes WHERE id=?').get(c2).teacher,'Will');// sem professor: usa o da grade
+assert.equal(sql.prepare('SELECT teacher FROM demand_classes WHERE id=?').get(cid).teacher,'Camila');
 enrolled=[];saleThrowsFor=new Set([9001]);
 r=await admin('POST',{action:'evo_launch',class_id:c2});
 assert.equal(r.body.results[0].state,'booked','achou a venda pelo sessionId e reservou');saleThrowsFor=new Set();
