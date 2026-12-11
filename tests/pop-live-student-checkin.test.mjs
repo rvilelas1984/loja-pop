@@ -47,4 +47,11 @@ assert.equal((await L('status&class_id=777')).body.already_registered,true);
 // Weight date comes back after saving.
 assert.equal((await call('/pop-live/student?unit=gym&action=health',{weight:68.5,height:165},t)).status,200);
 const h=(await L('health')).body.health;assert.equal(h.weight,68.5);assert.match(h.weight_at,/^\d{4}-\d{2}-\d{2}$/);
+// Bike Pop Free sends sex as "M"/"F"; the table only accepts "m"/"f" (CHECK), which used to break the whole save.
+r=await call('/pop-live/student?unit=gym&action=health',{weight:'72,5',height:'1,70',sex:'F'},t);assert.equal(r.status,200,JSON.stringify(r.body));
+const h2=(await L('health')).body.health;assert.equal(h2.weight,72.5);assert.equal(h2.height,170);assert.equal(h2.sex,'F');
+assert.equal(sql.prepare('SELECT sex FROM pop_live_health_overrides').get().sex,'f');
+assert.equal((await call('/pop-live/student?unit=gym&action=health',{weight:72,sex:'m'},t)).status,200);
+assert.equal((await L('health')).body.health.sex,'M');assert.equal((await L('health')).body.health.height,170);
+assert.equal((await call('/pop-live/student?unit=gym&action=health',{weight:72,sex:'X'},t)).body.error,'SEXO_INVALIDO');
 console.log('ok');

@@ -114,6 +114,21 @@ h2{margin:0;font-size:24px;line-height:1.15;text-wrap:balance}
 .wblock .weight output{color:#fff;text-shadow:0 2px 18px #ff58ae88}
 .wblock .weight output small{color:#ffd0ea}
 .whint{margin:0;text-align:center;font-size:13px;color:#f3d3e6}
+.wlab{cursor:pointer}
+.wfield{display:grid;justify-items:center;gap:6px;min-width:0}
+.wfield input{width:100%;max-width:180px;text-align:center;font:800 clamp(40px,13vw,58px)/1.05 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-variant-numeric:tabular-nums;color:#fff;background:#0e0b1747;border:2px dashed #ff9ad0aa;border-radius:18px;padding:6px 4px;text-shadow:0 2px 18px #ff58ae88;caret-color:#ff9ad0}
+.wfield input:focus{outline:none;border-style:solid;border-color:#fff;background:#0e0b1780}
+.wfield small{font-size:13px;color:#ffd0ea}
+.hblock{display:grid;gap:8px;padding:14px;border-radius:22px;border:1.5px solid #ff9ad0;background:#2d1240;scroll-margin:16px}
+.hblock label{font-weight:700;font-size:14px;color:#ffd0ea}
+.hrow{display:flex;align-items:center;gap:10px;min-width:0}
+.hrow input{flex:1 1 0;width:0;min-width:0;text-align:center;font:800 30px/1.1 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#fff;background:#0e0b1766;border:2px solid #685476;border-radius:14px;padding:10px}
+.hrow input:focus{outline:none;border-color:#fff}
+.hrow span{font-weight:700;color:#ffd0ea}
+.view.vw{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
+.view.vw.typing .ctx,.view.vw.typing .steps,.view.vw.typing .whint,.view.vw.typing>.back{display:none}
+.view.vw.typing .wblock{margin:0;padding:12px 12px 14px}
+.view.vw.typing .stack{margin-top:4px}
 
 </style></head><body><div id="app"><div class="view" id="view"><div class="loading">Validando seu acesso ao Pop Live…</div></div></div>
 <div id="liveOverlay"><div style="height:52px;flex:none;display:flex;align-items:center;gap:12px;padding:0 15px;background:#171020;color:#fff"><button id="closeLive" type="button" style="border:0;background:#30213e;color:#fff;border-radius:10px;padding:9px 14px;font:inherit">← Voltar</button><strong style="font-size:14px">Bike Pop · Minha performance</strong></div><iframe id="liveFrame" title="Minha performance ao vivo" style="border:0;width:100%;flex:1;min-height:0" referrerpolicy="no-referrer" allow="screen-wake-lock"></iframe></div>
@@ -144,7 +159,7 @@ function render(){
  else if(st.screen==='watch')h=watchView();else if(st.screen==='confirm')h=confirmView();else if(st.screen==='done')h=doneView();else if(st.screen==='switch')h=switchView();
  else if(st.screen==='error')h='<div class="err"><p>'+esc(st.msg)+'</p><a class="btn ghost link" href="/pop-live.html">Voltar ao Pop Live</a></div>';
  else h='<div class="loading">'+esc(st.msg||'Carregando…')+'</div>';
- view.innerHTML=h;if(st.screen==='cookie')startSorte();if(st.screen==='classes'){bindRail();if(window.PopLiveFrases)PopLiveFrases.fit(view)}}
+ view.innerHTML=h;view.classList.toggle('vw',st.screen==='weight');if(st.screen!=='weight')view.classList.remove('typing');if(st.screen==='cookie')startSorte();if(st.screen==='classes'){bindRail();if(window.PopLiveFrases)PopLiveFrases.fit(view)}}
 function unitView(){const last=localStorage.getItem('clubpop_active_unit');
  return '<div class="top"><div class="brand">POP <em>LIVE</em></div><a class="back" href="/pop-live.html">‹ Pop Live</a></div><div><div class="eyebrow">Olá, '+esc(st.name)+'</div><h2>Onde você vai treinar hoje?</h2></div><div class="units">'+['gym','bike'].map(k=>{const u=UN[k];return '<button class="unit" type="button" data-act="unit" data-k="'+k+'"><span class="ico" aria-hidden="true">'+u.ico+'</span><span><b>'+u.name+'</b><small>'+u.sub+'</small>'+(last===k?'<span class="last">Seu último treino</span>':'')+'</span><span class="go" aria-hidden="true">›</span></button>'}).join('')+'</div>'+msgBar()}
 // Bike Pop: aulas da grade ou pedal livre (Bike Pop Free, 45 min com o sensor lido pelo celular).
@@ -178,8 +193,21 @@ function cookieView(){
 function startSorte(){const stg=el('cstage');if(!stg||!window.PopLiveSorte||!window.PopLiveFrases)return;
  const id=PopLiveSorte.pick(st.name),q=PopLiveFrases.pick(st.name,PopLiveFrases.dailySeed());el('sdhint').textContent=PopLiveSorte.hint(id);
  PopLiveSorte.mount(stg,{id:id,name:st.name,text:q.text,ref:q.ref,onOpen:()=>{PopLiveFrases.markOpen(PopLiveFrases.dailySeed());const t=el('sdttl');if(t)t.textContent='Sua sorte de hoje';const n=el('cnext');if(n)n.disabled=false;const k=el('cskip');if(k)k.classList.add('hide');const hh=el('sdhint');if(hh)hh.textContent=''}});}
-function weightView(){const hh=st.height?'':'<div class="field"><label for="hgt">Altura (cm) — falta no seu cadastro</label><input id="hgt" type="number" inputmode="decimal" min="100" max="230" step="0.1" placeholder="Ex.: 175"></div>';
- return '<button class="back" type="button" data-act="toClasses">‹ Aulas</button>'+steps(1)+ctx()+'<div><div class="eyebrow">Passo 1 de 3</div><h2>Confirme seu peso</h2></div><div class="wblock"><div class="wlab">⚖️ Peso de hoje</div><div class="weight"><button type="button" data-act="wm" aria-label="Diminuir 0,5 kg">−</button><output id="wout">'+kg(st.weight)+'<small>kg'+(st.health&&st.health.weight_at?' · '+daysAgo(st.health.weight_at):'')+'</small></output><button type="button" data-act="wp" aria-label="Aumentar 0,5 kg">+</button></div><p class="whint">Só mexa se o peso mudou. Ele é usado para calcular suas calorias.</p></div>'+hh+msgBar()+'<div class="stack"><button class="btn" type="button" data-act="weightOk"'+(st.busy?' disabled':'')+'>'+(st.busy?'Salvando…':'Confirmar peso')+'</button></div>'}
+function weightView(){const needH=!st.height;
+ // Peso: número grande editável (toque e digite) com −/+ de 0,5 kg. Altura: só aparece se faltar no cadastro.
+ const hh=needH?'<div class="hblock"><label for="hgt">📏 Sua altura — falta no seu cadastro</label><div class="hrow"><input id="hgt" size="4" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="5" placeholder="175" value="'+esc(st.hDraft||'')+'"><span>cm</span></div></div>':'';
+ return '<button class="back" type="button" data-act="toClasses">‹ Aulas</button>'+steps(1)+ctx()+'<div><div class="eyebrow">Passo 1 de 3</div><h2>'+(needH?'Confirme peso e altura':'Confirme seu peso')+'</h2></div><div class="wblock"><label class="wlab" for="win">⚖️ Peso de hoje</label><div class="weight"><button type="button" data-act="wm" aria-label="Diminuir 0,5 kg">−</button><div class="wfield"><input id="win" size="4" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="5" aria-describedby="wsub" value="'+esc(st.wDraft!=null?st.wDraft:kg(st.weight))+'"><small id="wsub">kg'+(st.health&&st.health.weight_at?' · '+daysAgo(st.health.weight_at):'')+'</small></div><button type="button" data-act="wp" aria-label="Aumentar 0,5 kg">+</button></div><p class="whint">Toque no número para digitar ou use − e +.</p></div>'+hh+msgBar()+'<div class="stack"><button class="btn" type="button" data-act="weightOk"'+(st.busy?' disabled':'')+'>'+(st.busy?'Salvando…':needH?'Confirmar peso e altura':'Confirmar peso')+'</button></div>'}
+function parseNum(v){const t=String(v==null?'':v).trim().replace(',','.');return t&&/^\d+(\.\d+)?$/.test(t)?Number(t):NaN}
+function readWeight(){const i=el('win');if(!i)return st.weight;const n=parseNum(i.value);return n>=20&&n<=300?Math.round(n*10)/10:NaN}
+function setWeight(n){st.weight=n;st.wDraft=null;const i=el('win');if(i)i.value=kg(n)}
+// Com o teclado aberto a tela encolhe: some o que é secundário e o campo digitado fica no centro.
+function keepVisible(t){setTimeout(()=>{if(document.activeElement===t)t.scrollIntoView({block:'center',behavior:'smooth'})},280)}
+view.addEventListener('focusin',e=>{const t=e.target;if(st.screen!=='weight'||!t.matches('input'))return;view.classList.add('typing');if(t.id==='win')t.select();keepVisible(t)});
+view.addEventListener('focusout',()=>setTimeout(()=>{if(!view.contains(document.activeElement)||!document.activeElement.matches('input'))view.classList.remove('typing')},120));
+view.addEventListener('input',e=>{const t=e.target;if(t.id==='win'){t.value=t.value.replace(/[^\d,.]/g,'');st.wDraft=t.value}else if(t.id==='hgt'){t.value=t.value.replace(/[^\d,.]/g,'');st.hDraft=t.value}});
+view.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('#win,#hgt')){e.preventDefault();e.target.blur()}});
+view.addEventListener('change',e=>{if(e.target.id==='win'){const n=readWeight();if(n>=20)setWeight(n)}});
+if(window.visualViewport)visualViewport.addEventListener('resize',()=>{const a=document.activeElement;if(st.screen==='weight'&&a&&a.matches&&a.matches('#win,#hgt'))keepVisible(a)});
 function freeDevices(){return st.devices.filter(d=>d.device_type===UN[st.unit].type)}
 function devNum(d){return d.device_type==='cadence'?(d.bike_number||d.reference_number):d.reference_number}
 function watchView(){const u=UN[st.unit],all=freeDevices(),free=all.filter(d=>Number(d.available)).length,N=all.length;
@@ -207,7 +235,7 @@ const firstStep=()=>window.PopLiveFrases&&!PopLiveFrases.isOpen(PopLiveFrases.da
 async function openClass(i){const c=st.classes[i];if(!c||st.busy)return;st.cls=c;st.busy=true;st.screen='boot';st.msg='Verificando sua aula…';render();
  try{const ex=await request(API(st.unit)+'&action=status&class_id='+encodeURIComponent(c.id));
   if(ex.already_registered){st.done={number:ex.device_number,already:true};st.busy=false;go('done');enableBikeMonitor(c.id);return}
-  const h=(await request(API(st.unit)+'&action=health')).health;st.health=h;st.height=h.height||null;st.weight=Number(h.weight)||70;st.busy=false;go(st.unit==='bike'&&ex.booked?'monitor':firstStep())}
+  const h=(await request(API(st.unit)+'&action=health')).health;st.health=h;st.height=h.height||null;st.weight=Number(h.weight)||70;st.wDraft=null;st.hDraft='';st.busy=false;go(st.unit==='bike'&&ex.booked?'monitor':firstStep())}
  catch(e){st.busy=false;go('classes',friendly(e))}}
 view.addEventListener('click',async ev=>{const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
  if(a==='unit'){if(b.dataset.k==='bike'){st.unit='bike';try{localStorage.setItem('clubpop_active_unit','bike')}catch{}go('bikeMode')}else await loadClasses(b.dataset.k)}
@@ -221,12 +249,12 @@ view.addEventListener('click',async ev=>{const b=ev.target.closest('[data-act]')
   // Registra a escolha antes de abrir o Bike Pop Free: a partir daqui o aluno sai do telão desta aula.
   try{await request(API('bike')+'&action=free-class',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({class_id:st.cls.id,choice:'individual'})});location.href='/bike-pop-free.html?class='+encodeURIComponent(st.cls.id)}
   catch(e){st.busy=false;st.msg=friendly(e);render()}}
- else if(a==='wm'){st.weight=Math.max(20,Math.round((st.weight-.5)*10)/10);el('wout').firstChild.nodeValue=kg(st.weight)}
- else if(a==='wp'){st.weight=Math.min(300,Math.round((st.weight+.5)*10)/10);el('wout').firstChild.nodeValue=kg(st.weight)}
- else if(a==='weightOk'){let height=st.height;const hi=el('hgt');if(hi&&hi.value){let n=Number(String(hi.value).replace(',','.'));if(n>=1&&n<=2.5)n*=100;height=Math.round(n*10)/10;if(!(height>=100&&height<=230)){st.msg='Confira a altura: use 183 cm ou 1,83 m.';render();return}}
-  if(!(st.weight>=20&&st.weight<=300)){st.msg='Informe um peso entre 20 e 300 kg.';render();return}
+ else if(a==='wm'||a==='wp'){const cur=readWeight(),base=cur>=20?cur:st.weight;setWeight(Math.min(300,Math.max(20,Math.round((base+(a==='wp'?.5:-.5))*10)/10)))}
+ else if(a==='weightOk'){const w=readWeight();if(!(w>=20&&w<=300)){st.msg='Confira o peso: digite entre 20 e 300 kg (ex.: 72,5).';render();return}setWeight(w);
+  let height=st.height;const hi=el('hgt');
+  if(hi){let n=parseNum(hi.value);if(!(n>0)){st.msg='Informe sua altura em cm (ex.: 175).';render();return}if(n>=1&&n<=2.5)n*=100;height=Math.round(n*10)/10;if(!(height>=100&&height<=230)){st.msg='Confira a altura: use 175 cm ou 1,75 m.';render();return}}
   st.busy=true;st.msg='';render();
-  try{await request(API(st.unit)+'&action=health',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({weight:st.weight,height})});st.height=height;await loadDevices();st.busy=false;go('watch')}catch(e){st.busy=false;st.msg='Não foi possível salvar: '+friendly(e);render()}}
+  try{await request(API(st.unit)+'&action=health',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({weight:st.weight,height})});st.height=height;st.hDraft='';await loadDevices();st.busy=false;go('watch')}catch(e){st.busy=false;st.msg='Não foi possível salvar: '+friendly(e);render()}}
  else if(a==='toWeight')go('weight');
  else if(a==='refresh'){try{await loadDevices();go('watch')}catch(e){go('watch',friendly(e))}}
  else if(a==='pick'){st.pick=st.devices.find(d=>String(d.reference_number)===b.dataset.ref);if(st.pick)go(st.switching?'switch':'confirm')}
