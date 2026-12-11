@@ -358,12 +358,15 @@ $('mLivre').onclick=()=>{mode='livre';workout=null;go(flow()[0])};
 $('mPopy').onclick=()=>{mode='popy';go(flow()[0])};
 // Saúde: peso, altura e sexo (o sexo do cadastro da EVO tem prioridade; aqui só completa o que falta).
 function healthMissing(){const m=[];if(!(health.weight>=20))m.push('peso');if(!(health.height>=100))m.push('altura');if(!health.sex)m.push('sexo');return m}
-function paintHealth(){$('hW').value=health.weight?String(health.weight).replace('.',','):'';$('hH').value=health.height?Math.round(health.height):'';checkHealth()}
+function paintHealth(){$('hW').value=health.weight?String(health.weight).replace('.',','):'';$('hH').value=health.height?Math.round(health.height):'';
+ if(health.sex&&!document.querySelector('.chip.on'))document.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x.dataset.sex===String(health.sex).toUpperCase()));checkHealth()}
 function hVals(){return {w:Number($('hW').value.replace(',','.')),h:Number($('hH').value),sex:document.querySelector('.chip.on')?.dataset.sex||''}}
 function checkHealth(){const v=hVals(),okW=v.w>=20&&v.w<=300,okH=v.h>=100&&v.h<=230,miss=[];if(!okW)miss.push('peso');if(!okH)miss.push('altura');if(!v.sex)miss.push('sexo');
  $('hW').classList.toggle('miss',!okW);$('hH').classList.toggle('miss',!okH);document.querySelectorAll('.chip').forEach(c=>c.classList.toggle('miss',!v.sex));
  $('hMiss').hidden=!miss.length;$('hMiss').textContent='Falta preencher: '+miss.join(', ');$('hSave').disabled=!!miss.length}
 $('hW').oninput=$('hH').oninput=checkHealth;
+// Com o teclado aberto, mantém o campo que está sendo digitado visível.
+['hW','hH'].forEach(id=>$(id).addEventListener('focus',e=>setTimeout(()=>e.target.scrollIntoView({block:'center',behavior:'smooth'}),300)));
 document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{document.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===c));checkHealth()});
 $('hSave').onclick=async()=>{const v=hVals(),b=$('hSave');b.disabled=true;b.textContent='Salvando…';$('hMsg').textContent='';
  try{await req('health',{weight:v.w,height:v.h,sex:v.sex});health={...health,weight:v.w,height:v.h,sex:v.sex};weight=v.w;needHealth=false;b.textContent='Salvar e continuar';

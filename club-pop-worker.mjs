@@ -2839,12 +2839,13 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         }
         if(action==="health"&&request.method==="POST"){
           let b;try{b=await request.json()}catch{return json({ok:false,error:"JSON_INVALIDO"},400)}
-          const weight=Number(b.weight),rawHeight=b.height==null||b.height===""?null:Number(String(b.height).replace(",",".")),height=rawHeight>=1&&rawHeight<=2.5?Math.round(rawHeight*1000)/10:rawHeight;
+          const weight=Number(String(b.weight??"").replace(",",".")),rawHeight=b.height==null||b.height===""?null:Number(String(b.height).replace(",",".")),height=rawHeight>=1&&rawHeight<=2.5?Math.round(rawHeight*1000)/10:rawHeight;
           if(!Number.isFinite(weight)||weight<20||weight>300)return json({ok:false,error:"PESO_INVALIDO"},400);
           if(height!==null&&(!Number.isFinite(height)||height<100||height>230))return json({ok:false,error:"ALTURA_INVALIDA"},400);
-          const sex=b.sex==="M"||b.sex==="F"?b.sex:null;
+          const sexIn=String(b.sex??"").trim().toUpperCase(),sex=sexIn==="M"||sexIn==="F"?sexIn:null;
           if(b.sex!=null&&b.sex!==""&&!sex)return json({ok:false,error:"SEXO_INVALIDO"},400);
-          if(sex)await env.DB.prepare("INSERT INTO pop_live_health_overrides(member_id,sex,updated_at) VALUES(?,?,CURRENT_TIMESTAMP) ON CONFLICT(member_id) DO UPDATE SET sex=excluded.sex,updated_at=CURRENT_TIMESTAMP").bind(member.id,sex).run();
+          // A tabela só aceita "m"/"f" (CHECK): gravar "M"/"F" derrubava o salvamento inteiro.
+          if(sex)await env.DB.prepare("INSERT INTO pop_live_health_overrides(member_id,sex,updated_at) VALUES(?,?,CURRENT_TIMESTAMP) ON CONFLICT(member_id) DO UPDATE SET sex=excluded.sex,updated_at=CURRENT_TIMESTAMP").bind(member.id,sex.toLowerCase()).run();
           await env.DB.prepare("INSERT INTO pop_fit_profile(member_id,height,initial_weight,updated_at) VALUES(?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(member_id) DO UPDATE SET height=COALESCE(excluded.height,pop_fit_profile.height),initial_weight=excluded.initial_weight,updated_at=CURRENT_TIMESTAMP").bind(member.id,height,weight).run();
           return json({ok:true,health:{weight,height,...(sex?{sex}:{})}});
         }
