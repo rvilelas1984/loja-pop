@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Club Pop · Agenda sob Demanda</title>
+<link rel="stylesheet" href="/admin-common.css">
+<style>
+/* Agenda sob Demanda (PROTÓTIPO): mesmo visual de Faltas/Novos Alunos. Mobile primeiro. */
+:root{color-scheme:light;--bg:#f4f6f8;--panel:#fff;--ink:#111318;--muted:#5d6570;--line:#e4e8ec;--soft:#f7f9fa;
+--blue:#0b6fa0;--blue-soft:#e8f4fb;--green:#11603f;--green-soft:#e7f6ee;--red:#a61d24;--red-soft:#fdeaea;--amber:#7a4b00;--amber-soft:#fdf1d8;--violet:#5b35a8;--violet-soft:#efe9fb}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #0790c2;outline-offset:2px}
+main{max-width:1180px;margin:0 auto;padding:16px 14px 90px}
+.proto{background:#fff8e6;border:1px solid #f0d58c;color:#6b4a00;border-radius:12px;padding:9px 12px;font-size:13px;font-weight:700;margin-bottom:12px}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 18px}
+h1{margin:0;font-size:28px;line-height:1.05;font-weight:900;letter-spacing:-.02em}
+.sub{margin:4px 0 0;color:var(--muted);font-size:13px}
+.seg{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px;margin-top:14px;overflow-x:auto}
+.seg button{flex:1 0 auto;border:0;background:transparent;border-radius:9px;min-height:42px;padding:6px 12px;font-weight:800;font-size:14px;color:var(--muted);cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}.kpi b{display:block;font-size:26px;font-weight:900;font-variant-numeric:tabular-nums}.kpi span{font-size:12px;color:var(--muted);font-weight:700}
+@media(min-width:900px){.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}h1{font-size:34px}main{padding:22px 24px 60px}.top{padding-top:44px}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:14px}
+.card h2{margin:0;font-size:17px;font-weight:900;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card h2 small{font-size:12px;color:var(--muted);font-weight:700}
+.hint{font-size:13px;color:var(--muted);margin:4px 0 0}
+.grid{display:grid;gap:14px}@media(min-width:900px){.grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cls{border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px;margin-top:10px}
+.cls .hd{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.cls .hd b{font-size:16px;display:block}.cls .hd small{color:var(--muted);font-size:13px;display:block}
+.chip{font-size:11.5px;font-weight:800;border-radius:8px;padding:3px 8px;white-space:nowrap;flex:none}
+.c-totalpass{background:#e7f0ff;color:#1f4fa8}.c-wellhub{background:#fde8f1;color:#9b1c55}.c-credits{background:var(--violet-soft);color:var(--violet)}
+.mix{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px;color:var(--muted);font-weight:700}
+.c-open{background:var(--blue-soft);color:#0b5f88}.c-goal{background:var(--amber-soft);color:var(--amber)}.c-confirmed{background:var(--green-soft);color:var(--green)}.c-cancelled{background:#eceff2;color:#5d6570}.c-done{background:var(--violet-soft);color:var(--violet)}
+.track{height:12px;background:var(--soft);border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+.track i{display:block;height:100%;background:#0b6fa0;border-radius:8px}.track.ok i{background:#1f9d63}
+.meta{display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:var(--muted)}.meta b{color:var(--ink)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.btn{min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:8px 14px;font-weight:800;font-size:14px;cursor:pointer}
+.btn.pri{background:var(--ink);color:#fff;border-color:var(--ink)}.btn.ok{background:#1f9d63;border-color:#1f9d63;color:#fff}.btn.warn{color:var(--red);border-color:#e7b8bc}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.people{display:grid;gap:0;border-top:1px solid var(--line);margin-top:4px}
+.person{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.person b{display:block;font-size:14px}.person small{color:var(--muted);font-size:12px}
+.att{display:flex;gap:4px}.att button{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 10px;font-size:12.5px;font-weight:800;cursor:pointer}
+.att button[aria-pressed=true].p{background:var(--green-soft);border-color:#9fd8bb;color:var(--green)}.att button[aria-pressed=true].f{background:var(--red-soft);border-color:#e7b8bc;color:var(--red)}
+/* Stepper (padrão passo a passo das telas operacionais). */
+.stepper{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:12px 0}
+.stepper button{border:1px solid var(--line);background:var(--soft);border-radius:10px;padding:8px 6px;font-size:12px;font-weight:800;color:var(--muted);text-align:left;cursor:pointer}
+.stepper button span{display:block;font-size:11px;font-weight:700}
+.stepper button.on{background:var(--ink);color:#fff;border-color:var(--ink)}.stepper button.done{background:var(--green-soft);color:var(--green);border-color:#9fd8bb}
+.stepper button:disabled{cursor:not-allowed;opacity:.6}
+.f{display:grid;gap:5px;margin-top:10px}.f label{font-size:13px;font-weight:800;color:var(--muted)}
+.f input,.f select,.f textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:9px 11px;font-size:15px}
+.f textarea{min-height:110px;resize:vertical;font-size:14px;line-height:1.45}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.calc{margin-top:12px;padding:12px;border-radius:12px;background:var(--blue-soft);color:#0b4f72;font-size:13.5px;font-weight:700}
+.preview{margin-top:12px;border-radius:18px;padding:14px;background:#120830;color:#fff}
+.preview .k{font-size:11px;font-weight:900;letter-spacing:.14em;color:#22e4f0}.preview b{font-size:18px;display:block;margin-top:4px}.preview small{color:#b9a9d9}
+.preview .tr{height:10px;border-radius:9px;background:#ffffff1f;margin-top:10px;overflow:hidden}.preview .tr i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7b3dff,#22e4f0)}
+.auto{border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:10px;display:grid;gap:10px}
+.auto .hd{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.auto .hd b{display:block;font-size:15px}.auto .hd small{display:block;color:var(--muted);font-size:13px}
+.when{display:inline-block;margin-top:4px;font-size:11.5px;font-weight:800;border-radius:8px;padding:2px 8px;background:var(--soft);color:var(--muted)}
+.sw{position:relative;width:52px;height:30px;flex:none}.sw input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.sw i{position:absolute;inset:0;border-radius:99px;background:#cfd6dd;transition:.15s}.sw i::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:.15s}
+.sw input:checked+i{background:#1f9d63}.sw input:checked+i::after{left:25px}.sw input:focus-visible+i{outline:3px solid #0790c2;outline-offset:2px}
+.engine{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:14px;border-radius:14px;margin-top:12px;background:var(--green-soft);border:1px solid #9fd8bb}
+.engine.off{background:var(--red-soft);border-color:#e7b8bc}
+.engine b{font-size:16px;display:block}.engine small{color:var(--muted);font-size:13px}
+.bubble{background:#e7ffdb;border-radius:4px 14px 14px 14px;padding:10px 12px;font-size:13.5px;line-height:1.5;white-space:pre-line;border:1px solid #cdeebd}
+.vars{display:flex;flex-wrap:wrap;gap:6px}.vars button{border:1px dashed #b7c2cc;background:var(--soft);border-radius:8px;padding:4px 8px;font-size:12px;font-weight:700;cursor:pointer;color:var(--blue)}
+.queue{display:grid;gap:0;margin-top:8px}.queue div{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:13.5px}.queue div:first-child{border-top:0}
+.ok-t{color:var(--green);font-weight:800}.muted{color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;font-size:12px;color:var(--muted);padding:8px 6px;border-bottom:1px solid var(--line)}td{padding:10px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tablewrap{overflow-x:auto}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:50;background:#111318;color:#fff;border-radius:12px;padding:11px 15px;font-size:14px;max-width:92%;box-shadow:0 10px 30px #0004}
+.toast[hidden],[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<div class="proto" role="note">PROTÓTIPO · dados de exemplo. Nada é salvo e nenhum WhatsApp é enviado por esta página.</div>
+<div class="top"><div><h1>Agenda sob Demanda</h1><p class="sub">Aulas extras que só acontecem quando a turma bate a meta de interessados.</p></div></div>
+<div class="kpis" id="kpis"></div>
+<div class="seg" role="tablist" id="tabs">
+<button type="button" data-tab="aulas" aria-pressed="true">Aulas</button>
+<button type="button" data-tab="nova" aria-pressed="false">+ Nova aula</button>
+<button type="button" data-tab="motor" aria-pressed="false">Motor de automações</button>
+<button type="button" data-tab="faltas" aria-pressed="false">Faltas e taxas</button>
+</div>
+
+<!-- AULAS -->
+<section id="tab-aulas">
+<div class="card"><h2>Aulas publicadas <small id="clsCount"></small></h2><div id="mixAll" style="margin-top:8px"></div><p class="hint">A barra mostra quantos alunos marcaram interesse. Ao bater a meta, o motor confirma as reservas e envia o WhatsApp.</p><div id="classes"></div></div>
+</section>
+
+<!-- NOVA AULA -->
+<section id="tab-nova" hidden>
+<div class="card"><h2>Cadastrar aula sob demanda</h2><p class="hint">Siga os passos. O botão de avançar libera quando o passo estiver completo.</p>
+<div class="stepper" id="stepper"></div>
+<div id="step1">
+ <div class="row2"><div class="f"><label for="nUnit">Unidade</label><select id="nUnit"><option value="bike">Bike Pop</option><option value="gym">Gym Pop</option></select></div><div class="f"><label for="nTeacher">Professor</label><select id="nTeacher"><option value="">Escolha…</option><option>Camila</option><option>Rafa</option><option>Bruno</option><option>Lu</option><option>Dani</option></select></div></div>
+ <div class="f"><label for="nName">Nome da aula (o aluno vê este nome)</label><input id="nName" placeholder="Ex.: Bike Pop Sunrise"></div>
+ <div class="row2"><div class="f"><label for="nDate">Dia</label><input id="nDate" type="date"></div><div class="f"><label for="nTime">Início</label><input id="nTime" type="time" value="06:00"></div></div>
+ <div class="row2"><div class="f"><label for="nDur">Duração</label><select id="nDur"><option value="45">45 min</option><option value="50">50 min</option><option value="60">60 min</option></select></div><div class="f"><label for="nCap">Vagas máximas</label><input id="nCap" type="number" inputmode="numeric" min="1" value="34"></div></div>
+</div>
+<div id="step2" hidden>
+ <div class="row2"><div class="f"><label for="nGoal">Meta: mínimo de interessados</label><input id="nGoal" type="number" inputmode="numeric" min="1" value="10"></div><div class="f"><label for="nDeadline">Decidir até</label><select id="nDeadline"><option value="12">12 h antes da aula</option><option value="24">24 h antes</option><option value="48">48 h antes</option></select></div></div>
+ <div class="row2"><div class="f"><label for="nPrice">Valor de referência por aluno (para o cálculo)</label><input id="nPrice" type="number" inputmode="decimal" min="0" step="0.01" value="25"></div><div class="f"><label for="nCost">Custo da aula (professor + estúdio)</label><input id="nCost" type="number" inputmode="decimal" min="0" step="0.01" value="180"></div></div>
+ <div class="calc" id="calc"></div>
+ <div class="f"><label for="nMiss">Se não bater a meta no prazo</label><select id="nMiss"><option value="cancel">Cancelar a aula e avisar os interessados</option><option value="manual">Me avisar para decidir</option></select></div>
+</div>
+<div id="step3" hidden>
+ <div class="f"><label for="nFee">Taxa de falta (aula confirmada)</label><input id="nFee" type="number" inputmode="decimal" min="0" step="0.01" value="25"></div>
+ <div class="f"><label for="nRules">Regras que o aluno aceita ao marcar interesse</label><textarea id="nRules"></textarea></div>
+ <p class="hint">O aluno precisa marcar "Li as regras" antes de entrar. Guardamos o aceite com data e hora.</p>
+</div>
+<div id="step4" hidden>
+ <p class="hint">É assim que o aluno vai ver a aula na agenda:</p>
+ <div class="preview" id="preview"></div>
+ <div class="calc" id="summary"></div>
+</div>
+<div class="acts" style="margin-top:14px"><button type="button" class="btn" id="stepBack">Voltar</button><button type="button" class="btn pri" id="stepNext">Avançar</button></div>
+</div>
+</section>
+
+<!-- MOTOR -->
+<section id="tab-motor" hidden>
+<div class="engine" id="engine"><div><b id="engTitle">Motor ligado</b><small id="engSub">As automações abaixo rodam sozinhas para todas as aulas sob demanda.</small></div><label class="sw" aria-label="Ligar ou desligar o motor"><input type="checkbox" id="engOn" checked><i></i></label></div>
+<div class="card"><h2>Automações de WhatsApp <small>variáveis: toque para inserir</small></h2>
+<p class="hint">O motor reage quando um aluno marca ou retira interesse e no prazo de decisão de cada aula. Não fica varrendo a base a cada minuto.</p>
+<div id="autos"></div></div>
+<div class="card"><h2>Testar o motor <small>simulação</small></h2><p class="hint">Mostra a fila de envios que o motor montaria se a aula escolhida batesse a meta agora. Nada é enviado.</p>
+<div class="f"><label for="simCls">Aula</label><select id="simCls"></select></div>
+<div class="acts" style="margin-top:10px"><button type="button" class="btn ok" id="simGo">Simular meta atingida</button></div>
+<div class="queue" id="queue"></div>
+<p class="hint">Os envios reais aparecem na Central do WhatsApp, na origem "Aula sob demanda".</p></div>
+</section>
+
+<!-- FALTAS -->
+<section id="tab-faltas" hidden>
+<div class="card"><h2>Faltas em aulas confirmadas <small id="feeTotal"></small></h2><p class="hint">Quem tinha reserva confirmada e faltou recebe a taxa de aula avulsa. Marque a presença na aba Aulas depois que a aula acontecer.</p>
+<div class="tablewrap"><table><thead><tr><th>Aluno</th><th>Aula</th><th>Taxa</th><th>Situação</th><th></th></tr></thead><tbody id="fees"></tbody></table></div></div>
+</section>
+</main>
+<div class="toast" id="toast" hidden></div>
+<script src="/admin-common.js"></script>
+<script>
+// PROTÓTIPO: estado em memória. Telefones sempre mascarados.
+const $=id=>document.getElementById(id),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pad=n=>String(n).padStart(2,"0"),money=v=>Number(v||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const WD=["dom","seg","ter","qua","qui","sex","sáb"];
+function day(plus){return new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(Date.now()+plus*864e5))}
+const fmtD=d=>{const x=new Date(d+"T12:00:00-03:00");return WD[x.getDay()]+" "+pad(x.getDate())+"/"+pad(x.getMonth()+1)};
+const NAMES=["Ana Souza","Bruno Lima","Carla Dias","Diego Alves","Elisa Rocha","Felipe Melo","Gabi Nunes","Hugo Reis","Isabela Cruz","João Pinto","Karen Lopes","Lucas Prado","Marina Costa","Nina Vaz"];
+const PAY={totalpass:["TotalPass","c-totalpass"],wellhub:["Wellhub","c-wellhub"],credits:["Pop Créditos","c-credits"]},PK=["credits","wellhub","totalpass","credits","totalpass"];
+const people=(n,o=0)=>Array.from({length:n},(_,i)=>({bike:((i*5+o*3)%34)+1,pay:PK[(i+o)%PK.length],name:NAMES[(i+o)%NAMES.length],phone:"(21) •••••-"+String(1000+((i+o)*731)%9000).slice(-4),at:pad(8+i%10)+":"+pad((i*7)%60),att:null}));
+let classes=[
+ {id:1,unit:"bike",name:"Bike Pop Sunrise",teacher:"Camila",date:day(1),time:"06:00",goal:10,cap:34,deadline:12,fee:25,status:"open",people:people(7)},
+ {id:2,unit:"bike",name:"Bike Pop Night Ride",teacher:"Rafa",date:day(1),time:"21:00",goal:12,cap:34,deadline:12,fee:25,status:"confirmed",people:people(12,3)},
+ {id:3,unit:"bike",name:"Bike Pop Domingo Longo",teacher:"Bruno",date:day(3),time:"10:00",goal:10,cap:34,deadline:24,fee:25,status:"open",people:people(3,5)},
+ {id:4,unit:"gym",name:"Gym Pop HIIT Tardão",teacher:"Lu",date:day(2),time:"20:30",goal:8,cap:20,deadline:12,fee:25,status:"open",people:people(5,8)},
+ {id:5,unit:"bike",name:"Bike Pop Feriado",teacher:"Camila",date:day(-2),time:"09:00",goal:10,cap:34,deadline:24,fee:25,status:"done",people:people(11,2).map((p,i)=>({...p,att:i===3||i===8?"f":"p"}))}];
+const fees=new Map();// "clsId|name" → status
+const UNIT={bike:"Bike Pop",gym:"Gym Pop"},ST={open:["Coletando interesse","c-open"],goal:["Meta atingida","c-goal"],confirmed:["Confirmada","c-confirmed"],cancelled:["Cancelada (sem meta)","c-cancelled"],done:["Aconteceu","c-done"]};
+function toast(t){const x=$("toast");x.textContent=t;x.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>x.hidden=true,3800)}
+function kpis(){const open=classes.filter(c=>c.status==="open"),conf=classes.filter(c=>c.status==="confirmed"),int=open.reduce((a,c)=>a+c.people.length,0),miss=[...feeRows()],owed=miss.filter(r=>r.st!=="isenta").reduce((a,r)=>a+r.fee,0);
+ $("kpis").innerHTML=[[open.length,"Coletando interesse"],[int,"Interessados agora"],[conf.length,"Confirmadas"],[money(owed),"Taxas de falta"]].map(([v,l])=>'<div class="kpi"><b>'+v+'</b><span>'+l+'</span></div>').join("")}
+function renderClasses(){$("mixAll").innerHTML=mix(classes.filter(c=>c.status==="open"||c.status==="confirmed").flatMap(c=>c.people)).replace("Forma de reserva:","Todas as aulas abertas e confirmadas:");$("clsCount").textContent=classes.length+" aulas";$("classes").innerHTML=classes.map(c=>{const n=c.people.length,pct=Math.min(100,Math.round(n/c.goal*100)),s=ST[c.status],left=Math.max(0,c.goal-n);
+ const acts=c.status==="open"?'<button type="button" class="btn" data-act="people" data-id="'+c.id+'">Ver interessados ('+n+')</button><button type="button" class="btn ok" data-act="confirm" data-id="'+c.id+'"'+(n?'':' disabled')+'>Confirmar agora</button><button type="button" class="btn warn" data-act="cancel" data-id="'+c.id+'">Cancelar aula</button>'
+  :c.status==="confirmed"?'<button type="button" class="btn" data-act="people" data-id="'+c.id+'">Lista de reservas ('+n+')</button><button type="button" class="btn pri" data-act="presence" data-id="'+c.id+'">Marcar presença</button>'
+  :c.status==="done"?'<button type="button" class="btn" data-act="presence" data-id="'+c.id+'">Presenças e faltas</button>':'';
+ return '<div class="cls"><div class="hd"><div><b>'+esc(c.name)+'</b><small>'+UNIT[c.unit]+' · '+fmtD(c.date)+' às '+esc(c.time)+' · '+esc(c.teacher)+'</small></div><span class="chip '+s[1]+'">'+s[0]+'</span></div>'
+  +'<div class="track'+(n>=c.goal?' ok':'')+'"><i style="width:'+pct+'%"></i></div><div class="meta"><span><b>'+n+'</b> de '+c.goal+' (meta) · '+c.cap+' vagas</span><span>'+(c.status==="open"?(left?'Faltam '+left+' · decide '+c.deadline+' h antes':'Meta batida'):'')+'</span></div>'
+  +mix(c.people)+'<div class="acts">'+acts+'</div><div id="pp'+c.id+'" hidden></div></div>'}).join("");
+ $("classes").querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>act(b.dataset.act,classes.find(c=>c.id===Number(b.dataset.id))))}
+function mix(list){if(!list.length)return"";const n={};list.forEach(p=>n[p.pay]=(n[p.pay]||0)+1);return '<div class="mix">Forma de reserva:'+Object.keys(PAY).filter(k=>n[k]).map(k=>'<span class="chip '+PAY[k][1]+'">'+PAY[k][0]+' · '+n[k]+'</span>').join("")+'</div>'}
+function act(a,c){const box=$("pp"+c.id);
+ if(a==="people"){box.hidden=!box.hidden;box.innerHTML='<div class="people">'+c.people.map(p=>'<div class="person"><div><b>'+(c.unit==="bike"?'<span class="chip c-done" style="margin-right:6px">Bike '+pad(p.bike)+'</span>':'')+esc(p.name)+'</b><small>'+esc(p.phone)+' · aceitou as regras às '+esc(p.at)+'</small></div><span class="chip '+PAY[p.pay][1]+'">'+PAY[p.pay][0]+'</span></div>').join("")+'</div>'}
+ else if(a==="presence"){box.hidden=!box.hidden;paintPresence(c)}
+ else if(a==="confirm"){c.status="confirmed";toast("Aula confirmada. "+c.people.length+" WhatsApps de confirmação entrariam na fila.");refresh()}
+ else if(a==="cancel"){if(!confirm("Cancelar a aula e avisar os "+c.people.length+" interessados?"))return;c.status="cancelled";toast("Aula cancelada. Os interessados seriam avisados sem custo.");refresh()}}
+function paintPresence(c){const box=$("pp"+c.id);box.innerHTML='<p class="hint">Marque quem veio. Quem faltar entra em "Faltas e taxas" com '+money(c.fee)+'.</p><div class="people">'+c.people.map((p,i)=>'<div class="person"><div><b>'+(c.unit==="bike"?'<span class="chip c-done" style="margin-right:6px">Bike '+pad(p.bike)+'</span>':'')+esc(p.name)+'</b><small>'+esc(p.phone)+'</small></div><div class="att"><button type="button" class="p" aria-pressed="'+(p.att==="p")+'" data-i="'+i+'" data-v="p">Veio</button><button type="button" class="f" aria-pressed="'+(p.att==="f")+'" data-i="'+i+'" data-v="f">Faltou</button></div></div>').join("")+'</div>';
+ box.querySelectorAll(".att button").forEach(b=>b.onclick=()=>{c.people[Number(b.dataset.i)].att=b.dataset.v;paintPresence(c);kpis();renderFees()})}
+function*feeRows(){for(const c of classes)for(const p of c.people)if(p.att==="f")yield {c,p,fee:c.fee,key:c.id+"|"+p.name,st:fees.get(c.id+"|"+p.name)||"pendente"}}
+function renderFees(){const rows=[...feeRows()];$("feeTotal").textContent=rows.length+" falta"+(rows.length===1?"":"s");
+ $("fees").innerHTML=rows.length?rows.map(r=>'<tr><td><b>'+esc(r.p.name)+'</b><br><small class="muted">'+esc(r.p.phone)+'</small></td><td>'+esc(r.c.name)+'<br><small class="muted">'+fmtD(r.c.date)+' '+esc(r.c.time)+'</small></td><td>'+money(r.fee)+'</td><td><span class="chip '+(r.st==="cobrada"?"c-confirmed":r.st==="isenta"?"c-cancelled":"c-goal")+'">'+({pendente:"Pendente",cobrada:"Lançada na EVO",isenta:"Isentada"}[r.st])+'</span></td><td><div class="acts">'+(r.st==="pendente"?'<button type="button" class="btn ok" data-k="'+esc(r.key)+'" data-v="cobrada">Lançar cobrança</button><button type="button" class="btn" data-k="'+esc(r.key)+'" data-v="isenta">Isentar</button>':'')+'</div></td></tr>').join(""):'<tr><td colspan="5" class="muted">Nenhuma falta registrada.</td></tr>';
+ $("fees").querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{fees.set(b.dataset.k,b.dataset.v);toast(b.dataset.v==="cobrada"?"No sistema real: venda da aula avulsa lançada na EVO para o aluno.":"Taxa isentada (fica registrado quem isentou).");renderFees();kpis()})}
+// ---- Nova aula (stepper) ----
+const RULES="• Seu interesse é um compromisso: ele conta para a aula acontecer.\n• A aula só acontece se bater a meta de interessados até o prazo de decisão. Se não bater, é cancelada e nada é cobrado.\n• Batendo a meta, sua reserva é confirmada automaticamente e você recebe a confirmação no WhatsApp.\n• Você pode retirar o interesse sem custo enquanto a aula não estiver confirmada.\n• Depois de confirmada, se você faltar, será cobrada a taxa de uma aula avulsa: R$ {taxa}.";
+let step=1;const STEPS=[["1","Aula"],["2","Meta"],["3","Regras"],["4","Publicar"]];
+function stepOk(n){if(n===1)return $("nName").value.trim()&&$("nTeacher").value&&$("nDate").value&&$("nTime").value&&Number($("nCap").value)>0;if(n===2)return Number($("nGoal").value)>0&&Number($("nGoal").value)<=Number($("nCap").value);if(n===3)return Number($("nFee").value)>=0&&$("nRules").value.trim();return true}
+function paintSteps(){$("stepper").innerHTML=STEPS.map(([n,l],i)=>{const k=i+1,can=k<=step||[...Array(k-1)].every((_,j)=>stepOk(j+1));return '<button type="button" data-s="'+k+'" class="'+(k===step?"on":k<step&&stepOk(k)?"done":"")+'"'+(can?"":" disabled")+'>Passo '+n+'<span>'+l+'</span></button>'}).join("");
+ $("stepper").querySelectorAll("button").forEach(b=>b.onclick=()=>{step=Number(b.dataset.s);showStep()});
+ [1,2,3,4].forEach(k=>$("step"+k).hidden=k!==step);$("stepBack").hidden=step===1;$("stepNext").textContent=step===4?"Publicar aula":"Avançar";$("stepNext").disabled=!stepOk(step);calc();if(step===4)preview()}
+function showStep(){paintSteps();window.scrollTo({top:0,behavior:"smooth"})}
+function calc(){const g=Number($("nGoal").value)||0,p=Number($("nPrice").value)||0,c=Number($("nCost").value)||0,be=p>0?Math.ceil(c/p):0;
+ $("calc").innerHTML="Com "+g+" alunos × "+money(p)+" = <b>"+money(g*p)+"</b> para cobrir "+money(c)+" de custo."+(be?" Ponto de equilíbrio: <b>"+be+" alunos</b>."+(g<be?' <span style="color:#a61d24">A meta está abaixo do equilíbrio.</span>':''):"")}
+function preview(){const g=Number($("nGoal").value);$("preview").innerHTML='<div class="k">AULA SOB DEMANDA · '+UNIT[$("nUnit").value].toUpperCase()+'</div><b>'+esc($("nName").value)+'</b><small>'+fmtD($("nDate").value)+' · '+esc($("nTime").value)+' com '+esc($("nTeacher").value)+'</small><div class="tr"><i></i></div><small>0 de '+g+' interessados · decide '+$("nDeadline").value+' h antes</small>';
+ $("summary").innerHTML="Meta <b>"+g+"</b> de "+$("nCap").value+" vagas · taxa de falta <b>"+money($("nFee").value)+"</b> · sem meta: "+($("nMiss").value==="cancel"?"cancela e avisa":"avisa você para decidir")+"."}
+$("stepBack").onclick=()=>{step=Math.max(1,step-1);showStep()};
+$("stepNext").onclick=()=>{if(!stepOk(step))return;if(step<4){step++;showStep();return}
+ classes.unshift({id:Date.now(),unit:$("nUnit").value,name:$("nName").value.trim(),teacher:$("nTeacher").value,date:$("nDate").value,time:$("nTime").value,goal:Number($("nGoal").value),cap:Number($("nCap").value),deadline:Number($("nDeadline").value),fee:Number($("nFee").value),status:"open",people:[]});
+ toast("Aula publicada na agenda dos alunos (simulação).");$("nName").value="";step=1;paintSteps();tab("aulas");refresh()};
+["nUnit","nTeacher","nName","nDate","nTime","nDur","nCap","nGoal","nDeadline","nPrice","nCost","nMiss","nFee","nRules"].forEach(id=>$(id).addEventListener("input",paintSteps));
+$("nFee").addEventListener("input",()=>{$("nRules").value=RULES.replace("{taxa}",Number($("nFee").value||0).toFixed(2).replace(".",","))});
+// ---- Motor ----
+const AUTOS=[
+ {id:"confirm",on:true,title:"Turma fechou: confirmar reservas",when:"Na hora em que bate a meta",desc:"Confirma a reserva de todos os interessados e envia o WhatsApp.",tpl:"🎉 Oi, {nome}! A aula sob demanda *{aula}* vai acontecer!\n📅 {dia} · ⏰ {hora} com {professor}\n✅ Sua reserva está confirmada.\n\nLembrete: se faltar, será cobrada a taxa de aula avulsa de {taxa}. Não pode ir? Fale com a recepção. 💜"},
+ {id:"miss",on:true,title:"Não bateu a meta: cancelar e avisar",when:"No prazo de decisão da aula",desc:"Cancela a aula e avisa os interessados que nada foi cobrado.",tpl:"Oi, {nome}. A aula sob demanda *{aula}* de {dia} às {hora} não atingiu o mínimo de alunos e não vai acontecer. Nada foi cobrado. Fique de olho na Agenda sob Demanda para as próximas! 💜"},
+ {id:"remind",on:true,title:"Lembrete antes da aula",when:"3 h antes da aula confirmada",desc:"Lembra o horário e a regra da taxa de falta.",tpl:"⏰ {nome}, sua aula *{aula}* é hoje às {hora} com {professor}. Chegue 10 minutos antes. Lembrete: falta gera a taxa de {taxa}."},
+ {id:"almost",on:false,title:"Quase lá: falta pouco para fechar",when:"Quando faltarem 2 pessoas",desc:"Pede aos interessados para chamar um amigo.",tpl:"🔥 {nome}, falta pouco! A aula *{aula}* de {dia} precisa de mais {faltam} pessoa(s) para acontecer. Chame alguém para treinar com você!"},
+ {id:"fee",on:false,title:"Faltou: avisar a taxa",when:"Depois que a presença é marcada",desc:"Avisa o aluno que a taxa de aula avulsa foi lançada.",tpl:"Oi, {nome}. Sentimos sua falta na aula *{aula}* de {dia}. Como a reserva estava confirmada, foi lançada a taxa de aula avulsa de {taxa}. Dúvidas? Fale com a recepção."}];
+const VARS=["{nome}","{aula}","{dia}","{hora}","{professor}","{taxa}","{faltam}"];
+function fill(t,c,p){return t.replace(/\{nome\}/g,(p?.name||"Ana").split(" ")[0]).replace(/\{aula\}/g,c.name).replace(/\{dia\}/g,fmtD(c.date)).replace(/\{hora\}/g,c.time).replace(/\{professor\}/g,c.teacher).replace(/\{taxa\}/g,money(c.fee)).replace(/\{faltam\}/g,Math.max(0,c.goal-c.people.length))}
+function renderAutos(){const c=classes.find(x=>x.status==="open")||classes[0];$("autos").innerHTML=AUTOS.map(a=>'<div class="auto"><div class="hd"><div><b>'+esc(a.title)+'</b><small>'+esc(a.desc)+'</small><span class="when">⏱ '+esc(a.when)+'</span></div><label class="sw" aria-label="'+esc(a.title)+'"><input type="checkbox" data-on="'+a.id+'"'+(a.on?" checked":"")+'><i></i></label></div>'
+ +'<div class="f" style="margin:0"><label for="tpl-'+a.id+'">Mensagem</label><textarea id="tpl-'+a.id+'" data-tpl="'+a.id+'">'+esc(a.tpl)+'</textarea></div><div class="vars">'+VARS.map(v=>'<button type="button" data-ins="'+a.id+'" data-v="'+v+'">'+v+'</button>').join("")+'</div><div class="bubble" id="pv-'+a.id+'">'+esc(fill(a.tpl,c))+'</div></div>').join("");
+ $("autos").querySelectorAll("[data-on]").forEach(i=>i.onchange=()=>{AUTOS.find(a=>a.id===i.dataset.on).on=i.checked;toast((i.checked?"Ligada: ":"Desligada: ")+AUTOS.find(a=>a.id===i.dataset.on).title)});
+ $("autos").querySelectorAll("[data-tpl]").forEach(t=>t.oninput=()=>{const a=AUTOS.find(x=>x.id===t.dataset.tpl);a.tpl=t.value;$("pv-"+a.id).textContent=fill(a.tpl,c)});
+ $("autos").querySelectorAll("[data-ins]").forEach(b=>b.onclick=()=>{const t=$("tpl-"+b.dataset.ins),s=t.selectionStart??t.value.length;t.value=t.value.slice(0,s)+b.dataset.v+t.value.slice(t.selectionEnd??s);t.focus();t.selectionStart=t.selectionEnd=s+b.dataset.v.length;t.oninput()})}
+function paintEngine(){const on=$("engOn").checked;$("engine").classList.toggle("off",!on);$("engTitle").textContent=on?"Motor ligado":"Motor desligado";$("engSub").textContent=on?"As automações abaixo rodam sozinhas para todas as aulas sob demanda.":"Nada é confirmado nem enviado automaticamente. Confirme as aulas manualmente na aba Aulas."}
+$("engOn").onchange=paintEngine;
+function renderSim(){$("simCls").innerHTML=classes.filter(c=>c.status==="open").map(c=>'<option value="'+c.id+'">'+esc(c.name)+' · '+fmtD(c.date)+' '+esc(c.time)+' ('+c.people.length+'/'+c.goal+')</option>').join("")||'<option value="">Nenhuma aula coletando interesse</option>'}
+$("simGo").onclick=()=>{const c=classes.find(x=>x.id===Number($("simCls").value));if(!c)return;const a=AUTOS.find(x=>x.id==="confirm");
+ if(!$("engOn").checked||!a.on){$("queue").innerHTML='<div><span class="muted">Motor ou automação de confirmação desligados: nada entraria na fila.</span></div>';return}
+ $("queue").innerHTML='<div><b>Fila: '+c.people.length+' mensagem(ns)</b><span class="ok-t">reservas confirmadas</span></div>'+c.people.map(p=>'<div><span>'+esc(p.name)+' · '+esc(p.phone)+'</span><span class="muted">na fila</span></div>').join("")+'<div><span class="muted" style="white-space:pre-line">Exemplo: '+esc(fill(a.tpl,c,c.people[0]))+'</span></div>'};
+function tab(t){document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.tab===t)));["aulas","nova","motor","faltas"].forEach(x=>$("tab-"+x).hidden=x!==t)}
+document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+function refresh(){kpis();renderClasses();renderFees();renderSim();renderAutos()}
+$("nDate").value=day(5);$("nRules").value=RULES.replace("{taxa}","25,00");paintSteps();paintEngine();refresh();
+</script>
+</body>
+</html>
