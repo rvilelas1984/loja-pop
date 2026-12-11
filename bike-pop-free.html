@@ -182,7 +182,7 @@ h2{font-size:26px;margin:0 0 8px;letter-spacing:-.02em;line-height:1.15}
   <p class="sub">Usamos peso, altura e sexo para calcular calorias e ajustar a intensidade. Preencha o que estiver faltando.</p>
   <div class="alert" id="hMiss" hidden></div>
   <div class="scroll">
-   <div class="hgrid"><label>Peso (kg)<input class="field" id="hW" inputmode="decimal" placeholder="Ex.: 72" maxlength="5"></label><label>Altura (cm)<input class="field" id="hH" inputmode="numeric" placeholder="Ex.: 170" maxlength="3"></label></div>
+   <div class="hgrid"><label>Peso (kg)<input class="field" id="hW" inputmode="numeric" placeholder="Ex.: 72,5" autocomplete="off"></label><label>Altura (cm)<input class="field" id="hH" inputmode="numeric" placeholder="Ex.: 170" maxlength="3"></label></div>
    <div class="hsex">Sexo<div class="chips"><button type="button" class="chip" data-sex="F">Feminino</button><button type="button" class="chip" data-sex="M">Masculino</button></div></div>
    <p class="sub" style="margin:0;font-size:12px">Os dados ficam no seu cadastro do Club Pop e valem para os próximos treinos.</p>
   </div>
@@ -358,13 +358,18 @@ $('mLivre').onclick=()=>{mode='livre';workout=null;go(flow()[0])};
 $('mPopy').onclick=()=>{mode='popy';go(flow()[0])};
 // Saúde: peso, altura e sexo (o sexo do cadastro da EVO tem prioridade; aqui só completa o que falta).
 function healthMissing(){const m=[];if(!(health.weight>=20))m.push('peso');if(!(health.height>=100))m.push('altura');if(!health.sex)m.push('sexo');return m}
-function paintHealth(){$('hW').value=health.weight?String(health.weight).replace('.',','):'';$('hH').value=health.height?Math.round(health.height):'';
+function paintHealth(){$('hW').value=health.weight?Number(health.weight).toFixed(1).replace('.',','):'';$('hH').value=health.height?Math.round(health.height):'';
  if(health.sex&&!document.querySelector('.chip.on'))document.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x.dataset.sex===String(health.sex).toUpperCase()));checkHealth()}
-function hVals(){return {w:Number($('hW').value.replace(',','.')),h:Number($('hH').value),sex:document.querySelector('.chip.on')?.dataset.sex||''}}
+// Vírgula automática no peso: o último número digitado é a casa decimal (885 → 88,5). Abaixo de 20 kg vale o número inteiro (72 → 72).
+function maskKg(v){const d=String(v==null?'':v).replace(/\D/g,'').replace(/^0+(?=\d)/,'').slice(0,4);return d?(d.length<2?'0':d.slice(0,-1))+','+d.slice(-1):''}
+function readKg(v){let n=Number(String(v).replace(',','.'));if(!(n>=20)){const w=Number(String(v).replace(/\D/g,''));if(w>=20&&w<=300)n=w}return n}
+function hVals(){return {w:readKg($('hW').value),h:Number($('hH').value),sex:document.querySelector('.chip.on')?.dataset.sex||''}}
 function checkHealth(){const v=hVals(),okW=v.w>=20&&v.w<=300,okH=v.h>=100&&v.h<=230,miss=[];if(!okW)miss.push('peso');if(!okH)miss.push('altura');if(!v.sex)miss.push('sexo');
  $('hW').classList.toggle('miss',!okW);$('hH').classList.toggle('miss',!okH);document.querySelectorAll('.chip').forEach(c=>c.classList.toggle('miss',!v.sex));
  $('hMiss').hidden=!miss.length;$('hMiss').textContent='Falta preencher: '+miss.join(', ');$('hSave').disabled=!!miss.length}
-$('hW').oninput=$('hH').oninput=checkHealth;
+$('hW').oninput=()=>{$('hW').value=maskKg($('hW').value);checkHealth()};$('hH').oninput=checkHealth;
+$('hW').onchange=()=>{const n=readKg($('hW').value);if(n>=20&&n<=300)$('hW').value=n.toFixed(1).replace('.',',')};
+$('hW').addEventListener('focus',()=>$('hW').select());
 // Com o teclado aberto, mantém o campo que está sendo digitado visível.
 ['hW','hH'].forEach(id=>$(id).addEventListener('focus',e=>setTimeout(()=>e.target.scrollIntoView({block:'center',behavior:'smooth'}),300)));
 document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{document.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===c));checkHealth()});

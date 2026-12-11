@@ -24,7 +24,14 @@ const shots=process.argv[2]||'';
   await p.waitForSelector('#win');return {p,posts}}
  // 1) Peso editável por digitação + botões −/+ partindo do valor digitado.
  {const {p,posts}=await open({weight:70,height:172,sex:'F'},{width:390,height:740});
-  await p.click('#win');await p.keyboard.press('Control+A');await p.keyboard.type('82,4');
+  // Vírgula automática: 885 → 88,5; 1093 → 109,3; vírgula digitada é ignorada; 72 inteiro vale 72,0 ao sair do campo.
+  await p.click('#win');await p.keyboard.type('885');assert.strictEqual(await p.inputValue('#win'),'88,5');
+  await p.keyboard.press('Control+A');await p.keyboard.type('109,3');assert.strictEqual(await p.inputValue('#win'),'109,3');
+  await p.keyboard.press('Control+A');await p.keyboard.type('72');assert.strictEqual(await p.inputValue('#win'),'7,2');
+  await p.click('h2');assert.strictEqual(await p.inputValue('#win'),'72,0');
+  // Apagar tira o último número e a vírgula se ajusta: 72,0 → 7,2.
+  await p.click('#win');await p.keyboard.press('End');await p.keyboard.press('Backspace');assert.strictEqual(await p.inputValue('#win'),'7,2');
+  await p.keyboard.press('Control+A');await p.keyboard.type('824');
   await p.click('[data-act="wp"]');assert.strictEqual(await p.inputValue('#win'),'82,9');
   await p.click('[data-act="wm"]');await p.click('[data-act="wm"]');assert.strictEqual(await p.inputValue('#win'),'81,9');
   assert.strictEqual(await p.$('#hgt'),null,'altura não aparece quando já existe');
