@@ -1,7 +1,7 @@
 // Central do WhatsApp: every WhatsApp the system sent or tried to send (worker /admin/whatsapp-log via /api/evo-config).
 (()=>{
 const SOURCES={birthday:'🎂 Aniversariantes',new_students:'👋 Novos alunos do dia',journey:'🧭 Jornada de novos alunos',absence:'📉 Faltas',rescue:'🔁 Resgate e conversão',
- trial:'🎟️ Aula experimental',booking:'🚲 Reserva de bike',mission:'🏅 Missões',pop_free:'📸 Pop Free',partner:'🤝 Portal do parceiro',pin:'🔑 PIN do aluno',manual:'📋 Gestão de alunos (manual)',test:'🧪 Teste WhatsApp'};
+ trial:'🎟️ Aula experimental',booking:'🚲 Reserva de bike',mission:'🏅 Missões',pop_free:'📸 Pop Free',partner:'🤝 Portal do parceiro',demand:'🎯 Aula sob demanda',pin:'🔑 PIN do aluno',manual:'📋 Gestão de alunos (manual)',test:'🧪 Teste WhatsApp'};
 const UNITS={bike:'Bike Pop',gym:'Gym Pop',club:'Club Pop'};
 const STATUS={sent:'✓ Enviado',failed:'✕ Erro',skipped:'⏸ Não enviado'};
 // Error code → [what happened, what to do]. Matched in order against the stored error text.

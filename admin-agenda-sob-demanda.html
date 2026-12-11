@@ -93,12 +93,13 @@ table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;font
 <div class="seg" role="tablist" id="tabs">
 <button type="button" data-tab="aulas" aria-pressed="true">Aulas</button>
 <button type="button" data-tab="nova" aria-pressed="false">+ Nova aula</button>
+<button type="button" data-tab="motor" aria-pressed="false">Motor de automações</button>
 <button type="button" data-tab="faltas" aria-pressed="false">Serviços e taxas</button>
 </div>
 
 <!-- AULAS -->
 <section id="tab-aulas">
-<div class="card"><h2>Aulas <small id="clsCount"></small></h2><div id="mixAll" style="margin-top:8px"></div><p class="hint">A barra mostra quantos alunos marcaram interesse. Ao bater a meta, a aula é confirmada sozinha.</p><div id="classes"><p class="hint">Carregando…</p></div></div>
+<div class="card"><h2>Aulas <small id="clsCount"></small></h2><div id="mixAll" style="margin-top:8px"></div><p class="hint">A barra mostra quantos alunos marcaram interesse. Ao bater a meta, a aula é confirmada sozinha e o motor avisa os alunos no WhatsApp.</p><div id="classes"><p class="hint">Carregando…</p></div></div>
 </section>
 
 <!-- NOVA AULA -->
@@ -132,6 +133,15 @@ table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;font
 </div>
 </section>
 
+<!-- MOTOR -->
+<section id="tab-motor" hidden>
+<div class="engine" id="engine"><div><b id="engTitle">Motor ligado</b><small id="engSub"></small></div><label class="sw" aria-label="Ligar ou desligar o motor"><input type="checkbox" id="engOn"><i></i></label></div>
+<p class="hint" id="engRo" hidden>Só o administrador altera as automações.</p>
+<div class="card"><h2>Automações de WhatsApp <small>variáveis: toque para inserir</small></h2>
+<p class="hint">O motor reage quando a aula é confirmada ou cancelada, quando um aluno marca interesse e quando a taxa é lançada. Uma checagem de hora em hora olha só as aulas perto do prazo ou do início. Cada aluno recebe cada mensagem uma vez só, e tudo aparece na Central do WhatsApp na origem "Aula sob demanda".</p>
+<div id="autos"></div></div>
+</section>
+
 <!-- SERVIÇOS E TAXAS -->
 <section id="tab-faltas" hidden>
 <div class="card"><h2>Serviços da EVO <small id="svcState"></small></h2>
@@ -157,12 +167,12 @@ const fmtT=ms=>new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",wee
 const PAY={totalpass:["TotalPass","c-totalpass"],wellhub:["Wellhub","c-wellhub"],credits:["Pop Créditos / avulsa","c-credits"]};
 const UNIT={bike:"Bike Pop",gym:"Gym Pop"};
 const SVC=[["svc_wellhub","Pré-reserva Wellhub","Vendida grátis para colocar o aluno Wellhub na aula."],["svc_totalpass","Pré-reserva TotalPass","Vendida grátis para colocar o aluno TotalPass na aula."],["svc_fee","Taxa de falta","Ex.: \"Falta em aula sob demanda\" (R$ 25,00)."]];
-const ERR={NAO_AUTORIZADO:"Sem permissão para esta tela.",SEM_PERMISSAO:"Sem permissão para esta unidade.",META_INVALIDA:"A meta precisa ser de 1 até o número de vagas.",PRAZO_JA_PASSOU:"O prazo de decisão já passou. Escolha um dia ou horário mais à frente.",VAGAS_INVALIDAS:"Número de vagas inválido (Bike Pop: até 34).",NOME_OBRIGATORIO:"Dê um nome para a aula.",DATA_OU_HORA_INVALIDA:"Confira o dia e o horário.",SEM_INTERESSADOS:"Ninguém marcou interesse ainda.",AULA_NAO_ESTA_ABERTA:"Esta aula não está mais coletando interesse.",AULA_JA_ENCERRADA:"Esta aula já foi encerrada.",AULA_NAO_CONFIRMADA:"Confirme a aula primeiro.",ATUALIZE_A_GRADE_PRIMEIRO:"Atualize a grade da EVO primeiro (passo 2).",CONFIGURE_OS_SERVICOS_DE_PRE_RESERVA:"Configure os serviços de pré-reserva na aba Serviços e taxas.",CONFIGURE_O_SERVICO_DA_TAXA:"Configure o serviço da taxa na aba Serviços e taxas.",EVO_INDISPONIVEL:"A EVO não respondeu. Tente de novo em instantes.",AULA_NAO_ENCONTRADA_NA_EVO:"A aula vinculada não foi encontrada na EVO. Atualize a grade de novo.",AULA_AINDA_NAO_COMECOU:"A presença libera quando a aula começar.",MARQUE_A_FALTA_PRIMEIRO:"Marque a falta primeiro.",TAXA_JA_TRATADA:"Esta taxa já foi lançada ou isentada.",TAXA_JA_LANCADA:"A taxa já foi lançada: a presença não pode mais mudar.",ALUNO_SEM_CADASTRO_NA_EVO:"Aluno sem cadastro na EVO desta unidade.",SERVICO_NAO_ENCONTRADO_ATUALIZE_OS_SERVICOS:"Serviço não encontrado. Atualize os serviços da EVO.",FALHA_CONEXAO_WORKER:"Sem conexão com o servidor. Tente de novo.",JA_LANCADO_NA_EVO:"Este aluno já foi lançado na EVO pelo sistema."};
+const ERR={SO_ADMIN_ALTERA_AUTOMACOES:"Só o administrador altera as automações.",MENSAGEM_VAZIA:"A mensagem não pode ficar vazia.",NAO_AUTORIZADO:"Sem permissão para esta tela.",SEM_PERMISSAO:"Sem permissão para esta unidade.",META_INVALIDA:"A meta precisa ser de 1 até o número de vagas.",PRAZO_JA_PASSOU:"O prazo de decisão já passou. Escolha um dia ou horário mais à frente.",VAGAS_INVALIDAS:"Número de vagas inválido (Bike Pop: até 34).",NOME_OBRIGATORIO:"Dê um nome para a aula.",DATA_OU_HORA_INVALIDA:"Confira o dia e o horário.",SEM_INTERESSADOS:"Ninguém marcou interesse ainda.",AULA_NAO_ESTA_ABERTA:"Esta aula não está mais coletando interesse.",AULA_JA_ENCERRADA:"Esta aula já foi encerrada.",AULA_NAO_CONFIRMADA:"Confirme a aula primeiro.",ATUALIZE_A_GRADE_PRIMEIRO:"Atualize a grade da EVO primeiro (passo 2).",CONFIGURE_OS_SERVICOS_DE_PRE_RESERVA:"Configure os serviços de pré-reserva na aba Serviços e taxas.",CONFIGURE_O_SERVICO_DA_TAXA:"Configure o serviço da taxa na aba Serviços e taxas.",EVO_INDISPONIVEL:"A EVO não respondeu. Tente de novo em instantes.",AULA_NAO_ENCONTRADA_NA_EVO:"A aula vinculada não foi encontrada na EVO. Atualize a grade de novo.",AULA_AINDA_NAO_COMECOU:"A presença libera quando a aula começar.",MARQUE_A_FALTA_PRIMEIRO:"Marque a falta primeiro.",TAXA_JA_TRATADA:"Esta taxa já foi lançada ou isentada.",TAXA_JA_LANCADA:"A taxa já foi lançada: a presença não pode mais mudar.",ALUNO_SEM_CADASTRO_NA_EVO:"Aluno sem cadastro na EVO desta unidade.",SERVICO_NAO_ENCONTRADO_ATUALIZE_OS_SERVICOS:"Serviço não encontrado. Atualize os serviços da EVO.",FALHA_CONEXAO_WORKER:"Sem conexão com o servidor. Tente de novo.",JA_LANCADO_NA_EVO:"Este aluno já foi lançado na EVO pelo sistema."};
 const say=e=>ERR[e?.code||e]||"Não foi possível concluir agora. Tente de novo.";
 async function api(body,q){const r=await fetch("/api/admin-auth?route=demand"+(q?"&"+q:""),{method:body?"POST":"GET",credentials:"include",cache:"no-store",headers:body?{"content-type":"application/json"}:{},body:body?JSON.stringify(body):undefined});const d=await r.json().catch(()=>({}));if(!r.ok||!d.ok){const e=Error(d.error||"HTTP_"+r.status);e.code=d.error;e.detail=d.detail;throw e}return d}
 function toast(t){const x=$("toast");x.textContent=t;x.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>x.hidden=true,4200)}
 let S={units:["bike","gym"],classes:[],fees:[],settings:{},open:{},people:{},evo:{},svcUnit:"bike",catalog:{},busy:{}};
-async function load(){try{const d=await api();S.units=d.units;S.classes=d.classes;S.fees=d.fees;S.settings=d.settings;if(!S.units.includes(S.svcUnit))S.svcUnit=S.units[0];refresh()}catch(e){$("classes").innerHTML='<p class="err-t">'+esc(say(e))+'</p>'}}
+async function load(){try{const d=await api();S.units=d.units;S.classes=d.classes;S.fees=d.fees;S.settings=d.settings;S.wa=d.whatsapp;if(!S.units.includes(S.svcUnit))S.svcUnit=S.units[0];refresh()}catch(e){$("classes").innerHTML='<p class="err-t">'+esc(say(e))+'</p>'}}
 const statOf=c=>{const n={},pay={},evoOk=0;let booked=0,auto=0,absent=0;for(const s of c.stats){pay[s.pay]=(pay[s.pay]||0)+s.n;if(s.pay!=="credits")auto+=s.n;if(s.evo==="booked"||s.evo==="manual")booked+=s.n;if(s.att==="absent")absent+=s.n}return {pay,booked,auto,absent}};
 function stateOf(c){if(c.status==="cancelled")return ["Cancelada","c-cancelled"];if(c.status==="confirmed")return c.started?["Aconteceu","c-done"]:["Confirmada","c-confirmed"];if(c.deadlinePassed)return [c.interested>=c.goal?"Meta atingida":"Prazo encerrado · decidir","c-goal"];return ["Coletando interesse","c-open"]}
 function kpis(){const open=S.classes.filter(c=>c.status==="open"),conf=S.classes.filter(c=>c.status==="confirmed"&&!c.started),pend=S.fees.filter(f=>!f.feeState||f.feeState==="failed");
@@ -186,7 +196,7 @@ async function act(a,c,btn){
  if(["people","presence","evo"].includes(a)){S.open[c.id]=S.open[c.id]===a?null:a;const box=$("pp"+c.id);box.hidden=!S.open[c.id];if(S.open[c.id]){box.innerHTML='<p class="hint">Carregando…</p>';try{await people(c,true);paint(c,a)}catch(e){box.innerHTML='<p class="err-t">'+esc(say(e))+'</p>'}}return}
  if(a==="confirm"&&!confirm("Confirmar a aula com "+c.interested+" interessado(s)? Depois de confirmada, ninguém pode desistir."))return;
  if(a==="cancel"&&!confirm("Cancelar a aula \""+c.name+"\"? Os "+c.interested+" interessados saem da lista sem custo."))return;
- btn.disabled=true;try{const d=await api({action:a,class_id:c.id});toast(a==="confirm"?"Aula confirmada.":"Aula cancelada."+(d.bookedInEvo?" Atenção: "+d.bookedInEvo+" aluno(s) já estavam na EVO. Remova-os da aula na EVO.":""));await load()}catch(e){toast(say(e));btn.disabled=false}}
+ btn.disabled=true;try{const d=await api({action:a,class_id:c.id});toast(a==="confirm"?"Aula confirmada. Os alunos recebem a confirmação no WhatsApp (se o motor estiver ligado).":"Aula cancelada."+(d.bookedInEvo?" Atenção: "+d.bookedInEvo+" aluno(s) já estavam na EVO. Remova-os da aula na EVO.":""));await load()}catch(e){toast(say(e));btn.disabled=false}}
 function paint(c,mode){if(mode==="people")paintPeople(c);else if(mode==="presence")paintPresence(c);else paintEvo(c)}
 const bikeChip=(c,p)=>c.unit==="bike"&&p.bike?'<span class="chip c-done" style="margin-right:6px">Bike '+pad(p.bike)+'</span>':'';
 function paintPeople(c){const l=(S.people[c.id]||[]).filter(p=>p.status==="active");$("pp"+c.id).innerHTML=l.length?'<div class="people">'+l.map(p=>'<div class="person"><div><b>'+bikeChip(c,p)+esc(p.name)+'</b><small>aceitou as regras em '+esc(fmtT(p.acceptedAt))+'</small></div><span class="chip '+PAY[p.payMethod][1]+'">'+PAY[p.payMethod][0]+'</span></div>').join("")+'</div>':'<p class="hint">Ninguém na lista.</p>'}
@@ -262,9 +272,26 @@ $("stepNext").onclick=async()=>{if(!stepOk(step))return;if(step<4){step++;showSt
   toast("Aula publicada na agenda dos alunos.");$("nName").value="";step=1;tab("aulas");await load()}catch(e){toast(say(e))}S.creating=false;paintSteps()};
 ["nUnit","nTeacher","nName","nDate","nTime","nDur","nCap","nGoal","nDeadline","nPrice","nCost","nMiss","nFee"].forEach(id=>$(id).addEventListener("input",paintSteps));
 $("nUnit").addEventListener("change",()=>{$("nCap").value=$("nUnit").value==="bike"?34:20;paintSteps()});
-function tab(t){document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.tab===t)));["aulas","nova","faltas"].forEach(x=>$("tab-"+x).hidden=x!==t);if(t==="faltas")loadCatalog()}
+function tab(t){document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.tab===t)));["aulas","nova","motor","faltas"].forEach(x=>$("tab-"+x).hidden=x!==t);if(t==="faltas")loadCatalog()}
 document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
-function refresh(){const cu=$("nUnit").value;$("nUnit").innerHTML=S.units.map(u=>'<option value="'+u+'">'+UNIT[u]+'</option>').join("");if(S.units.includes(cu))$("nUnit").value=cu;kpis();renderClasses();renderFees();paintSvc();paintSteps()}
+// ---- Motor de automações (WhatsApp) ----
+function sampleClass(){const c=S.classes.find(x=>x.status==="open")||S.classes[0];return c?{...c}:{name:"Bike Pop Sunrise",unit:"bike",date:day(2),time:"06:00",teacher:"Camila",deadlineAt:Date.parse(day(1)+"T18:00:00-03:00"),feeCents:2500,goal:10,interested:7}}
+function fillWa(t,c){const dl=new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit"}).format(new Date(c.deadlineAt));
+ return String(t).replace(/\{nome\}/g,"Ana").replace(/\{aula\}/g,c.name).replace(/\{dia\}/g,fmtD(c.date)).replace(/\{hora\}/g,c.time).replace(/\{professor\}/g,c.teacher||"a equipe").replace(/\{bike\}/g,c.unit==="bike"?" · 🚲 Bike 07":"").replace(/\{prazo\}/g,dl).replace(/\{quando\}/g,"hoje").replace(/\{taxa\}/g,cents(c.feeCents)).replace(/\{faltam\}/g,Math.max(0,c.goal-c.interested))}
+function paintEngine(){const w=S.wa;if(!w)return;const on=w.engine;$("engOn").checked=on;$("engOn").disabled=!w.canEdit;$("engRo").hidden=w.canEdit;$("engine").classList.toggle("off",!on);$("engTitle").textContent=on?"Motor ligado":"Motor desligado";
+ $("engSub").textContent=on?"As automações ligadas abaixo rodam sozinhas para todas as aulas sob demanda.":"Nenhum WhatsApp sai e nenhuma aula é cancelada automaticamente no prazo. Aulas que batem a meta continuam sendo confirmadas."}
+function renderAutos(){const w=S.wa;if(!w)return;const c=sampleClass(),ro=!w.canEdit;
+ $("autos").innerHTML=w.automations.map(a=>'<div class="auto"><div class="hd"><div><b>'+esc(a.title)+'</b><small>'+esc(a.desc)+'</small><span class="when">⏱ '+esc(a.when)+'</span>'+(a.updatedBy?'<small>Alterada por '+esc(a.updatedBy)+'</small>':'')+'</div><label class="sw" aria-label="'+esc(a.title)+'"><input type="checkbox" data-on="'+a.key+'"'+(a.enabled?" checked":"")+(ro?" disabled":"")+'><i></i></label></div>'
+  +'<div class="f" style="margin:0"><label for="tpl-'+a.key+'">Mensagem</label><textarea id="tpl-'+a.key+'" data-tpl="'+a.key+'"'+(ro?" readonly":"")+'>'+esc(a.template)+'</textarea></div>'+(ro?'':'<div class="vars">'+w.vars.map(v=>'<button type="button" data-ins="'+a.key+'" data-v="'+v+'">'+v+'</button>').join("")+'</div>')
+  +'<div class="bubble" id="pv-'+a.key+'">'+esc(fillWa(a.template,c))+'</div>'+(ro?'':'<div class="acts"><button type="button" class="btn pri" data-savetpl="'+a.key+'" disabled>Salvar mensagem</button><button type="button" class="btn" data-reset="'+a.key+'">Voltar ao texto padrão</button></div>')+'</div>').join("");
+ const save=async(a,patch,msg)=>{try{const d=await api({action:"automation",key:a.key,enabled:patch.enabled??a.enabled,template:patch.template??a.template});S.wa=d.whatsapp;toast(msg)}catch(e){toast(ERR[e.code]||say(e))}renderAutos()};
+ $("autos").querySelectorAll("[data-on]").forEach(i=>i.onchange=()=>{const a=w.automations.find(x=>x.key===i.dataset.on);save(a,{enabled:i.checked},(i.checked?"Ligada: ":"Desligada: ")+a.title)});
+ $("autos").querySelectorAll("[data-tpl]").forEach(t=>t.oninput=()=>{const a=w.automations.find(x=>x.key===t.dataset.tpl);$("pv-"+a.key).textContent=fillWa(t.value,c);const b=document.querySelector('[data-savetpl="'+a.key+'"]');if(b)b.disabled=!t.value.trim()||t.value===a.template});
+ $("autos").querySelectorAll("[data-savetpl]").forEach(b=>b.onclick=()=>{const a=w.automations.find(x=>x.key===b.dataset.savetpl);b.disabled=true;save(a,{template:$("tpl-"+a.key).value},"Mensagem salva.")});
+ $("autos").querySelectorAll("[data-reset]").forEach(b=>b.onclick=()=>{const a=w.automations.find(x=>x.key===b.dataset.reset),t=$("tpl-"+a.key);t.value=a.defaultTemplate;t.oninput()});
+ $("autos").querySelectorAll("[data-ins]").forEach(b=>b.onclick=()=>{const t=$("tpl-"+b.dataset.ins),s=t.selectionStart??t.value.length;t.value=t.value.slice(0,s)+b.dataset.v+t.value.slice(t.selectionEnd??s);t.focus();t.selectionStart=t.selectionEnd=s+b.dataset.v.length;t.oninput()})}
+$("engOn").onchange=async()=>{const on=$("engOn").checked;if(!on&&!confirm("Desligar o motor? Nenhum WhatsApp da Agenda sob Demanda vai sair e as aulas sem meta não serão canceladas sozinhas."))return paintEngine();try{const d=await api({action:"automation",key:"engine",enabled:on});S.wa=d.whatsapp;toast(on?"Motor ligado.":"Motor desligado.")}catch(e){toast(ERR[e.code]||say(e))}paintEngine()};
+function refresh(){const cu=$("nUnit").value;$("nUnit").innerHTML=S.units.map(u=>'<option value="'+u+'">'+UNIT[u]+'</option>').join("");if(S.units.includes(cu))$("nUnit").value=cu;kpis();renderClasses();renderFees();paintSvc();paintSteps();paintEngine();renderAutos()}
 $("nDate").value=day(5);load();
 </script>
 </body>
