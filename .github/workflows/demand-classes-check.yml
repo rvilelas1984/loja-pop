@@ -2,9 +2,9 @@ name: Validate Agenda sob Demanda
 on:
   push:
     branches: [main]
-    paths: [lib/demand-classes.mjs, lib/demand-whatsapp.mjs, migrations/20261213_demand_whatsapp.sql, tests/demand-whatsapp.test.mjs, lib/demand-admin.mjs, migrations/20261212_demand_admin.sql, tests/demand-admin.test.mjs, club-pop-worker.mjs, migrations/20261211_demand_classes.sql, tests/demand-classes.test.mjs, .github/workflows/demand-classes-check.yml]
+    paths: [lib/demand-classes.mjs, lib/demand-whatsapp.mjs, migrations/20261213_demand_whatsapp.sql, tests/demand-whatsapp.test.mjs, lib/demand-admin.mjs, migrations/20261212_demand_admin.sql, tests/demand-admin.test.mjs, club-pop-worker.mjs, migrations/20261211_demand_classes.sql, tests/demand-classes.test.mjs, lib/demand-reply.mjs, migrations/20261214_demand_whatsapp_reply.sql, tests/demand-reply.test.mjs, .github/workflows/demand-classes-check.yml]
   pull_request:
-    paths: [lib/demand-classes.mjs, lib/demand-whatsapp.mjs, migrations/20261213_demand_whatsapp.sql, tests/demand-whatsapp.test.mjs, lib/demand-admin.mjs, migrations/20261212_demand_admin.sql, tests/demand-admin.test.mjs, club-pop-worker.mjs, migrations/20261211_demand_classes.sql, tests/demand-classes.test.mjs, .github/workflows/demand-classes-check.yml]
+    paths: [lib/demand-classes.mjs, lib/demand-whatsapp.mjs, migrations/20261213_demand_whatsapp.sql, tests/demand-whatsapp.test.mjs, lib/demand-admin.mjs, migrations/20261212_demand_admin.sql, tests/demand-admin.test.mjs, club-pop-worker.mjs, migrations/20261211_demand_classes.sql, tests/demand-classes.test.mjs, lib/demand-reply.mjs, migrations/20261214_demand_whatsapp_reply.sql, tests/demand-reply.test.mjs, .github/workflows/demand-classes-check.yml]
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -16,3 +16,4 @@ jobs:
       - run: node tests/demand-classes.test.mjs
       - run: node tests/demand-admin.test.mjs
       - run: node tests/demand-whatsapp.test.mjs
+      - run: node tests/demand-reply.test.mjs
