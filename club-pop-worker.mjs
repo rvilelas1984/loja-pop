@@ -6,7 +6,7 @@ import {saveRule,recordReply,saveRuleSteps,saveFollowupSettings} from './lib/tri
 import {studentPopMusic,adminPopMusic,publicPopMusic,ADMIN_PAGE as POP_MUSIC_PAGE} from './lib/pop-music.mjs';
 import {profilePhotoRoute} from './lib/profile-photo.mjs';
 import {readCheckinMirror,assertCheckinSessionDate} from './lib/checkin-mirror.mjs';
-import {popLiveOperation,autoFinishStaleSessions} from './lib/pop-live-operation.mjs';
+import {popLiveOperation,autoFinishStaleSessions,ensureClassChallenges} from './lib/pop-live-operation.mjs';
 import {studentRecords,adminRecords} from './lib/pop-live-records.mjs';
 import {adminEvents,studentEvents,studentEventRoute,eventOrderValid,eventOrderSettled,EVENT_ITEM,TICKET_ITEM} from './lib/pop-live-events.mjs';
 import {memberUnitAccess,readAccessSettings,saveAccessSettings,accessCatalog} from './lib/unit-access.mjs';
@@ -2555,14 +2555,30 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
             }
           }catch(photoError){console.warn('pop-live-ranking-photo-unavailable',String(photoError))}
           const enriched=(students.results||[]).map(p=>({...p,photoUrl:photoMap.get(String(p.member_id))||null,last_club_access:accessMap.get(String(p.member_id))?.last_club_access??null,last_popfit_access:accessMap.get(String(p.member_id))?.last_popfit_access??null,performance_status:p.calories_estimated==null?"Sem medição":Number(p.calories_estimated)>0?"Gravado":"Sem calorias"}));
-          return json({ok:true,session,students:enriched,recovered});
+          // Vencedores dos desafios da aula (pódio por desafio), com a foto do perfil quando existir.
+          let challenges=[];
+          try{
+            const ch=await env.DB.prepare('SELECT seq,type,title,finished_at,podium_json FROM pop_live_class_challenges WHERE session_id=? ORDER BY seq').bind(sid).all();
+            challenges=(ch.results||[]).map(c=>{let podium=[];try{podium=JSON.parse(c.podium_json||'[]')}catch{}return {seq:c.seq,type:c.type,title:c.title,finished_at:c.finished_at,podium}});
+            const ids=[...new Set(challenges.flatMap(c=>c.podium.flatMap(p=>[p.member_id,...(p.members||[]).map(m=>m.member_id)])).filter(x=>/^\d{1,12}$/.test(String(x||''))).map(String))].slice(0,60);
+            const pic=new Map();
+            if(ids.length){
+              const ph=ids.map(()=>'?').join(',');
+              const rows=await env.DB.prepare(`SELECT m.id,m.evo_member_id,p.photo_token FROM members m JOIN club_profile_photos p ON p.member_id=m.id WHERE m.id IN (${ph}) OR CAST(m.evo_member_id AS TEXT) IN (${ph})`).bind(...ids,...ids).all();
+              for(const r of rows.results||[])if(/^[0-9a-f-]{36}$/i.test(String(r.photo_token||''))){pic.set(String(r.id),'/api/profile-photo/image/'+r.photo_token);if(r.evo_member_id!=null)pic.set(String(r.evo_member_id),'/api/profile-photo/image/'+r.photo_token)}
+            }
+            for(const c of challenges)for(const p of c.podium){p.photoUrl=pic.get(String(p.member_id||''))||null;for(const m of p.members||[])m.photoUrl=pic.get(String(m.member_id||''))||null}
+          }catch(e){if(!/no such table/i.test(String(e)))console.warn('pop-live-challenges-unavailable',String(e))}
+          return json({ok:true,session,students:enriched,recovered,challenges});
         }
         const unit=url.searchParams.get("unit")||"all";
         const day=url.searchParams.get("date")||new Date().toISOString().slice(0,10);
         if(!["all","bike","gym"].includes(unit)||!/^\d{4}-\d{2}-\d{2}$/.test(day))return json({ok:false,error:"PARAMETROS_INVALIDOS"},400);
+        await ensureClassChallenges(env.DB);
         const sessions=await env.DB.prepare(`SELECT s.id,s.unit,s.class_name,s.starts_at,s.started_at,s.finished_at,s.closed_at,s.status,
           (SELECT COUNT(*) FROM pop_live_session_devices d WHERE d.session_id=s.id) AS monitored_devices,
-          (SELECT COUNT(*) FROM pop_live_member_performance p WHERE p.session_id=s.id) AS recorded_students
+          (SELECT COUNT(*) FROM pop_live_member_performance p WHERE p.session_id=s.id) AS recorded_students,
+          (SELECT COUNT(*) FROM pop_live_class_challenges c WHERE c.session_id=s.id) AS challenge_count
           FROM pop_live_sessions s WHERE s.status IN ('finished','closed')
           AND substr(s.starts_at,1,10)=? AND (?='all' OR s.unit=?)
           ORDER BY s.starts_at DESC,s.id DESC LIMIT 150`).bind(day,unit,unit).all();
