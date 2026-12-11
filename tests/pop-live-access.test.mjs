@@ -21,7 +21,9 @@ CREATE TABLE IF NOT EXISTS pop_fit_entries(member_id INTEGER,weight REAL,updated
 CREATE TABLE pop_live_sessions(id INTEGER PRIMARY KEY,source TEXT,source_class_id TEXT,unit TEXT,class_name TEXT,starts_at TEXT,teacher_name TEXT,duration_minutes INTEGER DEFAULT 60,goal_type TEXT,goal_value REAL,goal_zone INTEGER,status TEXT DEFAULT 'planned',updated_at TEXT);
 CREATE TABLE pop_live_devices(id INTEGER PRIMARY KEY,reference_number TEXT,display_name TEXT,ble_identifier TEXT,active INTEGER,device_type TEXT,unit_bike INTEGER,unit_gym INTEGER);
 CREATE TABLE pop_live_session_devices(session_id INTEGER,device_id INTEGER,member_id TEXT,connected_at TEXT,PRIMARY KEY(session_id,device_id));`);
-for(const f of ['migrations/20261104_pop_live_operation.sql','migrations/20261105_pop_live_member_performance.sql','migrations/20261105_pop_live_health_overrides.sql','migrations/20261126_pop_live_games.sql'])sql.exec(readFileSync(f,'utf8'));
+for(const f of ['migrations/20261104_pop_live_operation.sql','migrations/20261105_pop_live_member_performance.sql','migrations/20261105_pop_live_health_overrides.sql','migrations/20261126_pop_live_games.sql',
+ // Read by the event attendance audit.
+ 'migrations/20261105_pop_live_session_exclusions.sql','migrations/20261105_pop_live_selected_members.sql','migrations/20261105_pop_live_manual_drafts.sql'])sql.exec(readFileSync(f,'utf8'));
 const stmt=(text,args=[])=>({bind:(...v)=>stmt(text,v),first:async()=>sql.prepare(text).get(...args)||null,all:async()=>({results:sql.prepare(text).all(...args)}),run:async()=>{const r=sql.prepare(text).run(...args);return {meta:{changes:r.changes,last_row_id:Number(r.lastInsertRowid)}}}});
 const DB={prepare:t=>stmt(t),batch:async list=>{const out=[];for(const s of list)out.push(await s.run());return out}};
 const env={DB};

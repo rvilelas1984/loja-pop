@@ -141,7 +141,9 @@ tl=(await admin('action=themed&month=2026-12')).body.list.find(t=>t.class_name==
 sql.exec("UPDATE evo_attendance_sessions SET instructor_name='Douglas' WHERE id_activity_session='d1'");await admin('',{op:'themed_teacher_sync',id:tl.id});
 // Next-class card data: every upcoming themed class (theme is public), also for students who did not ask for it.
 const up=(await call('/member/pop-music?action=status',null,tShared)).body.upcoming_themed;assert.deepEqual(up.map(t=>[t.class_name,t.evo_session_id,t.class_date]),[['Divas do Pop','d1','2026-12-10'],['Rock Ride',null,'2026-12-20']]);
-const th=(await admin('action=themed&month=2026-12')).body;assert.equal(th.list[0].attendance,30);assert.equal(th.list.length,2);assert.deepEqual(th.comparison,{themed_avg:30,themed_classes:1,regular_avg:15,regular_classes:2});
+const th=(await admin('action=themed&month=2026-12')).body;assert.equal(th.list[0].attendance,30);assert.equal(th.list.length,2);// Regular classes of the same teacher in the month: d2 (20) and d3 (10), plus s1 (18, Douglas, 3 days ago) when it falls in Dec 2026.
+const s1Dec=sql.prepare("SELECT substr(activity_date,1,7) m FROM evo_attendance_sessions WHERE id_activity_session='s1'").get().m==='2026-12';
+assert.deepEqual(th.comparison,{themed_avg:30,themed_classes:1,regular_avg:s1Dec?16:15,regular_classes:s1Dec?3:2});
 assert.equal((await admin('action=themed&month=2027-01')).body.comparison,null,'no fake indicators');
 // Likes on the "Playlists especiais" card: one per student, toggle, counted for everyone and in the admin list.
 const divas=up[0].id,like=(t,liked)=>call('/member/pop-music?action=like',{id:divas,liked},t);
@@ -158,7 +160,7 @@ assert.equal((await admin('action=themed&month=2026-12')).body.list.find(t=>t.id
 // A themed class still to happen (EVO 'scheduled', 0 present) does not enter the occupancy comparison.
 sql.exec(`INSERT INTO evo_attendance_sessions VALUES('bike','f1','2026-12-28','07:00','Bike','Douglas','scheduled',0)`);
 await admin('',{op:'themed_add',month:'2026-12',teacher:'Douglas',class_name:'Natal Pop',rhythm_id:pop.id,class_date:'2026-12-28',evo_session_id:'f1'});
-const thc=(await admin('action=themed&month=2026-12')).body;assert.deepEqual(thc.comparison,{themed_avg:30,themed_classes:1,regular_avg:15,regular_classes:2});
+const thc=(await admin('action=themed&month=2026-12')).body;assert.deepEqual(thc.comparison,{themed_avg:30,themed_classes:1,regular_avg:s1Dec?16:15,regular_classes:s1Dec?3:2});
 assert.equal(thc.list.find(t=>t.class_name==='Natal Pop').attendance,null);
 // Day / week range for the list and the story image (a week can cross months).
 assert.deepEqual((await admin('action=themed&month=2026-12&from=2026-12-28&to=2027-01-03')).body.list.map(t=>t.class_name),['Natal Pop']);
