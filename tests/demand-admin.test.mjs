@@ -27,7 +27,7 @@ const evo=(unit,ref)=>async(path,method='GET',opts={})=>{
   if(path.startsWith('/api/v1/activities/schedule?'))return {ok:true,status:200,data:[{idConfiguration:777,name:'Bike Pop Sunrise',area:'Bike',startTime:'06:00',endTime:'06:45',instructor:'Camila',capacity:34},{idConfiguration:778,name:'Bike Pop',area:'Bike',startTime:'07:00',endTime:'07:45'},{idConfiguration:900,name:'Pilates',area:'Sala 2',startTime:'06:00'}]};
   if(path==='/api/v2/sales'){const b=opts.body;if(saleThrowsFor.has(b.memberData.idMember)){sales.set(b.sessionId,++saleSeq);throw new Error('timeout')}const id=++saleSeq;sales.set(b.sessionId,id);return {ok:true,status:200,data:{idVenda:id,_body:b}}}
   if(path.startsWith('/api/v1/sales/by-session-id')){const id=sales.get(u.searchParams.get('sessionId'));return id?{ok:true,status:200,data:id}:{ok:false,status:404,data:null}}
-  if(path.startsWith('/api/v1/activities/schedule/enroll')){const m=Number(u.searchParams.get('idMember'));if(failEnrollFor.has(m))return {ok:false,status:400,data:{message:'Vaga indisponível'}};enrolled.push({idMember:m,slotNumber:Number(u.searchParams.get('slotNumber'))||null});return {ok:true,status:204,data:null}}
+  if(path.startsWith('/api/v1/activities/schedule/enroll')){const m=Number(u.searchParams.get('idMember'));if(failEnrollFor.has(m))return {ok:false,status:400,data:{errors:[{message:'Vaga indisponível'}]}};enrolled.push({idMember:m,slotNumber:Number(u.searchParams.get('slotNumber'))||null});return {ok:true,status:204,data:null}}
   throw new Error('rota inesperada '+path);
 };
 let NOW=Date.parse('2026-12-11T12:00:00Z');
