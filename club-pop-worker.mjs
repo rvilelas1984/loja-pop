@@ -60,7 +60,7 @@ import { options as checkoutOptions, quote as checkoutQuote, validateChoice, che
 import { currencyAdmin, currencyStudent, currencyRewardTick, currencyMissionProgress, activeCurrency, ledgerStatements, localToday } from './lib/currency-ledger.mjs';
 import {demandRoute} from "./lib/demand-classes.mjs";
 import {demandAdminRoute} from "./lib/demand-admin.mjs";
-import {demandTick,onDemandConfirmed,onDemandCancelled,onDemandFee,onDemandInterest} from "./lib/demand-whatsapp.mjs";
+import {demandTick,onDemandConfirmed,onDemandCancelled,onDemandFee,onDemandInterest,notifyClass} from "./lib/demand-whatsapp.mjs";
 import {handleDemandReply} from "./lib/demand-reply.mjs";
 
 // Same unit credentials, endpoint and request accounting as the existing Fitcoins transport.
@@ -2644,7 +2644,7 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         const perms=vd.permissions||[];
         if(!vr.ok||!(vd.role==="admin"||vd.role==="reception"&&perms.some(p=>p==="*"||p==="/admin-agenda-sob-demanda.html")))return json({ok:false,error:"NAO_AUTORIZADO"},403);
         const send=demandSender(env),later=(n,p)=>ctx.waitUntil(p.catch(e=>console.error("DEMAND_WHATSAPP",n,e.message)));
-        return await demandAdminRoute(request,env.DB,url,{name:String(vd.name||vd.email||vd.username||vd.role||""),role:vd.role,units:vd.role==="admin"?null:vd.units},json,{evo:(unit,ref)=>demandEvo(env,unit,ref),chatproOptions:()=>demandChatproOptions(env),onConfirmed:id=>later("confirm",onDemandConfirmed(env.DB,send,id)),onCancelled:id=>later("cancelled",onDemandCancelled(env.DB,send,id)),onFee:(cid,iid)=>later("fee",onDemandFee(env.DB,send,cid,iid))});
+        return await demandAdminRoute(request,env.DB,url,{name:String(vd.name||vd.email||vd.username||vd.role||""),role:vd.role,units:vd.role==="admin"?null:vd.units},json,{evo:(unit,ref)=>demandEvo(env,unit,ref),chatproOptions:()=>demandChatproOptions(env),onAskConfirm:id=>later("ask_confirm",notifyClass(env.DB,send,id,"lastcall")),onConfirmed:id=>later("confirm",onDemandConfirmed(env.DB,send,id)),onCancelled:id=>later("cancelled",onDemandCancelled(env.DB,send,id)),onFee:(cid,iid)=>later("fee",onDemandFee(env.DB,send,cid,iid))});
       }
       // Bike Pop Free: a recepção encontra o aluno, sincroniza com a EVO (1 consulta) e libera o pedal.
       if(url.pathname==="/admin/pop-free-access"&&["GET","POST"].includes(request.method)){

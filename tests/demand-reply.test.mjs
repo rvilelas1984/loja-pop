@@ -62,10 +62,25 @@ const people=(await demandAdminRoute({method:'GET'},db,new URL('https://w/admin/
 assert.equal(people.find(p=>p.name==='Ana Teste').waReply,'vou');
 const g=await admin(null);assert.equal(g.body.whatsapp.lastReply.result,'sem_codigo');assert.equal(g.body.whatsapp.buttons.enabled,true);
 assert.equal((await admin(null,{name:'R',role:'reception'})).body.whatsapp.lastReply,null);
+// Painel de confirmações: quantos receberam, quantos vão, quantos desistiram.
+{const c=(await admin(null)).body.classes.find(c=>c.id===A);assert.deepEqual(c.wa,{asked:3,yes:1,no:1});
+ assert.equal(people.find(p=>p.name==='Bia Teste').status,'withdrawn');assert.equal(people.find(p=>p.name==='Bia Teste').waReply,'nao_vou');
+ const caio=people.find(p=>p.name==='Caio Teste');assert.deepEqual([caio.waAsked,caio.waSent,caio.waReply],[true,'sent',null]);}
+// Pedir confirmação agora: só para quem ainda não recebeu.
+const asked=[];const ask=id=>{asked.push(id)};
+assert.equal((await admin({action:'ask_confirm',class_id:A},undefined,{onAskConfirm:ask})).body.error,'TODOS_JA_RECEBERAM');
+assert.equal((await student(4,A,6)).status,200);
+r=await admin({action:'ask_confirm',class_id:A},undefined,{onAskConfirm:ask});
+assert.deepEqual([r.status,r.body.sending,asked],[200,1,[A]]);
+assert.equal((await admin({action:'ask_confirm',class_id:A},undefined,{})).body.error,'WHATSAPP_NAO_CONFIGURADO');
+await admin({action:'automation',key:'lastcall',enabled:false,template:'Oi {nome}'});
+assert.equal((await admin({action:'ask_confirm',class_id:A},undefined,{onAskConfirm:ask})).body.error,'LEMBRETE_DESLIGADO');
+await admin({action:'automation',key:'lastcall',enabled:true,template:'Oi {nome}'});
 // "Não vou" depois do prazo (aula confirmada): nada muda.
 sql.prepare("UPDATE demand_classes SET status='confirmed' WHERE id=?").run(A);
 x=await handleDemandReply(db,JSON.stringify({codigo:codeOf(3),resposta:'nao_vou'}),startsAtMs('2026-12-13','08:20'));
 assert.equal(x.resultado,'prazo_encerrado');
+assert.equal((await admin({action:'ask_confirm',class_id:A},undefined,{onAskConfirm:ask})).body.error,'SO_ANTES_DO_PRAZO');
 assert.equal(sql.prepare('SELECT status FROM demand_interests WHERE class_id=? AND member_id=3').get(A).status,'active');
 
 // Botões desligados: o lembrete sai só como texto.
