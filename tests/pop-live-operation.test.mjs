@@ -165,6 +165,17 @@ for(const [unit,target,sensor,type] of [['bike','965062',12,'cadence'],['gym','8
  assert.equal((await assign()).status,200);assert.ok((await list()).some(p=>p.member_id===target&&p.watch));
  assert.deepEqual(attendance(),before);
  console.log('PASS remove, release, refresh, failed and successful re-enrollment, other participant and original attendance:',unit);
+ // During the class: removal works and frees the sensor; after the class it is refused.
+ sql.prepare("UPDATE pop_live_sessions SET status='running' WHERE id=?").run(sid);
+ const live=await call(api+'/remove-member',{member_id:target});
+ assert.equal(live.status,200);assert.equal(live.body.removed,true);assert.equal(live.body.device_released,true);
+ assert.deepEqual(await list(),[other]);
+ assert.equal((await call(api+'/devices')).body.devices.find(d=>d.id===sensor).occupied,0);
+ sql.prepare("UPDATE pop_live_sessions SET status='finished' WHERE id=?").run(sid);
+ assert.equal((await call(api+'/remove-member',{member_id:'999'})).status,409);
+ assert.deepEqual(await list(),[other]);
+ sql.prepare("UPDATE pop_live_sessions SET status='planned' WHERE id=?").run(sid);
+ console.log('PASS remove during a running class and refused after it ended:',unit);
 }
 
 // Teacher admission has no commercial contract dependency (no contracts table exists here).

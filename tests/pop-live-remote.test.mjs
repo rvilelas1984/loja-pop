@@ -79,6 +79,14 @@ assert.equal(forwarded.path,'/pop-live/sessions/1/members/321/health');
 for(const r of ['participants','suggested','devices'])assert.equal((await call('/pop-live/remote/sessions/1/'+r,{cookie:COOKIE})).forwarded,true);
 assert.equal((await call('/pop-live/remote/sessions/2/devices',{cookie:COOKIE})).error,'AULA_NAO_ESTA_EM_ANDAMENTO');
 assert.equal((await call('/pop-live/remote/sessions/1/remove-member',{method:'POST',body:{member_id:'1'},cookie:COOKIE})).status,404);
+// Removing a student goes to the tablet as a request (validated).
+for(const payload of [{},{member_id:'abc'},{bike:0},{bike:35},{member_id:12}])assert.equal((await call('/pop-live/remote/sessions/1/command',{method:'POST',body:{kind:'rider-remove',payload},cookie:COOKIE})).error,'PEDIDO_INVALIDO');
+const rm=await call('/pop-live/remote/sessions/1/command',{method:'POST',body:{kind:'rider-remove',payload:{member_id:'965062',bike:7}},cookie:COOKIE});
+assert.ok(rm.id>c2.id);
+assert.ok((await call('/pop-live/remote/sessions/1/command',{method:'POST',body:{kind:'rider-remove',payload:{bike:12}},cookie:COOKIE})).id>rm.id);
+assert.equal((await call('/pop-live/remote/sessions/2/command',{method:'POST',body:{kind:'rider-remove',payload:{bike:12}},cookie:COOKIE})).error,'AULA_NAO_ESTA_EM_ANDAMENTO');
+poll=await call('/pop-live/sessions/1/remote-poll',{method:'POST',body:{after:c2.id}});
+assert.deepEqual(poll.commands.map(c=>[c.kind,c.payload]),[['rider-remove',{member_id:'965062',bike:7}],['rider-remove',{bike:12}]]);
 // Login with e-mail works the same way (staff admin).
 assert.equal((await remoteLogin({email:'x@y.z',password:'senha-admin'},fetcher)).ok,true);
 console.log('PASS: Pop Live remote control (admin login, commands, tablet poll, proxied class routes)');
