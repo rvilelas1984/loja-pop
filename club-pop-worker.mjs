@@ -2917,11 +2917,24 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
             :await env.DB.prepare("SELECT id FROM pop_live_sessions WHERE unit=? AND source_class_id=? AND source='d1' AND status IN ('planned','running') ORDER BY id DESC LIMIT 1").bind(unit,classId).all();
           const sid=sessions.results?.[0]?.id;
           // Bike: aluno agendado nesta aula pode escolher monitoramento individual (Bike Pop Free) em vez do telão.
-          let booked=false;
-          if(unit==="bike"&&!manual&&!crossUnit){try{booked=!!(await env.DB.prepare("SELECT 1 FROM checkin_reservation_snapshots WHERE unit='bike' AND session_id=? AND evo_member_id=? AND removed=0 LIMIT 1").bind(classId,memberId).first())}catch{}}
-          if(!sid)return json({ok:true,already_registered:false,booked});
+          // A vaga do agendamento (slot_number) é o número da bike reservada: vira a bike sugerida na entrada rápida.
+          let booked=false,slot=null;
+          if(!manual&&!crossUnit){try{const rs=await env.DB.prepare("SELECT slot_number FROM checkin_reservation_snapshots WHERE unit=? AND session_id=? AND evo_member_id=? AND removed=0 LIMIT 1").bind(unit,classId,memberId).first();booked=unit==="bike"&&!!rs;slot=rs&&Number(rs.slot_number)>0?Number(rs.slot_number):null}catch{}}
+          if(!sid)return json({ok:true,already_registered:false,booked,slot});
           const assigned=await env.DB.prepare(`SELECT d.reference_number,d.device_type FROM pop_live_session_devices a JOIN pop_live_devices d ON d.id=a.device_id WHERE a.session_id=? AND a.member_id=? LIMIT 1`).bind(sid,memberId).first();
-          return json({ok:true,already_registered:!!assigned,booked,session_id:sid,device_number:assigned?.reference_number||null,device_type:assigned?.device_type||null});
+          return json({ok:true,already_registered:!!assigned,booked,slot,session_id:sid,device_number:assigned?.reference_number||null,device_type:assigned?.device_type||null});
+        }
+        // Entrada rápida: ao abrir o Pop Live, a aula agendada de hoje que já está aberta para check-in (30 min antes até 90 min depois).
+        // Uma consulta pelo índice (unit,evo_member_id,activity_date) e a aula pela chave primária.
+        if(action==="booked-now"&&request.method==="GET"){
+          let row=null;
+          try{row=await env.DB.prepare(`SELECT r.session_id id,r.slot_number slot,e.activity_date,e.start_time,e.activity_name name,e.instructor_name teacher
+            FROM checkin_reservation_snapshots r JOIN evo_attendance_sessions e ON e.unit=r.unit AND e.id_activity_session=r.session_id
+            WHERE r.unit=? AND r.evo_member_id=? AND r.activity_date=date('now','-3 hours') AND r.removed=0
+            AND lower(COALESCE(e.status,'')) NOT IN ('cancelled','canceled','cancelado','cancelada')
+            AND datetime(e.activity_date||'T'||substr(e.start_time,1,5)||':00') BETWEEN datetime('now','-3 hours','-30 minutes') AND datetime('now','-3 hours','+90 minutes')
+            ORDER BY e.start_time LIMIT 1`).bind(unit,memberId).first()}catch(e){if(!String(e.message||e).includes("no such table"))throw e}
+          return json({ok:true,unit,class:row?{id:String(row.id),activity_date:row.activity_date,start_time:row.start_time,name:row.name,teacher:row.teacher}:null,slot:row&&Number(row.slot)>0?Number(row.slot):null});
         }
         if(action==="health"&&request.method==="GET"){
           const master=await env.DB.prepare("SELECT personal_json FROM evo_member_master WHERE unit=? AND evo_member_id=? LIMIT 1").bind(homeUnit,homeId).first();

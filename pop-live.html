@@ -168,7 +168,7 @@ h2{font:800 17px system-ui;margin:20px 0 6px}
   <div class="rail" id="rail" tabindex="0" aria-label="Aulas, deslize para o lado"><p class="mut" style="margin:auto">Carregando aulas…</p></div>
   <div class="dnav"><div class="dots" id="dots"></div><div class="arr"><button type="button" id="prev" aria-label="Aula anterior" disabled>‹</button><button type="button" id="next" aria-label="Próxima aula" disabled>›</button></div></div>
   </div>
-  <div class="chips"><button type="button" class="chip gold" id="recEntry">🏆 Recordes<small>Pop Games</small></button><button type="button" class="chip hide" id="evEntry">🎟 Eventos<small id="evCount"></small></button><a class="chip" href="/pop-fit.html">📈 Pop Fit<small id="fitMini">últimos 7 dias</small></a></div>
+  <div class="chips"><a class="chip hide" id="freeEntry" href="/bike-pop-free.html">🚴‍♂️ Bike Pop Free<small>pedal livre</small></a><button type="button" class="chip gold" id="recEntry">🏆 Recordes<small>Pop Games</small></button><button type="button" class="chip hide" id="evEntry">🎟 Eventos<small id="evCount"></small></button><a class="chip" href="/pop-fit.html">📈 Pop Fit<small id="fitMini">últimos 7 dias</small></a></div>
   <span id="lessons" class="hide"></span><span id="fitK" class="hide"></span><span id="fitLast" class="hide"></span>
  </section>
 </main>
@@ -379,11 +379,11 @@ async function paintDash(){
  }catch(e){if(e.status===401){try{sessionStorage.removeItem('clubpop_token')}catch{}token=null;return boot()}$('rail').innerHTML='<p class="mut" style="margin:auto">'+esc(e.message)+'</p>'}
 }
 const UNAME={bike:'🚴 Bike Pop',gym:'💗 Gym Pop'};let picked=false;
-function showUnits(){picked=false;$('bikeMode').classList.add('hide');$('unitPick').classList.remove('hide');$('unitBar').classList.add('hide');$('classesWrap').classList.add('hide');$('evEntry').classList.add('hide');let last='';try{last=localStorage.getItem('clubpop_active_unit')||''}catch{}document.querySelectorAll('#unitPick .ucard').forEach(b=>b.querySelector('.ulast').classList.toggle('hide',b.dataset.pick!==last))}
+function showUnits(){picked=false;$('freeEntry').classList.add('hide');$('bikeMode').classList.add('hide');$('unitPick').classList.remove('hide');$('unitBar').classList.add('hide');$('classesWrap').classList.add('hide');$('evEntry').classList.add('hide');let last='';try{last=localStorage.getItem('clubpop_active_unit')||''}catch{}document.querySelectorAll('#unitPick .ucard').forEach(b=>b.querySelector('.ulast').classList.toggle('hide',b.dataset.pick!==last))}
 // Bike Pop: antes da grade, escolhe entre as aulas e o pedal livre (Bike Pop Free).
 function showBikeMode(){unit='bike';try{localStorage.setItem('clubpop_active_unit','bike')}catch{}$('unitPick').classList.add('hide');$('bikeMode').classList.remove('hide')}
 $('bikeModeBack').onclick=showUnits;$('bikeClasses').onclick=()=>pickUnit('bike',true);
-function pickUnit(u,fromMode){if(u==='bike'&&!fromMode){showBikeMode();return}unit=u;picked=true;try{localStorage.setItem('clubpop_active_unit',unit)}catch{}$('unitPick').classList.add('hide');$('bikeMode').classList.add('hide');$('unitBar').classList.remove('hide');$('classesWrap').classList.remove('hide');$('unitName').textContent=UNAME[u];paintDash()}
+function pickUnit(u,fromMode){if(u==='bike'&&!fromMode){showBikeMode();return}unit=u;picked=true;try{localStorage.setItem('clubpop_active_unit',unit)}catch{}$('unitPick').classList.add('hide');$('bikeMode').classList.add('hide');$('unitBar').classList.remove('hide');$('classesWrap').classList.remove('hide');$('unitName').textContent=UNAME[u];$('freeEntry').classList.toggle('hide',u!=='bike');paintDash()}
 document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>pickUnit(b.dataset.pick));
 $('changeUnit').onclick=showUnits;
 
@@ -394,7 +394,15 @@ async function boot(){
  $('access').classList.add('hide');$('dash').classList.remove('hide');$('tabs').classList.remove('hide');$('toEntry').classList.add('hide');
  const club=me.scope!=='live';try{sessionStorage.setItem('clubpop_scope',club?'club':'live')}catch{}document.querySelectorAll('#tabNav .club').forEach(a=>a.classList.toggle('hide',!club));$('logout').classList.toggle('hide',club);$('tabNav').style.setProperty('--n',club?6:3);$('profileBtn').classList.toggle('hide',!club);if(club)fetch('/api/auth?route=profile-photo',{headers:{Authorization:'Bearer '+token},cache:'no-store'}).then(r=>r.json()).then(d=>{if(d.ok&&d.photoUrl){const b=$('profileBtn');b.style.background='#111 center/cover url("'+d.photoUrl+'")';b.style.color='transparent'}}).catch(()=>{});$('profileBtn').textContent=(String(me.firstName||'A').trim()[0]||'A').toUpperCase()+(String(me.lastName||'').trim()[0]||'').toUpperCase();
  $('hello').textContent='Olá, '+String(me.firstName||'').trim().split(/\s+/)[0]+'!';$('who').textContent=club?'Aluno Club Pop':'Pop Live';
- paintDash();
+ // Entrada rápida: agendado numa aula que já está aberta para check-in → abre direto a tela da aula (bike sugerida e peso).
+ // "‹ Pop Live" de lá volta com ?home=1 e não redireciona de novo.
+ if(!new URLSearchParams(location.search).has('home')){let last='bike';try{last=localStorage.getItem('clubpop_active_unit')==='gym'?'gym':'bike'}catch{}
+  const hits=await Promise.all([last,last==='bike'?'gym':'bike'].map(u=>call('pop-live-student',{},'&unit='+u+'&action=booked-now').catch(()=>null)));
+  const hit=hits.find(h=>h&&h.class&&h.class.id);
+  if(hit){try{localStorage.setItem('clubpop_active_unit',hit.unit)}catch{}location.replace('/pop-live-aluno.html?unit='+hit.unit+'&class='+encodeURIComponent(hit.class.id));return}}
+ // Já treinou antes: abre direto nas aulas da última unidade (a troca fica no botão "trocar").
+ let lu='';try{lu=localStorage.getItem('clubpop_active_unit')||''}catch{}
+ if(['bike','gym'].includes(lu))pickUnit(lu,true);else paintDash();
 }
 addEventListener('pageshow',e=>{if(e.persisted&&picked)paintDash()});
 boot();
