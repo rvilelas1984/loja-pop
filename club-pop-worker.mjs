@@ -62,6 +62,7 @@ import {demandRoute} from "./lib/demand-classes.mjs";
 import {demandAdminRoute} from "./lib/demand-admin.mjs";
 import {demandTick,onDemandConfirmed,onDemandCancelled,onDemandFee,onDemandInterest,notifyClass} from "./lib/demand-whatsapp.mjs";
 import {handleDemandReply} from "./lib/demand-reply.mjs";
+import {PENDING_PREFIX,ensurePrecadastroSchema,claimEvoLookup,queueSignupStudentSync,listPending,keepVisitor,mergeInto} from "./lib/pop-live-precadastro.mjs";
 
 // Same unit credentials, endpoint and request accounting as the existing Fitcoins transport.
 // Each EVO call can carry the transaction that caused it (order, booking, cancel), so the
@@ -2709,6 +2710,50 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         if(!vr.ok||!(vd.role==="admin"||vd.role==="reception"&&(vd.permissions||[]).some(p=>p==="*"||p==="/admin-dispositivos-pop-live.html")))return json({ok:false,error:"NAO_AUTORIZADO"},403);
         try{return await adminEvents(request,env.DB,url,json,{role:vd.role,user:vd.email||vd.name||vd.username||vd.role})}catch(e){if(e.status)return json({ok:false,error:e.message},e.status);throw e}
       }
+      // Pré-cadastros do Pop Live aguardando validação (Central de Dispositivos → Monitoramento).
+      if(url.pathname==="/admin/pop-live-precadastros"){
+        const ck=request.headers.get("x-clubpop-admin-cookie")||"";
+        if(!ck)return json({ok:false,error:"NAO_AUTORIZADO"},401);
+        const vr=await fetch("https://loja-pop-green.vercel.app/api/admin-auth?route=me",{headers:{Cookie:ck,Accept:"application/json"},cache:"no-store"});
+        const vd=await vr.json().catch(()=>({}));
+        if(!vr.ok||vd.role!=="admin")return json({ok:false,error:"NAO_AUTORIZADO"},403);
+        await ensurePopLiveAccountTables(env);
+        if(request.method==="GET")return json({ok:true,pending:await listPending(env.DB)});
+        if(request.method!=="POST")return json({ok:false,error:"METODO_INVALIDO"},405);
+        let b;try{b=await request.json()}catch{return json({ok:false,error:"JSON_INVALIDO"},400)}
+        const mid=Number(b?.member_id);
+        if(!Number.isSafeInteger(mid)||mid<1)return json({ok:false,error:"ALUNO_INVALIDO"},400);
+        const acc=await env.DB.prepare("SELECT a.member_id FROM pop_live_accounts a JOIN members m ON m.id=a.member_id WHERE a.member_id=? AND a.validation_status='pending' AND m.status='ACTIVE'").bind(mid).first();
+        if(!acc)return json({ok:false,error:"PRE_CADASTRO_NAO_ENCONTRADO"},404);
+        if(b.action==="keep_visitor"){
+          const r=await keepVisitor(env.DB,mid);
+          if(r.ok)await audit(env,"ADMIN",String(vd.email||"admin"),"POP_LIVE_PRECADASTRO_VISITANTE","MEMBER",String(mid)).catch(()=>{});
+          return json(r,r.ok?200:r.status||409);
+        }
+        if(b.action!=="validate")return json({ok:false,error:"ACAO_INVALIDA"},400);
+        const unit=String(b.unit||""),evoId=String(b.evo_id||"").trim();
+        if(!["bike","gym"].includes(unit))return json({ok:false,error:"UNIDADE_INVALIDA"},400);
+        if(!/^[1-9]\d{0,11}$/.test(evoId))return json({ok:false,error:"ID_EVO_INVALIDO"},400);
+        // One EVO request: brings that student's record into D1 (same rules as the tablet import).
+        const imp=await popLiveEvoImport(env,unit,"id",evoId,{purpose:"pre_cadastro_validacao"});
+        if(!imp.ok)return json({ok:false,error:imp.error},imp.status||409);
+        const col=unit==="gym"?"gym_client_id":"evo_member_id",idv=unit==="gym"?evoId:Number(evoId);
+        let target=imp.memberId?Number(imp.memberId):null;
+        if(!target)target=Number((await env.DB.prepare("SELECT id FROM members WHERE "+col+"=? LIMIT 1").bind(idv).first())?.id||0)||null;
+        if(!target||target===mid){
+          // The pre-registration itself becomes that EVO student.
+          const upd=await env.DB.prepare("UPDATE members SET "+col+"=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND ("+col+" IS NULL OR "+col+"=?) AND NOT EXISTS(SELECT 1 FROM members o WHERE o."+col+"=? AND o.id<>?)").bind(idv,mid,idv,idv,mid).run();
+          if(!upd.meta?.changes)return json({ok:false,error:"VINCULO_NAO_APLICADO"},409);
+          if(unit==="gym")await env.DB.prepare("INSERT INTO gym_member_links(gym_client_id,member_id,link_source,status) VALUES(?,?,'POP_LIVE_VALIDACAO','ACTIVE') ON CONFLICT(gym_client_id) DO UPDATE SET status='ACTIVE'").bind(evoId,mid).run().catch(()=>{});
+          await env.DB.prepare("UPDATE pop_live_accounts SET validation_status='validated',validated_at=CURRENT_TIMESTAMP WHERE member_id=?").bind(mid).run();
+          await audit(env,"ADMIN",String(vd.email||"admin"),"POP_LIVE_PRECADASTRO_VALIDADO","MEMBER",String(mid)).catch(()=>{});
+          return json({ok:true,member_id:mid,merged:false,name:imp.name||"",evoRequests:1});
+        }
+        // Another Club record already holds that EVO student: the pre-registration joins it (classes included).
+        const r=await mergeInto(env.DB,mid,target);
+        if(r.ok)await audit(env,"ADMIN",String(vd.email||"admin"),"POP_LIVE_PRECADASTRO_UNIDO","MEMBER",String(mid)+"->"+String(target)).catch(()=>{});
+        return json(r.ok?{...r,name:imp.name||"",evoRequests:1}:r,r.ok?200:r.status||409);
+      }
       if(["/admin/pop-live-devices","/admin/pop-live-sessions","/admin/pop-live-drafts"].includes(url.pathname)){
         const ck=request.headers.get("x-clubpop-admin-cookie")||"";
         if(!ck)return json({ok:false,error:"NAO_AUTORIZADO"},401);
@@ -2971,7 +3016,8 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
             WHERE p.member_id=? AND s.status='closed' ORDER BY s.starts_at DESC LIMIT 20`).bind(member.id).all().catch(()=>({results:[]}))).results||[]);
           const weekAgo=new Date(Date.now()-3*3600e3-7*86400e3).toISOString().slice(0,10);
           const week=perf.filter(p=>String(p.starts_at||"").slice(0,10)>=weekAgo);
-          return json({ok:true,unit,scope:member.session_scope==="live"?"live":"club",visitor:crossUnit,booked,events,
+          const pend=await env.DB.prepare("SELECT validation_status FROM pop_live_accounts WHERE member_id=?").bind(member.id).first().catch(()=>null);
+          return json({ok:true,unit,scope:member.session_scope==="live"?"live":"club",visitor:crossUnit,pending_validation:pend?.validation_status==="pending",booked,events,
             fit:{week_classes:week.length,week_kcal:Math.round(week.reduce((a,p)=>a+(Number(p.calories)||0),0)),week_km:Math.round(week.reduce((a,p)=>a+(Number(p.distance_km)||0),0)*10)/10,
               last:perf.slice(0,3).map(p=>({name:p.class_name,starts_at:p.starts_at,unit:p.unit,calories:Math.round(Number(p.calories)||0),distance_km:Math.round((Number(p.distance_km)||0)*10)/10}))}});
         }
@@ -4503,10 +4549,27 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
           }, 409);
         }
 
-        const local=await clubFindLocal(env,cpf,email,birthDate);
-        if(local.incomplete)return json({ok:false,error:"CADASTRO_INCOMPLETO",whatsappUrl:CLUB_DATA_URL},409);
-        if(local.missing&&body.app==="live")return json({ok:false,error:"NAO_ENCONTRADO",canSignup:true},404);
-        if(!local.matched)return json({ok:false,error:"DADOS_NAO_CONFEREM"},401);
+        let local=await clubFindLocal(env,cpf,email,birthDate);
+        let evoChecked=false;
+        if(!local.matched){
+          // Not found or not matching in D1: look the CPF up in the EVO now (cooldown per CPF and per IP) and queue
+          // the automation's student sync, then check again.
+          try{
+            await ensurePopLiveAccountTables(env);
+            await queueSignupStudentSync(env.DB).catch(e=>console.warn("SIGNUP_SYNC_QUEUE",String(e?.message||e).slice(0,120)));
+            const claim=await claimEvoLookup(env.DB,cpfHash,await sha256(String(request.headers.get("CF-Connecting-IP")||"unknown")));
+            if(claim.ok){
+              const found=await Promise.all(["bike","gym"].map(u=>evoLookupByCpf(env,u,cpf).catch(()=>({ok:false}))));
+              evoChecked=true;
+              if(found.some(f=>f.found))local=await clubFindLocal(env,cpf,email,birthDate);
+            }
+          }catch(e){console.warn("FIRST_ACCESS_EVO_LOOKUP",String(e?.message||e).slice(0,120))}
+        }
+        // Pop Live never leaves the student out: whatever the reason, the app offers the pre-registration.
+        const live=body.app==="live",extra=live?{canSignup:true,evoChecked}:{};
+        if(local.incomplete)return json({ok:false,error:"CADASTRO_INCOMPLETO",whatsappUrl:CLUB_DATA_URL,...extra},409);
+        if(local.missing&&live)return json({ok:false,error:"NAO_ENCONTRADO",...extra},404);
+        if(!local.matched)return json({ok:false,error:"DADOS_NAO_CONFEREM",...extra},401);
         const bike=local.profiles.find(p=>p.unit==="bike");
         const gym=local.profiles.find(p=>p.unit==="gym");
         const evoMember={idMember:bike?.id||null,firstName:bike?.first||gym?.first||"",lastName:bike?.last||gym?.last||""};
@@ -4769,26 +4832,33 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
         if(Number(recent?.n||0)>=8)return json({ok:false,error:"MUITAS_TENTATIVAS_TENTE_MAIS_TARDE"},429);
         await env.DB.prepare("INSERT INTO pop_live_signup_attempts(ip_hash) VALUES(?)").bind(ipHash).run();
         const cpfHash=await sha256(cpf);
-        const existing=await env.DB.prepare("SELECT id,pin_hash FROM members WHERE cpf_hash=? LIMIT 1").bind(cpfHash).first();
-        if(existing?.pin_hash)return json({ok:false,error:"CONTA_JA_CRIADA",hasAccount:true},409);
+        const found=(await env.DB.prepare("SELECT id,pin_hash,cpf_hash,evo_member_id,gym_client_id FROM members WHERE cpf_hash IN (?,?) LIMIT 2").bind(cpfHash,PENDING_PREFIX+cpfHash).all()).results||[];
+        if(found.some(m=>m.pin_hash))return json({ok:false,error:"CONTA_JA_CRIADA",hasAccount:true},409);
         const local=await clubFindLocal(env,cpf,email,birth);
-        if(!local.missing)return json({ok:false,error:"ALUNO_ENCONTRADO_USE_PRIMEIRO_ACESSO"},409);
+        // Data that match the EVO: the student uses first access (full Club Pop account).
+        if(local.matched)return json({ok:false,error:"ALUNO_ENCONTRADO_USE_PRIMEIRO_ACESSO"},409);
+        // Otherwise the account is created "aguardando validação" and works in Pop Live right away.
+        const reason=local.incomplete?"cadastro_incompleto":local.mismatch?"dados_nao_conferem":"nao_encontrado";
         const salt=randomToken(16),pinHash=await hashPin(pin,salt);
         const first=parts[0],last=parts.slice(1).join(" ");
-        let memberId=existing?.id;
+        const real=found.find(m=>m.cpf_hash===cpfHash),linked=!!(real&&(real.evo_member_id||real.gym_client_id));
+        // A Club student with this CPF and no PIN yet: the pre-registration gets its own record (CPF marked
+        // "pendente") so it never sees that student's data; the admin joins both when validating.
+        let memberId=linked?found.find(m=>m.cpf_hash===PENDING_PREFIX+cpfHash)?.id:real?.id;
+        const storedHash=linked?PENDING_PREFIX+cpfHash:cpfHash;
         if(memberId){
           await env.DB.prepare("UPDATE members SET cpf_last4=?,first_name=?,last_name=?,email=?,birth_date=?,pin_hash=?,pin_salt=?,pin_created_at=CURRENT_TIMESTAMP,failed_login_attempts=0,locked_until=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=? AND pin_hash IS NULL").bind(cpf.slice(-4),first,last,email,birth,pinHash,salt,memberId).run();
         }else{
-          const r=await env.DB.prepare("INSERT INTO members(evo_member_id,cpf_hash,cpf_last4,first_name,last_name,email,birth_date,pin_hash,pin_salt,pin_created_at) VALUES(NULL,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)").bind(cpfHash,cpf.slice(-4),first,last,email,birth,pinHash,salt).run();
+          const r=await env.DB.prepare("INSERT INTO members(evo_member_id,cpf_hash,cpf_last4,first_name,last_name,email,birth_date,pin_hash,pin_salt,pin_created_at) VALUES(NULL,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)").bind(storedHash,cpf.slice(-4),first,last,email,birth,pinHash,salt).run();
           memberId=Number(r.meta?.last_row_id);
         }
         await env.DB.batch([
-          env.DB.prepare("INSERT INTO pop_live_accounts(member_id,phone) VALUES(?,?) ON CONFLICT(member_id) DO UPDATE SET phone=excluded.phone").bind(memberId,phone),
+          env.DB.prepare("INSERT INTO pop_live_accounts(member_id,phone,validation_status,validation_reason) VALUES(?,?,'pending',?) ON CONFLICT(member_id) DO UPDATE SET phone=excluded.phone,validation_status='pending',validation_reason=excluded.validation_reason").bind(memberId,phone,reason),
           env.DB.prepare("INSERT INTO pop_live_health_overrides(member_id,sex,updated_at) VALUES(?,?,CURRENT_TIMESTAMP) ON CONFLICT(member_id) DO UPDATE SET sex=excluded.sex,updated_at=CURRENT_TIMESTAMP").bind(memberId,sex)
         ]);
         const auth=await createSession(env,memberId,b.rememberDevice===true,"live");
         await audit(env,"MEMBER",String(memberId),"POP_LIVE_ACCOUNT_CREATED");
-        return json({ok:true,token:auth.token,expiresAt:auth.expiresAt,member:{firstName:first,scope:"live"}});
+        return json({ok:true,token:auth.token,expiresAt:auth.expiresAt,member:{firstName:first,scope:"live",pendingValidation:true,reason}});
       }
 
       if(request.method==="POST" && url.pathname==="/auth/recover-pin"){
@@ -4857,13 +4927,16 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
         }
 
         const cpfHash = await sha256(cpf);
+        await ensurePopLiveAccountTables(env);
 
+        // The Club record first; a Pop Live pre-registration kept apart from it ("pendente:") logs in too.
         const member = await env.DB.prepare(`
-          SELECT *
-          FROM members
-          WHERE cpf_hash = ?
+          SELECT m.*,(SELECT a.validation_status FROM pop_live_accounts a WHERE a.member_id=m.id) AS validation_status
+          FROM members m
+          WHERE m.cpf_hash IN (?, ?)
+          ORDER BY (m.pin_hash IS NOT NULL) DESC, (m.cpf_hash = ?) DESC
           LIMIT 1
-        `).bind(cpfHash).first();
+        `).bind(cpfHash, PENDING_PREFIX + cpfHash, cpfHash).first();
 
         if (!member?.pin_hash || !member?.pin_salt) {          return json({
             ok: false,
@@ -4946,7 +5019,7 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
         const activeUnits=await clubActiveUnits(env,member.evo_member_id,member.gym_client_id);
         // Entering through Pop Live: anyone with an account gets in; without an active contract the session is Pop Live only.
         const liveOnly=body.app==="live"&&!activeUnits.length;
-        if(!activeUnits.length&&!liveOnly)return json({ok:false,error:"CONTRATO_INATIVO",whatsappUrl:CLUB_RECEPTION_URL},403);
+        if(!activeUnits.length&&!liveOnly)return json({ok:false,error:member.validation_status==="pending"?"CADASTRO_EM_VALIDACAO":"CONTRATO_INATIVO",whatsappUrl:CLUB_RECEPTION_URL},403);
         const auth = await createSession(env, member.id, body.rememberDevice === true, liveOnly?"live":null);
 
         await audit(
@@ -4960,7 +5033,7 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
           ok: true,
           token: auth.token,
           expiresAt: auth.expiresAt,
-          member: {...publicMember(member),activeUnits,scope:liveOnly?"live":"club"},
+          member: {...publicMember(member),activeUnits,scope:liveOnly?"live":"club",...(member.validation_status==="pending"?{pendingValidation:true}:{})},
         });
       }
 
@@ -5001,7 +5074,10 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
           }, 401);
         }
 
-        if(member.session_scope==="live")return json({ok:true,member:{...publicMember(member),activeUnits:[],scope:"live"}});
+        if(member.session_scope==="live"){
+          const acc=await env.DB.prepare("SELECT validation_status FROM pop_live_accounts WHERE member_id=?").bind(member.id).first().catch(()=>null);
+          return json({ok:true,member:{...publicMember(member),activeUnits:[],scope:"live",...(acc?.validation_status==="pending"?{pendingValidation:true}:{})}});
+        }
         const activeUnits=await clubActiveUnits(env,member.evo_member_id,member.gym_client_id);
         if(!activeUnits.length)return json({ok:false,error:"CONTRATO_INATIVO",whatsappUrl:CLUB_RECEPTION_URL},403);
         return json({ok:true,member:{...publicMember(member),activeUnits,scope:"club"}});
@@ -6637,7 +6713,7 @@ function clubJson(value,fallback={}){try{return JSON.parse(value||"")||fallback}
 function clubDigits(value){return String(value||"").replace(/[^0-9]/g,"")}
 const clubCanonicalId=canonicalEvoId;
 function clubProfile(row){
- const p=clubJson(row.personal_json),c=clubJson(row.contacts_json),raw=clubJson(row.raw_json);
+ const p=clubJson(row.personal_json),raw=clubJson(row.raw_json),c0=clubJson(row.contacts_json),c=Array.isArray(c0)||c0?.email?c0:Array.isArray(p.contacts)?p.contacts:c0;
  return {unit:row.unit,id:clubCanonicalId(row.evo_member_id),cpf:clubDigits(p.document||raw.document||raw["CPF (CIN)"]),email:normalizeEmail((Array.isArray(c)?c.find(x=>String(x.contactType||"").toLowerCase().includes("mail"))?.description: c?.email)||p.email||raw.email||raw["E-MAIL"]),birth:normalizeDate(p.birthDate||raw.birthDate||raw["DATA DE NASCIMENTO"]),first:p.firstName||raw.firstName||"",last:p.lastName||raw.lastName||""};
 }
 // Pop Music public link: find the student by CPF + birth date in the Club Pop account or the official EVO records in D1.
@@ -6690,6 +6766,12 @@ async function clubActiveUnits(env,bikeId,gymId){
  return (await memberUnitAccess(env.DB,bikeId,gymId)).activeUnits;
 }
 async function clubFindLocal(env,cpf,email,birth){
+ // Exact CPF through the document index first (a few rows); the full read of current students only when that
+ // does not settle it (CPF only in the raw record, data that do not match, or not found).
+ const byDoc=[];
+ for(const unit of ["bike","gym"])byDoc.push(...((await env.DB.prepare("SELECT unit,evo_member_id,personal_json,contacts_json,raw_json FROM evo_member_master WHERE replace(replace(trim(json_extract(personal_json,'$.document')),'.',''),'-','')=? AND unit=? AND is_current=1 LIMIT 5").bind(cpf,unit).all()).results||[]));
+ const quick=byDoc.map(clubProfile).filter(p=>p.cpf===cpf&&p.email===email&&p.birth===birth);
+ if(quick.length)return {profiles:quick,matched:true};
  const rows=(await env.DB.prepare("SELECT unit,evo_member_id,personal_json,contacts_json,raw_json FROM evo_member_master WHERE is_current=1 AND unit IN ('bike','gym')").all()).results||[];
  const profiles=rows.map(clubProfile);
  const exact=profiles.filter(p=>p.cpf===cpf);
@@ -6812,6 +6894,7 @@ async function ensurePopLiveAccountTables(env){
     env.DB.prepare("CREATE TABLE IF NOT EXISTS pop_live_accounts(member_id INTEGER PRIMARY KEY,phone TEXT,source TEXT NOT NULL DEFAULT 'pop_live_signup',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS pop_live_signup_attempts(id INTEGER PRIMARY KEY AUTOINCREMENT,ip_hash TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
   ]);
+  await ensurePrecadastroSchema(env.DB);
   popLiveTablesReady=true;
 }
 function cpfValid(cpf){
@@ -7084,19 +7167,21 @@ function validEvoExpiry(value) {
 }
 // Pop Live "atualizar sugeridos": the same EVO class-detail request the Aulas e Check-in screen makes,
 // saved through the same snapshot path, so the suggested list matches what the admin would show.
-async function popLiveEvoImport(env,unit,mode,value){
+async function popLiveEvoImport(env,unit,mode,value,opts={}){
   // Teacher tablet: spend ONE EVO request to bring a student into the Club (same consolidation rules as /admin/evo-student-sync-one).
   const err=(error,status)=>({ok:false,error,status});
   if(!["bike","gym"].includes(unit))return err("UNIDADE_INVALIDA",400);
   if(!["cpf","id"].includes(mode)||(mode==="cpf"?!/^\d{11}$/.test(value):!/^[1-9]\d{0,11}$/.test(value)))return err("CPF_OU_ID_INVALIDO",400);
   let cfg;try{cfg=await getEvoConfig(env,unit)}catch(e){return err(String(e?.message||"EVO_CONFIG_INDISPONIVEL"),503)}
   const path=mode==="cpf"?"/api/v1/members/basic?document="+encodeURIComponent(value):"/api/v2/members/"+encodeURIComponent(value);
-  let evo;try{evo=await fetch("https://evo-integracao.w12app.com.br"+path,{headers:{Authorization:"Basic "+btoa(cfg.dns+":"+cfg.token),Accept:"application/json"}})}catch{return err("EVO_INDISPONIVEL",502)}
+  let evo;try{evo=await fetch("https://evo-integracao.w12app.com.br"+path,{headers:{Authorization:"Basic "+btoa(cfg.dns+":"+cfg.token),Accept:"application/json"},signal:AbortSignal.timeout(10000)})}catch{if(opts.purpose)await logEvoRequest(env.DB,unit,opts.purpose,"GET",path,0,false).catch(()=>{});return err("EVO_INDISPONIVEL",502)}
+  if(opts.purpose)await logEvoRequest(env.DB,unit,opts.purpose,"GET",path.replace(/\/\d+$/,"/{id}"),evo.status,evo.ok).catch(()=>{});
   if(!evo.ok)return err("EVO_CONSULTA_"+evo.status,502);
   const raw=await evo.json().catch(()=>null),obj=Array.isArray(raw)?raw[0]:raw,x=obj?.member||obj?.data||obj||{};
   const evoId=Number(x.idMember||x.id);if(!Number.isSafeInteger(evoId)||evoId<=0)return err("ALUNO_NAO_ENCONTRADO",404);
-  const email=String(x.email||x.emailAddress||x.mail||"").trim().toLowerCase()||null,birth=String(x.birthDate||x.dateBirth||x.birthdate||x.birthday||"").slice(0,10)||null,full=String(x.name||"").trim(),first=String(x.firstName||full).trim(),last=String(x.lastName||"").trim();
-  const cpf=normalizeCpf(x.document||x.cpf||(mode==="cpf"?value:"")),validCpf=/^\d{11}$/.test(cpf),hash=validCpf?await sha256(cpf):null,col=unit==="gym"?"gym_client_id":"evo_member_id",idv=unit==="gym"?String(evoId):evoId;
+  const mailContact=Array.isArray(x.contacts)?x.contacts.find(c=>/mail/i.test(String(c?.contactType||c?.type||""))):null;
+  const email=String(x.email||x.emailAddress||x.mail||mailContact?.description||mailContact?.value||"").trim().toLowerCase()||null,birth=String(x.birthDate||x.dateBirth||x.birthdate||x.birthday||"").slice(0,10)||null,full=String(x.name||"").trim(),first=String(x.firstName||full).trim(),last=String(x.lastName||"").trim();
+  const cpf=normalizeCpf(x.document||x.cpf||(mode==="cpf"?value:opts.cpf||"")),validCpf=/^\d{11}$/.test(cpf),hash=validCpf?await sha256(cpf):null,col=unit==="gym"?"gym_client_id":"evo_member_id",idv=unit==="gym"?String(evoId):evoId;
   const sel="SELECT id,cpf_hash,evo_member_id,gym_client_id FROM members WHERE ";
   const byId=await env.DB.prepare(sel+col+"=? LIMIT 1").bind(idv).first(),byCpf=hash?await env.DB.prepare(sel+"cpf_hash=? LIMIT 1").bind(hash).first():null;
   const placeholder=!!(byId&&String(byId.cpf_hash||"").startsWith("evo-placeholder:"));
@@ -7121,6 +7206,22 @@ async function popLiveEvoImport(env,unit,mode,value){
   const upd=await env.DB.prepare("UPDATE evo_member_master SET personal_json=?,raw_json=?,synced_at=?,is_current=1 WHERE unit=? AND CAST(evo_member_id AS TEXT)=?").bind(JSON.stringify(personal),JSON.stringify(x),now,unit,String(evoId)).run();
   if(!upd.meta?.changes)await env.DB.prepare("INSERT INTO evo_member_master(unit,evo_member_id,is_current,personal_json,raw_json,synced_at) VALUES(?,?,1,?,?,?)").bind(unit,String(evoId),JSON.stringify(personal),JSON.stringify(x),now).run();
   return {ok:true,unit,idMember:evoId,memberId,name:[first,last].filter(Boolean).join(" ")||full,evoRequests:1};
+}
+// First access: one EVO request per unit finds the CPF (any status, not only active students); when found, a
+// second request brings the full record (e-mail, birth date) into D1 with the tablet's import rules.
+async function evoLookupByCpf(env,unit,cpf){
+  let cfg;try{cfg=await getEvoConfig(env,unit)}catch{return {ok:false,error:"EVO_CONFIG_INDISPONIVEL",requests:0}}
+  const path="/api/v1/members/basic?document="+encodeURIComponent(cpf);
+  let r;try{r=await fetch("https://evo-integracao.w12app.com.br"+path,{headers:{Authorization:"Basic "+btoa(cfg.dns+":"+cfg.token),Accept:"application/json"},signal:AbortSignal.timeout(8000)})}catch{r=null}
+  await logEvoRequest(env.DB,unit,"first_access_lookup","GET",path,r?.status||0,!!r?.ok).catch(()=>{});
+  if(!r?.ok)return {ok:false,error:"EVO_CONSULTA_"+(r?.status||0),requests:1};
+  const raw=await r.json().catch(()=>null),list=Array.isArray(raw)?raw:Array.isArray(raw?.data)?raw.data:raw?[raw]:[];
+  const doc=x=>normalizeCpf(x?.document||x?.cpf||"");
+  const hit=list.find(x=>doc(x)===cpf)||(list.length===1&&!doc(list[0])?list[0]:null);
+  const id=Number(hit?.idMember||hit?.id||0);
+  if(!Number.isSafeInteger(id)||id<=0)return {ok:true,found:false,requests:1};
+  const imp=await popLiveEvoImport(env,unit,"id",String(id),{purpose:"first_access_lookup",cpf});
+  return {...imp,found:!!imp.ok,requests:2};
 }
 async function popLiveRefreshReservations(env,s){
   const cfg=await getEvoConfig(env,s.unit),path='/api/v1/activities/schedule/detail?idActivitySession='+encodeURIComponent(String(s.source_class_id));

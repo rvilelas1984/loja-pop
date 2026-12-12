@@ -136,7 +136,7 @@ h2{font:800 17px system-ui;margin:20px 0 6px}
    <button class="btn" id="createPin">Criar PIN e entrar</button>
   </div>
   <div id="stSignup" class="hide">
-   <div class="box warn"><b>Não encontramos esse CPF entre os alunos.</b><p class="sm" style="margin:4px 0 0">Tudo bem: o Pop Live é aberto a todos. Crie sua conta.</p></div>
+   <div class="box warn"><b id="sBoxT">Não encontramos esse CPF entre os alunos.</b><p class="sm" id="sBoxP" style="margin:4px 0 0">Tudo bem: você já pode treinar. Complete os dados e entre; a recepção confere seu cadastro depois.</p></div>
    <label for="sName">Nome completo</label><input id="sName" autocomplete="name">
    <label for="sCpf">CPF</label><input id="sCpf" inputmode="numeric">
    <div class="two"><div><label for="sBirth">Nascimento</label><input id="sBirth" type="date"></div><div><label for="sSex">Sexo</label><select id="sSex"><option value="">Escolher</option><option value="f">Feminino</option><option value="m">Masculino</option></select></div></div>
@@ -145,7 +145,7 @@ h2{font:800 17px system-ui;margin:20px 0 6px}
    <div class="two"><div><label for="sPin">PIN (6 números)</label><input id="sPin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></div><div><label for="sPin2">Confirme</label><input id="sPin2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></div></div>
    <label class="check"><input type="checkbox" id="sTerms"><span>Li e aceito a <a href="/privacidade.html" style="text-decoration:underline">política de privacidade</a> e os termos de uso.</span></label>
    <p class="mut sm">Sexo, nascimento, peso e altura são usados só para estimar calorias e zonas de batimento.</p>
-   <button class="btn" id="signup">Criar conta e entrar</button>
+   <button class="btn" id="signup">Entrar no Pop Live</button>
    <button class="link" data-step="stLogin">Voltar ao login</button>
   </div>
   <p class="msg" id="msg" role="alert"></p>
@@ -186,7 +186,7 @@ h2{font:800 17px system-ui;margin:20px 0 6px}
 <script>
 {
 const $=id=>document.getElementById(id),digits=v=>String(v||'').replace(/\D/g,''),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const ERR={CREDENCIAIS_INVALIDAS:'CPF ou PIN incorretos.',ACESSO_TEMPORARIAMENTE_BLOQUEADO:'Muitas tentativas. Aguarde alguns minutos.',CPF_INVALIDO:'CPF inválido.',DADOS_INCOMPLETOS:'Preencha todos os dados.',DADOS_NAO_CONFEREM:'Os dados não conferem com o cadastro de aluno. Confira e-mail e nascimento.',CONTA_JA_CRIADA:'Este CPF já tem conta. Entre com seu PIN ou use "Esqueci meu PIN" no Club Pop.',CADASTRO_INCOMPLETO:'Seu cadastro de aluno está incompleto. Fale com a recepção.',NOME_COMPLETO_OBRIGATORIO:'Informe nome e sobrenome.',EMAIL_INVALIDO:'E-mail inválido.',DATA_NASCIMENTO_INVALIDA:'Data de nascimento inválida.',CELULAR_INVALIDO:'Celular inválido (DDD + número).',SEXO_OBRIGATORIO:'Escolha o sexo.',PIN_DEVE_TER_6_NUMEROS:'O PIN deve ter 6 números.',ACEITE_OS_TERMOS:'Aceite os termos para continuar.',ALUNO_ENCONTRADO_USE_PRIMEIRO_ACESSO:'Você já é aluno! Use o primeiro acesso com e-mail e nascimento do cadastro.',MUITAS_TENTATIVAS_TENTE_MAIS_TARDE:'Muitas tentativas. Tente mais tarde.',VALIDACAO_EXPIRADA:'A validação expirou. Comece de novo.'};
+const ERR={CREDENCIAIS_INVALIDAS:'CPF ou PIN incorretos.',ACESSO_TEMPORARIAMENTE_BLOQUEADO:'Muitas tentativas. Aguarde alguns minutos.',CPF_INVALIDO:'CPF inválido.',DADOS_INCOMPLETOS:'Preencha todos os dados.',DADOS_NAO_CONFEREM:'Os dados não conferem com o cadastro de aluno. Confira e-mail e nascimento.',CONTA_JA_CRIADA:'Este CPF já tem conta. Entre com seu PIN ou use "Esqueci meu PIN" no Club Pop.',CADASTRO_INCOMPLETO:'Seu cadastro de aluno está incompleto. Fale com a recepção.',CADASTRO_EM_VALIDACAO:'Seu cadastro está em validação. Entre pelo Pop Live.',NOME_COMPLETO_OBRIGATORIO:'Informe nome e sobrenome.',EMAIL_INVALIDO:'E-mail inválido.',DATA_NASCIMENTO_INVALIDA:'Data de nascimento inválida.',CELULAR_INVALIDO:'Celular inválido (DDD + número).',SEXO_OBRIGATORIO:'Escolha o sexo.',PIN_DEVE_TER_6_NUMEROS:'O PIN deve ter 6 números.',ACEITE_OS_TERMOS:'Aceite os termos para continuar.',ALUNO_ENCONTRADO_USE_PRIMEIRO_ACESSO:'Você já é aluno! Use o primeiro acesso com e-mail e nascimento do cadastro.',MUITAS_TENTATIVAS_TENTE_MAIS_TARDE:'Muitas tentativas. Tente mais tarde.',VALIDACAO_EXPIRADA:'A validação expirou. Comece de novo.'};
 let token=null;try{token=sessionStorage.getItem('clubpop_token')}catch{}
 async function call(route,opts={},query=''){const r=await fetch('/api/auth?route='+route+query,{...opts,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},cache:'no-store'});const d=await r.json().catch(()=>({}));if(!r.ok||!d.ok){const e=Error(ERR[d.error]||d.error||'Não foi possível concluir agora.');e.code=d.error;e.status=r.status;throw e}return d}
 const msg=t=>{$('msg').textContent=t||''};
@@ -198,9 +198,13 @@ const busy=(b,on)=>{b.disabled=on};
 $('enter').onclick=async()=>{const cpf=digits($('cpf').value),pin=digits($('pin').value);if(cpf.length!==11||pin.length!==6)return msg('Informe CPF e PIN de 6 números.');busy($('enter'),true);msg('Entrando…');
  try{const d=await call('login',{method:'POST',body:JSON.stringify({cpf,pin,app:'live',rememberDevice:$('remember').checked})});saveToken(d.token,$('remember').checked);boot()}catch(e){msg(e.message)}finally{busy($('enter'),false)}};
 let challenge='';
-$('validate').onclick=async()=>{const cpf=digits($('fCpf').value),email=$('fEmail').value.trim(),birthDate=$('fBirth').value;if(cpf.length!==11||!email||!birthDate)return msg('Preencha CPF, e-mail e data de nascimento.');busy($('validate'),true);msg('Verificando…');
+// Aluno nunca fica de fora: não encontrado, dados que não conferem ou cadastro incompleto → pré-cadastro e entra.
+const PRE={NAO_ENCONTRADO:['Não encontramos esse CPF entre os alunos.','Tudo bem: você já pode treinar. Complete os dados e entre; a recepção confere seu cadastro depois.'],
+ DADOS_NAO_CONFEREM:['Seu e-mail ou nascimento não bate com o cadastro da academia.','Sem problema: entre agora pelo Pop Live. A recepção confere e acerta seu cadastro depois.'],
+ CADASTRO_INCOMPLETO:['Seu cadastro na academia está incompleto.','Sem problema: entre agora pelo Pop Live. A recepção completa seu cadastro depois.']};
+$('validate').onclick=async()=>{const cpf=digits($('fCpf').value),email=$('fEmail').value.trim(),birthDate=$('fBirth').value;if(cpf.length!==11||!email||!birthDate)return msg('Preencha CPF, e-mail e data de nascimento.');busy($('validate'),true);msg('Procurando seu cadastro na academia…');
  try{const d=await call('first-access',{method:'POST',body:JSON.stringify({cpf,email,birthDate,app:'live'})});challenge=d.challenge;$('pinHello').textContent='Olá, '+(d.member?.firstName||'aluno')+'! Encontramos seu cadastro.';step('stPin')}
- catch(e){if(e.code==='NAO_ENCONTRADO'){step('stSignup');$('sCpf').value=$('fCpf').value;$('sEmail').value=email;$('sBirth').value=birthDate}else msg(e.message)}finally{busy($('validate'),false)}};
+ catch(e){const p=PRE[e.code];if(p){step('stSignup');$('sBoxT').textContent=p[0];$('sBoxP').textContent=p[1];$('sCpf').value=$('fCpf').value;$('sEmail').value=email;$('sBirth').value=birthDate}else msg(e.message)}finally{busy($('validate'),false)}};
 $('createPin').onclick=async()=>{const pin=digits($('nPin').value);if(pin.length!==6||pin!==digits($('nPin2').value))return msg('Os PINs devem ter 6 números e ser iguais.');busy($('createPin'),true);
  try{const d=await call('create-pin',{method:'POST',body:JSON.stringify({challenge,pin,app:'live',rememberDevice:false})});if(!d.token)throw Error('Não foi possível entrar agora.');saveToken(d.token,false);boot()}catch(e){msg(e.message)}finally{busy($('createPin'),false)}};
 $('signup').onclick=async()=>{const pin=digits($('sPin').value);if(pin.length!==6||pin!==digits($('sPin2').value))return msg('Os PINs devem ter 6 números e ser iguais.');busy($('signup'),true);msg('Criando sua conta…');
@@ -393,7 +397,7 @@ async function boot(){
  try{me=(await call('me')).member}catch(e){if(e.status===401||e.status===403){try{sessionStorage.removeItem('clubpop_token')}catch{}token=null;$('access').classList.remove('hide');step('stLogin');if(e.code==='CONTRATO_INATIVO')msg('Entre com seu CPF e PIN para usar o Pop Live.');return}msg(e.message);return}
  $('access').classList.add('hide');$('dash').classList.remove('hide');$('tabs').classList.remove('hide');$('toEntry').classList.add('hide');
  const club=me.scope!=='live';try{sessionStorage.setItem('clubpop_scope',club?'club':'live')}catch{}document.querySelectorAll('#tabNav .club').forEach(a=>a.classList.toggle('hide',!club));$('logout').classList.toggle('hide',club);$('tabNav').style.setProperty('--n',club?6:3);$('profileBtn').classList.toggle('hide',!club);if(club)fetch('/api/auth?route=profile-photo',{headers:{Authorization:'Bearer '+token},cache:'no-store'}).then(r=>r.json()).then(d=>{if(d.ok&&d.photoUrl){const b=$('profileBtn');b.style.background='#111 center/cover url("'+d.photoUrl+'")';b.style.color='transparent'}}).catch(()=>{});$('profileBtn').textContent=(String(me.firstName||'A').trim()[0]||'A').toUpperCase()+(String(me.lastName||'').trim()[0]||'').toUpperCase();
- $('hello').textContent='Olá, '+String(me.firstName||'').trim().split(/\s+/)[0]+'!';$('who').textContent=club?'Aluno Club Pop':'Pop Live';
+ $('hello').textContent='Olá, '+String(me.firstName||'').trim().split(/\s+/)[0]+'!';$('who').textContent=club?'Aluno Club Pop':me.pendingValidation?'Pop Live · cadastro em validação':'Pop Live';
  // Entrada rápida: agendado numa aula que já está aberta para check-in → abre direto a tela da aula (bike sugerida e peso).
  // "‹ Pop Live" de lá volta com ?home=1 e não redireciona de novo.
  if(!new URLSearchParams(location.search).has('home')){let last='bike';try{last=localStorage.getItem('clubpop_active_unit')==='gym'?'gym':'bike'}catch{}

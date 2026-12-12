@@ -40,7 +40,8 @@ const visitor={name:'Marina Alves',cpf:'11144477735',birthDate:'1994-04-12',sex:
 // Validation and the student guard.
 assert.equal((await call('/auth/pop-live-signup',{...visitor,cpf:'11111111111'})).body.error,'CPF_INVALIDO');
 assert.equal((await call('/auth/pop-live-signup',{...visitor,terms:false})).body.error,'ACEITE_OS_TERMOS');
-assert.equal((await call('/auth/pop-live-signup',{...visitor,cpf:'52998224725'})).body.error,'ALUNO_ENCONTRADO_USE_PRIMEIRO_ACESSO');
+// Data that match the EVO student: first access, not the pre-registration.
+assert.equal((await call('/auth/pop-live-signup',{...visitor,cpf:'52998224725',email:'ana@exemplo.com',birthDate:'1990-01-01'})).body.error,'ALUNO_ENCONTRADO_USE_PRIMEIRO_ACESSO');
 // First access through Pop Live tells "not found" apart, so the app can offer the signup.
 assert.equal((await call('/auth/first-access',{cpf:visitor.cpf,email:visitor.email,birthDate:visitor.birthDate,app:'live'})).body.error,'NAO_ENCONTRADO');
 assert.equal((await call('/auth/first-access',{cpf:visitor.cpf,email:visitor.email,birthDate:visitor.birthDate})).body.error,'DADOS_NAO_CONFEREM');
@@ -58,9 +59,9 @@ const cl=await call('/pop-live/student?unit=gym&action=classes',null,vt);assert.
 const dash=await call('/pop-live/student?unit=gym&action=dash',null,vt);assert.equal(dash.status,200);assert.equal(dash.body.visitor,true);assert.equal(dash.body.scope,'live');
 assert.deepEqual(dash.body.events,[]);assert.deepEqual(dash.body.fit.week_classes,0);
 const health=await call('/pop-live/student?unit=gym&action=health',null,vt);assert.equal(health.body.health.sex,'F');assert.equal(health.body.health.birth_date,'1994-04-12');
-
+// Login: the Club Pop entry refuses the pre-registration (being validated); the Pop Live entry lets the visitor in.
 // Login: the Club Pop entry keeps the rule (no contract → refused); the Pop Live entry lets the visitor in.
-assert.equal((await call('/auth/login',{cpf:visitor.cpf,pin:visitor.pin})).body.error,'CONTRATO_INATIVO');
+assert.equal((await call('/auth/login',{cpf:visitor.cpf,pin:visitor.pin})).body.error,'CADASTRO_EM_VALIDACAO');
 const li=await call('/auth/login',{cpf:visitor.cpf,pin:visitor.pin,app:'live'});assert.equal(li.status,200);assert.equal(li.body.member.scope,'live');
 
 // A student entering through Pop Live: first access + PIN, full (Club) session.
