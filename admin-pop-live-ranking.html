@@ -10,7 +10,9 @@
 .poster[data-model="4"] .podium{height:252px;gap:14px;align-items:center;padding:22px 30px 0}.poster[data-model="4"] .pod-col,.poster[data-model="4"] .pod-col.first{width:260px;height:208px;display:grid;grid-template-columns:100px 1fr;grid-template-rows:1fr 55px;gap:5px;align-items:center;justify-items:center;border:2px solid var(--accent);border-radius:18px;background:#0c0719db;padding:7px}.poster[data-model="4"] .avatar,.poster[data-model="4"] .first .avatar{width:96px;height:96px;grid-row:1;grid-column:1}.poster[data-model="4"] .medal,.poster[data-model="4"] .first .medal{width:44px;height:44px;top:5px;right:4px;font-size:23px}.poster[data-model="4"] .pod-name{grid-row:1;grid-column:2;width:100%;background:transparent;color:white;font-size:25px;text-align:center}.poster[data-model="4"] .pod-cal{grid-row:2;grid-column:1/3;width:100%;height:47px;font-size:27px}.poster[data-model="4"] .step{display:none}.poster[data-model="4"] .crown{top:-29px;font-size:43px}.poster[data-model="4"] .rank-table{margin-top:30px;transform:scaleY(1.16);transform-origin:top center}.poster[data-model="4"] .summary{margin-top:116px}
 @media(max-width:700px){.toolbar{position:relative}.model-controls{width:100%}}
 
-.page-tag{position:absolute;left:0;right:0;bottom:14px;text-align:center;font:800 18px Arial,sans-serif;letter-spacing:.12em;color:rgba(255,255,255,.85);text-transform:uppercase;z-index:5}.page-tag[hidden]{display:none}
+/* Real-class images: the footer logo (already at the top) gives way to what the winner is judged on. */
+.poster.has-caption .footer{display:none!important}
+.page-tag{position:absolute;left:30px;right:30px;top:1398px;padding:16px 24px;border:3px solid var(--accent);border-radius:34px;background:#0b0718e6;box-shadow:0 0 20px #a22bca3b;text-align:center;font:900 26px/1.2 Arial,sans-serif;color:#fff;z-index:7}.page-tag small{display:block;margin-top:6px;font-size:16px;font-weight:800;color:rgba(255,255,255,.7);letter-spacing:.14em}.page-tag[hidden]{display:none}
 </style><style>
 body{background:#e9eff3;color:#fff}.poster{color:#fff}.ranking-editor{max-width:900px;margin:0 auto;padding:18px 22px 15px;background:#e9eff3;color:#18354b;font-family:Arial,sans-serif}.editor-topline{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:17px}.editor-topline strong{font-size:23px;display:block}.editor-topline small{display:block;color:#6c8190;margin-top:5px}.unit-switch{display:flex;background:#d8e2e9;border-radius:15px;padding:4px;gap:4px}.unit-switch button{border:0;background:transparent;border-radius:12px;padding:10px 14px;color:#18354b;font-weight:800;cursor:pointer}.unit-switch button.active{background:#fff;box-shadow:0 2px 7px #0002}.editor-fields{display:grid;grid-template-columns:1fr 1fr;gap:17px}.editor-fields label{font-weight:800;font-size:17px;display:block}.editor-fields select{appearance:auto;width:100%;margin-top:11px;padding:20px 16px;border-radius:22px;border:2px solid #c8d7df;background:white;color:#17354b;font-size:18px;font-weight:750;min-height:76px;cursor:pointer}.editor-bottom{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-top:17px}.color-dots{display:flex;gap:11px;align-items:center;flex-wrap:wrap}.color-dots button{width:32px;height:32px;border-radius:50%;border:3px solid #fff;cursor:pointer;box-shadow:0 0 0 1px #c3d0d7}.color-dots button.selected{outline:3px solid #1b415d;outline-offset:2px}.save-png{border:0;border-radius:14px;background:#173c58;color:#fff;font-weight:800;padding:13px 19px;cursor:pointer}.viewport{padding-top:12px}@media(max-width:600px){.ranking-editor{padding:14px}.editor-fields{gap:10px}.editor-fields label{font-size:13px}.editor-fields select{font-size:14px;padding:13px 8px;min-height:62px;border-radius:16px}.editor-topline{flex-wrap:wrap}.editor-bottom{flex-wrap:wrap}.save-png{width:100%}}
 </style><style id="ranking-footer-fix">
@@ -140,18 +142,20 @@ function refreshPodiumNames(){
 }
 function rankingPhoto(p){return /^\/api\/profile-photo\/image\/[0-9a-f-]{36}$/i.test(String(p?.photoUrl||''))?p.photoUrl:initialsAvatar(p?.name)}
 function rankingPhotoFallback(img,name){img.onerror=null;img.src=initialsAvatar(name)}
-let rankPages=[[]],rowHtml=()=>'';
+let rankPages=[[]],rowHtml=()=>'',rankCaption='';
 // Page k of the table: 4º-10º on the first page, then 7 students per page; the tag says which page it is.
 function paintRows(k){const page=rankPages[k]||[],tag=document.getElementById('pageTag');
  document.getElementById('rankRows').innerHTML=page.map((p,i)=>rowHtml(p,4+k*7+i)).join('');
- if(tag){tag.hidden=rankPages.length<2;tag.textContent='Página '+(k+1)+' de '+rankPages.length}}
+ // Caption: what the winner is judged on, plus the page when the class needs more than one image.
+ document.getElementById('poster').classList.toggle('has-caption',!!rankCaption);
+ if(tag){tag.hidden=!rankCaption;tag.textContent=rankCaption;if(rankPages.length>1){const pg=document.createElement('small');pg.textContent='PÁGINA '+(k+1)+' DE '+rankPages.length;tag.appendChild(pg)}}}
 // Ranking criteria from what the session stores per student (Bike): calories, distance and average cadence.
 let rankBy='kcal',lastStudents=[];
-const RANK_BY={kcal:{v:p=>Number(p.calories_estimated)||0,fmt:p=>fmtNumber(p.calories_estimated),unit:'kcal',col:'Calorias'},
- km:{v:p=>Number(p.distance_km)||0,fmt:p=>p.distance_km==null?'—':fmtNumber(p.distance_km),unit:'km',col:'Distância'},
- rpm:{v:p=>Number(p.rpm_avg)||0,fmt:p=>Number(p.rpm_avg)>0?String(Math.round(Number(p.rpm_avg))):'—',unit:'RPM',col:'Cadência'},
- sprint:{v:p=>p._sprint,fmt:p=>mmss(p._sprint),unit:'min',col:'Sprint'},
- zona:{v:p=>p._cueIn,fmt:p=>mmss(p._cueIn),unit:'min',col:'Na zona'}};
+const RANK_BY={kcal:{v:p=>Number(p.calories_estimated)||0,fmt:p=>fmtNumber(p.calories_estimated),unit:'kcal',col:'Calorias',cap:'Vencedor: maior gasto de calorias na aula'},
+ km:{v:p=>Number(p.distance_km)||0,fmt:p=>p.distance_km==null?'—':fmtNumber(p.distance_km),unit:'km',col:'Distância',cap:'Vencedor: maior distância percorrida na aula'},
+ rpm:{v:p=>Number(p.rpm_avg)||0,fmt:p=>Number(p.rpm_avg)>0?String(Math.round(Number(p.rpm_avg))):'—',unit:'RPM',col:'Cadência',cap:'Vencedor: maior cadência média (RPM) da aula'},
+ sprint:{v:p=>p._sprint,fmt:p=>mmss(p._sprint),unit:'min',col:'Sprint',cap:'Vencedor: maior tempo em sprint (acima de 110 RPM)'},
+ zona:{v:p=>p._cueIn,fmt:p=>mmss(p._cueIn),unit:'min',col:'Na zona',cap:'Vencedor: maior tempo no terreno comandado pelo professor'}};
 const mmss=x=>{x=Math.max(0,Math.round(Number(x)||0));return Math.floor(x/60)+':'+String(x%60).padStart(2,'0')};
 // Sprint: seconds above 110 RPM from the stored route (also older classes); zone: time on the teacher's terrain (sent by updated tablets).
 function rankExtras(p){let q={};try{q=JSON.parse(p.metric_quality_json||'{}')||{}}catch{}
@@ -163,7 +167,7 @@ function renderRealStudents(students){
  const zoneOk=students.some(p=>p._cueS>=60),zOpt=document.querySelector('#rankBy option[value="zona"]');if(zOpt)zOpt.hidden=zOpt.disabled=!zoneOk;
  if(rankBy==='zona'&&!zoneOk){rankBy='kcal';document.getElementById('rankBy').value='kcal'}
  const key=unit==='bike'&&RANK_BY[rankBy]?rankBy:'kcal',R=RANK_BY[key];
- document.getElementById('colMain').textContent=R.col;document.getElementById('colMetric').textContent=unit==='bike'?(key==='km'?'Calorias':'Distância'):'FC máxima';
+ rankCaption='🏆 '+R.cap;document.getElementById('colMain').textContent=R.col;document.getElementById('colMetric').textContent=unit==='bike'?(key==='km'?'Calorias':'Distância'):'FC máxima';
  document.querySelectorAll('.pod-unit').forEach(e=>e.textContent=R.unit);
  const ranked=[...students].sort((a,b)=>(R.v(b)-R.v(a))||((Number(b.calories_estimated)||0)-(Number(a.calories_estimated)||0)));
  const ids=[['gold',0],['silver',1],['bronze',2]];
