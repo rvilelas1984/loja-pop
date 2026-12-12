@@ -12,7 +12,7 @@ CREATE TABLE pop_live_devices(id INTEGER PRIMARY KEY,reference_number TEXT,displ
 CREATE TABLE pop_live_session_devices(session_id INTEGER,device_id INTEGER,member_id TEXT,PRIMARY KEY(session_id,device_id));
 CREATE TABLE checkin_reservation_snapshots(unit TEXT,session_id TEXT,activity_date TEXT,evo_member_id TEXT,member_name TEXT,checked_in INTEGER,removed INTEGER,status TEXT,slot_number INTEGER);
 CREATE TABLE members(id INTEGER PRIMARY KEY,evo_member_id TEXT,gym_client_id TEXT,birth_date TEXT,first_name TEXT,last_name TEXT,cpf_hash TEXT);
-CREATE TABLE pop_fit_profile(member_id INTEGER,height REAL,initial_weight REAL);
+CREATE TABLE pop_fit_profile(member_id INTEGER PRIMARY KEY,height REAL,initial_weight REAL,updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE pop_fit_entries(member_id INTEGER,weight REAL,updated_at TEXT);
 CREATE TABLE evo_member_master(unit TEXT,evo_member_id TEXT,personal_json TEXT,is_current INTEGER DEFAULT 1);
 `);
@@ -25,7 +25,7 @@ sql.exec(readFileSync(new URL('../migrations/20261105_pop_live_health_overrides.
 sql.exec(readFileSync(new URL('../migrations/20261105_pop_live_session_exclusions.sql',import.meta.url),'utf8'));
 const token='11111111-1111-4111-8111-111111111111',key='22222222-2222-4222-8222-222222222222';
 sql.prepare('INSERT INTO pop_live_app_tokens VALUES(?,1)').run(token);
-sql.exec("INSERT INTO evo_attendance_sessions VALUES('gym','123',date('now','-3 hours'),'23:59','Aula oficial','Professor','scheduled'); INSERT INTO pop_live_devices(id,reference_number,ble_identifier,active,device_type,unit_bike,unit_gym) VALUES(1,'21','AA:BB:CC:DD:EE:FF',1,'heart_rate',1,1); INSERT INTO members(id,evo_member_id,gym_client_id,birth_date,first_name,last_name) VALUES(1,'77','88','1986-01-01','Test','Student'); INSERT INTO pop_fit_profile VALUES(1,170,75); INSERT INTO evo_member_master(unit,evo_member_id,personal_json) VALUES('gym','88','{\"gender\":\"Female\"}');");
+sql.exec("INSERT INTO evo_attendance_sessions VALUES('gym','123',date('now','-3 hours'),'23:59','Aula oficial','Professor','scheduled'); INSERT INTO pop_live_devices(id,reference_number,ble_identifier,active,device_type,unit_bike,unit_gym) VALUES(1,'21','AA:BB:CC:DD:EE:FF',1,'heart_rate',1,1); INSERT INTO members(id,evo_member_id,gym_client_id,birth_date,first_name,last_name) VALUES(1,'77','88','1986-01-01','Test','Student'); INSERT INTO pop_fit_profile(member_id,height,initial_weight) VALUES(1,170,75); INSERT INTO evo_member_master(unit,evo_member_id,personal_json) VALUES('gym','88','{\"gender\":\"Female\"}');");
 const DB={prepare(query){let params=[];return {readOnly:/^SELECT/i.test(query.trim()),bind(...p){params=p;return this},async first(){return sql.prepare(query).get(...params)||null},async all(){return {results:sql.prepare(query).all(...params)}},async run(){const r=sql.prepare(query).run(...params);return {meta:{changes:r.changes,last_row_id:r.lastInsertRowid}}}}},async batch(items){sql.exec('BEGIN');try{const r=[];for(const i of items)r.push(i.readOnly?await i.all():await i.run());sql.exec('COMMIT');return r}catch(e){sql.exec('ROLLBACK');throw e}}};
 const call=async(path,data,t=token)=>{const request=new Request('https://test'+path,{method:data?'POST':'GET',headers:{authorization:'Bearer '+t},body:data?JSON.stringify(data):undefined});return popLiveOperation(request,{DB},new URL(request.url),(body,status=200)=>({body,status}));};
 assert.equal((await call('/pop-live/classes?unit=gym',null,'bad')).status,401);
@@ -129,6 +129,12 @@ assert.equal(health.body.saved,true);
 assert.equal((await call(selectionRoute+'/lookup',{member_id:'88'})).body.member.sex,'m');
 assert.equal((await call(selectionRoute+'/lookup',{member_id:'88'})).body.member.weight,82);
 assert.equal(sql.prepare('SELECT count(*) n FROM pop_fit_weight_history').get().n,1);
+// Height missing in EVO: the teacher fills it (cm or metres); it lands in the Pop Fit profile, like the student's own edit.
+assert.equal((await call(selectionRoute+'/members/88/health',{height:'90'})).status,400);
+const tall=await call(selectionRoute+'/members/88/health',{height:'1,68'});
+assert.equal(tall.status,200);assert.equal(tall.body.height,168);
+assert.equal((await call(selectionRoute+'/lookup',{member_id:'88'})).body.member.height,168);
+assert.equal(sql.prepare('SELECT initial_weight w FROM pop_fit_profile WHERE member_id=1').get().w,75,'weight in the profile untouched');
 
 assert.equal((await call(selectionRoute+'/select-member',{member_id:'88'})).body.selected,true);
 assert.equal(sql.prepare('SELECT COUNT(*) n FROM pop_live_selected_members').get().n,1);
