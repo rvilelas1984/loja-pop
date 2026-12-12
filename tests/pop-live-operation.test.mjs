@@ -67,12 +67,13 @@ assert.equal(JSON.parse(sql.prepare('SELECT results_json FROM pop_live_sessions 
 assert.equal((await call(route+'/finish',{operation_key:key,finished_at:started+10000,people})).body.session.finished_at,started+10000);
 // Vencedores dos desafios da aula: o tablet envia o pódio no fim; repetir não duplica; dados fora do formato são recusados.
 {const ch=[{seq:1,type:'distance',title:'Corrida de distância',at:started+5000,podium:[{place:1,name:'Ana Paula',value:'0,80 km',bike:3,member_id:'88'},{place:2,name:'Bruno',value:'0,70 km',bike:5,member_id:null}]},
- {seq:2,type:'teams',title:'Equipes Secretas',podium:[{place:1,name:'Equipe A',value:'1,20 km',members:[{name:'Ana Paula',bike:3,member_id:'88'},{name:'Caio',bike:7,member_id:null}]}]}];
+ {seq:2,type:'teams',title:'Equipes Secretas',podium:[{place:1,name:'Equipe A',value:'1,20 km',members:[{name:'Ana Paula',bike:3,member_id:'88',value:'0,70 km'},{name:'Caio',bike:7,member_id:null}]}]}];
  let r=await call(route+'/challenges',{operation_key:key,challenges:ch});assert.equal(r.status,200);assert.equal(r.body.saved,2);
  r=await call(route+'/challenges',{operation_key:key,challenges:ch});assert.equal(r.status,200);
  const sid=sql.prepare('SELECT id FROM pop_live_sessions WHERE started_at=?').get(started).id;
  assert.deepEqual(sql.prepare('SELECT seq,type,title FROM pop_live_class_challenges WHERE session_id=? ORDER BY seq').all(sid).map(x=>[x.seq,x.type,x.title]),[[1,'distance','Corrida de distância'],[2,'teams','Equipes Secretas']]);
- for(const bad of [[{...ch[0],type:'apagar'}],[{...ch[0],podium:[]}],[{...ch[0],podium:[{place:4,name:'X',value:'1'}]}],[{...ch[0],podium:[{place:1,name:'X',value:'1',member_id:'abc'}]}],[ch[0],ch[0]],'x'])
+ assert.deepEqual(JSON.parse(sql.prepare('SELECT podium_json FROM pop_live_class_challenges WHERE session_id=? AND seq=2').get(sid).podium_json)[0].members.map(m=>m.value??null),['0,70 km',null]);
+ for(const bad of [[{...ch[0],type:'apagar'}],[{...ch[1],podium:[{...ch[1].podium[0],members:[{name:'X',member_id:null,value:'x'.repeat(41)}]}]}],[{...ch[0],podium:[]}],[{...ch[0],podium:[{place:4,name:'X',value:'1'}]}],[{...ch[0],podium:[{place:1,name:'X',value:'1',member_id:'abc'}]}],[ch[0],ch[0]],'x'])
   assert.equal((await call(route+'/challenges',{operation_key:key,challenges:bad})).body.error,'DESAFIOS_INVALIDOS');
  assert.equal((await call(route+'/challenges',{operation_key:'00000000-0000-4000-8000-000000000000',challenges:ch})).body.error,'SESSAO_EM_OUTRO_APARELHO');}
 a=await call(route+'/close',{operation_key:key});assert.equal(a.body.saved,true);assert.equal(a.body.session.status,'closed');
