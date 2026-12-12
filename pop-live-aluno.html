@@ -130,6 +130,46 @@ h2{margin:0;font-size:24px;line-height:1.15;text-wrap:balance}
 .view.vw.typing .wblock{margin:0;padding:12px 12px 14px}
 .view.vw.typing .stack{margin-top:4px}
 
+/* entrada rápida: tudo em uma tela (aula, telão/individual, bike sugerida, peso) */
+.view.scroll{overflow:auto}
+.ecls{border-radius:22px;border:2px solid var(--pink);padding:14px 14px 12px;display:grid;gap:5px;background:linear-gradient(165deg,#1f3568 0%,#1f1a36 60%,#1a1326 100%)}
+.ecls.u-gym{background:linear-gradient(165deg,#4a2468 0%,#241a36 60%,#1a1326 100%)}
+.ecls .row{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.ecls .tgs{display:flex;gap:6px;flex-wrap:wrap}
+.tg.ok{background:#46d98a26;color:#8ff0bb;border-color:#46d98a66}
+.ecls .tm{font-size:34px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+.ecls h3{margin:0;font-size:19px}.ecls .mt{font-size:13px;color:var(--muted)}
+.swapcls{font-size:13px;font-weight:800;border:1px solid #ffffff40;border-radius:999px;padding:7px 11px;white-space:nowrap;background:#ffffff10}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{border:2px solid var(--line);background:var(--panel);border-radius:18px;padding:11px 10px;text-align:left;display:grid;gap:2px}
+.seg b{font-size:16px}.seg small{font-size:12px;color:var(--muted);line-height:1.25}
+.seg button.on{border-color:var(--pink);background:#ff58ae1c}
+.ebike{border-radius:22px;background:var(--panel);border:2px solid var(--line);padding:14px;display:flex;align-items:center;gap:14px}
+.ebike.sel{border-color:var(--ok)}
+.ebike .bn{flex:0 0 78px;height:78px;border-radius:50%;display:grid;place-items:center;font-size:36px;font-weight:900;background:linear-gradient(135deg,#ff58ae,#9b4dff);box-shadow:0 0 0 4px #46d98a55;font-variant-numeric:tabular-nums}
+.ebike .bn.none{background:var(--panel2);box-shadow:none;font-size:30px}
+.ebike .q{display:grid;gap:3px;flex:1;min-width:0}
+.ebike .q b{font-size:19px;line-height:1.15}.ebike .q small{color:var(--muted);font-size:12.5px}
+.ebike .other{justify-self:start;background:none;border:0;padding:2px 0;font-size:13px;font-weight:800;color:var(--pink);text-decoration:underline;text-underline-offset:3px}
+.ewt{border-radius:18px;background:var(--panel);border:2px solid var(--line);padding:10px 12px;display:flex;align-items:center;gap:10px}
+.ewt.warn{border-color:#ffd34d;background:#ffd34d12}
+.ewt .lab{flex:1;display:grid;min-width:0}.ewt .lab b{font-size:15px}.ewt .lab small{font-size:12px;color:var(--muted)}
+.ewt.warn .lab small{color:#ffd34d}
+.ewt .ctl{display:flex;align-items:center;gap:6px}
+.ewt .ctl button{width:38px;height:38px;border-radius:12px;border:0;background:var(--panel2);font-size:20px;font-weight:800}
+.ewt input{width:74px;text-align:center;font:900 20px system-ui;color:#fff;background:transparent;border:0;border-bottom:2px dashed #ffffff40;padding:2px 0;font-variant-numeric:tabular-nums}
+.ewt input:focus{outline:none;border-bottom-color:var(--pink)}
+.ewt .u{font-size:12px;color:var(--muted);font-weight:700}
+.esheet{position:fixed;inset:0;z-index:30;background:#000a;display:flex;align-items:flex-end;justify-content:center}
+.esheet .in{width:min(480px,100%);background:#1b1429;border-radius:26px 26px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px));display:grid;gap:12px;max-height:88dvh;overflow:auto}
+.esheet .bar{width:44px;height:5px;border-radius:9px;background:#ffffff30;justify-self:center}
+.egrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.egrid button{aspect-ratio:1;border-radius:50%;border:2px solid var(--line);background:var(--panel2);font-weight:900;font-size:18px;padding:0;font-variant-numeric:tabular-nums}
+.egrid button:disabled{opacity:.3;text-decoration:line-through}
+.egrid button.me{border-color:var(--ok);box-shadow:0 0 0 3px #46d98a44}
+.btn.ghost2{background:none;border:2px solid var(--line);color:var(--fg);font-size:15px;padding:13px}
+.luck{width:100%;border-radius:18px;border:2px dashed #ffd34d80;background:#ffd34d10;padding:12px;display:grid;gap:3px;text-align:center}
+.luck b{color:#ffd34d}.luck span{font-size:13px;color:var(--muted)}
 </style></head><body><div id="app"><div class="view" id="view"><div class="loading">Validando seu acesso ao Pop Live…</div></div></div>
 <div id="liveOverlay"><div style="height:52px;flex:none;display:flex;align-items:center;gap:12px;padding:0 15px;background:#171020;color:#fff"><button id="closeLive" type="button" style="border:0;background:#30213e;color:#fff;border-radius:10px;padding:9px 14px;font:inherit">← Voltar</button><strong style="font-size:14px">Bike Pop · Minha performance</strong></div><iframe id="liveFrame" title="Minha performance ao vivo" style="border:0;width:100%;flex:1;min-height:0" referrerpolicy="no-referrer" allow="screen-wake-lock"></iframe></div>
 <script src="/pop-live-frases.js"></script>
@@ -137,10 +177,10 @@ h2{margin:0;font-size:24px;line-height:1.15;text-wrap:balance}
 <script>
 function setH(){document.documentElement.style.setProperty('--app-h',Math.round(window.visualViewport?visualViewport.height:innerHeight)+'px')}setH();addEventListener('resize',setH);if(window.visualViewport)visualViewport.addEventListener('resize',setH);
 const token=sessionStorage.getItem('clubpop_token');
-const q=new URLSearchParams(location.search);let wantClass=q.get('class')||'';const wantUnit=['bike','gym'].includes(q.get('unit'))?q.get('unit'):'';
+const q=new URLSearchParams(location.search);let wantClass=q.get('class')||'';const wantMode=q.get('mode')==='solo'?'solo':'group';const wantUnit=['bike','gym'].includes(q.get('unit'))?q.get('unit'):'';
 const el=id=>document.getElementById(id),view=el('view');
 const UN={gym:{name:'Gym Pop',ico:'💗',sub:'Aulas de ginástica',type:'heart_rate',noun:'relógio',Noun:'Relógio'},bike:{name:'Bike Pop',ico:'🚴',sub:'Ciclismo indoor',type:'cadence',noun:'bike',Noun:'Bike'}};
-let st={screen:'boot',unit:'',classes:[],idx:0,cls:null,health:null,weight:0,height:null,devices:[],pick:null,busy:false,msg:'',done:null,name:''};
+let st={booked:false,slot:null,mode:'group',sheet:'',pickSrc:'',screen:'boot',unit:'',classes:[],idx:0,cls:null,health:null,weight:0,height:null,devices:[],pick:null,busy:false,msg:'',done:null,name:''};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function kg(v){return String(Number(v).toFixed(1)).replace('.',',')}
 async function request(path,opts={}){const r=await fetch(path,{...opts,headers:{Authorization:'Bearer '+token,...opts.headers},cache:'no-store'});const data=await r.json().catch(()=>({}));if(!r.ok||!data.ok){const e=Error(data.error||'Não foi possível concluir a operação');e.code=data.error||'';throw e}return data}
@@ -156,12 +196,12 @@ function msgBar(){return st.msg?'<p class="hint" role="alert" style="color:#ffd2
 function render(){
  let h='';
  if(st.screen==='unit')h=unitView();else if(st.screen==='bikeMode')h=bikeModeView();else if(st.screen==='classes')h=classesView();else if(st.screen==='cookie')h=cookieView();else if(st.screen==='monitor')h=monitorView();else if(st.screen==='weight')h=weightView();
- else if(st.screen==='watch')h=watchView();else if(st.screen==='confirm')h=confirmView();else if(st.screen==='done')h=doneView();else if(st.screen==='switch')h=switchView();
- else if(st.screen==='error')h='<div class="err"><p>'+esc(st.msg)+'</p><a class="btn ghost link" href="/pop-live.html">Voltar ao Pop Live</a></div>';
+ else if(st.screen==='entry')h=entryView();else if(st.screen==='watch')h=watchView();else if(st.screen==='confirm')h=confirmView();else if(st.screen==='done')h=doneView();else if(st.screen==='switch')h=switchView();
+ else if(st.screen==='error')h='<div class="err"><p>'+esc(st.msg)+'</p><a class="btn ghost link" href="/pop-live.html?home=1">Voltar ao Pop Live</a></div>';
  else h='<div class="loading">'+esc(st.msg||'Carregando…')+'</div>';
- view.innerHTML=h;view.classList.toggle('vw',st.screen==='weight');if(st.screen!=='weight')view.classList.remove('typing');if(st.screen==='cookie')startSorte();if(st.screen==='classes'){bindRail();if(window.PopLiveFrases)PopLiveFrases.fit(view)}}
+ view.innerHTML=h;view.classList.toggle('vw',st.screen==='weight');view.classList.toggle('scroll',st.screen==='entry');if(st.screen!=='weight')view.classList.remove('typing');if(st.screen==='cookie')startSorte();if(st.screen==='classes'){bindRail();if(window.PopLiveFrases)PopLiveFrases.fit(view)}}
 function unitView(){const last=localStorage.getItem('clubpop_active_unit');
- return '<div class="top"><div class="brand">POP <em>LIVE</em></div><a class="back" href="/pop-live.html">‹ Pop Live</a></div><div><div class="eyebrow">Olá, '+esc(st.name)+'</div><h2>Onde você vai treinar hoje?</h2></div><div class="units">'+['gym','bike'].map(k=>{const u=UN[k];return '<button class="unit" type="button" data-act="unit" data-k="'+k+'"><span class="ico" aria-hidden="true">'+u.ico+'</span><span><b>'+u.name+'</b><small>'+u.sub+'</small>'+(last===k?'<span class="last">Seu último treino</span>':'')+'</span><span class="go" aria-hidden="true">›</span></button>'}).join('')+'</div>'+msgBar()}
+ return '<div class="top"><div class="brand">POP <em>LIVE</em></div><a class="back" href="/pop-live.html?home=1">‹ Pop Live</a></div><div><div class="eyebrow">Olá, '+esc(st.name)+'</div><h2>Onde você vai treinar hoje?</h2></div><div class="units">'+['gym','bike'].map(k=>{const u=UN[k];return '<button class="unit" type="button" data-act="unit" data-k="'+k+'"><span class="ico" aria-hidden="true">'+u.ico+'</span><span><b>'+u.name+'</b><small>'+u.sub+'</small>'+(last===k?'<span class="last">Seu último treino</span>':'')+'</span><span class="go" aria-hidden="true">›</span></button>'}).join('')+'</div>'+msgBar()}
 // Bike Pop: aulas da grade ou pedal livre (Bike Pop Free, 45 min com o sensor lido pelo celular).
 function bikeModeView(){
  return '<div class="top"><div class="brand">POP <em>LIVE</em></div><button class="back" type="button" data-act="changeUnit">‹ Voltar</button></div><div><div class="eyebrow">Bike Pop</div><h2>Como você vai pedalar?</h2></div><div class="units">'
@@ -188,7 +228,7 @@ function monitorView(){
  +'<button class="unit" type="button" data-act="monGroup"><span class="ico" aria-hidden="true">📺</span><span><b>Em grupo</b><small>Você aparece no telão com a turma, no ranking e nas metas da aula</small></span><span class="go" aria-hidden="true">›</span></button>'
  +'<button class="unit" type="button" data-act="monSolo"><span class="ico" aria-hidden="true">📱</span><span><b>Individual</b><small>Siga o professor vendo seu RPM, distância e calorias só no seu celular. Você não aparece no telão</small></span><span class="go" aria-hidden="true">›</span></button></div>'+msgBar()}
 function cookieView(){
- return '<button class="back" type="button" data-act="toClasses">‹ Aulas</button><div><div class="eyebrow">Sorte do dia'+(st.name?' · '+esc(st.name):'')+'</div><h2 id="sdttl">Toque para revelar</h2></div><div id="cstage"></div><p class="hint" id="sdhint"></p>'
+ return '<button class="back" type="button" data-act="cookieNext">‹ Voltar</button><div><div class="eyebrow">Sorte do dia'+(st.name?' · '+esc(st.name):'')+'</div><h2 id="sdttl">Toque para revelar</h2></div><div id="cstage"></div><p class="hint" id="sdhint"></p>'
  +msgBar()+'<div class="stack"><button class="btn" type="button" id="cnext" data-act="cookieNext" disabled>Continuar</button><button class="btn ghost" type="button" id="cskip" data-act="cookieNext">Pular</button></div>'}
 function startSorte(){const stg=el('cstage');if(!stg||!window.PopLiveSorte||!window.PopLiveFrases)return;
  const id=PopLiveSorte.pick(st.name),q=PopLiveFrases.pick(st.name,PopLiveFrases.dailySeed());el('sdhint').textContent=PopLiveSorte.hint(id);
@@ -207,7 +247,7 @@ function readWeight(){const i=el('win');if(!i)return st.weight;let n=parseNum(i.
 function setWeight(n){st.weight=n;st.wDraft=null;const i=el('win');if(i)i.value=kg(n)}
 // Com o teclado aberto a tela encolhe: some o que é secundário e o campo digitado fica no centro.
 function keepVisible(t){setTimeout(()=>{if(document.activeElement===t)t.scrollIntoView({block:'center',behavior:'smooth'})},280)}
-view.addEventListener('focusin',e=>{const t=e.target;if(st.screen!=='weight'||!t.matches('input'))return;view.classList.add('typing');if(t.id==='win')t.select();keepVisible(t)});
+view.addEventListener('focusin',e=>{const t=e.target;if(!['weight','entry'].includes(st.screen)||!t.matches('input'))return;if(st.screen==='entry'){if(t.id==='win')t.select();keepVisible(t);return}view.classList.add('typing');if(t.id==='win')t.select();keepVisible(t)});
 view.addEventListener('focusout',()=>setTimeout(()=>{if(!view.contains(document.activeElement)||!document.activeElement.matches('input'))view.classList.remove('typing')},120));
 view.addEventListener('input',e=>{const t=e.target;if(t.id==='win'){t.value=maskKg(t.value);st.wDraft=t.value}else if(t.id==='hgt'){t.value=t.value.replace(/[^\d,.]/g,'');st.hDraft=t.value}});
 view.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('#win,#hgt')){e.preventDefault();e.target.blur()}});
@@ -215,6 +255,33 @@ view.addEventListener('change',e=>{if(e.target.id==='win'){const n=readWeight();
 if(window.visualViewport)visualViewport.addEventListener('resize',()=>{const a=document.activeElement;if(st.screen==='weight'&&a&&a.matches&&a.matches('#win,#hgt'))keepVisible(a)});
 function freeDevices(){return st.devices.filter(d=>d.device_type===UN[st.unit].type)}
 function devNum(d){return d.device_type==='cadence'?(d.bike_number||d.reference_number):d.reference_number}
+const LAST=u=>'clubpop_last_device_'+u;
+const STALE_DAYS=30;
+function weightDays(){const w=st.health&&st.health.weight_at;if(!w)return null;const t=new Date(Date.now()-3*3600e3).toISOString().slice(0,10);return Math.max(0,Math.round((new Date(t)-new Date(w))/864e5))}
+function weightStale(){const n=weightDays();return !(st.health&&Number(st.health.weight))||n==null||n>STALE_DAYS}
+// Bike sugerida: 1º a vaga do agendamento (EVO), 2º a última usada neste aparelho; só se estiver livre.
+function suggest(){const free=freeDevices().filter(d=>Number(d.available));
+ if(st.slot){const d=free.find(x=>String(devNum(x))===String(st.slot));if(d)return {d,src:'reservada no seu agendamento'}}
+ let last='';try{last=localStorage.getItem(LAST(st.unit))||''}catch{}
+ const d=last&&free.find(x=>String(x.reference_number)===last);return d?{d,src:'a última que você usou'}:null}
+function entryView(){const u=UN[st.unit],c=st.cls,canSolo=st.unit==='bike'&&st.booked&&c.source!=='manual',solo=canSolo&&st.mode==='solo',n=st.pick?devNum(st.pick):'',stale=weightStale(),needH=!st.height,days=weightDays();
+ const bike=solo?'':st.pick
+  ?'<div class="ebike sel"><div class="bn">'+esc(n)+'</div><div class="q"><b>Você está '+(st.unit==='bike'?'na Bike ':'com o relógio ')+esc(n)+'?</b><small>'+esc(st.pickSrc)+'</small><button class="other" type="button" data-act="pickOpen">Não, estou em '+(st.unit==='bike'?'outra bike':'outro relógio')+'</button></div></div>'
+  :'<div class="ebike"><div class="bn none">?</div><div class="q"><b>Qual é '+(st.unit==='bike'?'a sua bike':'o seu relógio')+'?</b><small>Toque para escolher '+(st.unit==='bike'?'a bike livre':'o relógio livre')+'</small><button class="other" type="button" data-act="pickOpen">Escolher '+u.noun+'</button></div></div>';
+ const wt='<div class="ewt'+(stale?' warn':'')+'"><div class="lab"><b>⚖️ Seu peso</b><small>'+(stale?(days==null?'confira seu peso de hoje':'informado há '+days+' dias · confira'):esc(daysAgo(st.health.weight_at)))+'</small></div><div class="ctl"><button type="button" data-act="wm" aria-label="Diminuir 0,5 kg">−</button><input id="win" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="Peso em kg" value="'+esc(st.wDraft!=null?st.wDraft:kg(st.weight))+'"><span class="u">kg</span><button type="button" data-act="wp" aria-label="Aumentar 0,5 kg">+</button></div></div>'
+  +(needH?'<div class="ewt warn"><div class="lab"><b>📏 Sua altura</b><small>falta no seu cadastro</small></div><div class="ctl"><input id="hgt" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="5" placeholder="175" aria-label="Altura em cm" value="'+esc(st.hDraft||'')+'"><span class="u">cm</span></div></div>':'');
+ const cta=solo?'📱 Treinar individual':st.pick?'Entrar na aula · '+u.Noun+' '+esc(n):'Escolher '+u.noun;
+ const sheet=st.sheet==='pick'?pickSheet():'';
+ return '<div class="top"><a class="back" href="/pop-live.html?home=1">‹ Pop Live</a><button class="unitpill" type="button" data-act="changeUnit" aria-label="Trocar unidade">'+u.ico+' '+u.name+' ▾</button></div>'
+ +'<div><div class="eyebrow">Olá'+(st.name?', '+esc(st.name):'')+'</div><h2>'+(st.booked||st.slot?'Sua aula já vai começar':'Bora treinar?')+'</h2></div>'
+ +'<div class="ecls u-'+st.unit+'"><div class="row"><div style="display:grid;gap:6px"><div class="tgs">'+(st.booked||st.slot?'<span class="tg ok">✓ Você está agendado</span>':'')+'<span class="tg">'+esc(dayLabel(c.activity_date)||'Hoje')+'</span></div><div class="tm">'+esc(String(c.start_time).slice(0,5))+'</div></div><button class="swapcls" type="button" data-act="swapClass">⇄ Trocar de aula</button></div><h3>'+esc(c.name)+'</h3><div class="mt">👤 '+esc(c.teacher||'Professor a confirmar')+'</div></div>'
+ +(canSolo?'<div class="seg"><button type="button" data-act="mode" data-m="group" class="'+(solo?'':'on')+'" aria-pressed="'+!solo+'"><b>📺 No telão</b><small>Com a turma, no ranking e nos desafios</small></button><button type="button" data-act="mode" data-m="solo" class="'+(solo?'on':'')+'" aria-pressed="'+solo+'"><b>📱 Individual</b><small>Só no seu celular, fora do telão</small></button></div>':'')
+ +bike+wt+msgBar()
+ +'<div class="stack"><button class="btn" type="button" data-act="enter"'+(st.busy?' disabled':'')+'>'+(st.busy?'Entrando…':cta)+'</button>'+(solo?'':'<p class="hint">Peso e '+u.noun+' são salvos junto com o check-in</p>')+'</div>'+sheet}
+function pickSheet(){const u=UN[st.unit],all=freeDevices();
+ return '<div class="esheet" data-act="pickClose"><div class="in" role="dialog" aria-label="Escolher '+u.noun+'"><div class="bar"></div><h2 style="font-size:20px">'+(st.unit==='bike'?'Em qual bike você está?':'Qual é o seu relógio?')+'</h2><p class="hint" style="text-align:left">Riscados: em uso por outro aluno. <button class="back" type="button" data-act="pickRefresh" style="display:inline;text-decoration:underline">Atualizar</button></p>'
+ +(all.length?'<div class="egrid">'+all.map(d=>{const f=Number(d.available),me=st.pick&&d.reference_number===st.pick.reference_number;return '<button type="button" data-act="epick" data-ref="'+esc(d.reference_number)+'"'+(f?'':' disabled')+(me?' class="me"':'')+' aria-label="'+u.Noun+' '+esc(devNum(d))+(f?', livre':', em uso')+'">'+esc(devNum(d))+'</button>'}).join('')+'</div>':'<p class="muted">Nenhum '+u.noun+' cadastrado para esta unidade.</p>')
+ +'<button class="btn ghost2" type="button" data-act="pickClose">Cancelar</button></div></div>'}
 function watchView(){const u=UN[st.unit],all=freeDevices(),free=all.filter(d=>Number(d.available)).length,N=all.length;
  let body;
  if(!N)body='<div class="err"><p>Nenhum '+u.noun+' cadastrado para esta unidade.</p></div>';
@@ -228,7 +295,7 @@ function switchView(){const n=devNum(st.pick);
   return '<button class="back" type="button" data-act="toWatch">‹ Escolher outra bike</button>'+steps(2,2)+'<div><div class="eyebrow">Trocar de bike · passo 2 de 2</div><h2>Trocar da bike '+esc(st.done.number)+' para a bike '+esc(n)+'?</h2></div><div class="wbox"><div class="wdraw" role="img" aria-label="Bike '+esc(n)+'"><div class="strap t"></div><div class="body"><b>'+esc(n)+'</b><small>nova bike</small></div><div class="strap b"></div></div></div><p class="muted">Seu treino continua: a distância, as calorias e o tempo da bike '+esc(st.done.number)+' ficam com você e somam com a bike '+esc(n)+'.</p>'+msgBar()+'<div class="stack"><button class="btn" type="button" data-act="switchDo"'+(st.busy?' disabled':'')+'>'+(st.busy?'Trocando…':'✓ Confirmar troca')+'</button></div>'}
 function doneView(){const u=UN[st.unit],d=st.done;
  return '<div class="done"><div class="check" aria-hidden="true">✓</div><div class="eyebrow">'+(d.switched?'Bike trocada · antes na bike '+esc(d.from):d.already?'Você já estava na aula':'Check-in feito')+'</div><h2>'+esc(st.cls.name)+'</h2><div class="num" aria-label="'+u.Noun+' '+esc(d.number)+'">'+esc(d.number)+'</div><p class="muted">'+(st.unit==='bike'?(d.switched?'Suba na bike '+esc(d.number)+' e continue pedalando. Seu treino continua de onde parou; o tablet conecta a bike nova em alguns segundos.':'Suba na bike '+esc(d.number)+' e comece a pedalar.'):'Coloque o relógio '+esc(d.number)+' no pulso. O tablet do professor conecta em instantes e você aparece na TV.')+'</p></div>'
- +'<div class="stack">'+(st.unit==='bike'?'<a id="monitorBike" class="btn hide link" href="#" rel="noopener">🚴 Monitore sua aula →</a><p id="monitorBikeStatus" class="hint hide"></p><button class="btn ghost" type="button" data-act="switchOpen">🔁 Trocar de bike</button><p class="hint">A bike quebrou? Troque sem perder o seu treino.</p>':'')+'<a class="btn ghost link" href="/pop-live.html">Voltar ao Pop Live</a></div>'}
+ +(window.PopLiveFrases&&!PopLiveFrases.isOpen(PopLiveFrases.dailySeed())&&!d.switched?'<button class="luck" type="button" data-act="luck"><b>🥠 Sua sorte do dia</b><span>Toque para revelar</span></button>':'')+'<div class="stack">'+(st.unit==='bike'?'<a id="monitorBike" class="btn hide link" href="#" rel="noopener">🚴 Monitore sua aula →</a><p id="monitorBikeStatus" class="hint hide"></p><button class="btn ghost" type="button" data-act="switchOpen">🔁 Trocar de bike</button><p class="hint">A bike quebrou? Troque sem perder o seu treino.</p>':'')+'<a class="btn ghost link" href="/pop-live.html?home=1">Voltar ao Pop Live</a></div>'}
 async function enableBikeMonitor(classId){if(st.unit!=='bike'||!classId)return;const button=el('monitorBike'),note=el('monitorBikeStatus');if(!button)return;note.textContent='Preparando monitoramento seguro…';note.classList.remove('hide');
  try{const r=await fetch('https://pop-live-performance-lab.renato-vilelas-personal.workers.dev/student-ticket',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({class_id:classId}),cache:'no-store'});const d=await r.json();if(!r.ok||!d.ok||!/^\d+$/.test(String(d.member_id||''))||!d.ticket)throw Error(d.error||'ACESSO_INDISPONIVEL');const url=new URL('https://pop-live-performance-lab.renato-vilelas-personal.workers.dev/');url.searchParams.set('ticket',d.ticket);url.searchParams.set('member',String(d.member_id));button.href=url.toString();button.classList.remove('hide');note.classList.add('hide')}catch(e){note.textContent='Não foi possível abrir o monitoramento. Seu check-in continua confirmado.'}}
 if(window.PopLiveFrases)PopLiveFrases.bind(view);
@@ -240,15 +307,43 @@ const firstStep=()=>window.PopLiveFrases&&!PopLiveFrases.isOpen(PopLiveFrases.da
 async function openClass(i){const c=st.classes[i];if(!c||st.busy)return;st.cls=c;st.busy=true;st.screen='boot';st.msg='Verificando sua aula…';render();
  try{const ex=await request(API(st.unit)+'&action=status&class_id='+encodeURIComponent(c.id));
   if(ex.already_registered){st.done={number:ex.device_number,already:true};st.busy=false;go('done');enableBikeMonitor(c.id);return}
-  const h=(await request(API(st.unit)+'&action=health')).health;st.health=h;st.height=h.height||null;st.weight=Number(h.weight)||70;st.wDraft=null;st.hDraft='';st.busy=false;go(st.unit==='bike'&&ex.booked?'monitor':firstStep())}
+  st.booked=!!ex.booked;st.slot=ex.slot||null;
+  const [hr]=await Promise.all([request(API(st.unit)+'&action=health'),loadDevices()]);const h=hr.health;
+  st.health=h;st.height=h.height||null;st.weight=Number(h.weight)||70;st.wDraft=null;st.hDraft='';st.mode=wantMode;st.sheet='';
+  const sg=suggest();st.pick=sg?sg.d:null;st.pickSrc=sg?sg.src:'';st.busy=false;go('entry')}
  catch(e){st.busy=false;go('classes',friendly(e))}}
 view.addEventListener('click',async ev=>{const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+ if(a==='pickClose'&&b.classList.contains('esheet')&&ev.target!==b)return;
+ if(a==='mode'){st.mode=b.dataset.m;st.msg='';render();return}
+ if(a==='pickOpen'){st.wDraft=el('win')?el('win').value:st.wDraft;st.sheet='pick';render();return}
+ if(a==='pickClose'){st.sheet='';render();return}
+ if(a==='pickRefresh'){try{await loadDevices()}catch(e){st.msg=friendly(e)}render();return}
+ if(a==='epick'){const d=st.devices.find(x=>String(x.reference_number)===b.dataset.ref);if(d){st.pick=d;st.pickSrc='você escolheu agora'}st.sheet='';st.msg='';render();return}
+ if(a==='swapClass'){if(!st.classes.length)await loadClasses(st.unit);else go('classes');return}
+ if(a==='luck'){go('cookie');return}
+ if(a==='enter'){if(st.busy)return;const solo=st.unit==='bike'&&st.booked&&st.cls.source!=='manual'&&st.mode==='solo';
+  if(!solo&&!st.pick){st.wDraft=el('win')?el('win').value:st.wDraft;st.sheet='pick';render();return}
+  const w=readWeight();if(!(w>=20&&w<=300)){st.msg='Confira o peso: digite entre 20 e 300 kg (ex.: 72,5).';render();return}setWeight(w);
+  let height=st.height;const hi=el('hgt');
+  if(hi){let hv=parseNum(hi.value);if(!(hv>0)){st.msg='Informe sua altura em cm (ex.: 175).';render();return}if(hv>=1&&hv<=2.5)hv*=100;height=Math.round(hv*10)/10;if(!(height>=100&&height<=230)){st.msg='Confira a altura: use 175 cm ou 1,75 m.';render();return}}
+  st.busy=true;st.msg='';render();
+  try{
+   // Peso: grava quando mudou, quando estava desatualizado ou faltava altura (o "informado há N dias" volta para hoje).
+   if(hi||weightStale()||w!==Number(st.health.weight))await request(API(st.unit)+'&action=health',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({weight:w,height})});
+   st.height=height;st.health={...st.health,weight:w,weight_at:new Date(Date.now()-3*3600e3).toISOString().slice(0,10)};st.hDraft='';
+   if(solo){await request(API('bike')+'&action=free-class',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({class_id:st.cls.id,choice:'individual'})});location.href='/bike-pop-free.html?class='+encodeURIComponent(st.cls.id);return}
+   if(st.unit==='bike'&&st.booked)request(API('bike')+'&action=free-class',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({class_id:st.cls.id,choice:'group'})}).catch(()=>{});
+   const r=await request(API(st.unit)+'&action=checkin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({class_id:st.cls.id,device_type:st.pick.device_type,device_number:String(st.pick.reference_number)})});
+   try{localStorage.setItem(LAST(st.unit),String(st.pick.reference_number))}catch{}
+   st.done={number:devNum(st.pick),already:!!r.already_checked_in};st.busy=false;go('done');enableBikeMonitor(st.cls.id)}
+  catch(e){st.busy=false;if(e.code==='ALUNO_OU_DISPOSITIVO_JA_ASSOCIADO'){try{await loadDevices()}catch{}st.pick=null;st.pickSrc='';st.msg='Essa '+(st.unit==='bike'?'bike':'unidade')+' acabou de ser ocupada. Escolha outra.';st.sheet='pick';render()}else{st.msg=friendly(e);render()}}
+  return}
  if(a==='unit'){if(b.dataset.k==='bike'){st.unit='bike';try{localStorage.setItem('clubpop_active_unit','bike')}catch{}go('bikeMode')}else await loadClasses(b.dataset.k)}
  else if(a==='bikeClasses')await loadClasses('bike');
  else if(a==='changeUnit'){st.msg='';go('unit')}
  else if(a==='open')await openClass(Number(b.dataset.i));
  else if(a==='toClasses')go('classes');
- else if(a==='cookieNext')go('weight');
+ else if(a==='cookieNext')go(st.done?'done':'weight');
  else if(a==='monGroup'){request(API('bike')+'&action=free-class',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({class_id:st.cls.id,choice:'group'})}).catch(()=>{});go(firstStep())}
  else if(a==='monSolo'){if(st.busy)return;st.busy=true;st.msg='';
   // Registra a escolha antes de abrir o Bike Pop Free: a partir daqui o aluno sai do telão desta aula.

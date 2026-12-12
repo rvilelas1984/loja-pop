@@ -54,4 +54,12 @@ assert.equal(sql.prepare('SELECT sex FROM pop_live_health_overrides').get().sex,
 assert.equal((await call('/pop-live/student?unit=gym&action=health',{weight:72,sex:'m'},t)).status,200);
 assert.equal((await L('health')).body.health.sex,'M');assert.equal((await L('health')).body.health.height,170);
 assert.equal((await call('/pop-live/student?unit=gym&action=health',{weight:72,sex:'X'},t)).body.error,'SEXO_INVALIDO');
+// Entrada rápida: aula agendada de hoje aberta para check-in, com a vaga (bike) reservada; fora da janela não aparece.
+{const mid=String(800000000000+Number(sql.prepare('SELECT id FROM members ORDER BY id DESC LIMIT 1').get().id));
+ assert.equal((await L('booked-now')).body.class,null);
+ sql.exec(`INSERT INTO checkin_reservation_snapshots(unit,session_id,activity_date,evo_member_id,removed,slot_number) VALUES('gym','777','${day}','${mid}',0,7)`);
+ let q=(await L('booked-now')).body;assert.equal(q.class.id,'777');assert.equal(q.class.name,'Burn Pop');assert.equal(q.slot,7);
+ const later=new Date(now.getTime()+3*3600e3),hm2=pad(later.getUTCHours())+':'+pad(later.getUTCMinutes());
+ if(later.toISOString().slice(0,10)===day){sql.exec(`UPDATE evo_attendance_sessions SET start_time='${hm2}:00' WHERE id_activity_session='777'`);assert.equal((await L('booked-now')).body.class,null);sql.exec(`UPDATE evo_attendance_sessions SET start_time='${hm}:00' WHERE id_activity_session='777'`)}
+ sql.exec(`UPDATE checkin_reservation_snapshots SET removed=1`);assert.equal((await L('booked-now')).body.class,null);}
 console.log('ok');
