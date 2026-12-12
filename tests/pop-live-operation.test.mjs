@@ -49,6 +49,11 @@ assert.deepEqual(validateRules(distanceRules),{type:'distance',target:30,zone:0,
 const kmResult=consolidate([{member_id:'1',watch:'5',kcal:300,zones:[0,0,600,0,0],sensor_types:['cadence'],distance_km:12.4},{member_id:'2',watch:'6',kcal:250,zones:[0,0,600,0,0],sensor_types:['cadence'],distance_km:18.1}],2700,distanceRules,'bike');
 assert.equal(kmResult.progress,30.5);assert.equal(kmResult.achieved,true);
 assert.equal(consolidate([{member_id:'1',watch:'5',kcal:300,zones:[0,0,600,0,0],sensor_types:['cadence'],distance_km:10}],2700,distanceRules,'bike').achieved,false);
+// Teacher-zone time (Bike ranking): kept when consistent, dropped (never blocking the close) when not.
+{const base={member_id:'1',watch:'5',kcal:300,zones:[0,0,600,0,0],sensor_types:['cadence'],distance_km:10};
+ const ok=consolidate([{...base,cue_s:1200.4,cue_in:900.6}],2700,distanceRules,'bike').people[0];assert.deepEqual([ok.cue_s,ok.cue_in],[1200,901]);
+ for(const bad of [{cue_s:5000,cue_in:10},{cue_s:100,cue_in:500},{cue_s:-1,cue_in:0},{cue_s:'x',cue_in:1}]){const p=consolidate([{...base,...bad}],2700,distanceRules,'bike').people[0];assert.equal(p.cue_s,undefined)}
+ assert.equal(consolidate([base],2700,distanceRules,'bike').people[0].cue_s,undefined,'older tablets send nothing');}
 assert.equal((await call(route+'/start',{operation_key:key,rules:distanceRules})).body.error,'META_INVALIDA','Gym class cannot use a distance goal');
 a=await call(route+'/start',{operation_key:key,rules});assert.equal(a.body.session.status,'running');const started=a.body.session.started_at;
 assert.equal((await call(route+'/start',{operation_key:key,rules})).body.session.started_at,started);
