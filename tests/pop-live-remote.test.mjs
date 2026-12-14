@@ -96,7 +96,7 @@ for(const payload of [{},{work:5,rest:30,reps:8},{work:60,rest:30,reps:21},{work
  for(const kind of ['hiit-pause','hiit-resume','hiit-stop'])assert.equal((await call('/pop-live/remote/sessions/1/command',{method:'POST',body:{kind,payload:{}},cookie:COOKIE})).ok,true);}
 for(const payload of [{},{kind:'pop'},{kind:'relay',km:0,size:2},{kind:'relay',km:2,size:1},{kind:'survival'},{kind:'survival',cfg:[]}])assert.equal((await call('/pop-live/remote/sessions/1/command',{method:'POST',body:{kind:'class-start',payload},cookie:COOKIE})).error,'PEDIDO_INVALIDO');
 for(const payload of [{kind:'relay',km:2,size:2},{kind:'survival',cfg:{rpm:'80',metric:'rpm'}}])assert.equal((await call('/pop-live/remote/sessions/1/command',{method:'POST',body:{kind:'class-start',payload},cookie:COOKIE})).ok,true);
-for(const kind of ['class-go','class-stop','class-close'])assert.equal((await call('/pop-live/remote/sessions/1/command',{method:'POST',body:{kind,payload:{}},cookie:COOKIE})).ok,true);
+for(const kind of ['class-go','class-stop','class-close','session-finish'])assert.equal((await call('/pop-live/remote/sessions/1/command',{method:'POST',body:{kind,payload:{}},cookie:COOKIE})).ok,true);
 {const v=await call('/pop-live/remote/sessions/1/command',{method:'POST',body:{kind:'screen-view',payload:{pick:'tower',lock:true}},cookie:COOKIE});assert.equal(v.ok,true);
  const pv=await call('/pop-live/sessions/1/remote-poll',{method:'POST',body:{after:v.id-1}});assert.deepEqual(pv.commands.map(c=>[c.kind,c.payload]),[['screen-view',{pick:'tower',lock:true}]]);}
 // Login with e-mail works the same way (staff admin).
