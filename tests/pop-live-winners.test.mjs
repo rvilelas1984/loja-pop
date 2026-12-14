@@ -39,4 +39,10 @@ assert.equal(winnerText('Renato Silva',[{key:'km',value:'21,4 km'}],s),'🏆 Par
  const r2=await winnerCard(DB,g,body('101',[{key:'kcal',value:'512 kcal'}]),{...deps,phone:async(id,unit)=>{asked=unit;return '11999990000'}});
  assert.equal(r2.sent,true);assert.equal(asked,'gym');
  assert.equal(sent[2][2],'🏆 Parabéns, Daniela! Você conquistou o 1º lugar em Calorias (512 kcal) na aula Burn Pop das 18h15. Que treino! 💗🔥');}
+{const g={...s,id:11,unit:'gym',class_name:'Burn Pop'};sent=[];
+ assert.equal((await winnerCard(DB,g,body('101',[{key:'kcal_f',value:'540 kcal'}]),deps)).sent,true);
+ assert.equal(sent[2][2],'🏆 Parabéns, Daniela! Você conquistou o 1º lugar no Ranking Feminino (540 kcal) na aula Burn Pop das 18h15. Que treino! 💗🔥');
+ assert.equal((await winnerCard(DB,g,body('103',[{key:'kcal_m',value:'720 kcal'}]),deps)).sent,true);
+ await err(winnerCard(DB,g,body('104',[{key:'kcal_f',value:'1'},{key:'kcal_m',value:'2'}]),deps),'TITULOS_INVALIDOS');
+ await err(winnerCard(DB,{...g,unit:'bike',id:12},body('104',[{key:'kcal_f',value:'1'}]),deps),'TITULOS_INVALIDOS');}
 console.log('PASS pop-live-winners: validation, one send per student and class, no phone, retry after failure, limit of 5');
