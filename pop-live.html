@@ -404,9 +404,9 @@ async function boot(){
   const hits=await Promise.all([last,last==='bike'?'gym':'bike'].map(u=>call('pop-live-student',{},'&unit='+u+'&action=booked-now').catch(()=>null)));
   const hit=hits.find(h=>h&&h.class&&h.class.id);
   if(hit){try{localStorage.setItem('clubpop_active_unit',hit.unit)}catch{}location.replace('/pop-live-aluno.html?unit='+hit.unit+'&class='+encodeURIComponent(hit.class.id));return}}
- // Já treinou antes: abre direto nas aulas da última unidade (a troca fica no botão "trocar").
- let lu='';try{lu=localStorage.getItem('clubpop_active_unit')||''}catch{}
- if(['bike','gym'].includes(lu))pickUnit(lu,true);else paintDash();
+ // Sem aula identificada agora: o aluno escolhe a unidade (a última usada fica marcada). Abrir direto na
+ // última unidade levava alunos do Gym Pop para a agenda do Bike Pop.
+ showUnits();
 }
 addEventListener('pageshow',e=>{if(e.persisted&&picked)paintDash()});
 boot();
