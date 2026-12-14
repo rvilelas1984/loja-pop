@@ -75,7 +75,7 @@ body{background:#e9eff3;color:#fff}.poster{color:#fff}.ranking-editor{max-width:
 </style></head><body><div class="ranking-editor">
   <div class="editor-topline"><div><strong>Ranking da Aula</strong><small>Prévia do layout · indicadores demonstrativos</small></div><div class="unit-switch"><button id="bikeBtn" class="active" onclick="changeUnit('bike')">Bike Pop</button><button id="gymBtn" onclick="changeUnit('gym')">Gym Pop</button></div></div>
   <div class="editor-fields">
-    <label id="rankByBox" hidden>Ranking por<select id="rankBy" onchange="rankBy=this.value;renderRealStudents(lastStudents)"><option value="kcal">🔥 Calorias</option><option value="km">🚴 Distância</option><option value="rpm">⚙️ Cadência média (RPM)</option><option value="sprint">⚡ Sprint (110+ RPM)</option><option value="zona">🎯 Zona do professor</option><option value="geral">🏆 Geral (campeão de cada ranking)</option></select></label>
+    <label id="rankByBox" hidden>Ranking por<select id="rankBy" onchange="rankBy=this.value;renderRealStudents(lastStudents)"><option value="kcal">🔥 Calorias</option><option value="km">🚴 Distância</option><option value="sprint">⚡ Sprint (110+ RPM)</option><option value="zona">🎯 Zona do professor</option><option value="geral">🏆 Geral (campeão de cada ranking)</option></select></label>
     <label>Modelo de texto<select id="modelPicker" onchange="setModel(Number(this.value))"><option value="1">Modelo 1 — Pódio clássico</option><option value="2">Modelo 2 — Cards lado a lado</option><option value="3">Modelo 3 — Campeão em destaque</option><option value="4">Modelo 4 — Ranking completo</option></select></label>
     <label>Combinação de cores<select id="colorPicker" onchange="setColor(this.value)"><option value="purple">🟣 Roxo Neon</option><option value="rose">🩷 Rosa Pop</option><option value="blue">🔵 Azul Elétrico</option><option value="gold">🟡 Dourado</option><option value="mint">🟢 Verde Neon</option><option value="red">🔴 Vermelho</option><option value="trio-navy">Marinho, Marfim e Ouro</option><option value="trio-mint">Menta, Azul Meia-Noite e Coral</option><option value="trio-cream">Creme, Oliva e Tijolo</option></select></label>
   </div>
@@ -207,7 +207,7 @@ function renderRealStudents(students){
  const save=document.querySelector('.save-png');save.textContent=rankPages.length>1?'⬇ Salvar PNG 9:16 ('+rankPages.length+' páginas)':'⬇ Salvar PNG 9:16';save.title=rankPages.length>1?'Uma imagem por página: pódio + 7 alunos em cada, para ninguém ficar de fora':'';
 }
 // "Geral": the winner of each category; a student who wins several gets one card listing all of them.
-const GERAL=[['kcal','🔥','Calorias'],['km','🚴','Distância'],['rpm','⚙️','Cadência'],['sprint','⚡','Sprint'],['zona','🎯','Zona']];
+const GERAL=[['kcal','🔥','Calorias'],['km','🚴','Distância'],['sprint','⚡','Sprint'],['zona','🎯','Zona']];
 function renderGeral(students,zoneOk){
  const cats=GERAL.filter(([k])=>k!=='zona'||zoneOk),won=new Map(),given=[];
  for(const [k,icon,label] of cats){const R=RANK_BY[k];
