@@ -272,13 +272,15 @@ const POP_LIVE_WIN_IMG_BASE="https://club-pop-api.renato-vilelas-personal.worker
 // Parabéns ao 1º lugar de cada ranking da aula: celular do aluno (cadastro EVO, conta Pop Live ou aula experimental),
 // imagem no R2 e envio pelo ChatPro (como imagem; se recusar, como arquivo). Reads: one indexed member lookup per winner.
 function popLiveWinnerDeps(env,s){
- const tag=(memberId,label)=>({source:'pop_live_winner',unit:'bike',member:memberId,label});
+ const tag=(memberId,label)=>({source:'pop_live_winner',unit:s.unit,member:memberId,label});
  return {
   token:()=>[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,"0")).join(""),
-  phone:async raw=>{
+  // The class member_id is the unit's EVO id (Bike: evo_member_id, Gym: gym_client_id) or 800000000000+members.id.
+  phone:async(raw,unit)=>{
    const internal=/^800000\d+$/.test(raw)?Number(raw)-800000000000:null;
-   const m=internal?await env.DB.prepare("SELECT id,evo_member_id,gym_client_id FROM members WHERE id=?").bind(internal).first():await env.DB.prepare("SELECT id,evo_member_id,gym_client_id FROM members WHERE evo_member_id=? LIMIT 1").bind(Number(raw)).first();
-   return memberMobile(env,m||{id:-1,evo_member_id:raw},m?.gym_client_id||null);
+   const m=internal?await env.DB.prepare("SELECT id,evo_member_id,gym_client_id FROM members WHERE id=?").bind(internal).first():await env.DB.prepare(`SELECT id,evo_member_id,gym_client_id FROM members WHERE ${unit==='gym'?'gym_client_id':'evo_member_id'}=? LIMIT 1`).bind(Number(raw)).first();
+   if(m)return memberMobile(env,m,m.gym_client_id||null);
+   return internal?'':memberMobile(env,{id:-1,evo_member_id:unit==='gym'?null:raw},unit==='gym'?raw:null);
   },
   putImage:(key,bytes,type)=>env.MEDIA_BUCKET.put(key,bytes,{httpMetadata:{contentType:type,cacheControl:"public, max-age=2592000"}}),
   imageUrl:key=>POP_LIVE_WIN_IMG_BASE+key.slice("pop-live-win/".length),

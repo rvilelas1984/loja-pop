@@ -14,7 +14,8 @@ const err=async(p,code)=>{await assert.rejects(p,e=>e.message===code)};
 // Validation
 assert.equal(cleanTitles([{key:'rpm',value:'94 RPM'},{key:'rpm',value:'1'}]),null,'one title per ranking');
 assert.equal(cleanTitles([{key:'xx',value:'1'}]),null);
-await err(winnerCard(DB,{...s,unit:'gym'},body('101'),deps),'APENAS_BIKE');
+await err(winnerCard(DB,{...s,unit:'outra'},body('101'),deps),'UNIDADE_INVALIDA');
+await err(winnerCard(DB,{...s,id:8,unit:'gym'},body('101'),deps),'TITULOS_INVALIDOS');
 await err(winnerCard(DB,{...s,status:'running'},body('101'),deps),'AULA_NAO_ENCERRADA');
 await err(winnerCard(DB,s,body('999'),deps),'ALUNO_FORA_DA_AULA');
 await err(winnerCard(DB,s,{...body('101'),image:'data:image/png;base64,AAAA'},deps),'IMAGEM_INVALIDA');
@@ -33,4 +34,9 @@ fail=false;r=await winnerCard(DB,s,body('103'),deps);assert.equal(r.sent,true);
 assert.equal((await winnerCard(DB,s,body('104'),deps)).sent,true);assert.equal((await winnerCard(DB,s,body('105'),deps)).sent,true);
 await err(winnerCard(DB,s,body('106'),deps),'LIMITE_DE_VENCEDORES');
 assert.equal(winnerText('Renato Silva',[{key:'km',value:'21,4 km'}],s),'🏆 Parabéns, Renato! Você conquistou o 1º lugar em Distância (21,4 km) na aula Bike Pop Power das 18h15. Que pedal! 💜🚴');
+// Gym: the calorie champion (the Gym podium); the phone lookup knows the unit.
+{let asked;const g={...s,id:9,unit:'gym',class_name:'Burn Pop'};sent=[];
+ const r2=await winnerCard(DB,g,body('101',[{key:'kcal',value:'512 kcal'}]),{...deps,phone:async(id,unit)=>{asked=unit;return '11999990000'}});
+ assert.equal(r2.sent,true);assert.equal(asked,'gym');
+ assert.equal(sent[2][2],'🏆 Parabéns, Daniela! Você conquistou o 1º lugar em Calorias (512 kcal) na aula Burn Pop das 18h15. Que treino! 💗🔥');}
 console.log('PASS pop-live-winners: validation, one send per student and class, no phone, retry after failure, limit of 5');
