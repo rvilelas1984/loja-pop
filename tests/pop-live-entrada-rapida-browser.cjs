@@ -1,5 +1,5 @@
 // Pop Live (início): agendado numa aula aberta para check-in → abre direto a tela da aula; sem aula agendada,
-// abre nas aulas da última unidade (sem a escolha de unidade); ?home=1 (voltar da aula) não redireciona.
+// o aluno escolhe a unidade (a última usada fica marcada); ?home=1 (voltar da aula) não redireciona.
 const {chromium}=require('playwright');const path=require('path');const assert=require('assert');
 const base='file://'+path.join(__dirname,'..','pop-live.html');
 (async()=>{const b=await chromium.launch();
@@ -18,16 +18,21 @@ const base='file://'+path.join(__dirname,'..','pop-live.html');
  // agendado no Gym Pop agora (última unidade era Bike): abre a tela da aula do Gym Pop
  {const {p}=await open({booked:{gym:{id:'555',name:'Burn Pop'}},unit:'bike'});
   await p.waitForURL(/pop-live-aluno\.html\?unit=gym&class=555/,{timeout:5000});await p.close()}
- // sem aula agendada: fica no Pop Live, já nas aulas da última unidade, com atalho do Bike Pop Free
- {const {p,seen}=await open({unit:'bike'});await p.waitForFunction(()=>/Aula X/.test(document.body.innerText),null,{timeout:5000});
-  assert.ok(await p.isHidden('#unitPick'));assert.ok(await p.isVisible('#freeEntry'));
-  assert.strictEqual(seen.filter(u=>u.includes('booked-now')).length,2);await p.close()}
+ // sem aula identificada: escolhe a unidade, mesmo com uma unidade salva (aluno do Gym Pop não cai na agenda do Bike Pop)
+ for(const unit of ['bike','gym']){const {p,seen}=await open({unit});await p.waitForFunction(()=>!document.getElementById('dash').classList.contains('hide'),null,{timeout:5000});
+  await p.waitForTimeout(200);assert.ok(await p.isVisible('#unitPick'));assert.ok(await p.isHidden('#classesWrap'));
+  assert.ok(await p.isVisible('#unitPick .ucard[data-pick="'+unit+'"] .ulast'),'last unit is marked');
+  assert.strictEqual(seen.filter(u=>u.includes('booked-now')).length,2);
+  if(unit==='gym'){await p.click('#unitPick [data-pick="gym"]');await p.waitForFunction(()=>/Aula X/.test(document.body.innerText),null,{timeout:5000});
+   assert.ok(seen.some(u=>u.includes('route=pop-live-student')&&u.includes('unit=gym')));assert.ok(await p.isHidden('#freeEntry'))}
+  await p.close()}
  // primeira vez (sem unidade salva): mostra a escolha de unidade
  {const {p}=await open({});await p.waitForFunction(()=>!document.getElementById('dash').classList.contains('hide'),null,{timeout:5000});
   await p.waitForTimeout(200);assert.ok(await p.isVisible('#unitPick'));await p.close()}
  // voltando da aula (?home=1): não redireciona
  {const {p,seen}=await open({booked:{bike:{id:'7',name:'Bike Pop'}},unit:'bike',query:'?home=1'});
-  await p.waitForFunction(()=>/Aula X/.test(document.body.innerText),null,{timeout:5000});
+  await p.waitForFunction(()=>!document.getElementById('dash').classList.contains('hide'),null,{timeout:5000});await p.waitForTimeout(200);
+  assert.ok(await p.isVisible('#unitPick'));
   assert.ok(!p.url().includes('pop-live-aluno'));assert.strictEqual(seen.filter(u=>u.includes('booked-now')).length,0);await p.close()}
  await b.close();console.log('ok pop-live entrada rápida (início)');
 })().catch(e=>{console.error(e);process.exit(1)});
