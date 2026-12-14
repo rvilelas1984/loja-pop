@@ -96,8 +96,8 @@ h2{font:800 17px system-ui;margin:20px 0 6px}
 .uh{font:800 24px/1.15 system-ui;margin:0 0 4px}
 .ucard{display:flex;align-items:center;gap:14px;text-align:left;width:100%;padding:18px 16px;border-radius:22px;border:2px solid var(--line);background:var(--card);color:#fff;cursor:pointer;font:inherit}
 .ucard:hover,.ucard:focus-visible{border-color:var(--pink)}
-#unitPick .ucard+.ucard,#bikeMode .ucard+.ucard{margin-top:14px}
-#unitPick .uh,#bikeMode .uh{margin-bottom:14px}
+#unitPick .ucard+.ucard{margin-top:14px}
+#unitPick .uh{margin-bottom:14px}
 .uico{font-size:30px;width:56px;height:56px;border-radius:16px;background:#261b38;display:grid;place-items:center;flex:none}
 .ucard b{display:block;font-size:20px}.ucard small{display:block;color:var(--mut);font-size:14px}
 .ulast{display:inline-block;margin-top:6px;font:800 11.5px system-ui;font-style:normal;color:#2a0618;background:var(--pink);padding:3px 9px;border-radius:999px}
@@ -159,10 +159,8 @@ h2{font:800 17px system-ui;margin:20px 0 6px}
   <div class="top dtop"><div><p class="hi" id="hello" style="margin:0">Olá!</p><span class="badge" id="who"></span></div><a href="/perfil.html" id="profileBtn" class="hide" aria-label="Abrir perfil" style="width:48px;height:48px;border-radius:16px;background:#111;color:#fff;display:grid;place-items:center;font-weight:900;font-size:17px;box-shadow:0 0 0 3px #100d19,0 0 0 5px #fa4eaa"></a></div>
   <div id="unitPick"><p class="eyebrow">Passo 1</p><h2 class="uh">Onde você vai treinar hoje?</h2>
    <button type="button" class="ucard" data-pick="gym"><span class="uico" aria-hidden="true">💗</span><span><b>Gym Pop</b><small>Aulas de ginástica</small><em class="ulast hide">Seu último treino</em></span><span class="ugo" aria-hidden="true">›</span></button>
-   <button type="button" class="ucard" data-pick="bike"><span class="uico" aria-hidden="true">🚴</span><span><b>Bike Pop</b><small>Ciclismo indoor</small><em class="ulast hide">Seu último treino</em></span><span class="ugo" aria-hidden="true">›</span></button></div>
-  <div id="bikeMode" class="hide"><button type="button" class="back" id="bikeModeBack">← Voltar</button><p class="eyebrow">Passo 2 · Bike Pop</p><h2 class="uh">Como você vai pedalar?</h2>
-   <button type="button" class="ucard" id="bikeClasses"><span class="uico" aria-hidden="true">📅</span><span><b>Aulas do Bike Pop</b><small>Escolha uma aula da grade e faça o check-in</small></span><span class="ugo" aria-hidden="true">›</span></button>
-   <a class="ucard" href="/bike-pop-free.html" style="text-decoration:none"><span class="uico" aria-hidden="true">🚴‍♂️</span><span><b>Bike Pop Free</b><small>Pedale sozinho por até 45 minutos, acompanhando RPM, distância e calorias</small><em class="ulast" style="background:#62f0b6;color:#06281c">Novo</em></span><span class="ugo" aria-hidden="true">›</span></a></div>
+   <button type="button" class="ucard" data-pick="bike"><span class="uico" aria-hidden="true">🚴</span><span><b>Bike Pop</b><small>Aulas de ciclismo indoor</small><em class="ulast hide">Seu último treino</em></span><span class="ugo" aria-hidden="true">›</span></button>
+   <a class="ucard" id="freePick" href="/bike-pop-free.html" style="text-decoration:none"><span class="uico" aria-hidden="true">🚴‍♂️</span><span><b>Bike Pop Free</b><small>Pedale sozinho por até 45 minutos, acompanhando RPM, distância e calorias</small></span><span class="ugo" aria-hidden="true">›</span></a></div>
   <div id="unitBar" class="hide"><span class="eyebrow">Próximas aulas</span><button type="button" id="changeUnit" class="upill" aria-label="Trocar unidade"><span id="unitName"></span> · trocar ▾</button></div>
   <div id="classesWrap" class="hide">
   <div class="rail" id="rail" tabindex="0" aria-label="Aulas, deslize para o lado"><p class="mut" style="margin:auto">Carregando aulas…</p></div>
@@ -383,11 +381,9 @@ async function paintDash(){
  }catch(e){if(e.status===401){try{sessionStorage.removeItem('clubpop_token')}catch{}token=null;return boot()}$('rail').innerHTML='<p class="mut" style="margin:auto">'+esc(e.message)+'</p>'}
 }
 const UNAME={bike:'🚴 Bike Pop',gym:'💗 Gym Pop'};let picked=false;
-function showUnits(){picked=false;$('freeEntry').classList.add('hide');$('bikeMode').classList.add('hide');$('unitPick').classList.remove('hide');$('unitBar').classList.add('hide');$('classesWrap').classList.add('hide');$('evEntry').classList.add('hide');let last='';try{last=localStorage.getItem('clubpop_active_unit')||''}catch{}document.querySelectorAll('#unitPick .ucard').forEach(b=>b.querySelector('.ulast').classList.toggle('hide',b.dataset.pick!==last))}
-// Bike Pop: antes da grade, escolhe entre as aulas e o pedal livre (Bike Pop Free).
-function showBikeMode(){unit='bike';try{localStorage.setItem('clubpop_active_unit','bike')}catch{}$('unitPick').classList.add('hide');$('bikeMode').classList.remove('hide')}
-$('bikeModeBack').onclick=showUnits;$('bikeClasses').onclick=()=>pickUnit('bike',true);
-function pickUnit(u,fromMode){if(u==='bike'&&!fromMode){showBikeMode();return}unit=u;picked=true;try{localStorage.setItem('clubpop_active_unit',unit)}catch{}$('unitPick').classList.add('hide');$('bikeMode').classList.add('hide');$('unitBar').classList.remove('hide');$('classesWrap').classList.remove('hide');$('unitName').textContent=UNAME[u];$('freeEntry').classList.toggle('hide',u!=='bike');paintDash()}
+function showUnits(){picked=false;$('freeEntry').classList.add('hide');$('unitPick').classList.remove('hide');$('unitBar').classList.add('hide');$('classesWrap').classList.add('hide');$('evEntry').classList.add('hide');let last='';try{last=localStorage.getItem('clubpop_active_unit')||''}catch{}document.querySelectorAll('#unitPick [data-pick]').forEach(b=>b.querySelector('.ulast').classList.toggle('hide',b.dataset.pick!==last))}
+$('freePick').onclick=()=>{try{localStorage.setItem('clubpop_active_unit','bike')}catch{}};
+function pickUnit(u){unit=u;picked=true;try{localStorage.setItem('clubpop_active_unit',unit)}catch{}$('unitPick').classList.add('hide');$('unitBar').classList.remove('hide');$('classesWrap').classList.remove('hide');$('unitName').textContent=UNAME[u];$('freeEntry').classList.toggle('hide',u!=='bike');paintDash()}
 document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>pickUnit(b.dataset.pick));
 $('changeUnit').onclick=showUnits;
 
