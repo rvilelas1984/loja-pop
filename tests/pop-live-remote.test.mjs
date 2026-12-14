@@ -89,6 +89,14 @@ assert.equal((await call('/pop-live/remote/sessions/2/command',{method:'POST',bo
 poll=await call('/pop-live/sessions/1/remote-poll',{method:'POST',body:{after:c2.id}});
 assert.deepEqual(poll.commands.map(c=>[c.kind,c.payload]),[['rider-remove',{member_id:'965062',bike:7}],['rider-remove',{bike:12}]]);
 // Telas do telão: pedido de tela e de fixar vai ao tablet.
+// HIIT pelo celular: limites do tablet (10 s a 5 min, 1 a 20 repetições).
+for(const payload of [{},{work:5,rest:30,reps:8},{work:60,rest:30,reps:21},{work:'60',rest:30,reps:8}])assert.equal((await call('/pop-live/remote/sessions/1/command',{method:'POST',body:{kind:'hiit-start',payload},cookie:COOKIE})).error,'PEDIDO_INVALIDO');
+{const v=await call('/pop-live/remote/sessions/1/command',{method:'POST',body:{kind:'hiit-start',payload:{work:60,rest:30,reps:8}},cookie:COOKIE});assert.equal(v.ok,true);
+ const pv=await call('/pop-live/sessions/1/remote-poll',{method:'POST',body:{after:v.id-1}});assert.deepEqual(pv.commands.map(c=>[c.kind,c.payload]),[['hiit-start',{work:60,rest:30,reps:8}]]);
+ for(const kind of ['hiit-pause','hiit-resume','hiit-stop'])assert.equal((await call('/pop-live/remote/sessions/1/command',{method:'POST',body:{kind,payload:{}},cookie:COOKIE})).ok,true);}
+for(const payload of [{},{kind:'pop'},{kind:'relay',km:0,size:2},{kind:'relay',km:2,size:1},{kind:'survival'},{kind:'survival',cfg:[]}])assert.equal((await call('/pop-live/remote/sessions/1/command',{method:'POST',body:{kind:'class-start',payload},cookie:COOKIE})).error,'PEDIDO_INVALIDO');
+for(const payload of [{kind:'relay',km:2,size:2},{kind:'survival',cfg:{rpm:'80',metric:'rpm'}}])assert.equal((await call('/pop-live/remote/sessions/1/command',{method:'POST',body:{kind:'class-start',payload},cookie:COOKIE})).ok,true);
+for(const kind of ['class-go','class-stop','class-close'])assert.equal((await call('/pop-live/remote/sessions/1/command',{method:'POST',body:{kind,payload:{}},cookie:COOKIE})).ok,true);
 {const v=await call('/pop-live/remote/sessions/1/command',{method:'POST',body:{kind:'screen-view',payload:{pick:'tower',lock:true}},cookie:COOKIE});assert.equal(v.ok,true);
  const pv=await call('/pop-live/sessions/1/remote-poll',{method:'POST',body:{after:v.id-1}});assert.deepEqual(pv.commands.map(c=>[c.kind,c.payload]),[['screen-view',{pick:'tower',lock:true}]]);}
 // Login with e-mail works the same way (staff admin).
