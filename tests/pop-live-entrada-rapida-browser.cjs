@@ -27,8 +27,15 @@ const base='file://'+path.join(__dirname,'..','pop-live.html');
    assert.ok(seen.some(u=>u.includes('route=pop-live-student')&&u.includes('unit=gym')));assert.ok(await p.isHidden('#freeEntry'))}
   await p.close()}
  // primeira vez (sem unidade salva): mostra a escolha de unidade
- {const {p}=await open({});await p.waitForFunction(()=>!document.getElementById('dash').classList.contains('hide'),null,{timeout:5000});
-  await p.waitForTimeout(200);assert.ok(await p.isVisible('#unitPick'));await p.close()}
+ {const {p}=await open({});await p.setViewportSize({width:412,height:860});await p.waitForFunction(()=>!document.getElementById('dash').classList.contains('hide'),null,{timeout:5000});
+  await p.waitForTimeout(200);assert.ok(await p.isVisible('#unitPick'));
+  // três opções direto no passo 1: Gym Pop, Bike Pop e Bike Pop Free (sem o passo "Como você vai pedalar?")
+  assert.deepStrictEqual(await p.$$eval('#unitPick .ucard b',x=>x.map(e=>e.textContent)),['Gym Pop','Bike Pop','Bike Pop Free']);
+  assert.strictEqual(await p.getAttribute('#freePick','href'),'/bike-pop-free.html');
+  await p.screenshot({path:'test-output/pop-live-unidades.png'});
+  await p.click('#unitPick [data-pick="bike"]');await p.waitForFunction(()=>/Aula X/.test(document.body.innerText),null,{timeout:5000});
+  assert.ok(await p.isVisible('#classesWrap'));assert.strictEqual(await p.$('#bikeMode'),null);
+  await p.close()}
  // voltando da aula (?home=1): não redireciona
  {const {p,seen}=await open({booked:{bike:{id:'7',name:'Bike Pop'}},unit:'bike',query:'?home=1'});
   await p.waitForFunction(()=>!document.getElementById('dash').classList.contains('hide'),null,{timeout:5000});await p.waitForTimeout(200);

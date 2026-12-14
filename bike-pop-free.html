@@ -123,7 +123,25 @@ h2{font-size:26px;margin:0 0 8px;letter-spacing:-.02em;line-height:1.15}
 /* Iniciar treino: o tempo só começa no toque */
 .gobtn{width:100%;border:0;border-radius:2cqh;background:var(--pink);color:#2a0a1d;font-weight:900;font-size:max(20px,3.2cqh);padding:2.2cqh;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 6px 24px #ff4fa855;margin:.8cqh 0}
 .gohint{font-size:max(13px,1.7cqh);color:#d0bfe6;text-align:center}
+/* Treino em andamento: o RPM sobe e o tempo vai para baixo (o aluno vê o RPM com o celular no suporte). */
+.mon.going .timer{order:5}.mon.going .endbtn{order:6}
+.mon.popy.going .prpm{order:-2}.mon.popy.going .pprep{order:-1}.mon.popy.going .ptip{order:3}
+/* Popy interativo: incentivo quando o aluno fica fora da cadência */
+.coach{position:absolute;inset:0;z-index:4;display:none;align-items:center;justify-content:center;padding:5cqw;background:#08051099}
+.coach.on{display:flex;animation:cIn .25s ease-out}@keyframes cIn{from{opacity:0;transform:scale(.96)}}
+.coach .cbox{width:100%;border-radius:3cqh;padding:2.4cqh 5cqw;background:linear-gradient(150deg,#4b145b,#1c0a34);border:3px solid #ff8a9a;box-shadow:0 0 40px #ff4fa866;display:grid;gap:1.2cqh;text-align:center;justify-items:center}
+.coach .pav{width:9cqh;height:9cqh}
+.coach h3{margin:0;font-size:max(22px,3.6cqh);line-height:1.15}.coach p{margin:0;font-size:max(16px,2.3cqh);line-height:1.35;color:#f3e2ff}
+.coach .cr{display:flex;align-items:baseline;gap:3cqw;justify-content:center}.coach .cv{font-size:min(12cqh,28cqw);font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+.coach .ct{font-size:max(15px,2.2cqh);font-weight:800}.coach .ct b{font-size:max(22px,3.4cqh)}
+.coach .cbtn{display:flex;gap:10px;width:100%}.coach .cbtn button{flex:1;border-radius:14px;padding:1.4cqh 8px;font-weight:800;font-size:max(14px,1.9cqh);background:transparent;border:2px solid #6a3f8a;color:#e9dcf7}
+.coach.good .cbox{border-color:#3ee6a0;background:linear-gradient(150deg,#0f6b45,#0a3a28)}
+.ctog{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;border:2px solid #4a2a63;background:#241035;font-size:14px;line-height:1.35;color:#e7d6f5;margin-top:10px;flex:none;text-align:left;width:100%}
+.ctog b{color:#fff;font-size:15px}.ctog .sw{flex:none;width:46px;height:28px;border-radius:99px;background:#4a2a63;position:relative;transition:background .2s}.ctog .sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .2s}
+.ctog[aria-checked="true"]{border-color:var(--pink)}.ctog[aria-checked="true"] .sw{background:var(--pink)}.ctog[aria-checked="true"] .sw::after{left:21px}
+.pcoach{display:none;flex:none;font-size:max(11px,1.4cqh);font-weight:800;border-radius:99px;padding:.5cqh 1.2cqh;border:1.5px solid #8a4fb0;background:#1c0a34;color:#e7d6f5;white-space:nowrap}.pcoach.on{border-color:#3ee6a0;color:#9ff5cf}
 /* Painel do Popy durante o treino */
+.mon.popy #mLab{display:none}.mon.popy .pcoach{display:block}
 .mon.popy .hero,.mon.popy .ride,.mon.popy .metrics,.mon.popy .who{display:none}
 .mon.popy .timer .left{font-size:5.6cqh}
 .mon.popy #tstate{max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:.04em}
@@ -216,6 +234,7 @@ h2{font-size:26px;margin:0 0 8px;letter-spacing:-.02em;line-height:1.15}
  <section class="screen" id="sWk">
   <button class="back" type="button" id="wkBack">‹ Trocar treino</button><div class="steps" data-steps></div>
   <div class="scroll" id="wkBody"></div>
+  <button type="button" class="ctog" id="coachTog" role="switch" aria-checked="true"><span class="sw" aria-hidden="true"></span><span><b>Popy interativo</b><br>Se você ficar muito tempo fora da cadência, o Popy aparece para te ajudar a voltar.</span></button>
   <div class="wkbtn"><button class="cta ghost" type="button" id="wkSwap">Trocar treino</button><button class="cta" type="button" id="wkGo">Iniciar treino</button></div>
  </section>
 
@@ -232,7 +251,7 @@ h2{font-size:26px;margin:0 0 8px;letter-spacing:-.02em;line-height:1.15}
  </section>
 
  <section class="screen mon" id="sMon" aria-label="Monitoramento do pedal livre">
-  <header class="brand"><div class="mark"><span class="sym" aria-hidden="true">↗</span>BIKE POP</div><span class="lab" id="mLab">PEDAL LIVRE</span></header>
+  <header class="brand"><div class="mark"><span class="sym" aria-hidden="true">↗</span>BIKE POP</div><span class="lab" id="mLab">PEDAL LIVRE</span><button type="button" class="pcoach" id="pCoachTog" aria-label="Popy interativo"></button></header>
   <div class="who"><span><span id="mName"></span><span class="free-tag">Bike Pop Free</span></span><span id="mBike">Bike</span></div>
   <section class="timer" id="timer"><div class="tt"><span id="tTitle">TEMPO RESTANTE</span><span id="tstate">⏱ 45 MIN</span></div>
    <div id="tReady"><button type="button" class="gobtn" id="go"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>Iniciar treino</button>
@@ -265,6 +284,7 @@ h2{font-size:26px;margin:0 0 8px;letter-spacing:-.02em;line-height:1.15}
    <div class="metric"><div class="l">◎ RPM médio</div><div class="v" id="avg">0</div><small>desde o início</small></div>
   </div>
   <button class="endbtn" type="button" id="askEnd">Encerrar pedal livre</button>
+  <div class="coach" id="coach" role="alertdialog" aria-live="assertive" aria-labelledby="cTitle"><div class="cbox"><span class="pav" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="4" y="6" width="16" height="12" rx="5"/><circle cx="9" cy="12" r="1.3" fill="#fff"/><circle cx="15" cy="12" r="1.3" fill="#fff"/><path d="M12 3v3"/></svg></span><h3 id="cTitle">Vamos lá!</h3><p id="cMsg"></p><div class="cr"><span class="cv" id="cRpm">0</span><span class="ct">RPM<br>meta <b id="cMeta">—</b></span></div><p id="cHelp">Vou te ajudar a voltar à cadência da aula.</p><div class="cbtn" id="cBtns"><button type="button" id="cLater">Agora não</button><button type="button" id="cOff">Desligar o Popy interativo</button></div></div></div>
  </section>
 
  <section class="screen sum" id="sSum">
@@ -492,7 +512,7 @@ function startRide(r){ride=r;const saved=JSON.parse(localStorage.getItem(SAVE_KE
  localStorage.setItem(SAVE_KEY,JSON.stringify(S));
  show('sMon');keepAwake();paint();clearInterval(timer);timer=setInterval(tick,1000)}
 function setTimes(r){S.go=!!r.go;S.start=Date.parse(r.started_at);S.end=Date.parse(r.ends_at);const skew=Date.now()-S.start;if(Math.abs(skew)>12*3600e3){S.start=Date.now();S.end=S.start+LIMIT*1e3}
- $('tReady').hidden=S.go;$('tRun').hidden=!S.go;$('tTitle').textContent=S.go?'TEMPO RESTANTE':'PRONTO PARA COMEÇAR';
+ $('tReady').hidden=S.go;$('tRun').hidden=!S.go;$('sMon').classList.toggle('going',S.go);$('tTitle').textContent=S.go?'TEMPO RESTANTE':'PRONTO PARA COMEÇAR';
  $('askEnd').textContent=S.go?(S.plan?'Encerrar treino':'Encerrar pedal livre'):'Cancelar e liberar a bike';
  const ea=$('endAt');if(ea)ea.textContent=new Date(S.end).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
 $('go').onclick=async()=>{const b=$('go');b.disabled=true;
@@ -545,9 +565,34 @@ function paintPopy(el){const P=S.plan;let acc=0,i=0;for(;i<P.length-1;i++){if(el
  const w=$('pPosW');w.hidden=!pw;if(pw){w.textContent='Em '+pl+' s: '+(pn.pe?'FIQUE EM PÉ':'SENTE-SE');w.style.background=(pn.pe?'#ffa94d':'#5fe3ff')+'40';cue('p'+i+'-'+Math.round(off+pl))}
  // RPM: verde na meta, amarelo acima, vermelho abaixo (o texto troca de cor junto com o fundo)
  const z=!S.go||r===0&&el<3?'idle':r>=cur.lo&&r<=cur.hi?'ok':r>cur.hi?'acima':'abaixo',Z=ZONE[z],box=$('pRpm');
+ coach(z,r,cur,prep,el-acc);
  box.style.background=Z[0];box.style.borderColor=Z[1];box.style.color=Z[2];$('pRpmK').style.color=Z[3];$('pZone').textContent=S.go?Z[5]:'teste o sensor: pedale';$('pZone').style.color=Z[2];$('pRpmV').textContent=r;
  $('pTrack').style.background=Z[4];const pct=v=>Math.min(100,Math.max(0,v/150*100));
  $('pBand').style.left=pct(cur.lo)+'%';$('pBand').style.width=(pct(cur.hi)-pct(cur.lo))+'%';$('pBand').style.borderColor=Z[2];$('pDot').style.left=pct(r)+'%';$('pDot').style.background=Z[2]}
+// Popy interativo (padrão: ligado). Fora da meta por 20 s seguidos, o Popy abre um incentivo;
+// fecha sozinho quando o aluno volta para a cadência. Não aparece nos 15 s iniciais de cada trecho nem na contagem de troca.
+const COACH_KEY='bpf_popy_coach',COACH_AFTER=20,COACH_GRACE=15,COACH_REST=45;
+let coachOn=true;try{coachOn=localStorage.getItem(COACH_KEY)!=='off'}catch{}
+let offSince=0,coachShown=false,coachRest=0,coachGood=0;
+function paintCoachTog(){$('coachTog').setAttribute('aria-checked',coachOn);const t=$('pCoachTog');t.textContent=coachOn?'🤖 Popy interativo: ligado':'🤖 Popy interativo: desligado';t.classList.toggle('on',coachOn)}
+function setCoach(on){coachOn=on;try{localStorage.setItem(COACH_KEY,on?'on':'off')}catch{}if(!on)closeCoach(0);paintCoachTog()}
+function closeCoach(rest){coachShown=false;coachGood=0;offSince=0;coachRest=Date.now()+rest*1e3;const c=$('coach');c.classList.remove('on','good')}
+function coach(z,r,cur,prep,inBlock){const now=Date.now(),c=$('coach');
+ if(coachShown){$('cRpm').textContent=r;
+  if(z==='ok'){if(!coachGood){coachGood=now;c.classList.add('good');$('cTitle').textContent='Isso'+(name?', '+name:'')+'! 💪';$('cMsg').textContent='Você voltou para a cadência da aula.';$('cHelp').textContent='Continue assim!';$('cBtns').hidden=true;buzz()}
+   else if(now-coachGood>=1500)closeCoach(COACH_REST);return}
+  if(coachGood){coachGood=0;c.classList.remove('good');$('cBtns').hidden=false}
+  coachText(z,cur);if(!S.go||prep)closeCoach(COACH_REST);return}
+ if(!coachOn||!S.go||prep||inBlock<COACH_GRACE||(z!=='abaixo'&&z!=='acima')||now<coachRest){offSince=0;return}
+ if(!offSince){offSince=now;return}
+ if(now-offSince<COACH_AFTER*1e3)return;
+ coachShown=true;coachGood=0;$('cRpm').textContent=r;$('cBtns').hidden=false;c.classList.add('on');coachText(z,cur);buzz()}
+function coachText(z,cur){const n=name?', '+name:'';$('cMeta').textContent=cur.lo+'–'+cur.hi;$('cHelp').textContent='Vou te ajudar a voltar à cadência da aula.';
+ if(z==='abaixo'){$('cTitle').textContent='Vamos lá'+n+'! 🔥';$('cMsg').textContent='Dá para melhorar um pouco: acelere o giro até chegar em '+cur.lo+' RPM.'}
+ else{$('cTitle').textContent='Segura aí'+n+'! 😉';$('cMsg').textContent='Você está acima da meta: alivie o giro até ficar abaixo de '+cur.hi+' RPM.'}}
+$('coachTog').onclick=()=>setCoach(!coachOn);$('pCoachTog').onclick=()=>setCoach(!coachOn);
+$('cLater').onclick=()=>closeCoach(90);$('cOff').onclick=()=>setCoach(false);
+paintCoachTog();
 async function keepAwake(){try{if('wakeLock' in navigator&&document.visibilityState==='visible')wake=await navigator.wakeLock.request('screen')}catch{}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ride&&!ending){keepAwake();if(timer)tick()}});
 $('askEnd').onclick=()=>{if(!S.go){cancelReady();return}$('endTxt').textContent=S.plan?'Seu treino com o Popy é salvo até aqui e a bike fica livre para outra pessoa.':'Seu treino é salvo e a bike fica livre para outra pessoa. Se não encerrar, ele termina sozinho ao fim dos 45 minutos.';$('end').classList.add('on')};
@@ -557,7 +602,7 @@ async function cancelReady(){if(ending)return;ending=true;clearInterval(timer);t
  try{chr&&chr.removeEventListener('characteristicvaluechanged',onCsc);dev&&dev.gatt.connected&&dev.gatt.disconnect()}catch{}
  try{await req('free-finish',{ride:S.id,metrics:{seconds:0},reason:'user'})}catch{}
  localStorage.removeItem(SAVE_KEY);ride=null;S=null;ending=false;await loadBikes();show('sBikes')}
-async function finish(reason){if(ending)return;ending=true;clearInterval(timer);timer=null;
+async function finish(reason){if(ending)return;ending=true;closeCoach(0);clearInterval(timer);timer=null;
  try{chr&&chr.removeEventListener('characteristicvaluechanged',onCsc);dev&&dev.gatt.connected&&dev.gatt.disconnect()}catch{}
  try{wake&&wake.release()}catch{}
  const secs=Math.round(Math.max(0,Math.min(LIMIT,(Math.min(Date.now(),S.end)-S.start)/1e3)));
