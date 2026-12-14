@@ -268,6 +268,24 @@ async function memberMobile(env,member,gymId){
  return found.map(localPhone).find(x=>x.length===11)||"";
 }
 const POP_FREE_IMG_BASE="https://club-pop-api.renato-vilelas-personal.workers.dev/pop-free/img/";
+const POP_LIVE_WIN_IMG_BASE="https://club-pop-api.renato-vilelas-personal.workers.dev/pop-live-win/img/";
+// Parabéns ao 1º lugar de cada ranking da aula: celular do aluno (cadastro EVO, conta Pop Live ou aula experimental),
+// imagem no R2 e envio pelo ChatPro (como imagem; se recusar, como arquivo). Reads: one indexed member lookup per winner.
+function popLiveWinnerDeps(env,s){
+ const tag=(memberId,label)=>({source:'pop_live_winner',unit:'bike',member:memberId,label});
+ return {
+  token:()=>[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,"0")).join(""),
+  phone:async raw=>{
+   const internal=/^800000\d+$/.test(raw)?Number(raw)-800000000000:null;
+   const m=internal?await env.DB.prepare("SELECT id,evo_member_id,gym_client_id FROM members WHERE id=?").bind(internal).first():await env.DB.prepare("SELECT id,evo_member_id,gym_client_id FROM members WHERE evo_member_id=? LIMIT 1").bind(Number(raw)).first();
+   return memberMobile(env,m||{id:-1,evo_member_id:raw},m?.gym_client_id||null);
+  },
+  putImage:(key,bytes,type)=>env.MEDIA_BUCKET.put(key,bytes,{httpMetadata:{contentType:type,cacheControl:"public, max-age=2592000"}}),
+  imageUrl:key=>POP_LIVE_WIN_IMG_BASE+key.slice("pop-live-win/".length),
+  sendImage:(phone,url,nm)=>trackWhatsapp(env.DB,{...tag(null,'Parabéns: vencedor da aula'),name:nm,phone,kind:'image'},async()=>{try{await chatproSendText(env,phone,{type:"image",value:url},nm)}catch(e){await chatproSendText(env,phone,{type:"file",value:url},nm)}}),
+  sendText:(phone,text,nm)=>chatproSendText(env,phone,text,nm,undefined,tag(null,'Parabéns: texto do vencedor'))
+ };
+}
 let trialMasterIndex=false;
 const TRIAL_LINK="https://clubpopfit.com.br/aula-experimental/";
 async function trialDeps(env,ref){
@@ -1316,6 +1334,12 @@ export default {
         return json({ok:true,unit,days,online:unique(active),visitors:unique(list),sessions:list.length,averageSeconds:average(list),pages,updatedAt:new Date().toISOString(),note:list.length===10000?"LIMITED_TO_10000_SESSIONS":null});
       }
 
+      // Imagem de parabéns do vencedor da aula (WhatsApp): pública, com nome aleatório de 32 caracteres.
+      if(request.method==="GET"&&/^\/pop-live-win\/img\/[0-9a-f]{32}\.(jpg|png)$/.test(url.pathname)){
+        const obj=env.MEDIA_BUCKET?await env.MEDIA_BUCKET.get("pop-live-win/"+url.pathname.slice("/pop-live-win/img/".length)):null;
+        if(!obj)return new Response("Not found",{status:404});
+        return new Response(obj.body,{headers:{"Content-Type":obj.httpMetadata?.contentType||"image/jpeg","Cache-Control":"public, max-age=2592000","X-Content-Type-Options":"nosniff"}});
+      }
       // Imagem do resumo do Bike Pop Free enviada pelo WhatsApp: pública, com nome aleatório de 32 caracteres.
       if(request.method==="GET"&&/^\/pop-free\/img\/[0-9a-f]{32}\.(jpg|png)$/.test(url.pathname)){
         const obj=env.MEDIA_BUCKET?await env.MEDIA_BUCKET.get("pop-free/"+url.pathname.slice("/pop-free/img/".length)):null;
@@ -3100,8 +3124,8 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         return json({ok:true,session_id:session.id,member_id:memberId,device_number:number});
       }
       // Remote control of a running class (administrator login) and the tablet's request poll.
-      if(url.pathname.startsWith('/pop-live/remote/')||/^\/pop-live\/sessions\/\d+\/remote-poll$/.test(url.pathname))return await popLiveRemote(request,env,url,json,{operation:(r,e,u,j)=>popLiveOperation(r,e,u,j,{refreshReservations:s=>popLiveRefreshReservations(env,s),evoImport:(un,m,v)=>popLiveEvoImport(env,un,m,v)})});
-      if(url.pathname.startsWith('/pop-live/')&&url.pathname!=='/pop-live/devices')return await popLiveOperation(request,env,url,json,{refreshReservations:s=>popLiveRefreshReservations(env,s),evoImport:(u,m,v)=>popLiveEvoImport(env,u,m,v)});
+      if(url.pathname.startsWith('/pop-live/remote/')||/^\/pop-live\/sessions\/\d+\/remote-poll$/.test(url.pathname))return await popLiveRemote(request,env,url,json,{operation:(r,e,u,j)=>popLiveOperation(r,e,u,j,{refreshReservations:s=>popLiveRefreshReservations(env,s),evoImport:(un,m,v)=>popLiveEvoImport(env,un,m,v),winnerDeps:s=>popLiveWinnerDeps(env,s)})});
+      if(url.pathname.startsWith('/pop-live/')&&url.pathname!=='/pop-live/devices')return await popLiveOperation(request,env,url,json,{refreshReservations:s=>popLiveRefreshReservations(env,s),evoImport:(u,m,v)=>popLiveEvoImport(env,u,m,v),winnerDeps:s=>popLiveWinnerDeps(env,s)});
       if(url.pathname==="/pop-live/devices"&&request.method==="GET"){
         const token=String(request.headers.get("authorization")||"").replace(/^Bearer /i,"").trim();
         if(!/^[0-9a-f-]{36}$/.test(token))return json({ok:false,error:"APP_NAO_AUTORIZADO"},401);
