@@ -15,7 +15,7 @@ const root=path.join(__dirname,'..');
     if(a==='sessions')return R({ok:true,sessions:q.get('unit')==='bike'?[{id:2,unit:'bike',status:'running',name:'Bike Pop Power',teacher:'Ana',starts_at:'2026-12-17T18:15:00'},{id:1,unit:'bike',status:'planned',name:'Bike Pop',teacher:'Douglas',starts_at:'2026-12-17T19:15:00'}]:[]});
     if(a==='participants')return R({ok:true,riders:[{member_id:'777',name:'Ana Souza',device:'13'}].concat(added?[{member_id:'900',name:'Caio Lima',device:'12'}]:[])});
     if(a==='suggested')return R({ok:true,students:[{member_id:'777',name:'Ana Souza'},{member_id:'900',name:'Caio Lima'}]});
-    if(a==='lookup'){if(body.cpf==='52998224725')return R({ok:false,error:'CADASTRO_INCOMPLETO'},409);return R({ok:true,member:{member_id:'900',name:'Caio Lima',sex:'',weight:80,height:''}})}
+    if(a==='lookup'){if(body.cpf==='52998224725')return R({ok:false,error:'CADASTRO_INCOMPLETO'},409);if(body.cpf==='11144477735')return R({ok:true,member:{member_id:'901',name:'Duda Reis',sex:'f',weight:60,height:172}});return R({ok:true,member:{member_id:'900',name:'Caio Lima',sex:'',weight:80,height:''}})}
     if(a==='devices')return R({ok:true,devices:[{id:1,number:'12',occupied:false},{id:2,number:'13',occupied:true}]});
     if(a==='add'){added=true;return R({ok:true,added:true,name:'Caio Lima',number:'12'})}
     return R({ok:false,error:'ROTA'},404)}});
@@ -41,6 +41,8 @@ const root=path.join(__dirname,'..');
   await p.waitForSelector('#deskStep4:not([hidden]) [data-desk-dev="1"]');
   assert.match(await p.textContent('#deskName'),/Caio Lima/);
   assert.equal(await p.inputValue('#deskWeight'),'80');
+  // Sem altura registrada: o campo aparece. (Com altura registrada ele some — verificado abaixo.)
+  assert.equal(await p.isVisible('#deskHeight'),true);assert.equal(await p.isVisible('#deskHeightOk'),false);
   assert.equal(await p.isDisabled('[data-desk-dev="2"]'),true,'bike ocupada');
   assert.equal(await p.isDisabled('#deskAdd'),true,'sem bike escolhida');
   await p.click('[data-desk-dev="1"]');
@@ -52,6 +54,18 @@ const root=path.join(__dirname,'..');
   assert.equal(await p.isVisible('#deskStep3'),false,'volta para o passo 2');
   const sent=await p.evaluate(()=>window.__seen.find(x=>x[0]==='add')[1]);
   assert.deepEqual(sent,{member_id:'900',device_id:1,sex:'m',weight:80,height:null});
+  // Aluno com altura registrada: não pede de novo, mostra o valor e deixa corrigir.
+  await p.click('[data-desk-tab="cpf"]');await p.fill('#deskCpf','11144477735');await p.click('#deskCpfGo');
+  await p.waitForFunction(()=>/Duda Reis/.test(document.getElementById('deskName').textContent));
+  assert.equal(await p.isVisible('#deskHeight'),false,'altura registrada não é pedida');
+  assert.match(await p.textContent('#deskHeightOk'),/Altura já registrada: 172 cm/);
+  await p.waitForSelector('[data-desk-dev="1"]');await p.click('[data-desk-dev="1"]');await p.click('#deskAdd');
+  await p.waitForFunction(()=>/✓/.test(document.getElementById('deskMsg').textContent));
+  assert.equal(await p.evaluate(()=>window.__seen.filter(x=>x[0]==='add').pop()[1].height),null,'não regrava a altura');
+  await p.click('[data-desk-tab="cpf"]');await p.fill('#deskCpf','11144477735');await p.click('#deskCpfGo');
+  await p.waitForFunction(()=>!document.getElementById('deskHeightOk').hidden);
+  await p.click('#deskHeightFix');assert.equal(await p.isVisible('#deskHeight'),true,'corrigir abre o campo');
+  await p.click('#deskCancel');
   // No celular o bloco cabe na tela.
   const over=await p.evaluate(()=>document.getElementById('deskPanel').scrollWidth>document.getElementById('deskPanel').clientWidth+1);
   assert.equal(over,false,'sem rolagem lateral em '+vp.width);

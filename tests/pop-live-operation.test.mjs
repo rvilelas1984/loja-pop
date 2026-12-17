@@ -139,6 +139,10 @@ assert.equal((await call(selectionRoute+'/members/88/health',{height:'90'})).sta
 const tall=await call(selectionRoute+'/members/88/health',{height:'1,68'});
 assert.equal(tall.status,200);assert.equal(tall.body.height,168);
 assert.equal((await call(selectionRoute+'/lookup',{member_id:'88'})).body.member.height,168);
+// Altura salva pelo aluno no Pop Fit (em metros): o tablet recebe em centímetros e não pede de novo.
+sql.exec("UPDATE pop_fit_profile SET height=1.74 WHERE member_id=(SELECT member_id FROM pop_fit_profile WHERE height=168)");
+assert.equal((await call(selectionRoute+'/lookup',{member_id:'88'})).body.member.height,174);
+sql.exec("UPDATE pop_fit_profile SET height=168 WHERE height=1.74");
 assert.equal(sql.prepare('SELECT initial_weight w FROM pop_fit_profile WHERE member_id=1').get().w,75,'weight in the profile untouched');
 
 assert.equal((await call(selectionRoute+'/select-member',{member_id:'88'})).body.selected,true);

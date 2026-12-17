@@ -29,7 +29,7 @@
   <div id="deskCpfBox" hidden><label for="deskCpf">CPF do aluno</label><div class="desk-inline"><input id="deskCpf" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="Somente números"><button type="button" id="deskCpfGo">Buscar</button></div></div>
  </div>
  <div class="desk-step" id="deskStep3" hidden><h3><span class="desk-n">3</span>Confirme os dados de <b id="deskName"></b></h3>
-  <div class="grid"><div><label for="deskSex">Sexo</label><select id="deskSex"><option value="">Escolha</option><option value="f">Feminino</option><option value="m">Masculino</option></select></div><div><label for="deskWeight">Peso (kg)</label><input id="deskWeight" inputmode="decimal" placeholder="ex.: 68"></div><div><label for="deskHeight">Altura (cm, opcional)</label><input id="deskHeight" inputmode="numeric" placeholder="ex.: 168"></div></div>
+  <div class="grid"><div><label for="deskSex">Sexo</label><select id="deskSex"><option value="">Escolha</option><option value="f">Feminino</option><option value="m">Masculino</option></select></div><div><label for="deskWeight">Peso (kg)</label><input id="deskWeight" inputmode="decimal" placeholder="ex.: 68"></div><div id="deskHeightBox"><label for="deskHeight">Altura (cm, opcional)</label><input id="deskHeight" inputmode="numeric" placeholder="ex.: 168"></div></div><p id="deskHeightOk" class="muted" hidden>✓ Altura já registrada: <b id="deskHeightVal"></b> cm · <a href="#" id="deskHeightFix">corrigir</a></p>
   <p class="muted">Usados só para estimar as calorias.</p>
  </div>
  <div class="desk-step" id="deskStep4" hidden><h3><span class="desk-n">4</span>Escolha <span id="deskDevWord">a bike livre</span></h3><div id="deskDevices" class="desk-devs"></div>
@@ -487,6 +487,8 @@ async function lookup(body){
  st.busy=true;say('Procurando…');
  try{const d=await call('action=lookup&id='+st.sid,body);st.member=d.member;st.device=null;
   g('deskSex').value=['m','f'].includes(d.member.sex)?d.member.sex:'';g('deskWeight').value=d.member.weight||'';g('deskHeight').value=d.member.height||'';
+  // Altura já registrada não é pedida de novo (dá para corrigir se estiver errada).
+  const hOk=Number(d.member.height)>=100;g('deskHeightBox').hidden=hOk;g('deskHeightOk').hidden=!hOk;g('deskHeightVal').textContent=hOk?String(d.member.height).replace('.',','):'';
   say('');paintSug();paintMember();
   devs=(await call('action=devices&id='+st.sid)).devices||[];paintDevices(devs);
   g('deskStep3').scrollIntoView({behavior:'smooth',block:'nearest'});
@@ -499,7 +501,7 @@ async function add(){
  if(!(weight>=20&&weight<=350))return say('Informe o peso entre 20 e 350 kg.','err');
  if(hIn&&!(Number(hIn.replace(',','.'))>=100&&Number(hIn.replace(',','.'))<=230))return say('Altura em centímetros, entre 100 e 230 (ex.: 168).','err');
  st.busy=true;g('deskAdd').disabled=true;g('deskAdd').textContent='Adicionando…';
- try{const d=await call('action=add&id='+st.sid,{member_id:m.member_id,device_id:st.device,sex,weight,height:hIn||null});
+ try{const d=await call('action=add&id='+st.sid,{member_id:m.member_id,device_id:st.device,sex,weight,height:hIn&&Number(hIn.replace(',','.'))!==Number(m.height)?hIn:null});
   say('✓ '+(d.name||m.name)+' entra '+(st.unit==='bike'?'na bike ':'com o relógio ')+d.number+'. O tablet conecta em até 10 s.','ok');
   st.member=null;st.device=null;paintMember();await loadRiders();paintSug();
  }catch(x){say(em(x),'err');if(['DISPOSITIVO_EM_USO','DISPOSITIVO_INDISPONIVEL'].includes(x.message)){st.device=null;devs=(await call('action=devices&id='+st.sid).catch(()=>({devices:devs}))).devices||[];paintDevices(devs)}}
@@ -514,6 +516,7 @@ g('deskPanel').addEventListener('click',ev=>{
 function cpfGo(){const v=g('deskCpf').value.replace(/\D/g,'');g('deskCpf').value='';if(v.length!==11)return say('Informe os 11 números do CPF.','err');lookup({cpf:v})}
 g('deskCpfGo').onclick=cpfGo;g('deskCpf').addEventListener('keydown',ev=>{if(ev.key==='Enter')cpfGo()});
 g('deskAdd').onclick=add;
+g('deskHeightFix').onclick=ev=>{ev.preventDefault();g('deskHeightBox').hidden=false;g('deskHeightOk').hidden=true;g('deskHeight').focus()};
 g('deskCancel').onclick=()=>{st.member=null;st.device=null;paintMember();paintSug();say('')};
 g('deskRefresh').onclick=loadSessions;g('deskUnit').onchange=()=>{st.sid=null;loadSessions()};
 const scope=new URLSearchParams(location.search).get('scope')||sessionStorage.getItem('cpAdminScope');if(['bike','gym'].includes(scope))g('deskUnit').value=scope;

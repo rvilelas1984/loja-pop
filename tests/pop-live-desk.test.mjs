@@ -3,7 +3,7 @@
 import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
 import {popLiveDesk,deskAllowed} from '../lib/pop-live-desk.mjs';
-import {popLiveOperation} from '../lib/pop-live-operation.mjs';
+import {popLiveOperation,heightCm} from '../lib/pop-live-operation.mjs';
 
 const sql=new DatabaseSync(':memory:');
 const stmt=q=>{let p=[];return {bind(...a){p=a;return this},async first(){return sql.prepare(q).get(...p)||null},async all(){return {results:sql.prepare(q).all(...p)}},async run(){const r=sql.prepare(q).run(...p);return {meta:{changes:r.changes,last_row_id:Number(r.lastInsertRowid)}}}}};
@@ -105,4 +105,5 @@ const noToken=await popLiveOperation(new Request(devUrl),env,devUrl,json);
 assert.equal(noToken.status,401);
 const staff=await (await popLiveOperation(new Request(devUrl),env,devUrl,json,{staff:true})).json();
 assert.deepEqual(staff.devices.map(d=>[d.reference_number,d.occupied]),[['12',0],['13',1],['5',0]]);
+assert.deepEqual([1.72,'1,6',172,168.5,0.5,300,null,''].map(heightCm),[172,160,172,168.5,null,null,null,null]);
 console.log('PASS: Central Pop Live adiciona aluno — permissões, aulas abertas, busca sem CPF na resposta, inclusão pelas rotas do tablet');
