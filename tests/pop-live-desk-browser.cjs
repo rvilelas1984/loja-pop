@@ -22,6 +22,9 @@ const root=path.join(__dirname,'..');
     if(a==='add'){added=true;return R({ok:true,added:true,name:'Caio Lima',number:'12'})}
     return R({ok:false,error:'ROTA'},404)}});
   await p.goto('file://'+path.join(root,'admin-dispositivos-pop-live.html'));
+  // Todos os blocos da Central começam recolhidos; o professor/recepção abre o que precisa.
+  assert.deepEqual(await p.$$eval('main details.panel',d=>d.filter(x=>x.open).map(x=>x.id)),[]);
+  await p.click('#deskPanel>summary');
   // 1. Aula: ao vivo primeiro; a Gym sem aula aberta explica o que fazer.
   await p.waitForSelector('[data-desk-sid="2"]');
   assert.match(await p.textContent('[data-desk-sid="2"]'),/Ao vivo.*18:15.*Bike Pop Power/);
