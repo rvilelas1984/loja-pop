@@ -13,7 +13,7 @@ sql.exec(`CREATE TABLE pop_live_sessions(id INTEGER PRIMARY KEY,unit TEXT,status
 CREATE TABLE pop_live_app_tokens(token TEXT PRIMARY KEY,active INTEGER);
 CREATE TABLE pop_live_devices(id INTEGER PRIMARY KEY,reference_number TEXT,display_name TEXT,device_type TEXT,active INTEGER,unit_bike INTEGER,unit_gym INTEGER);
 CREATE TABLE pop_live_session_devices(session_id INTEGER,device_id INTEGER,member_id TEXT);
-INSERT INTO pop_live_devices VALUES(1,'12','Bike 12','cadence',1,1,0),(2,'13','Bike 13','cadence',1,1,0),(3,'5','Relógio 5','heart_rate',1,1,1);
+INSERT INTO pop_live_devices VALUES(1,'12','Bike 12','cadence',1,1,0),(2,'13','Bike 13','cadence',1,1,0),(3,'5','Relógio 5','heart_rate',1,1,1),(4,'2','Bike 2','cadence',1,1,0);
 INSERT INTO pop_live_session_devices VALUES(2,2,'777');`);
 const ins=sql.prepare('INSERT INTO pop_live_sessions VALUES(?,?,?,?,?,?,NULL,?,?)');
 ins.run(1,'bike','planned','Bike Pop','Douglas',local(1),'d1','555');      // em preparação, começa daqui a 1 h
@@ -119,6 +119,7 @@ const devUrl=new URL('https://api.test/pop-live/sessions/2/devices');
 const noToken=await popLiveOperation(new Request(devUrl),env,devUrl,json);
 assert.equal(noToken.status,401);
 const staff=await (await popLiveOperation(new Request(devUrl),env,devUrl,json,{staff:true})).json();
-assert.deepEqual(staff.devices.map(d=>[d.reference_number,d.occupied]),[['12',0],['13',1],['5',0]]);
+// Bikes em ordem crescente (2 antes de 12), não em ordem de texto.
+assert.deepEqual(staff.devices.map(d=>[d.reference_number,d.occupied]),[['2',0],['12',0],['13',1],['5',0]]);
 assert.deepEqual([1.72,'1,6',172,168.5,0.5,300,null,''].map(heightCm),[172,160,172,168.5,null,null,null,null]);
 console.log('PASS: Central Pop Live adiciona aluno — permissões, aulas abertas, busca sem CPF na resposta, inclusão pelas rotas do tablet');
