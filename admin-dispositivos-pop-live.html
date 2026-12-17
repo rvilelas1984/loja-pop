@@ -16,12 +16,19 @@
 .desk-rider button{width:auto;margin:0;padding:8px 12px;font-size:13px}.desk-rider .desk-rm{background:#5a2330}
 .desk-swapbox{flex:1 1 100%;padding-top:6px}.desk-swapbox>button{margin-top:8px}
 .desk-msg{min-height:0;margin-top:10px;font-weight:600}.desk-msg.ok{color:#7ff0a8}.desk-msg.err{color:#ffb0b0}
+.desk-cols{display:grid;gap:18px}@media(min-width:900px){.desk-cols.tv{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}.desk-main{min-width:0}
+.desk-tv{min-width:0;align-self:start;position:sticky;top:12px}.desk-tv h3{font-size:16px;margin:4px 0 8px;display:flex;align-items:center;gap:8px}
+.desk-tvbox{position:relative;width:100%;aspect-ratio:16/9;background:#05070f;border:1px solid #34405c;border-radius:12px;overflow:hidden}
+.desk-tvbox iframe{position:absolute;left:0;top:0;width:1280px;height:720px;border:0;transform-origin:0 0;pointer-events:none}
+.desk-tvwait{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:16px;color:#aebbd1;font-size:14px;background:#05070fe6}
+.desk-tv[hidden],.desk-tvwait[hidden]{display:none}.desk-tvst{font-size:12px;color:#aebbd1;margin-top:6px}.desk-tvst b{color:#7ff0a8}.desk-tvst.old b{color:#ffb0b0}
 #deskAdd{margin-right:8px}#deskStep4 button#deskAdd,#deskStep4 button#deskCancel{width:auto;padding:11px 18px}
 </style></head><body>
 <header><h1>Central Pop Live</h1><a href="/admin.html">← Administrativo</a></header><main>
 <p class="muted">Eventos e aulas especiais do Pop Live, aulas e monitoramento, dispositivos do estúdio e autorização do APK.</p>
 <div class="dashboard"><details class="panel wide" id="deskPanel"><summary>👥 Alunos na aula: adicionar, trocar e remover</summary>
 <p class="muted" style="margin-top:0">Aluno chegou pela recepção? Inclua na aula sem ir até a sala. O tablet recebe o aluno e conecta o sensor sozinho em até 10 segundos. A aula precisa estar aberta no tablet.</p>
+<div class="desk-cols" id="deskCols"><div class="desk-main">
 <div class="desk-top"><div><label for="deskUnit">Unidade</label><select id="deskUnit"><option value="bike">Bike Pop</option><option value="gym">Gym Pop</option></select></div><button type="button" class="secondary" id="deskRefresh">↻ Atualizar aulas</button></div>
 <div id="deskMsg" role="status" class="desk-msg"></div>
 <div class="desk-step"><h3><span class="desk-n">1</span>Escolha a aula</h3><div id="deskSessions" class="desk-list"><p class="muted">Carregando…</p></div></div>
@@ -40,6 +47,10 @@
   <button type="button" id="deskAdd" disabled>✓ Adicionar à aula</button><button type="button" class="secondary" id="deskCancel">Cancelar</button>
  </div>
 </div>
+</div><aside class="desk-tv" id="deskTv" hidden><h3>📺 Telão da sala ao vivo</h3>
+ <div class="desk-tvbox" id="deskTvBox"><iframe id="deskTvFrame" title="Prévia do telão" tabindex="-1" referrerpolicy="no-referrer"></iframe><div class="desk-tvwait" id="deskTvWait">Conectando ao tablet…</div></div>
+ <p class="desk-tvst" id="deskTvSt"></p>
+</aside></div>
 </details><details class="panel wide" id="eventsPanel"><summary>Eventos e aulas especiais</summary>
 <p class="muted">1) Cadastre o evento. 2) Em Gerenciar, monte o cronograma de atividades (★ principal = atividade-chave, 1 por ingresso) e os ingressos (combos com saldo de atividades e brindes). Ingressos pagos são cobrados por Pix pelo Mercado Pago da unidade, como na loja.</p>
 <form id="eventForm"><input type="hidden" name="id"><div class="grid">
@@ -485,7 +496,8 @@ async function loadSessions(){
  paintSessions();
 }
 async function pickSession(id){
- st.sid=id;st.member=null;st.device=null;g('deskFlow').hidden=!id;paintSessions();paintMember();
+ const changed=st.sid!==id;st.sid=id;st.member=null;st.device=null;g('deskFlow').hidden=!id;paintSessions();paintMember();
+ if(changed){tvReset();if(id)setTimeout(tvTick,0)}
  if(!id)return;
  g('deskSug').innerHTML='<p class="muted">Carregando reservas…</p>';g('deskRiders').innerHTML='';
  await Promise.all([loadRiders(),call('action=suggested&id='+id).then(d=>{st.sug=d.students||[]}).catch(x=>{st.sug=[];say(em(x),'err')})]);
@@ -554,6 +566,34 @@ g('deskAdd').onclick=add;
 g('deskHeight').addEventListener('blur',()=>{const c=hcm(g('deskHeight').value);if(c)g('deskHeight').value=String(c).replace('.',',')});
 g('deskHeightFix').onclick=ev=>{ev.preventDefault();g('deskHeightBox').hidden=false;g('deskHeightOk').hidden=true;g('deskHeight').focus()};
 g('deskCancel').onclick=()=>{st.member=null;st.device=null;paintMember();paintSug();say('')};
+// Prévia do telão: o tablet manda o mesmo estado do projetor a cada ~3 s, só enquanto esta prévia está aberta
+// (painel aberto, aula escolhida e aba visível). Fechada, não consulta nada.
+const TV_ORIGIN='https://bike-pop-live.vercel.app';
+const tv={url:'',state:null,busy:false};
+function tvOn(){return g('deskPanel').open&&!!st.sid&&document.visibilityState==='visible'}
+function tvFit(){const f=g('deskTvFrame'),w=g('deskTvBox').clientWidth;if(w)f.style.transform='scale('+(w/1280)+')'}
+function tvPost(){const f=g('deskTvFrame');if(!tv.state||!f.contentWindow)return;try{f.contentWindow.postMessage({type:tv.state.unit==='bike'?'BIKE_POP_PREVIEW':'GYM_POP_PREVIEW',state:tv.state},TV_ORIGIN)}catch{}}
+function tvWait(t){const w=g('deskTvWait');w.hidden=!t;w.textContent=t||''}
+function tvReset(){tv.state=null;tv.url='';g('deskTvFrame').removeAttribute('src');g('deskTvSt').textContent='';g('deskTvSt').className='desk-tvst';tvWait('Conectando ao tablet…');
+ g('deskTv').hidden=!st.sid;g('deskCols').classList.toggle('tv',!!st.sid);tvFit()}
+async function tvTick(){
+ if(!tvOn()||tv.busy)return;tv.busy=true;const sid=st.sid;
+ try{const d=await call('action=tv&id='+sid);if(sid!==st.sid)return;
+  const age=d.tv_age_ms==null?null:Math.round(d.tv_age_ms/1000),fresh=d.tv&&age!=null&&age<=15;
+  if(d.tv){const unit=d.tv.unit||d.unit,phase=d.tv.session?.status||d.phase;
+   const url=TV_ORIGIN+(unit==='bike'?'/':phase==='planned'?'/preclass-screen.html':'/gym-screen.html');
+   tv.state={...d.tv,unit};
+   if(tv.url!==url){tv.url=url;const f=g('deskTvFrame');f.onload=()=>{tvFit();tvPost()};f.src=url}else tvPost()}
+  tvWait(d.tv?'':'Aguardando o tablet… Ele precisa estar com a aula aberta e o app atualizado.');
+  const el=g('deskTvSt');el.className='desk-tvst'+(fresh?'':' old');
+  el.innerHTML=d.tv?(fresh?'<b>● Ao vivo</b> · atualizado há '+age+' s':'<b>● Sem sinal do tablet há '+e(age)+' s</b> · confira se a aula está aberta no tablet'):'';
+ }catch(x){if(sid===st.sid){tvWait(em(x));g('deskTvSt').textContent=''}}
+ finally{tv.busy=false}
+}
+setInterval(tvTick,3000);
+g('deskPanel').addEventListener('toggle',()=>{if(g('deskPanel').open){tvFit();tvTick()}});
+document.addEventListener('visibilitychange',()=>{if(tvOn())tvTick()});
+if(window.ResizeObserver)new ResizeObserver(tvFit).observe(g('deskTvBox'));else window.addEventListener('resize',tvFit);
 g('deskRefresh').onclick=loadSessions;g('deskUnit').onchange=()=>{st.sid=null;loadSessions()};
 const scope=new URLSearchParams(location.search).get('scope')||sessionStorage.getItem('cpAdminScope');if(['bike','gym'].includes(scope))g('deskUnit').value=scope;
 loadSessions();

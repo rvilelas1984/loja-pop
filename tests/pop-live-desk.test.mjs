@@ -4,6 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
 import {popLiveDesk,deskAllowed} from '../lib/pop-live-desk.mjs';
 import {popLiveOperation,heightCm} from '../lib/pop-live-operation.mjs';
+import {tabletPoll} from '../lib/pop-live-remote.mjs';
 
 const sql=new DatabaseSync(':memory:');
 const stmt=q=>{let p=[];return {bind(...a){p=a;return this},async first(){return sql.prepare(q).get(...p)||null},async all(){return {results:sql.prepare(q).all(...p)}},async run(){const r=sql.prepare(q).run(...p);return {meta:{changes:r.changes,last_row_id:Number(r.lastInsertRowid)}}}}};
@@ -122,4 +123,24 @@ const staff=await (await popLiveOperation(new Request(devUrl),env,devUrl,json,{s
 // Bikes em ordem crescente (2 antes de 12), não em ordem de texto.
 assert.deepEqual(staff.devices.map(d=>[d.reference_number,d.occupied]),[['2',0],['12',0],['13',1],['5',0]]);
 assert.deepEqual([1.72,'1,6',172,168.5,0.5,300,null,''].map(heightCm),[172,160,172,168.5,null,null,null,null]);
+// Prévia do telão: abrir a prévia liga o envio no tablet (aula em preparação ou ao vivo, Bike ou Gym);
+// o tablet manda o estado do telão e a Central lê o mesmo estado, sem misturar com o do controle remoto.
+const tv0=await call('clubpop_admin=rec','action=tv&id=1');
+assert.deepEqual([tv0.ok,tv0.unit,tv0.phase,tv0.tv,tv0.tv_age_ms],[true,'bike','planned',null,null]);
+const s1=sql.prepare('SELECT remote_until,tv_until FROM pop_live_sessions WHERE id=1').get();
+assert.ok(s1.tv_until>Date.now()+50000&&s1.remote_until>=s1.tv_until,'janela de 1 minuto');
+const before=s1.tv_until;await call('clubpop_admin=rec','action=tv&id=1');
+assert.equal(sql.prepare('SELECT tv_until FROM pop_live_sessions WHERE id=1').get().tv_until,before,'renova no máximo a cada ~20 s (sem escrita a cada consulta)');
+const p1=await tabletPoll(env.DB,1,{tv:{unit:'bike',session:{status:'planned'},students:[{name:'Ana',bike_number:13}]}});
+assert.equal(p1.tv_wanted,true);
+const tv1=await call('clubpop_admin=rec','action=tv&id=1');
+assert.deepEqual(tv1.tv.students,[{name:'Ana',bike_number:13}]);assert.ok(tv1.tv_age_ms<5000);
+assert.equal(sql.prepare('SELECT count(*) n FROM pop_live_remote_state WHERE session_id=1').get().n,0,'estado do controle remoto não é tocado');
+// Sem prévia aberta, o tablet não grava o estado do telão.
+const p2=await tabletPoll(env.DB,2,{tv:{unit:'bike',students:[]}});
+assert.equal(p2.tv_wanted,false);assert.equal(sql.prepare('SELECT count(*) n FROM pop_live_remote_state WHERE session_id=-2').get().n,0);
+assert.equal((await call('clubpop_admin=rec','action=tv&id=5')).error,'SEM_PERMISSAO_UNIDADE');
+const gtv=await call('clubpop_admin=adm','action=tv&id=5');assert.deepEqual([gtv.ok,gtv.unit,gtv.phase],[true,'gym','running']);
+assert.equal((await call('clubpop_admin=rec','action=tv&id=4')).error,'AULA_NAO_ESTA_ABERTA');
+assert.equal((await call('clubpop_teacher=prof2','action=tv&id=1')).error,'NAO_AUTORIZADO');
 console.log('PASS: Central Pop Live adiciona aluno — permissões, aulas abertas, busca sem CPF na resposta, inclusão pelas rotas do tablet');

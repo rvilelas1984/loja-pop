@@ -16,11 +16,14 @@ const root=path.join(__dirname,'..');
     if(a==='participants')return R({ok:true,riders:[{member_id:'777',name:'Ana Souza',device:'13'}].concat(added?[{member_id:'900',name:'Caio Lima',device:'12'}]:[])});
     if(a==='suggested')return R({ok:true,students:[{member_id:'777',name:'Ana Souza'},{member_id:'900',name:'Caio Lima'}]});
     if(a==='lookup'){if(body.cpf==='52998224725')return R({ok:false,error:'CADASTRO_INCOMPLETO'},409);if(body.cpf==='11144477735')return R({ok:true,member:{member_id:'901',name:'Duda Reis',sex:'f',weight:60,height:172}});return R({ok:true,member:{member_id:'900',name:'Caio Lima',sex:'',weight:80,height:''}})}
+    if(a==='tv')return R({ok:true,unit:'bike',phase:'running',tv:{unit:'bike',session:{status:'running'},students:[{name:'Ana Souza',bike_number:13,rpm:88}]},tv_age_ms:2000});
     if(a==='devices')return R({ok:true,devices:[{id:1,number:'12',occupied:false},{id:2,number:'13',occupied:true}]});
     if(a==='swap'){window.__swapped=body;return R({ok:true,swapped:true,number:'12'})}
     if(a==='remove'){window.__removed=body;return R({ok:true,removed:true})}
     if(a==='add'){added=true;return R({ok:true,added:true,name:'Caio Lima',number:'12'})}
     return R({ok:false,error:'ROTA'},404)}});
+  // Telão de mentira no lugar de bike-pop-live.vercel.app: guarda o que a Central manda.
+  await p.route('https://bike-pop-live.vercel.app/**',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><body><script>window.__got=[];addEventListener("message",e=>window.__got.push(e.data))</script></body>'}));
   await p.goto('file://'+path.join(root,'admin-dispositivos-pop-live.html'));
   // Todos os blocos da Central começam recolhidos; o professor/recepção abre o que precisa.
   assert.deepEqual(await p.$$eval('main details.panel',d=>d.filter(x=>x.open).map(x=>x.id)),[]);
@@ -35,6 +38,18 @@ const root=path.join(__dirname,'..');
   await p.click('[data-desk-sid="2"]');
   // Quem já está na aula aparece; a reserva de quem já tem bike some da lista.
   await p.waitForSelector('[data-desk-mid="900"]');
+  // Prévia do telão ao lado (embaixo no celular): recebe o estado que o tablet manda ao projetor.
+  await p.waitForFunction(()=>/Ao vivo · atualizado há 2 s/.test(document.getElementById('deskTvSt').textContent));
+  assert.equal(await p.isVisible('#deskTvWait'),false);
+  const fr=p.frames().find(f=>f.url().startsWith('https://bike-pop-live.vercel.app/'));assert.ok(fr,'quadro do telão');
+  await fr.waitForFunction(()=>window.__got.length>0);
+  const got=await fr.evaluate(()=>window.__got[0]);
+  assert.equal(got.type,'BIKE_POP_PREVIEW');assert.equal(got.state.students[0].name,'Ana Souza');
+  const bm=await p.locator('.desk-main').boundingBox(),bt=await p.locator('#deskTv').boundingBox();
+  if(vp.width>900)assert.ok(bt.x>bm.x+bm.width-1&&Math.abs(bt.y-bm.y)<5,'duas colunas: alunos à esquerda, telão à direita');
+  else assert.ok(bt.y>=bm.y+bm.height-1,'celular: telão abaixo');
+  assert.ok(bt.width>300);
+  const tvBox=await p.locator('#deskTvBox').boundingBox();assert.ok(Math.abs(tvBox.width/tvBox.height-16/9)<0.02,'16:9');
   assert.match(await p.textContent('#deskRiders'),/Ana Souza\s*Bike 13/);
   assert.equal(await p.locator('[data-desk-mid="777"]').count(),0);
   // CPF de cadastro incompleto: orienta usar o tablet e não guarda o CPF no campo.
@@ -58,6 +73,9 @@ const root=path.join(__dirname,'..');
   assert.match(await p.textContent('#deskRiders'),/Caio Lima\s*Bike 12/);
   assert.equal(await p.isVisible('#deskStep3'),false,'volta para o passo 2');
   const sent=await p.evaluate(()=>window.__seen.find(x=>x[0]==='add')[1]);
+  // Painel recolhido = prévia parada (nenhuma consulta).
+  if(vp.width>900){await p.click('#deskPanel>summary');const n=await p.evaluate(()=>window.__seen.filter(x=>x[0]==='tv').length);await p.waitForTimeout(3500);
+   assert.equal(await p.evaluate(()=>window.__seen.filter(x=>x[0]==='tv').length),n);await p.click('#deskPanel>summary')}
   assert.deepEqual(sent,{member_id:'900',device_id:1,sex:'m',weight:80,height:null});
   // Aluno com altura registrada: não pede de novo, mostra o valor e deixa corrigir.
   await p.click('[data-desk-tab="cpf"]');await p.fill('#deskCpf','11144477735');await p.click('#deskCpfGo');
