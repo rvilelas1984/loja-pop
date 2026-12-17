@@ -41,6 +41,9 @@ const root=path.join(__dirname,'..');
     return R({ok:true,devices:[],sessions:[],drafts:[],classes:[]})}});
   p.on('dialog',d=>d.accept());
   await p.goto('file://'+path.join(root,'admin-dispositivos-pop-live.html'));
+  // Blocos começam recolhidos; o título mostra quantos pré-cadastros esperam validação.
+  await p.waitForFunction(()=>/1/.test(document.getElementById('preCadCount')?.textContent||''),null,{timeout:5000});
+  await p.click('#preCadPanel>summary');
   await p.waitForSelector('[data-pre="7"]',{timeout:5000});
   const txt=await p.textContent('[data-pre="7"]');
   assert.match(txt,/CPF •••4725/);assert.match(txt,/\(11\) 95555-0123/);assert.match(txt,/2 aulas feitas/);assert.match(txt,/não conferem/);assert.match(txt,/Sugestão: Ana Aluna \(Bike Pop #100\)/);
