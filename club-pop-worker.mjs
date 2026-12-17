@@ -29,6 +29,7 @@ import {journeyAutomationAdmin} from './lib/journey-automations.mjs';
 import {journeyAutomationTick} from './lib/journey-engine.mjs';
 import {switchBike} from './lib/pop-live-switch.mjs';
 import {popLiveRemote} from './lib/pop-live-remote.mjs';
+import {popLiveDesk} from './lib/pop-live-desk.mjs';
 import {birthdayTick,birthdayPeople,ensureBirthdayTables,birthdayFlagIds} from './lib/birthday-whatsapp.mjs';
 import {newStudentsJourney,newStudentsJourneyAction} from './lib/new-students-journey.mjs';
 import {trialFunnel,trialFunnelSend,trialFollowupSendNow,recordRescueClick,ensureFunnelTables,tickTrialFollowup,LOST_STAGES,SEND_MODES,recordProgress} from './lib/trial-funnel.mjs';
@@ -2727,6 +2728,8 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         if(r.error)return json({ok:false,error:r.error},r.status||400);
         return json({ok:true,...r});
       }
+      // Central Pop Live → adicionar aluno numa aula aberta no tablet (recepção/professor/admin; login validado na lib).
+      if(url.pathname==="/admin/pop-live-desk")return await popLiveDesk(request,env,url,json,{operation:(r,e,u)=>popLiveOperation(r,e,u,json,{staff:true,refreshReservations:s=>popLiveRefreshReservations(env,s),evoImport:(un,m,v)=>popLiveEvoImport(env,un,m,v),winnerDeps:s=>popLiveWinnerDeps(env,s)})});
       if(url.pathname==="/admin/pop-live-events"){
         const ck=request.headers.get("x-clubpop-admin-cookie")||"";
         if(!ck)return json({ok:false,error:"NAO_AUTORIZADO"},401);

@@ -1,8 +1,42 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Club Pop · Central Pop Live</title><link rel="stylesheet" href="/admin-common.css"><style>
-:root{font-family:Inter,system-ui,sans-serif;color:#f4f7ff;background:#0b1020}*{box-sizing:border-box}body{margin:0}header{padding:22px;background:#151d32}main{max-width:1100px;margin:auto;padding:20px}.panel{background:#161f35;border:1px solid #34405c;border-radius:16px;padding:20px;margin:16px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}label{display:block;font-size:13px;margin:10px 0 5px}input,select,button{width:100%;padding:11px;border:1px solid #46516b;border-radius:9px;background:#10182a;color:white}button{background:#b92d86;border:0;font-weight:700;cursor:pointer;margin-top:12px}.secondary{background:#303e59}.row{padding:12px;border-bottom:1px solid #35415c}.muted{color:#aebbd1;font-size:13px}.error{color:#ffb0b0}h1{margin:0;font-size:24px}h2{font-size:19px}a{color:#cda5ff}.dashboard{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:12px;align-items:start}.dashboard>.panel{margin:0}.panel>summary{font-size:17px;font-weight:750;cursor:pointer;list-style-position:inside;padding:4px}.panel>summary::marker{color:#cda5ff}.panel[open]>summary{margin-bottom:14px}.compact-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.compact-actions button{width:auto;margin:0;padding:8px 12px;font-size:12px}.row{font-size:13px;padding:9px 4px}.row button{width:auto;padding:7px 12px;margin:5px 4px 0 0;font-size:12px}.draft-tools{padding:10px;margin-top:8px;background:#10182a;border-radius:10px}.draft-tools select{margin:8px 0}.draft-tools button{width:auto}.draft-match-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}.draft-match-name{min-width:0;overflow-wrap:anywhere;flex:1 1 240px}.draft-match-row .linkDraft{flex:0 0 auto;margin:0}.dashboard .panel.wide{grid-column:1/-1;width:100%;min-width:0}#monitoringPanel[open]{width:100%}#monitorSessions,#monitorDetails{min-width:0}#monitorSessions table,#monitorDetails table{width:100%;border-collapse:collapse}#monitorSessions th,#monitorDetails th{font-size:12px;white-space:nowrap}#monitorDetails{margin-top:18px}#monitorDetails .monitor-table-wrap{overflow-x:auto;max-width:100%;border:1px solid #34405c;border-radius:10px}#monitorDetails td{font-variant-numeric:tabular-nums}#monitorDetails .zone-cell{text-align:center;white-space:nowrap}#monitorDetails .zone-head{text-align:center;min-width:66px}@media(max-width:520px){main{padding:10px}.panel{padding:12px}.dashboard{grid-template-columns:1fr}}.monitor-overlay[hidden]{display:none!important}.monitor-overlay{position:fixed;inset:0;z-index:9999;background:rgba(4,8,18,.82);display:flex;align-items:center;justify-content:center;padding:clamp(8px,2vw,24px)}.monitor-dialog{width:min(98vw,1600px);max-height:94dvh;overflow:auto;background:#161f35;border:1px solid #536482;border-radius:16px;padding:clamp(12px,2vw,24px);box-shadow:0 24px 90px #000a}.monitor-dialog-header{position:sticky;top:0;z-index:2;background:#161f35;display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:12px;border-bottom:1px solid #34405c}.monitor-dialog-header h2{margin:0}.monitor-dialog-header button{width:auto;margin:0;flex-shrink:0}.monitor-dialog .monitor-table-wrap{overflow-x:auto;max-width:100%}body.monitor-modal-open{overflow:hidden}@media(max-width:520px){.monitor-dialog{max-height:96dvh}.monitor-dialog-header h2{font-size:17px}}.monitorDelete{background:#752c43;margin:0;width:auto}.monitorDelete:disabled{opacity:.65;cursor:wait}.wins-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;margin-top:10px}.wins-card{margin:0;background:#10182b;border:1px solid #34405c;border-radius:14px;padding:10px;display:grid;gap:8px}.wins-card canvas{width:100%;height:auto;border-radius:10px;display:block}.wins-card figcaption{display:grid;gap:2px;font-size:13px}</style></head><body>
+:root{font-family:Inter,system-ui,sans-serif;color:#f4f7ff;background:#0b1020}*{box-sizing:border-box}body{margin:0}header{padding:22px;background:#151d32}main{max-width:1100px;margin:auto;padding:20px}.panel{background:#161f35;border:1px solid #34405c;border-radius:16px;padding:20px;margin:16px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}label{display:block;font-size:13px;margin:10px 0 5px}input,select,button{width:100%;padding:11px;border:1px solid #46516b;border-radius:9px;background:#10182a;color:white}button{background:#b92d86;border:0;font-weight:700;cursor:pointer;margin-top:12px}.secondary{background:#303e59}.row{padding:12px;border-bottom:1px solid #35415c}.muted{color:#aebbd1;font-size:13px}.error{color:#ffb0b0}h1{margin:0;font-size:24px}h2{font-size:19px}a{color:#cda5ff}.dashboard{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:12px;align-items:start}.dashboard>.panel{margin:0}.panel>summary{font-size:17px;font-weight:750;cursor:pointer;list-style-position:inside;padding:4px}.panel>summary::marker{color:#cda5ff}.panel[open]>summary{margin-bottom:14px}.compact-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.compact-actions button{width:auto;margin:0;padding:8px 12px;font-size:12px}.row{font-size:13px;padding:9px 4px}.row button{width:auto;padding:7px 12px;margin:5px 4px 0 0;font-size:12px}.draft-tools{padding:10px;margin-top:8px;background:#10182a;border-radius:10px}.draft-tools select{margin:8px 0}.draft-tools button{width:auto}.draft-match-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}.draft-match-name{min-width:0;overflow-wrap:anywhere;flex:1 1 240px}.draft-match-row .linkDraft{flex:0 0 auto;margin:0}.dashboard .panel.wide{grid-column:1/-1;width:100%;min-width:0}#monitoringPanel[open]{width:100%}#monitorSessions,#monitorDetails{min-width:0}#monitorSessions table,#monitorDetails table{width:100%;border-collapse:collapse}#monitorSessions th,#monitorDetails th{font-size:12px;white-space:nowrap}#monitorDetails{margin-top:18px}#monitorDetails .monitor-table-wrap{overflow-x:auto;max-width:100%;border:1px solid #34405c;border-radius:10px}#monitorDetails td{font-variant-numeric:tabular-nums}#monitorDetails .zone-cell{text-align:center;white-space:nowrap}#monitorDetails .zone-head{text-align:center;min-width:66px}@media(max-width:520px){main{padding:10px}.panel{padding:12px}.dashboard{grid-template-columns:1fr}}.monitor-overlay[hidden]{display:none!important}.monitor-overlay{position:fixed;inset:0;z-index:9999;background:rgba(4,8,18,.82);display:flex;align-items:center;justify-content:center;padding:clamp(8px,2vw,24px)}.monitor-dialog{width:min(98vw,1600px);max-height:94dvh;overflow:auto;background:#161f35;border:1px solid #536482;border-radius:16px;padding:clamp(12px,2vw,24px);box-shadow:0 24px 90px #000a}.monitor-dialog-header{position:sticky;top:0;z-index:2;background:#161f35;display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:12px;border-bottom:1px solid #34405c}.monitor-dialog-header h2{margin:0}.monitor-dialog-header button{width:auto;margin:0;flex-shrink:0}.monitor-dialog .monitor-table-wrap{overflow-x:auto;max-width:100%}body.monitor-modal-open{overflow:hidden}@media(max-width:520px){.monitor-dialog{max-height:96dvh}.monitor-dialog-header h2{font-size:17px}}.monitorDelete{background:#752c43;margin:0;width:auto}.monitorDelete:disabled{opacity:.65;cursor:wait}.wins-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;margin-top:10px}.wins-card{margin:0;background:#10182b;border:1px solid #34405c;border-radius:14px;padding:10px;display:grid;gap:8px}.wins-card canvas{width:100%;height:auto;border-radius:10px;display:block}.wins-card figcaption{display:grid;gap:2px;font-size:13px}.desk-top{display:flex;gap:10px;align-items:end;flex-wrap:wrap}.desk-top>div{flex:1 1 180px}.desk-top button{width:auto;margin:0}
+.desk-step{border-top:1px solid #34405c;margin-top:14px;padding-top:6px}.desk-step h3{font-size:16px;display:flex;align-items:center;gap:8px;margin:10px 0}
+.desk-n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#b92d86;font-size:14px;flex:0 0 auto}
+.desk-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:8px}
+.desk-list button,.desk-devs button{margin:0;text-align:left;background:#10182a;border:1px solid #46516b;font-weight:600}
+.desk-list button.on,.desk-devs button.on{border-color:#ff58ae;background:#3a1d3a;box-shadow:0 0 0 2px #ff58ae55}
+.desk-list small{display:block;color:#aebbd1;font-weight:400;margin-top:3px}
+.desk-badge{display:inline-block;font-size:11px;padding:2px 7px;border-radius:99px;background:#303e59;margin-right:6px}.desk-badge.live{background:#e0245e}
+.desk-tabs{display:flex;gap:6px;margin-bottom:10px}.desk-tabs button{width:auto;margin:0;background:#303e59}.desk-tabs button.on{background:#b92d86}
+.desk-inline{display:flex;gap:6px}.desk-inline button{width:auto;margin:0}
+.desk-devs{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}.desk-devs button{text-align:center;font-size:17px;padding:12px 4px}.desk-devs button:disabled{opacity:.35;cursor:not-allowed;text-decoration:line-through}
+.desk-riders{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.desk-riders span{background:#10182a;border:1px solid #34405c;border-radius:99px;padding:5px 10px;font-size:12px}
+.desk-msg{min-height:0;margin-top:10px;font-weight:600}.desk-msg.ok{color:#7ff0a8}.desk-msg.err{color:#ffb0b0}
+#deskAdd{margin-right:8px}#deskStep4 button#deskAdd,#deskStep4 button#deskCancel{width:auto;padding:11px 18px}
+</style></head><body>
 <header><h1>Central Pop Live</h1><a href="/admin.html">← Administrativo</a></header><main>
 <p class="muted">Eventos e aulas especiais do Pop Live, aulas e monitoramento, dispositivos do estúdio e autorização do APK.</p>
-<div class="dashboard"><details class="panel wide" id="eventsPanel" open><summary>Eventos e aulas especiais</summary>
+<div class="dashboard"><details class="panel wide" id="deskPanel" open><summary>➕ Adicionar aluno na aula</summary>
+<p class="muted" style="margin-top:0">Aluno chegou pela recepção? Inclua na aula sem ir até a sala. O tablet recebe o aluno e conecta o sensor sozinho em até 10 segundos. A aula precisa estar aberta no tablet.</p>
+<div class="desk-top"><div><label for="deskUnit">Unidade</label><select id="deskUnit"><option value="bike">Bike Pop</option><option value="gym">Gym Pop</option></select></div><button type="button" class="secondary" id="deskRefresh">↻ Atualizar aulas</button></div>
+<div id="deskMsg" role="status" class="desk-msg"></div>
+<div class="desk-step"><h3><span class="desk-n">1</span>Escolha a aula</h3><div id="deskSessions" class="desk-list"><p class="muted">Carregando…</p></div></div>
+<div id="deskFlow" hidden>
+ <div id="deskRiders" class="desk-riders"></div>
+ <div class="desk-step"><h3><span class="desk-n">2</span>Quem chegou?</h3>
+  <div class="desk-tabs" role="tablist"><button type="button" role="tab" data-desk-tab="sug" class="on">Reservas da aula</button><button type="button" role="tab" data-desk-tab="cpf">Buscar por CPF</button></div>
+  <div id="deskSug" class="desk-list"></div>
+  <div id="deskCpfBox" hidden><label for="deskCpf">CPF do aluno</label><div class="desk-inline"><input id="deskCpf" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="Somente números"><button type="button" id="deskCpfGo">Buscar</button></div></div>
+ </div>
+ <div class="desk-step" id="deskStep3" hidden><h3><span class="desk-n">3</span>Confirme os dados de <b id="deskName"></b></h3>
+  <div class="grid"><div><label for="deskSex">Sexo</label><select id="deskSex"><option value="">Escolha</option><option value="f">Feminino</option><option value="m">Masculino</option></select></div><div><label for="deskWeight">Peso (kg)</label><input id="deskWeight" inputmode="decimal" placeholder="ex.: 68"></div><div><label for="deskHeight">Altura (cm, opcional)</label><input id="deskHeight" inputmode="numeric" placeholder="ex.: 168"></div></div>
+  <p class="muted">Usados só para estimar as calorias.</p>
+ </div>
+ <div class="desk-step" id="deskStep4" hidden><h3><span class="desk-n">4</span>Escolha <span id="deskDevWord">a bike livre</span></h3><div id="deskDevices" class="desk-devs"></div>
+  <button type="button" id="deskAdd" disabled>✓ Adicionar à aula</button><button type="button" class="secondary" id="deskCancel">Cancelar</button>
+ </div>
+</div>
+</details><details class="panel wide" id="eventsPanel" open><summary>Eventos e aulas especiais</summary>
 <p class="muted">1) Cadastre o evento. 2) Em Gerenciar, monte o cronograma de atividades (★ principal = atividade-chave, 1 por ingresso) e os ingressos (combos com saldo de atividades e brindes). Ingressos pagos são cobrados por Pix pelo Mercado Pago da unidade, como na loja.</p>
 <form id="eventForm"><input type="hidden" name="id"><div class="grid">
 <div><label>Nome do evento</label><input name="name" maxlength="120" required placeholder="Bike Pop Games 1ª Edição"></div>
@@ -392,4 +426,98 @@ $('preCadList').addEventListener('click',async e=>{const b=e.target.closest('.pr
    const d=await send({action:'validate',member_id:id,unit,evo_id:evo});st.textContent=name+' validado e ligado a '+(d.name||'aluno #'+evo)+(d.merged?' · aulas e PIN do Pop Live passaram para o cadastro do aluno.':'.');}
   await loadPreCad();}catch(err){b.disabled=false;st.textContent='Não foi possível: '+err.message}});
 loadPreCad();
-</script></body></html>
+</script><script>
+// ===== Adicionar aluno na aula (recepção / professor) =====
+(()=>{
+const g=id=>document.getElementById(id);
+const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ERR={NAO_AUTORIZADO:'Seu acesso não permite adicionar alunos. Peça ao administrador para liberar a Central Pop Live.',SEM_PERMISSAO_UNIDADE:'Seu acesso não inclui esta unidade.',AULA_NAO_ESTA_ABERTA:'Esta aula não está mais aberta no tablet.',AULA_NAO_ELEGIVEL:'Esta aula não está mais aberta no tablet.',CPF_INVALIDO:'CPF inválido. Confira os números.',INFORME_CPF:'Informe o CPF.',ALUNO_NAO_ENCONTRADO:'Aluno não encontrado no Club Pop.',CADASTRO_INCOMPLETO:'Cadastro incompleto no Club Pop. Adicione este aluno pelo tablet (pré-cadastro).',CADASTRO_DUPLICADO_REQUER_AUDITORIA:'Há dois cadastros com este CPF. Adicione pelo tablet ou peça a conferência do cadastro.',SEXO_INVALIDO:'Escolha o sexo.',PESO_INVALIDO:'Informe o peso entre 20 e 350 kg.',ALTURA_INVALIDA:'Altura em centímetros, entre 100 e 230.',DISPOSITIVO_EM_USO:'Essa bike/relógio acabou de ser ocupado. Escolha outro.',DISPOSITIVO_INDISPONIVEL:'Esse sensor não está disponível. Escolha outro.',ALUNO_EM_MONITORAMENTO_INDIVIDUAL:'Este aluno escolheu o Bike Pop Free (pedal individual) nesta aula.',FALHA_D1:'Falha de conexão com o Club Pop. Tente de novo.'};
+const em=x=>ERR[x?.message]||x?.message||'Falha no Club Pop';
+const st={sid:null,unit:'bike',sessions:[],riders:[],sug:[],member:null,device:null,tab:'sug',busy:false};
+async function call(q,body){
+ const r=await fetch('/api/admin-auth?route=pop-live-desk&'+q,{method:body?'POST':'GET',credentials:'include',cache:'no-store',headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
+ const d=await r.json().catch(()=>({}));if(!r.ok||!d.ok)throw Error(d.error||'FALHA_D1');return d;
+}
+function say(t,kind){const m=g('deskMsg');m.textContent=t||'';m.className='desk-msg'+(kind?' '+kind:'')}
+const word=()=>st.unit==='bike'?'bike':'relógio';
+const time=s=>String(s||'').slice(11,16);
+function paintSessions(){
+ const h=g('deskSessions');
+ if(!st.sessions.length){h.innerHTML='<p class="muted">Nenhuma aula de '+(st.unit==='bike'?'Bike Pop':'Gym Pop')+' aberta no tablet agora. O professor precisa abrir a aula no tablet primeiro; depois toque em ↻ Atualizar aulas.</p>';return}
+ h.innerHTML=st.sessions.map(s=>'<button type="button" data-desk-sid="'+s.id+'" class="'+(s.id===st.sid?'on':'')+'"><span class="desk-badge'+(s.status==='running'?' live':'')+'">'+(s.status==='running'?'● Ao vivo':'Em preparação')+'</span>'+e(time(s.starts_at))+' · '+e(s.name)+'<small>'+(s.teacher?'Prof. '+e(s.teacher):'')+'</small></button>').join('');
+}
+function paintRiders(){
+ const h=g('deskRiders');
+ h.innerHTML=st.riders.length?'<b style="font-size:13px;width:100%">Já na aula ('+st.riders.length+'):</b>'+st.riders.map(r=>'<span>'+e(r.name)+(r.device?' · '+word()+' '+e(r.device):' · sem '+word())+'</span>').join(''):'<span class="muted" style="border:0;background:none;padding:0">Ninguém na aula ainda.</span>';
+}
+function paintSug(){
+ const h=g('deskSug');h.hidden=st.tab!=='sug';g('deskCpfBox').hidden=st.tab!=='cpf';
+ document.querySelectorAll('[data-desk-tab]').forEach(b=>b.classList.toggle('on',b.dataset.deskTab===st.tab));
+ if(st.tab!=='sug')return;
+ const inClass=new Set(st.riders.filter(r=>r.device).map(r=>r.member_id));
+ const list=st.sug.filter(s=>!inClass.has(String(s.member_id)));
+ h.innerHTML=list.length?list.map(s=>'<button type="button" data-desk-mid="'+e(s.member_id)+'"'+(s.reserved_id!=null?' data-desk-res="'+e(s.reserved_id)+'"':'')+' class="'+(st.member&&st.member.member_id===String(s.member_id)?'on':'')+'">'+e(s.name)+'</button>').join(''):'<p class="muted">Nenhuma reserva pendente. Use "Buscar por CPF".</p>';
+}
+function paintMember(){
+ const m=st.member;g('deskStep3').hidden=!m;g('deskStep4').hidden=!m;if(!m)return;
+ g('deskName').textContent=m.name;
+ g('deskDevWord').textContent=st.unit==='bike'?'a bike livre':'o relógio livre';
+}
+function paintDevices(list){
+ g('deskDevices').innerHTML=(list||[]).length?list.map(d=>'<button type="button" data-desk-dev="'+d.id+'" '+(d.occupied?'disabled title="Ocupada"':'')+' class="'+(st.device===d.id?'on':'')+'">'+e(d.number)+'</button>').join(''):'<p class="muted">Nenhum '+word()+' cadastrado nesta unidade.</p>';
+ g('deskAdd').disabled=!st.device||st.busy;
+}
+let devs=[];
+async function loadSessions(){
+ st.unit=g('deskUnit').value;say('');
+ g('deskSessions').innerHTML='<p class="muted">Carregando…</p>';
+ try{st.sessions=(await call('action=sessions&unit='+st.unit)).sessions||[]}catch(x){st.sessions=[];say(em(x),'err')}
+ if(!st.sessions.some(s=>s.id===st.sid))pickSession(null);
+ paintSessions();
+}
+async function pickSession(id){
+ st.sid=id;st.member=null;st.device=null;g('deskFlow').hidden=!id;paintSessions();paintMember();
+ if(!id)return;
+ g('deskSug').innerHTML='<p class="muted">Carregando reservas…</p>';g('deskRiders').innerHTML='';
+ await Promise.all([loadRiders(),call('action=suggested&id='+id).then(d=>{st.sug=d.students||[]}).catch(x=>{st.sug=[];say(em(x),'err')})]);
+ paintSug();
+}
+async function loadRiders(){try{st.riders=(await call('action=participants&id='+st.sid)).riders||[]}catch(x){st.riders=[];say(em(x),'err')}paintRiders()}
+async function lookup(body){
+ st.busy=true;say('Procurando…');
+ try{const d=await call('action=lookup&id='+st.sid,body);st.member=d.member;st.device=null;
+  g('deskSex').value=['m','f'].includes(d.member.sex)?d.member.sex:'';g('deskWeight').value=d.member.weight||'';g('deskHeight').value=d.member.height||'';
+  say('');paintSug();paintMember();
+  devs=(await call('action=devices&id='+st.sid)).devices||[];paintDevices(devs);
+  g('deskStep3').scrollIntoView({behavior:'smooth',block:'nearest'});
+ }catch(x){st.member=null;paintMember();say(em(x),'err')}finally{st.busy=false;g('deskAdd').disabled=!st.device}
+}
+async function add(){
+ const m=st.member,sex=g('deskSex').value,weight=Number(String(g('deskWeight').value).replace(',','.')),hIn=String(g('deskHeight').value||'').trim();
+ if(!m||!st.device)return;
+ if(!['m','f'].includes(sex))return say('Escolha o sexo.','err');
+ if(!(weight>=20&&weight<=350))return say('Informe o peso entre 20 e 350 kg.','err');
+ if(hIn&&!(Number(hIn.replace(',','.'))>=100&&Number(hIn.replace(',','.'))<=230))return say('Altura em centímetros, entre 100 e 230 (ex.: 168).','err');
+ st.busy=true;g('deskAdd').disabled=true;g('deskAdd').textContent='Adicionando…';
+ try{const d=await call('action=add&id='+st.sid,{member_id:m.member_id,device_id:st.device,sex,weight,height:hIn||null});
+  say('✓ '+(d.name||m.name)+' entra '+(st.unit==='bike'?'na bike ':'com o relógio ')+d.number+'. O tablet conecta em até 10 s.','ok');
+  st.member=null;st.device=null;paintMember();await loadRiders();paintSug();
+ }catch(x){say(em(x),'err');if(['DISPOSITIVO_EM_USO','DISPOSITIVO_INDISPONIVEL'].includes(x.message)){st.device=null;devs=(await call('action=devices&id='+st.sid).catch(()=>({devices:devs}))).devices||[];paintDevices(devs)}}
+ finally{st.busy=false;g('deskAdd').textContent='✓ Adicionar à aula';g('deskAdd').disabled=!st.device}
+}
+g('deskPanel').addEventListener('click',ev=>{
+ const s=ev.target.closest('[data-desk-sid]');if(s)return pickSession(Number(s.dataset.deskSid));
+ const t=ev.target.closest('[data-desk-tab]');if(t){st.tab=t.dataset.deskTab;paintSug();if(st.tab==='cpf')g('deskCpf').focus();return}
+ const m=ev.target.closest('[data-desk-mid]');if(m&&!st.busy)return lookup({member_id:m.dataset.deskMid,...(m.dataset.deskRes?{reserved_id:Number(m.dataset.deskRes)}:{})});
+ const d=ev.target.closest('[data-desk-dev]');if(d&&!d.disabled){st.device=Number(d.dataset.deskDev);paintDevices(devs);return}
+});
+function cpfGo(){const v=g('deskCpf').value.replace(/\D/g,'');g('deskCpf').value='';if(v.length!==11)return say('Informe os 11 números do CPF.','err');lookup({cpf:v})}
+g('deskCpfGo').onclick=cpfGo;g('deskCpf').addEventListener('keydown',ev=>{if(ev.key==='Enter')cpfGo()});
+g('deskAdd').onclick=add;
+g('deskCancel').onclick=()=>{st.member=null;st.device=null;paintMember();paintSug();say('')};
+g('deskRefresh').onclick=loadSessions;g('deskUnit').onchange=()=>{st.sid=null;loadSessions()};
+const scope=new URLSearchParams(location.search).get('scope')||sessionStorage.getItem('cpAdminScope');if(['bike','gym'].includes(scope))g('deskUnit').value=scope;
+loadSessions();
+})();
+</script>
+</body></html>

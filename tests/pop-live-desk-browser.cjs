@@ -1,0 +1,64 @@
+// Central Pop Live → "Adicionar aluno na aula": a recepção escolhe a aula aberta no tablet, o aluno
+// (reserva ou CPF), confirma sexo/peso e a bike livre, em passos numerados; no celular também.
+const {chromium}=require('playwright');const path=require('path');const assert=require('assert');const fs=require('fs');
+const root=path.join(__dirname,'..');
+(async()=>{const b=await chromium.launch();
+ for(const vp of [{width:1280,height:900},{width:390,height:844}]){
+  const p=await b.newPage({viewport:vp});const errors=[];p.on('pageerror',e=>errors.push(e.message));
+  await p.exposeFunction('__post',(u,body)=>{p.__posts=(p.__posts||[]);p.__posts.push({u,body})});
+  await p.addInitScript(()=>{
+   const R=(o,s=200)=>Promise.resolve(new Response(JSON.stringify(o),{status:s,headers:{'Content-Type':'application/json'}}));
+   let added=false;window.__seen=[];
+   window.fetch=(u,o={})=>{u=String(u);
+    if(!u.includes('route=pop-live-desk'))return R({ok:false,error:'NAO_AUTORIZADO'},401);
+    const q=new URLSearchParams(u.split('?')[1]),a=q.get('action'),body=o.body?JSON.parse(o.body):null;window.__seen.push([a,body]);
+    if(a==='sessions')return R({ok:true,sessions:q.get('unit')==='bike'?[{id:2,unit:'bike',status:'running',name:'Bike Pop Power',teacher:'Ana',starts_at:'2026-12-17T18:15:00'},{id:1,unit:'bike',status:'planned',name:'Bike Pop',teacher:'Douglas',starts_at:'2026-12-17T19:15:00'}]:[]});
+    if(a==='participants')return R({ok:true,riders:[{member_id:'777',name:'Ana Souza',device:'13'}].concat(added?[{member_id:'900',name:'Caio Lima',device:'12'}]:[])});
+    if(a==='suggested')return R({ok:true,students:[{member_id:'777',name:'Ana Souza'},{member_id:'900',name:'Caio Lima'}]});
+    if(a==='lookup'){if(body.cpf==='52998224725')return R({ok:false,error:'CADASTRO_INCOMPLETO'},409);return R({ok:true,member:{member_id:'900',name:'Caio Lima',sex:'',weight:80,height:''}})}
+    if(a==='devices')return R({ok:true,devices:[{id:1,number:'12',occupied:false},{id:2,number:'13',occupied:true}]});
+    if(a==='add'){added=true;return R({ok:true,added:true,name:'Caio Lima',number:'12'})}
+    return R({ok:false,error:'ROTA'},404)}});
+  await p.goto('file://'+path.join(root,'admin-dispositivos-pop-live.html'));
+  // 1. Aula: ao vivo primeiro; a Gym sem aula aberta explica o que fazer.
+  await p.waitForSelector('[data-desk-sid="2"]');
+  assert.match(await p.textContent('[data-desk-sid="2"]'),/Ao vivo.*18:15.*Bike Pop Power/);
+  assert.match(await p.textContent('[data-desk-sid="1"]'),/Em preparação/);
+  assert.equal(await p.isVisible('#deskFlow'),false);
+  await p.selectOption('#deskUnit','gym');await p.waitForFunction(()=>/Nenhuma aula de Gym Pop aberta/.test(document.getElementById('deskSessions').textContent));
+  await p.selectOption('#deskUnit','bike');await p.waitForSelector('[data-desk-sid="2"]');
+  await p.click('[data-desk-sid="2"]');
+  // Quem já está na aula aparece; a reserva de quem já tem bike some da lista.
+  await p.waitForSelector('[data-desk-mid="900"]');
+  assert.match(await p.textContent('#deskRiders'),/Ana Souza · bike 13/);
+  assert.equal(await p.locator('[data-desk-mid="777"]').count(),0);
+  // CPF de cadastro incompleto: orienta usar o tablet e não guarda o CPF no campo.
+  await p.click('[data-desk-tab="cpf"]');await p.fill('#deskCpf','529.982.247-25');await p.click('#deskCpfGo');
+  await p.waitForFunction(()=>/Adicione este aluno pelo tablet/.test(document.getElementById('deskMsg').textContent));
+  assert.equal(await p.inputValue('#deskCpf'),'');
+  // 2→3→4 pela reserva.
+  await p.click('[data-desk-tab="sug"]');await p.click('[data-desk-mid="900"]');
+  await p.waitForSelector('#deskStep4:not([hidden]) [data-desk-dev="1"]');
+  assert.match(await p.textContent('#deskName'),/Caio Lima/);
+  assert.equal(await p.inputValue('#deskWeight'),'80');
+  assert.equal(await p.isDisabled('[data-desk-dev="2"]'),true,'bike ocupada');
+  assert.equal(await p.isDisabled('#deskAdd'),true,'sem bike escolhida');
+  await p.click('[data-desk-dev="1"]');
+  await p.click('#deskAdd');
+  await p.waitForFunction(()=>/Escolha o sexo/.test(document.getElementById('deskMsg').textContent));
+  await p.selectOption('#deskSex','m');await p.click('#deskAdd');
+  await p.waitForFunction(()=>/✓ Caio Lima entra na bike 12/.test(document.getElementById('deskMsg').textContent));
+  assert.match(await p.textContent('#deskRiders'),/Caio Lima · bike 12/);
+  assert.equal(await p.isVisible('#deskStep3'),false,'volta para o passo 2');
+  const sent=await p.evaluate(()=>window.__seen.find(x=>x[0]==='add')[1]);
+  assert.deepEqual(sent,{member_id:'900',device_id:1,sex:'m',weight:80,height:null});
+  // No celular o bloco cabe na tela.
+  const over=await p.evaluate(()=>document.getElementById('deskPanel').scrollWidth>document.getElementById('deskPanel').clientWidth+1);
+  assert.equal(over,false,'sem rolagem lateral em '+vp.width);
+  fs.mkdirSync(path.join(root,'test-output'),{recursive:true});
+  await p.locator('#deskPanel').screenshot({path:path.join(root,'test-output','pop-live-desk-'+vp.width+'.png')});
+  assert.deepEqual(errors.filter(e=>!/NAO_AUTORIZADO|Erro na API/.test(e)),[]);
+  await p.close();
+ }
+ await b.close();console.log('PASS: Central Pop Live — adicionar aluno na aula (passo a passo, reservas, CPF, bike livre, celular)');
+})().catch(e=>{console.error(e);process.exit(1)});
