@@ -2868,7 +2868,7 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         const table=devices?"pop_live_devices":"pop_live_sessions";
         try{
           if(request.method==="GET"){
-            if(devices){await ensureDeviceRemovedColumn(env.DB);const r=await env.DB.prepare("SELECT * FROM pop_live_devices WHERE removed_at IS NULL ORDER BY device_type,reference_number").all();const drafts=await env.DB.prepare("SELECT id,unit,session_id,full_name,birth_date,status,created_at FROM pop_live_manual_drafts WHERE status='pending_review' ORDER BY id DESC LIMIT 100").all();return json({ok:true,devices:r.results||[],pending_drafts:drafts.results||[]})}
+            if(devices){await ensureDeviceRemovedColumn(env.DB);const r=await env.DB.prepare("SELECT * FROM pop_live_devices WHERE removed_at IS NULL ORDER BY device_type,CAST(reference_number AS INTEGER),reference_number").all();const drafts=await env.DB.prepare("SELECT id,unit,session_id,full_name,birth_date,status,created_at FROM pop_live_manual_drafts WHERE status='pending_review' ORDER BY id DESC LIMIT 100").all();return json({ok:true,devices:r.results||[],pending_drafts:drafts.results||[]})}
             const unit=url.searchParams.get("unit"),date=url.searchParams.get("date");
             if(!["bike","gym"].includes(unit)||!/^\d{4}-\d{2}-\d{2}$/.test(date||""))return json({ok:false,error:"FILTROS_INVALIDOS"},400);
             const r=await env.DB.prepare("SELECT * FROM pop_live_sessions WHERE unit=? AND substr(starts_at,1,10)=? ORDER BY starts_at").bind(unit,date).all();
@@ -3138,7 +3138,7 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         if(!/^[0-9a-f-]{36}$/.test(token))return json({ok:false,error:"APP_NAO_AUTORIZADO"},401);
         const access=await env.DB.prepare("SELECT active FROM pop_live_app_tokens WHERE token=?").bind(token).first();
         if(!access||!access.active)return json({ok:false,error:"APP_NAO_AUTORIZADO"},403);
-        const r=await env.DB.prepare("SELECT reference_number,device_type,manufacturer,model,display_name,ble_identifier,unit_bike,unit_gym,bike_number,sensor_code FROM pop_live_devices WHERE active=1 ORDER BY reference_number").all();
+        const r=await env.DB.prepare("SELECT reference_number,device_type,manufacturer,model,display_name,ble_identifier,unit_bike,unit_gym,bike_number,sensor_code FROM pop_live_devices WHERE active=1 ORDER BY CAST(reference_number AS INTEGER),reference_number").all();
         return json({ok:true,devices:r.results||[]});
       }
       if(url.pathname==="/pop-live/devices"&&request.method==="PUT"){
