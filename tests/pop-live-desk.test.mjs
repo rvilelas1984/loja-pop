@@ -43,6 +43,8 @@ const fakeOp=async(request,_env,url)=>{
   if(body.cpf==='11144477735')return json({ok:true,found:false});
   return json({ok:true,found:true,member:{member_id:'900',name:'Caio Lima',sex:'m',weight:80,height:180,birth_date:'1990-01-01'}});
  }
+ if(path==='/switch-bike')return body.device_id===2?json({ok:false,error:'BIKE_OCUPADA'},409):json({ok:true,swapped:true,old_watch:'13',watch:'12'});
+ if(path==='/remove-member')return json({ok:true,removed:true,device_released:true});
  if(path==='/select-member')return json({ok:true,selected:true,name:'Caio Lima'});
  if(path.endsWith('/health'))return json({ok:true,saved:true});
  if(path==='/assign-device')return body.device_id===2?json({ok:false,error:'DISPOSITIVO_EM_USO'},409):json({ok:true,assigned:true,reference_number:'12'});
@@ -99,6 +101,19 @@ assert.equal((await call('clubpop_admin=rec','action=add&id=2',{member_id:'900',
 // Durante a aula também (a aula 2 está ao vivo) e na preparação (aula 1).
 assert.equal((await call('clubpop_admin=rec','action=add&id=1',{member_id:'900',device_id:1,sex:'m',weight:81})).ok,true);
 
+// Trocar de bike (rota do tablet que mantém os números) e remover da aula.
+calls=[];
+const sw=await call('clubpop_admin=rec','action=swap&id=2',{member_id:'777',device_id:1});
+assert.deepEqual([sw.ok,sw.number,sw.old_number],[true,'12','13']);assert.deepEqual(calls.map(c=>c[0]),['/switch-bike']);
+assert.equal((await call('clubpop_admin=rec','action=swap&id=2',{member_id:'777',device_id:2})).error,'BIKE_OCUPADA');
+calls=[];
+const gs=await call('clubpop_admin=adm','action=swap&id=5',{member_id:'55',device_id:3});
+assert.equal(gs.ok,true);assert.deepEqual(calls.map(c=>c[0]),['/select-member','/assign-device'],'Gym: troca o relógio');
+calls=[];
+const rm=await call('clubpop_admin=rec','action=remove&id=2',{member_id:'777'});
+assert.deepEqual([rm.ok,rm.device_released],[true,true]);assert.deepEqual(calls,[['/remove-member',{member_id:'777'}]]);
+assert.equal((await call('clubpop_admin=rec','action=remove&id=2',{member_id:'abc'})).error,'DADOS_INVALIDOS');
+assert.equal((await call('clubpop_admin=rec','action=remove&id=4',{member_id:'777'})).error,'AULA_NAO_ESTA_ABERTA');
 // As rotas da aula continuam exigindo o token do APK; só a chamada interna da Central passa sem ele.
 const devUrl=new URL('https://api.test/pop-live/sessions/2/devices');
 const noToken=await popLiveOperation(new Request(devUrl),env,devUrl,json);

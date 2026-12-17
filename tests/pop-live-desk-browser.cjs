@@ -17,6 +17,8 @@ const root=path.join(__dirname,'..');
     if(a==='suggested')return R({ok:true,students:[{member_id:'777',name:'Ana Souza'},{member_id:'900',name:'Caio Lima'}]});
     if(a==='lookup'){if(body.cpf==='52998224725')return R({ok:false,error:'CADASTRO_INCOMPLETO'},409);if(body.cpf==='11144477735')return R({ok:true,member:{member_id:'901',name:'Duda Reis',sex:'f',weight:60,height:172}});return R({ok:true,member:{member_id:'900',name:'Caio Lima',sex:'',weight:80,height:''}})}
     if(a==='devices')return R({ok:true,devices:[{id:1,number:'12',occupied:false},{id:2,number:'13',occupied:true}]});
+    if(a==='swap'){window.__swapped=body;return R({ok:true,swapped:true,number:'12'})}
+    if(a==='remove'){window.__removed=body;return R({ok:true,removed:true})}
     if(a==='add'){added=true;return R({ok:true,added:true,name:'Caio Lima',number:'12'})}
     return R({ok:false,error:'ROTA'},404)}});
   await p.goto('file://'+path.join(root,'admin-dispositivos-pop-live.html'));
@@ -30,7 +32,7 @@ const root=path.join(__dirname,'..');
   await p.click('[data-desk-sid="2"]');
   // Quem já está na aula aparece; a reserva de quem já tem bike some da lista.
   await p.waitForSelector('[data-desk-mid="900"]');
-  assert.match(await p.textContent('#deskRiders'),/Ana Souza · bike 13/);
+  assert.match(await p.textContent('#deskRiders'),/Ana Souza\s*Bike 13/);
   assert.equal(await p.locator('[data-desk-mid="777"]').count(),0);
   // CPF de cadastro incompleto: orienta usar o tablet e não guarda o CPF no campo.
   await p.click('[data-desk-tab="cpf"]');await p.fill('#deskCpf','529.982.247-25');await p.click('#deskCpfGo');
@@ -50,7 +52,7 @@ const root=path.join(__dirname,'..');
   await p.waitForFunction(()=>/Escolha o sexo/.test(document.getElementById('deskMsg').textContent));
   await p.selectOption('#deskSex','m');await p.click('#deskAdd');
   await p.waitForFunction(()=>/✓ Caio Lima entra na bike 12/.test(document.getElementById('deskMsg').textContent));
-  assert.match(await p.textContent('#deskRiders'),/Caio Lima · bike 12/);
+  assert.match(await p.textContent('#deskRiders'),/Caio Lima\s*Bike 12/);
   assert.equal(await p.isVisible('#deskStep3'),false,'volta para o passo 2');
   const sent=await p.evaluate(()=>window.__seen.find(x=>x[0]==='add')[1]);
   assert.deepEqual(sent,{member_id:'900',device_id:1,sex:'m',weight:80,height:null});
@@ -66,6 +68,24 @@ const root=path.join(__dirname,'..');
   await p.waitForFunction(()=>!document.getElementById('deskHeightOk').hidden);
   await p.click('#deskHeightFix');assert.equal(await p.isVisible('#deskHeight'),true,'corrigir abre o campo');
   await p.click('#deskCancel');
+  // Trocar a bike de quem já está na aula.
+  await p.click('[data-desk-swap="777"]');await p.waitForSelector('[data-desk-swapdev="1"]');
+  assert.equal(await p.isDisabled('[data-desk-swapdev="2"]'),true);
+  await p.click('[data-desk-swapdev="1"]');
+  await p.waitForFunction(()=>/✓ Ana Souza agora na bike 12/.test(document.getElementById('deskMsg').textContent));
+  assert.deepEqual(await p.evaluate(()=>window.__swapped),{member_id:'777',device_id:1});
+  // Remover (com confirmação).
+  p.once('dialog',d=>{assert.match(d.message(),/Remover Ana Souza da aula\?.*presença na EVO não muda/);d.accept()});
+  await p.click('[data-desk-rm="777"]');
+  await p.waitForFunction(()=>/Ana Souza saiu da aula/.test(document.getElementById('deskMsg').textContent));
+  assert.deepEqual(await p.evaluate(()=>window.__removed),{member_id:'777'});
+  // Altura digitada com vírgula (1,69) vai em centímetros.
+  await p.click('[data-desk-tab="cpf"]');await p.fill('#deskCpf','11144477735');await p.click('#deskCpfGo');
+  await p.waitForSelector('#deskStep4:not([hidden]) [data-desk-dev="1"]');await p.click('#deskHeightFix');
+  await p.fill('#deskHeight','1,69');await p.selectOption('#deskSex','m');await p.click('[data-desk-dev="1"]');await p.click('#deskAdd');
+  await p.waitForFunction(()=>/✓/.test(document.getElementById('deskMsg').textContent));
+  assert.equal(await p.evaluate(()=>window.__seen.filter(x=>x[0]==='add').pop()[1].height),169);
+  await p.locator('#deskPanel').screenshot({path:path.join(root,'test-output','pop-live-desk-riders-'+vp.width+'.png')});
   // No celular o bloco cabe na tela.
   const over=await p.evaluate(()=>document.getElementById('deskPanel').scrollWidth>document.getElementById('deskPanel').clientWidth+1);
   assert.equal(over,false,'sem rolagem lateral em '+vp.width);

@@ -10,13 +10,17 @@
 .desk-tabs{display:flex;gap:6px;margin-bottom:10px}.desk-tabs button{width:auto;margin:0;background:#303e59}.desk-tabs button.on{background:#b92d86}
 .desk-inline{display:flex;gap:6px}.desk-inline button{width:auto;margin:0}
 .desk-devs{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}.desk-devs button{text-align:center;font-size:17px;padding:12px 4px}.desk-devs button:disabled{opacity:.35;cursor:not-allowed;text-decoration:line-through}
-.desk-riders{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.desk-riders span{background:#10182a;border:1px solid #34405c;border-radius:99px;padding:5px 10px;font-size:12px}
+.desk-riders{display:grid;gap:6px;margin-top:12px}.desk-rh{font-size:13px}
+.desk-rider{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:#10182a;border:1px solid #34405c;border-radius:12px;padding:8px 10px}.desk-rider.on{border-color:#ff58ae}
+.desk-rn{flex:1 1 160px;font-weight:600;font-size:14px;min-width:0;overflow-wrap:anywhere}.desk-rn small{display:block;color:#aebbd1;font-weight:400;font-size:12px}
+.desk-rider button{width:auto;margin:0;padding:8px 12px;font-size:13px}.desk-rider .desk-rm{background:#5a2330}
+.desk-swapbox{flex:1 1 100%;padding-top:6px}.desk-swapbox>button{margin-top:8px}
 .desk-msg{min-height:0;margin-top:10px;font-weight:600}.desk-msg.ok{color:#7ff0a8}.desk-msg.err{color:#ffb0b0}
 #deskAdd{margin-right:8px}#deskStep4 button#deskAdd,#deskStep4 button#deskCancel{width:auto;padding:11px 18px}
 </style></head><body>
 <header><h1>Central Pop Live</h1><a href="/admin.html">← Administrativo</a></header><main>
 <p class="muted">Eventos e aulas especiais do Pop Live, aulas e monitoramento, dispositivos do estúdio e autorização do APK.</p>
-<div class="dashboard"><details class="panel wide" id="deskPanel" open><summary>➕ Adicionar aluno na aula</summary>
+<div class="dashboard"><details class="panel wide" id="deskPanel" open><summary>👥 Alunos na aula: adicionar, trocar e remover</summary>
 <p class="muted" style="margin-top:0">Aluno chegou pela recepção? Inclua na aula sem ir até a sala. O tablet recebe o aluno e conecta o sensor sozinho em até 10 segundos. A aula precisa estar aberta no tablet.</p>
 <div class="desk-top"><div><label for="deskUnit">Unidade</label><select id="deskUnit"><option value="bike">Bike Pop</option><option value="gym">Gym Pop</option></select></div><button type="button" class="secondary" id="deskRefresh">↻ Atualizar aulas</button></div>
 <div id="deskMsg" role="status" class="desk-msg"></div>
@@ -29,7 +33,7 @@
   <div id="deskCpfBox" hidden><label for="deskCpf">CPF do aluno</label><div class="desk-inline"><input id="deskCpf" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="Somente números"><button type="button" id="deskCpfGo">Buscar</button></div></div>
  </div>
  <div class="desk-step" id="deskStep3" hidden><h3><span class="desk-n">3</span>Confirme os dados de <b id="deskName"></b></h3>
-  <div class="grid"><div><label for="deskSex">Sexo</label><select id="deskSex"><option value="">Escolha</option><option value="f">Feminino</option><option value="m">Masculino</option></select></div><div><label for="deskWeight">Peso (kg)</label><input id="deskWeight" inputmode="decimal" placeholder="ex.: 68"></div><div id="deskHeightBox"><label for="deskHeight">Altura (cm, opcional)</label><input id="deskHeight" inputmode="numeric" placeholder="ex.: 168"></div></div><p id="deskHeightOk" class="muted" hidden>✓ Altura já registrada: <b id="deskHeightVal"></b> cm · <a href="#" id="deskHeightFix">corrigir</a></p>
+  <div class="grid"><div><label for="deskSex">Sexo</label><select id="deskSex"><option value="">Escolha</option><option value="f">Feminino</option><option value="m">Masculino</option></select></div><div><label for="deskWeight">Peso (kg)</label><input id="deskWeight" inputmode="decimal" placeholder="ex.: 68"></div><div id="deskHeightBox"><label for="deskHeight">Altura (opcional)</label><input id="deskHeight" inputmode="decimal" placeholder="ex.: 169 ou 1,69"></div></div><p id="deskHeightOk" class="muted" hidden>✓ Altura já registrada: <b id="deskHeightVal"></b> cm · <a href="#" id="deskHeightFix">corrigir</a></p>
   <p class="muted">Usados só para estimar as calorias.</p>
  </div>
  <div class="desk-step" id="deskStep4" hidden><h3><span class="desk-n">4</span>Escolha <span id="deskDevWord">a bike livre</span></h3><div id="deskDevices" class="desk-devs"></div>
@@ -431,9 +435,9 @@ loadPreCad();
 (()=>{
 const g=id=>document.getElementById(id);
 const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const ERR={NAO_AUTORIZADO:'Seu acesso não permite adicionar alunos. Peça ao administrador para liberar a Central Pop Live.',SEM_PERMISSAO_UNIDADE:'Seu acesso não inclui esta unidade.',AULA_NAO_ESTA_ABERTA:'Esta aula não está mais aberta no tablet.',AULA_NAO_ELEGIVEL:'Esta aula não está mais aberta no tablet.',CPF_INVALIDO:'CPF inválido. Confira os números.',INFORME_CPF:'Informe o CPF.',ALUNO_NAO_ENCONTRADO:'Aluno não encontrado no Club Pop.',CADASTRO_INCOMPLETO:'Cadastro incompleto no Club Pop. Adicione este aluno pelo tablet (pré-cadastro).',CADASTRO_DUPLICADO_REQUER_AUDITORIA:'Há dois cadastros com este CPF. Adicione pelo tablet ou peça a conferência do cadastro.',SEXO_INVALIDO:'Escolha o sexo.',PESO_INVALIDO:'Informe o peso entre 20 e 350 kg.',ALTURA_INVALIDA:'Altura em centímetros, entre 100 e 230.',DISPOSITIVO_EM_USO:'Essa bike/relógio acabou de ser ocupado. Escolha outro.',DISPOSITIVO_INDISPONIVEL:'Esse sensor não está disponível. Escolha outro.',ALUNO_EM_MONITORAMENTO_INDIVIDUAL:'Este aluno escolheu o Bike Pop Free (pedal individual) nesta aula.',FALHA_D1:'Falha de conexão com o Club Pop. Tente de novo.'};
+const ERR={NAO_AUTORIZADO:'Seu acesso não permite adicionar alunos. Peça ao administrador para liberar a Central Pop Live.',SEM_PERMISSAO_UNIDADE:'Seu acesso não inclui esta unidade.',AULA_NAO_ESTA_ABERTA:'Esta aula não está mais aberta no tablet.',AULA_NAO_ELEGIVEL:'Esta aula não está mais aberta no tablet.',CPF_INVALIDO:'CPF inválido. Confira os números.',INFORME_CPF:'Informe o CPF.',ALUNO_NAO_ENCONTRADO:'Aluno não encontrado no Club Pop.',CADASTRO_INCOMPLETO:'Cadastro incompleto no Club Pop. Adicione este aluno pelo tablet (pré-cadastro).',CADASTRO_DUPLICADO_REQUER_AUDITORIA:'Há dois cadastros com este CPF. Adicione pelo tablet ou peça a conferência do cadastro.',SEXO_INVALIDO:'Escolha o sexo.',PESO_INVALIDO:'Informe o peso entre 20 e 350 kg.',ALTURA_INVALIDA:'Altura em centímetros, entre 100 e 230.',DISPOSITIVO_EM_USO:'Essa bike/relógio acabou de ser ocupado. Escolha outro.',DISPOSITIVO_INDISPONIVEL:'Esse sensor não está disponível. Escolha outro.',ALUNO_EM_MONITORAMENTO_INDIVIDUAL:'Este aluno escolheu o Bike Pop Free (pedal individual) nesta aula.',FALHA_D1:'Falha de conexão com o Club Pop. Tente de novo.',BIKE_OCUPADA:'Essa bike acabou de ser ocupada. Escolha outra.',BIKE_INDISPONIVEL:'Essa bike não está disponível. Escolha outra.',ALUNO_SEM_BIKE_NA_AULA:'Este aluno ainda não tem bike na aula. Use "Escolher bike".',TROCA_NAO_CONFIRMADA:'A troca não foi confirmada. Tente de novo.'};
 const em=x=>ERR[x?.message]||x?.message||'Falha no Club Pop';
-const st={sid:null,unit:'bike',sessions:[],riders:[],sug:[],member:null,device:null,tab:'sug',busy:false};
+const st={sid:null,unit:'bike',sessions:[],riders:[],sug:[],member:null,device:null,tab:'sug',busy:false,swap:null,swapDevs:null};
 async function call(q,body){
  const r=await fetch('/api/admin-auth?route=pop-live-desk&'+q,{method:body?'POST':'GET',credentials:'include',cache:'no-store',headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
  const d=await r.json().catch(()=>({}));if(!r.ok||!d.ok)throw Error(d.error||'FALHA_D1');return d;
@@ -448,7 +452,12 @@ function paintSessions(){
 }
 function paintRiders(){
  const h=g('deskRiders');
- h.innerHTML=st.riders.length?'<b style="font-size:13px;width:100%">Já na aula ('+st.riders.length+'):</b>'+st.riders.map(r=>'<span>'+e(r.name)+(r.device?' · '+word()+' '+e(r.device):' · sem '+word())+'</span>').join(''):'<span class="muted" style="border:0;background:none;padding:0">Ninguém na aula ainda.</span>';
+ h.innerHTML=st.riders.length?'<b class="desk-rh">Já na aula ('+st.riders.length+')</b>'+st.riders.map(r=>{const sw=st.swap===r.member_id;
+  return '<div class="desk-rider'+(sw?' on':'')+'"><span class="desk-rn">'+e(r.name)+'<small>'+(r.device?(st.unit==='bike'?'Bike ':'Relógio ')+e(r.device):'sem '+word())+'</small></span>'+
+  (r.device?'<button type="button" class="secondary" data-desk-swap="'+e(r.member_id)+'">⇄ Trocar '+word()+'</button>':'<button type="button" class="secondary" data-desk-place="'+e(r.member_id)+'">Escolher '+word()+'</button>')+
+  '<button type="button" class="desk-rm" data-desk-rm="'+e(r.member_id)+'">Remover</button>'+
+  (sw?'<div class="desk-swapbox"><p class="muted" style="margin:4px 0 8px">Escolha '+(st.unit==='bike'?'a nova bike':'o novo relógio')+' de '+e(r.name)+'. Os números da aula continuam com o aluno.</p><div class="desk-devs">'+(st.swapDevs||[]).map(d=>'<button type="button" data-desk-swapdev="'+d.id+'" '+(d.occupied?'disabled title="Ocupada"':'')+'>'+e(d.number)+'</button>').join('')+'</div><button type="button" class="secondary" data-desk-swapcancel>Cancelar troca</button></div>':'')+
+  '</div>'}).join(''):'<span class="muted">Ninguém na aula ainda.</span>';
 }
 function paintSug(){
  const h=g('deskSug');h.hidden=st.tab!=='sug';g('deskCpfBox').hidden=st.tab!=='cpf';
@@ -494,14 +503,35 @@ async function lookup(body){
   g('deskStep3').scrollIntoView({behavior:'smooth',block:'nearest'});
  }catch(x){st.member=null;paintMember();say(em(x),'err')}finally{st.busy=false;g('deskAdd').disabled=!st.device}
 }
+async function openSwap(mid){
+ st.swap=mid;st.swapDevs=null;paintRiders();say('');
+ try{st.swapDevs=(await call('action=devices&id='+st.sid)).devices||[]}catch(x){st.swap=null;say(em(x),'err')}
+ paintRiders();
+}
+async function doSwap(device){
+ const r=st.riders.find(x=>x.member_id===st.swap);if(!r||st.busy)return;
+ st.busy=true;say('Trocando…');
+ try{const d=await call('action=swap&id='+st.sid,{member_id:r.member_id,device_id:device});
+  say('✓ '+r.name+' agora '+(st.unit==='bike'?'na bike ':'com o relógio ')+d.number+'. O tablet troca a conexão em até 10 s.','ok');st.swap=null;await loadRiders();
+ }catch(x){say(em(x),'err');if(['BIKE_OCUPADA','DISPOSITIVO_EM_USO'].includes(x.message))openSwap(r.member_id)}finally{st.busy=false}
+}
+async function doRemove(mid){
+ const r=st.riders.find(x=>x.member_id===mid);if(!r||st.busy)return;
+ if(!confirm('Remover '+r.name+' da aula? '+(r.device?'A '+word()+' '+r.device+' fica livre. ':'')+'A presença na EVO não muda.'))return;
+ st.busy=true;say('Removendo…');
+ try{await call('action=remove&id='+st.sid,{member_id:mid});say('✓ '+r.name+' saiu da aula. O tablet atualiza em até 10 s.','ok');st.swap=null;await loadRiders();paintSug();
+ }catch(x){say(em(x),'err')}finally{st.busy=false}
+}
+// Altura: aceita 169, 1,69 ou 1.69 e sempre envia em centímetros (o padrão gravado no Club Pop).
+const hcm=v=>{const n=Number(String(v??'').trim().replace(',','.'));if(!Number.isFinite(n)||n<=0)return null;const c=n>=0.8&&n<=2.5?Math.round(n*1000)/10:n;return c>=100&&c<=230?c:null};
 async function add(){
  const m=st.member,sex=g('deskSex').value,weight=Number(String(g('deskWeight').value).replace(',','.')),hIn=String(g('deskHeight').value||'').trim();
  if(!m||!st.device)return;
  if(!['m','f'].includes(sex))return say('Escolha o sexo.','err');
  if(!(weight>=20&&weight<=350))return say('Informe o peso entre 20 e 350 kg.','err');
- if(hIn&&!(Number(hIn.replace(',','.'))>=100&&Number(hIn.replace(',','.'))<=230))return say('Altura em centímetros, entre 100 e 230 (ex.: 168).','err');
+ const hc=hIn?hcm(hIn):null;if(hIn&&hc===null)return say('Altura inválida. Digite 169 ou 1,69.','err');
  st.busy=true;g('deskAdd').disabled=true;g('deskAdd').textContent='Adicionando…';
- try{const d=await call('action=add&id='+st.sid,{member_id:m.member_id,device_id:st.device,sex,weight,height:hIn&&Number(hIn.replace(',','.'))!==Number(m.height)?hIn:null});
+ try{const d=await call('action=add&id='+st.sid,{member_id:m.member_id,device_id:st.device,sex,weight,height:hc!==null&&hc!==Number(m.height)?hc:null});
   say('✓ '+(d.name||m.name)+' entra '+(st.unit==='bike'?'na bike ':'com o relógio ')+d.number+'. O tablet conecta em até 10 s.','ok');
   st.member=null;st.device=null;paintMember();await loadRiders();paintSug();
  }catch(x){say(em(x),'err');if(['DISPOSITIVO_EM_USO','DISPOSITIVO_INDISPONIVEL'].includes(x.message)){st.device=null;devs=(await call('action=devices&id='+st.sid).catch(()=>({devices:devs}))).devices||[];paintDevices(devs)}}
@@ -512,10 +542,16 @@ g('deskPanel').addEventListener('click',ev=>{
  const t=ev.target.closest('[data-desk-tab]');if(t){st.tab=t.dataset.deskTab;paintSug();if(st.tab==='cpf')g('deskCpf').focus();return}
  const m=ev.target.closest('[data-desk-mid]');if(m&&!st.busy)return lookup({member_id:m.dataset.deskMid,...(m.dataset.deskRes?{reserved_id:Number(m.dataset.deskRes)}:{})});
  const d=ev.target.closest('[data-desk-dev]');if(d&&!d.disabled){st.device=Number(d.dataset.deskDev);paintDevices(devs);return}
+ const sw=ev.target.closest('[data-desk-swap]');if(sw)return openSwap(sw.dataset.deskSwap);
+ const sd=ev.target.closest('[data-desk-swapdev]');if(sd&&!sd.disabled)return doSwap(Number(sd.dataset.deskSwapdev));
+ if(ev.target.closest('[data-desk-swapcancel]')){st.swap=null;paintRiders();return}
+ const rm=ev.target.closest('[data-desk-rm]');if(rm)return doRemove(rm.dataset.deskRm);
+ const pl=ev.target.closest('[data-desk-place]');if(pl&&!st.busy){st.tab='sug';return lookup({member_id:pl.dataset.deskPlace})}
 });
 function cpfGo(){const v=g('deskCpf').value.replace(/\D/g,'');g('deskCpf').value='';if(v.length!==11)return say('Informe os 11 números do CPF.','err');lookup({cpf:v})}
 g('deskCpfGo').onclick=cpfGo;g('deskCpf').addEventListener('keydown',ev=>{if(ev.key==='Enter')cpfGo()});
 g('deskAdd').onclick=add;
+g('deskHeight').addEventListener('blur',()=>{const c=hcm(g('deskHeight').value);if(c)g('deskHeight').value=String(c).replace('.',',')});
 g('deskHeightFix').onclick=ev=>{ev.preventDefault();g('deskHeightBox').hidden=false;g('deskHeightOk').hidden=true;g('deskHeight').focus()};
 g('deskCancel').onclick=()=>{st.member=null;st.device=null;paintMember();paintSug();say('')};
 g('deskRefresh').onclick=loadSessions;g('deskUnit').onchange=()=>{st.sid=null;loadSessions()};

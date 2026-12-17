@@ -30,6 +30,8 @@ import {journeyAutomationTick} from './lib/journey-engine.mjs';
 import {switchBike} from './lib/pop-live-switch.mjs';
 import {popLiveRemote} from './lib/pop-live-remote.mjs';
 import {popLiveDesk} from './lib/pop-live-desk.mjs';
+// Altura: no banco (pop_fit_profile.height) sempre em centímetros (169). O Pop Fit mostra e recebe em metros (1,69).
+const popFitHeightM=h=>{const n=Number(h);if(!Number.isFinite(n)||n<=0)return null;return n>=100?Math.round(n)/100:n};
 import {birthdayTick,birthdayPeople,ensureBirthdayTables,birthdayFlagIds} from './lib/birthday-whatsapp.mjs';
 import {newStudentsJourney,newStudentsJourneyAction} from './lib/new-students-journey.mjs';
 import {trialFunnel,trialFunnelSend,trialFollowupSendNow,recordRescueClick,ensureFunnelTables,tickTrialFollowup,LOST_STAGES,SEND_MODES,recordProgress} from './lib/trial-funnel.mjs';
@@ -5872,7 +5874,7 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
             points.sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.recordedAt||"").localeCompare(String(b.recordedAt||"")));
             return json({ok:true,source:"d1",points});
           }
-          if(action==="profile"){const p=await env.DB.prepare("SELECT height,initial_weight FROM pop_fit_profile WHERE member_id=? LIMIT 1").bind(base.id).first();return json({ok:true,source:"d1",evoRequestsMade:0,profile:{height:p?.height??null,initialWeight:p?.initial_weight??null}})}
+          if(action==="profile"){const p=await env.DB.prepare("SELECT height,initial_weight FROM pop_fit_profile WHERE member_id=? LIMIT 1").bind(base.id).first();return json({ok:true,source:"d1",evoRequestsMade:0,profile:{height:popFitHeightM(p?.height),initialWeight:p?.initial_weight??null}})}
           if(action==="images"){
             const q=await env.DB.prepare("SELECT id,scope,image_data,period_label,created_at FROM pop_fit_images WHERE member_id=? AND scope=? ORDER BY id DESC LIMIT 3").bind(base.id,scope).all();
             return json({ok:true,source:"d1",evoRequestsMade:0,images:q.results||[]});
@@ -5994,9 +5996,9 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
             if(Number.isNaN(initialWeight))return json({ok:false,error:"Informe um peso inicial entre 20 e 350 kg."},400);
             // A referencia inicial pode ser corrigida sem alterar pesagens ou dados de treinos.
             // Preserve a data do marco existente, usada pelo historico de evolucao.
-            await env.DB.prepare("INSERT INTO pop_fit_profile(member_id,height,initial_weight,updated_at) VALUES(?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(member_id) DO UPDATE SET height=COALESCE(excluded.height,pop_fit_profile.height),initial_weight=COALESCE(excluded.initial_weight,pop_fit_profile.initial_weight),updated_at=CASE WHEN pop_fit_profile.initial_weight IS NULL THEN CURRENT_TIMESTAMP ELSE pop_fit_profile.updated_at END").bind(base.id,height,initialWeight).run();
+            await env.DB.prepare("INSERT INTO pop_fit_profile(member_id,height,initial_weight,updated_at) VALUES(?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(member_id) DO UPDATE SET height=COALESCE(excluded.height,pop_fit_profile.height),initial_weight=COALESCE(excluded.initial_weight,pop_fit_profile.initial_weight),updated_at=CASE WHEN pop_fit_profile.initial_weight IS NULL THEN CURRENT_TIMESTAMP ELSE pop_fit_profile.updated_at END").bind(base.id,height==null?null:Math.round(height*1000)/10,initialWeight).run();
             const p=await env.DB.prepare("SELECT height,initial_weight FROM pop_fit_profile WHERE member_id=? LIMIT 1").bind(base.id).first();
-            return json({ok:true,saved:true,source:"d1",evoRequestsMade:0,profile:{height:p?.height??null,initialWeight:p?.initial_weight??null}});
+            return json({ok:true,saved:true,source:"d1",evoRequestsMade:0,profile:{height:popFitHeightM(p?.height),initialWeight:p?.initial_weight??null}});
           }
           if(String(b.action||"")==="delete-manual-activity"){
             const id=Number(b.activityId);
