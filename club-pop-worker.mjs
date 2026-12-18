@@ -65,6 +65,7 @@ import {demandRoute} from "./lib/demand-classes.mjs";
 import {demandAdminRoute} from "./lib/demand-admin.mjs";
 import {demandTick,onDemandConfirmed,onDemandCancelled,onDemandFee,onDemandInterest,notifyClass} from "./lib/demand-whatsapp.mjs";
 import {handleDemandReply} from "./lib/demand-reply.mjs";
+import {prospectInfo} from "./lib/evo-prospect-check.mjs";
 import {PENDING_PREFIX,ensurePrecadastroSchema,claimEvoLookup,queueSignupStudentSync,listPending,keepVisitor,mergeInto} from "./lib/pop-live-precadastro.mjs";
 
 // Same unit credentials, endpoint and request accounting as the existing Fitcoins transport.
@@ -2265,6 +2266,13 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         if(!["bike","gym"].includes(unit)||!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))return json({ok:false,error:"PARAMETROS_INVALIDOS"},400);
         const q=await env.DB.prepare("SELECT activity_date AS date,SUM(COALESCE(attendance_count,0)) AS count,COUNT(*) AS sessions FROM evo_attendance_sessions WHERE unit=? AND status='done' AND substr(activity_date,1,7)=? GROUP BY activity_date ORDER BY activity_date DESC").bind(unit,month).all();
         return json({ok:true,source:"d1",evoRequestsMade:0,unit,month,days:(q.results||[]).map(r=>({date:r.date,count:Number(r.count||0),sessions:Number(r.sessions||0)}))});
+      }
+      // Antes de gastar uma consulta na EVO: o número é de um visitante (aula experimental)?
+      if(url.pathname==="/admin/evo-prospect-check"&&request.method==="POST"){
+        const ck=request.headers.get("x-clubpop-admin-cookie")||"";if(!ck)return json({ok:false,error:"NAO_AUTORIZADO"},401);
+        const vr=await fetch("https://loja-pop-green.vercel.app/api/admin-auth?route=me",{headers:{Cookie:ck},cache:"no-store"}),vd=await vr.json().catch(()=>({}));if(!vr.ok||vd.role!=="admin")return json({ok:false,error:"NAO_AUTORIZADO"},401);
+        const b=await request.json().catch(()=>({}));
+        return json({ok:true,...await prospectInfo(env.DB,String(b.unit||""),b.idMember)});
       }
       if(url.pathname==="/admin/evo-student-sync-one"&&request.method==="POST"){
         const ck=request.headers.get("x-clubpop-admin-cookie")||"";if(!ck)return json({ok:false,error:"NAO_AUTORIZADO"},401);
