@@ -15,7 +15,7 @@ const root=path.join(__dirname,'..');
     if(a==='sessions')return R({ok:true,sessions:q.get('unit')==='bike'?[{id:2,unit:'bike',status:'running',name:'Bike Pop Power',teacher:'Ana',starts_at:'2026-12-17T18:15:00'},{id:1,unit:'bike',status:'planned',name:'Bike Pop',teacher:'Douglas',starts_at:'2026-12-17T19:15:00'}]:[]});
     if(a==='participants')return R({ok:true,riders:[{member_id:'777',name:'Ana Souza',device:'13'}].concat(added?[{member_id:'900',name:'Caio Lima',device:'12'}]:[])});
     if(a==='suggested')return R({ok:true,students:[{member_id:'777',name:'Ana Souza'},{member_id:'900',name:'Caio Lima'}]});
-    if(a==='lookup'){if(body.cpf==='52998224725')return R({ok:false,error:'CADASTRO_INCOMPLETO'},409);if(body.cpf==='11144477735')return R({ok:true,member:{member_id:'901',name:'Duda Reis',sex:'f',weight:60,height:172}});return R({ok:true,member:{member_id:'900',name:'Caio Lima',sex:'',weight:80,height:''}})}
+    if(a==='lookup'){if(body.cpf==='52998224725')return R({ok:false,error:'CADASTRO_INCOMPLETO'},409);if(body.cpf==='39053344705')return R({ok:false,error:'CADASTRO_INCOMPLETO',missing:['cpf','birth_date']},409);if(body.cpf==='11144477735')return R({ok:true,member:{member_id:'901',name:'Duda Reis',sex:'f',weight:60,height:172}});return R({ok:true,member:{member_id:'900',name:'Caio Lima',sex:'',weight:80,height:''}})}
     if(a==='tv')return R({ok:true,unit:'bike',phase:'running',tv:{unit:'bike',session:{status:'running'},students:[{name:'Ana Souza',bike_number:13,rpm:88}]},tv_age_ms:2000});
     if(a==='devices')return R({ok:true,devices:[{id:1,number:'12',occupied:false},{id:2,number:'13',occupied:true}]});
     if(a==='swap'){window.__swapped=body;return R({ok:true,swapped:true,number:'12'})}
@@ -56,6 +56,9 @@ const root=path.join(__dirname,'..');
   await p.click('[data-desk-tab="cpf"]');await p.fill('#deskCpf','529.982.247-25');await p.click('#deskCpfGo');
   await p.waitForFunction(()=>/Adicione este aluno pelo tablet/.test(document.getElementById('deskMsg').textContent));
   assert.equal(await p.inputValue('#deskCpf'),'');
+  // Cadastro EVO sem CPF/nascimento: diz exatamente o que falta.
+  await p.fill('#deskCpf','390.533.447-05');await p.click('#deskCpfGo');
+  await p.waitForFunction(()=>/Cadastro na EVO sem CPF, data de nascimento\. Peça esses dados ao aluno/.test(document.getElementById('deskMsg').textContent));
   // 2→3→4 pela reserva.
   await p.click('[data-desk-tab="sug"]');await p.click('[data-desk-mid="900"]');
   await p.waitForSelector('#deskStep4:not([hidden]) [data-desk-dev="1"]');

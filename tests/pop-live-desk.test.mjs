@@ -41,6 +41,7 @@ const fakeOp=async(request,_env,url)=>{
  if(path==='/devices')return json({ok:true,unit:'bike',devices:[{id:1,reference_number:'12',device_type:'cadence',occupied:0},{id:2,reference_number:'13',device_type:'cadence',occupied:1},{id:3,reference_number:'5',device_type:'heart_rate',occupied:0}]});
  if(path==='/lookup'){
   if(body.cpf==='52998224725')return json({ok:true,found:true,requires_registration:true,member:{name:'Novo',cpf:'52998224725'}});
+  if(body.member_id==='7700770')return json({ok:true,found:true,requires_registration:true,missing:['cpf','birth_date','x'],member:{name:'Sem Doc',cpf:''}});
   if(body.cpf==='11144477735')return json({ok:true,found:false});
   return json({ok:true,found:true,member:{member_id:'900',name:'Caio Lima',sex:'m',weight:80,height:180,birth_date:'1990-01-01'}});
  }
@@ -85,6 +86,7 @@ assert.deepEqual(dv.devices,[{id:1,number:'12',occupied:false},{id:2,number:'13'
 // Busca: CPF nunca volta na resposta; cadastro incompleto fica para o tablet.
 const inc=await call('clubpop_admin=rec','action=lookup&id=2',{cpf:'529.982.247-25'});
 assert.equal(inc.error,'CADASTRO_INCOMPLETO');assert.ok(!JSON.stringify(inc).includes('52998224725'));
+{const nd=await call('clubpop_admin=rec','action=lookup&id=2',{member_id:'7700770'});assert.equal(nd.error,'CADASTRO_INCOMPLETO');assert.deepEqual(nd.missing,['cpf','birth_date']);}
 assert.equal((await call('clubpop_admin=rec','action=lookup&id=2',{cpf:'11144477735'})).error,'ALUNO_NAO_ENCONTRADO');
 assert.equal((await call('clubpop_admin=rec','action=lookup&id=2',{})).error,'INFORME_CPF');
 const lk=await call('clubpop_admin=rec','action=lookup&id=2',{member_id:'900'});
