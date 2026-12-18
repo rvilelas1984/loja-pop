@@ -305,6 +305,10 @@ if(String(req.query.route||"")==="tasks"){const unit=String(req.query.unit||"bik
   if(!id)return res.status(400).json({ok:false,error:"ID_EVO_INVALIDO"});
   try{
    const auth=await fetch("https://loja-pop-green.vercel.app/api/admin-auth?route=me",{headers:{Cookie:cookie},cache:"no-store"}),session=await auth.json().catch(()=>({}));if(!auth.ok||session.role!=="admin")return res.status(401).json({ok:false,error:"Sessão administrativa necessária"});
+   // Número de visitante (aula experimental) não é ID de aluno: avisa sem consultar a EVO.
+   try{const pr=await fetch(WORKER+"/admin/evo-prospect-check",{method:"POST",headers:{"Content-Type":"application/json","x-clubpop-admin-cookie":cookie},body:JSON.stringify({unit,idMember:id}),cache:"no-store"}),pd=await pr.json().catch(()=>({}));
+    if(pr.ok&&pd.ok&&pd.prospect)return res.status(409).json({ok:false,error:"ID_DE_VISITANTE",requests:0,unit,idMember:id,visitor:{name:pd.name||"",date:pd.date||null,time:pd.time||null,activity:pd.activity||null}});
+   }catch{}
    const evo=getEvoTransport(unit),got=await fetchEvoMemberDetail(evo,id);
    if(!got.ok)return res.status(got.status).json({ok:false,error:got.error,requests:got.requests,unit,idMember:id,diagnostic:got.diagnostic||"",stage:got.stage||"consulta_detalhe_evo"});
    const x=got.member,requests=got.requests,missing=missingEvoFields(x);
