@@ -16,6 +16,12 @@
 .desk-rider button{width:auto;margin:0;padding:8px 12px;font-size:13px}.desk-rider .desk-rm{background:#5a2330}
 .desk-swapbox{flex:1 1 100%;padding-top:6px}.desk-swapbox>button{margin-top:8px}
 .desk-msg{min-height:0;margin-top:10px;font-weight:600}.desk-msg.ok{color:#7ff0a8}.desk-msg.err{color:#ffb0b0}
+.sh-top{display:flex;gap:8px;align-items:end;flex-wrap:wrap}.sh-top>div{min-width:160px}.sh-top button{width:auto;margin:0}
+.sh-sum{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.sh-sum span{background:#10182a;border:1px solid #34405c;border-radius:99px;padding:5px 12px;font-size:13px}
+.sh-list{display:grid;gap:8px}.sh-bike{background:#10182a;border:1px solid #34405c;border-left:6px solid #3fbf74;border-radius:12px;padding:10px 12px}
+.sh-bike.verificar{border-left-color:#ff4d6d}.sh-bike.observar{border-left-color:#ffc23d}.sh-bike h4{margin:0 0 4px;font-size:16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sh-bike p{margin:3px 0;font-size:13px;color:#cfd8ea}.sh-bike ul{margin:4px 0 0;padding-left:18px;font-size:12.5px;color:#aebbd1}.sh-tag{font-size:11px;border-radius:99px;padding:2px 8px;background:#303e59}
+.sh-tag.verificar{background:#7a1f33}.sh-tag.observar{background:#6b5313}.sh-tag.ok{background:#1e5a3a}.sh-do{color:#ffd9a8!important}
 .desk-cols{display:grid;gap:18px}@media(min-width:900px){.desk-cols.tv{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}.desk-main{min-width:0}
 .desk-tv{min-width:0;align-self:start;position:sticky;top:12px}.desk-tv h3{font-size:16px;margin:4px 0 8px;display:flex;align-items:center;gap:8px}
 .desk-tvbox{position:relative;width:100%;aspect-ratio:16/9;background:#05070f;border:1px solid #34405c;border-radius:12px;overflow:hidden}
@@ -51,6 +57,11 @@
  <div class="desk-tvbox" id="deskTvBox"><iframe id="deskTvFrame" title="Prévia do telão" tabindex="-1" referrerpolicy="no-referrer"></iframe><div class="desk-tvwait" id="deskTvWait">Conectando ao tablet…</div></div>
  <p class="desk-tvst" id="deskTvSt"></p>
 </aside></div>
+</details><details class="panel wide" id="sensorPanel"><summary>🩺 Saúde dos sensores das bikes</summary>
+<p class="muted" style="margin-top:0">Quais sensores de cadência estão falhando, a partir do fim de cada aula. <b>Verificar</b> = o problema se repete (em 3 aulas ou mais e em pelo menos 1 de cada 4 aulas da bike, ou em metade das aulas); <b>Observar</b> = apareceu, mas ainda sem padrão.</p>
+<div class="sh-top"><div><label for="shDays">Período</label><select id="shDays"><option value="7">Últimos 7 dias</option><option value="14" selected>Últimos 14 dias</option><option value="30">Últimos 30 dias</option></select></div><button type="button" class="secondary" id="shRefresh">↻ Atualizar</button></div>
+<div id="shMsg" role="status" class="desk-msg"></div><div id="shSum" class="sh-sum"></div><div id="shList" class="sh-list"></div>
+<p class="muted" id="shNote" style="font-size:12px"></p>
 </details><details class="panel wide" id="eventsPanel"><summary>Eventos e aulas especiais</summary>
 <p class="muted">1) Cadastre o evento. 2) Em Gerenciar, monte o cronograma de atividades (★ principal = atividade-chave, 1 por ingresso) e os ingressos (combos com saldo de atividades e brindes). Ingressos pagos são cobrados por Pix pelo Mercado Pago da unidade, como na loja.</p>
 <form id="eventForm"><input type="hidden" name="id"><div class="grid">
@@ -597,6 +608,47 @@ if(window.ResizeObserver)new ResizeObserver(tvFit).observe(g('deskTvBox'));else 
 g('deskRefresh').onclick=loadSessions;g('deskUnit').onchange=()=>{st.sid=null;loadSessions()};
 const scope=new URLSearchParams(location.search).get('scope')||sessionStorage.getItem('cpAdminScope');if(['bike','gym'].includes(scope))g('deskUnit').value=scope;
 loadSessions();
+})();
+</script>
+<script>
+// Saúde dos sensores das bikes: carrega só quando o bloco é aberto (sem atualização automática).
+(()=>{
+const g=id=>document.getElementById(id),e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ERR={NAO_AUTORIZADO:'Seu acesso não permite ver a saúde dos sensores.',SEM_PERMISSAO_UNIDADE:'Seu acesso não inclui o Bike Pop.'};
+const when=t=>{t=String(t||'');return t.slice(8,10)+'/'+t.slice(5,7)+' '+t.slice(11,16)};
+const LABEL={verificar:'🔴 Verificar',observar:'🟡 Observar',ok:'🟢 OK'};
+const FLAG={picos:'picos de RPM impossíveis',sinal:'sensor sem sinal durante a aula',sem_leitura:'sem nenhuma leitura'};
+const mins=s=>s>=90?Math.round(s/60)+' min':s+' s';
+function todo(b){
+ if(b.status==='ok')return '';
+ const t=[];
+ if(b.picos)t.push('confira o ímã e a posição do sensor (picos costumam ser ímã solto ou desalinhado)');
+ if(b.sinal||b.sem_leitura)t.push('troque a pilha do sensor e confira se ele está bem preso');
+ return '<p class="sh-do">O que fazer: '+t.join('; ')+'. Se continuar depois disso, troque o sensor.</p>';
+}
+function ev(x){
+ const parts=x.flags.map(f=>f==='picos'?(x.spikes!=null?x.spikes+' picos barrados':'RPM '+e(x.rpm_max)+' (impossível)'):f==='sinal'?mins(x.lost_s)+' sem sinal':'sem leitura');
+ return '<li>'+e(when(x.at))+' · '+e(parts.join(' · '))+'</li>';
+}
+let busy=false;
+async function load(){
+ if(busy)return;busy=true;g('shMsg').textContent='Carregando…';g('shMsg').className='desk-msg';
+ try{const r=await fetch('/api/admin-auth?route=pop-live-desk&action=sensors&days='+g('shDays').value,{credentials:'include',cache:'no-store'});const d=await r.json().catch(()=>({}));
+  if(!r.ok||!d.ok)throw Error(d.error||'FALHA_D1');
+  g('shMsg').textContent='';
+  const n=k=>d.bikes.filter(b=>b.status===k).length;
+  g('shSum').innerHTML='<span>'+d.classes+' aulas analisadas</span><span>🔴 '+n('verificar')+' para verificar</span><span>🟡 '+n('observar')+' para observar</span><span>🟢 '+n('ok')+' OK</span>';
+  g('shList').innerHTML=d.bikes.length?d.bikes.map(b=>'<div class="sh-bike '+b.status+'"><h4>Bike '+b.bike+' <span class="sh-tag '+b.status+'">'+LABEL[b.status]+'</span></h4>'+
+   '<p>'+(b.problems?'Problema em '+b.problems+' de '+b.classes+' aulas: '+['picos','sinal','sem_leitura'].filter(k=>b[k]).map(k=>FLAG[k]+' ('+b[k]+')').join(', '):'Sem problemas em '+b.classes+' aula'+(b.classes>1?'s':''))+'. Maior RPM: '+b.rpm_top+'.</p>'+
+   (b.detailed?'<p>Nas aulas com o app novo: '+b.spikes+' picos barrados, '+mins(b.lost_s)+' sem sinal.</p>':'')+
+   (b.events.length?'<ul>'+b.events.map(ev).join('')+'</ul>':'')+todo(b)+'</div>').join(''):'<p class="muted">Nenhuma aula de Bike no período.</p>';
+  g('shNote').textContent=(d.unused.length?'Sem uso no período: bikes '+d.unused.join(', ')+'. ':'')+(d.failed_classes?d.failed_classes+(d.failed_classes>1?' aulas':' aula')+' em que o tablet não salvou os dados de quase ninguém não contam contra as bikes. ':'')+'Picos e tempo sem sinal vêm das aulas encerradas com o app novo do tablet ('+d.detailed_classes+' de '+d.classes+'); nas demais, contam RPM acima de '+d.limits.rpm+' e aluno sem leitura. Problema = '+d.limits.spikes+' picos ou mais, '+d.limits.lost_s/60+' min sem sinal, ou nenhuma leitura.';
+ }catch(x){g('shMsg').textContent=ERR[x.message]||'Não foi possível carregar ('+x.message+').';g('shMsg').className='desk-msg err'}
+ finally{busy=false}
+}
+let loaded=false;
+g('sensorPanel').addEventListener('toggle',()=>{if(g('sensorPanel').open&&!loaded){loaded=true;load()}});
+g('shRefresh').onclick=load;g('shDays').onchange=load;
 })();
 </script>
 </body></html>
