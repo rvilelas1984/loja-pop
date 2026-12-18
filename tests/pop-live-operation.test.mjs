@@ -123,6 +123,15 @@ assert.equal(foundByCpf.status,200);
 assert.equal(foundByCpf.body.found,true);
 assert.equal(foundByCpf.body.member.member_id,'88');
 assert.equal((await call(selectionRoute+'/lookup',{cpf:'11111111111'})).status,400);
+// Cadastro EVO incompleto (sem CPF, nascimento e sobrenome): avisa o que falta e nunca devolve o ID EVO como CPF.
+sql.exec(`INSERT INTO evo_member_master(unit,evo_member_id,personal_json,is_current) VALUES('gym','7700770','{"firstName":"Fulana Semdoc"}',1)`);
+sql.exec(`INSERT INTO evo_member_master(unit,evo_member_id,personal_json,is_current) VALUES('gym','7700771','{"firstName":"Ciclana"}',1)`);
+const incomplete=await call(selectionRoute+'/lookup',{member_id:'7700770'});
+assert.equal(incomplete.body.requires_registration,true);
+assert.deepEqual(incomplete.body.missing,['cpf','birth_date']);
+assert.equal(incomplete.body.member.cpf,'');
+assert.equal(incomplete.body.member.name,'Fulana Semdoc');
+assert.deepEqual((await call(selectionRoute+'/lookup',{member_id:'7700771'})).body.missing,['cpf','birth_date','name']);
 const selection=await call(selectionRoute+'/select-member',{member_id:'88'});
 assert.equal(selection.status,200);
 assert.equal(selection.body.selected,true);

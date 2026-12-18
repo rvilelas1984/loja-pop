@@ -458,11 +458,12 @@ loadPreCad();
 const g=id=>document.getElementById(id);
 const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ERR={NAO_AUTORIZADO:'Seu acesso não permite adicionar alunos. Peça ao administrador para liberar a Central Pop Live.',SEM_PERMISSAO_UNIDADE:'Seu acesso não inclui esta unidade.',AULA_NAO_ESTA_ABERTA:'Esta aula não está mais aberta no tablet.',AULA_NAO_ELEGIVEL:'Esta aula não está mais aberta no tablet.',CPF_INVALIDO:'CPF inválido. Confira os números.',INFORME_CPF:'Informe o CPF.',ALUNO_NAO_ENCONTRADO:'Aluno não encontrado no Club Pop.',CADASTRO_INCOMPLETO:'Cadastro incompleto no Club Pop. Adicione este aluno pelo tablet (pré-cadastro).',CADASTRO_DUPLICADO_REQUER_AUDITORIA:'Há dois cadastros com este CPF. Adicione pelo tablet ou peça a conferência do cadastro.',SEXO_INVALIDO:'Escolha o sexo.',PESO_INVALIDO:'Informe o peso entre 20 e 350 kg.',ALTURA_INVALIDA:'Altura em centímetros, entre 100 e 230.',DISPOSITIVO_EM_USO:'Essa bike/relógio acabou de ser ocupado. Escolha outro.',DISPOSITIVO_INDISPONIVEL:'Esse sensor não está disponível. Escolha outro.',ALUNO_EM_MONITORAMENTO_INDIVIDUAL:'Este aluno escolheu o Bike Pop Free (pedal individual) nesta aula.',FALHA_D1:'Falha de conexão com o Club Pop. Tente de novo.',BIKE_OCUPADA:'Essa bike acabou de ser ocupada. Escolha outra.',BIKE_INDISPONIVEL:'Essa bike não está disponível. Escolha outra.',ALUNO_SEM_BIKE_NA_AULA:'Este aluno ainda não tem bike na aula. Use "Escolher bike".',TROCA_NAO_CONFIRMADA:'A troca não foi confirmada. Tente de novo.'};
-const em=x=>ERR[x?.message]||x?.message||'Falha no Club Pop';
+const MISS={cpf:'CPF',birth_date:'data de nascimento',name:'sobrenome'};
+const em=x=>x?.message==='CADASTRO_INCOMPLETO'&&x.missing?.length?'Cadastro na EVO sem '+x.missing.map(k=>MISS[k]||k).join(', ')+'. Peça esses dados ao aluno e adicione pelo tablet (pré-cadastro), ou complete o cadastro na EVO.':ERR[x?.message]||x?.message||'Falha no Club Pop';
 const st={sid:null,unit:'bike',sessions:[],riders:[],sug:[],member:null,device:null,tab:'sug',busy:false,swap:null,swapDevs:null};
 async function call(q,body){
  const r=await fetch('/api/admin-auth?route=pop-live-desk&'+q,{method:body?'POST':'GET',credentials:'include',cache:'no-store',headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
- const d=await r.json().catch(()=>({}));if(!r.ok||!d.ok)throw Error(d.error||'FALHA_D1');return d;
+ const d=await r.json().catch(()=>({}));if(!r.ok||!d.ok)throw Object.assign(Error(d.error||'FALHA_D1'),{missing:d.missing});return d;
 }
 function say(t,kind){const m=g('deskMsg');m.textContent=t||'';m.className='desk-msg'+(kind?' '+kind:'')}
 const word=()=>st.unit==='bike'?'bike':'relógio';
