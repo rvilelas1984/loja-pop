@@ -618,12 +618,18 @@ const ERR={NAO_AUTORIZADO:'Seu acesso não permite ver a saúde dos sensores.',S
 const when=t=>{t=String(t||'');return t.slice(8,10)+'/'+t.slice(5,7)+' '+t.slice(11,16)};
 const LABEL={verificar:'🔴 Verificar',observar:'🟡 Observar',ok:'🟢 OK'};
 const FLAG={picos:'picos de RPM impossíveis',sinal:'sensor sem sinal durante a aula',sem_leitura:'sem nenhuma leitura'};
+let LOW=20;
 const mins=s=>s>=90?Math.round(s/60)+' min':s+' s';
+function bat(b){return b.battery==null?'':'<p>🔋 Bateria: '+b.battery+'%'+(b.battery_at?' ('+e(when(b.battery_at))+')':'')+(b.battery<=LOW?' · <b style="color:#ffb0b0">pilha fraca</b>':'')+'</p>'}
 function todo(b){
- if(b.status==='ok')return '';
- const t=[];
- if(b.picos)t.push('confira o ímã e a posição do sensor (picos costumam ser ímã solto ou desalinhado)');
- if(b.sinal||b.sem_leitura)t.push('troque a pilha do sensor e confira se ele está bem preso');
+ const t=[],low=b.battery!=null&&b.battery<=LOW;
+ if(low)t.push('troque a pilha (bateria em '+b.battery+'%)');
+ if(b.status==='ok')return t.length?'<p class="sh-do">O que fazer: '+t.join('; ')+'.</p>':'';
+ if(b.picos)t.push('confira se o sensor está bem preso no pé de vela, sem folga e na posição recomendada (sensor solto vibra e gera leituras falsas)');
+ if((b.sinal||b.sem_leitura)&&!low){
+  if(b.battery!=null)t.push('a pilha está boa ('+b.battery+'%), então não é ela'+(b.picos?'':': confira se o sensor está bem preso e próximo do tablet, sem metal cobrindo'));
+  else t.push('veja a bateria no card da bike na preparação da aula no tablet; troque a pilha só se estiver em '+LOW+'% ou menos');
+ }
  return '<p class="sh-do">O que fazer: '+t.join('; ')+'. Se continuar depois disso, troque o sensor.</p>';
 }
 function ev(x){
@@ -635,14 +641,14 @@ async function load(){
  if(busy)return;busy=true;g('shMsg').textContent='Carregando…';g('shMsg').className='desk-msg';
  try{const r=await fetch('/api/admin-auth?route=pop-live-desk&action=sensors&days='+g('shDays').value,{credentials:'include',cache:'no-store'});const d=await r.json().catch(()=>({}));
   if(!r.ok||!d.ok)throw Error(d.error||'FALHA_D1');
-  g('shMsg').textContent='';
+  g('shMsg').textContent='';LOW=Number(d.limits?.battery)||20;
   const n=k=>d.bikes.filter(b=>b.status===k).length;
   g('shSum').innerHTML='<span>'+d.classes+' aulas analisadas</span><span>🔴 '+n('verificar')+' para verificar</span><span>🟡 '+n('observar')+' para observar</span><span>🟢 '+n('ok')+' OK</span>';
   g('shList').innerHTML=d.bikes.length?d.bikes.map(b=>'<div class="sh-bike '+b.status+'"><h4>Bike '+b.bike+' <span class="sh-tag '+b.status+'">'+LABEL[b.status]+'</span></h4>'+
    '<p>'+(b.problems?'Problema em '+b.problems+' de '+b.classes+' aulas: '+['picos','sinal','sem_leitura'].filter(k=>b[k]).map(k=>FLAG[k]+' ('+b[k]+')').join(', '):'Sem problemas em '+b.classes+' aula'+(b.classes>1?'s':''))+'. Maior RPM: '+b.rpm_top+'.</p>'+
    (b.detailed?'<p>Nas aulas com o app novo: '+b.spikes+' picos barrados, '+mins(b.lost_s)+' sem sinal.</p>':'')+
-   (b.events.length?'<ul>'+b.events.map(ev).join('')+'</ul>':'')+todo(b)+'</div>').join(''):'<p class="muted">Nenhuma aula de Bike no período.</p>';
-  g('shNote').textContent=(d.unused.length?'Sem uso no período: bikes '+d.unused.join(', ')+'. ':'')+(d.failed_classes?d.failed_classes+(d.failed_classes>1?' aulas':' aula')+' em que o tablet não salvou os dados de quase ninguém não contam contra as bikes. ':'')+'Picos e tempo sem sinal vêm das aulas encerradas com o app novo do tablet ('+d.detailed_classes+' de '+d.classes+'); nas demais, contam RPM acima de '+d.limits.rpm+' e aluno sem leitura. Problema = '+d.limits.spikes+' picos ou mais, '+d.limits.lost_s/60+' min sem sinal, ou nenhuma leitura.';
+   bat(b)+(b.events.length?'<ul>'+b.events.map(ev).join('')+'</ul>':'')+todo(b)+'</div>').join(''):'<p class="muted">Nenhuma aula de Bike no período.</p>';
+  g('shNote').textContent=(d.unused.length?'Sem uso no período: bikes '+d.unused.join(', ')+'. ':'')+(d.failed_classes?d.failed_classes+(d.failed_classes>1?' aulas':' aula')+' em que o tablet não salvou os dados de quase ninguém não contam contra as bikes. ':'')+'Picos, tempo sem sinal e bateria vêm das aulas encerradas com o app novo do tablet ('+d.detailed_classes+' de '+d.classes+'); nas demais, contam RPM acima de '+d.limits.rpm+' e aluno sem leitura. Problema = '+d.limits.spikes+' picos ou mais, '+d.limits.lost_s/60+' min sem sinal, ou nenhuma leitura.';
  }catch(x){g('shMsg').textContent=ERR[x.message]||'Não foi possível carregar ('+x.message+').';g('shMsg').className='desk-msg err'}
  finally{busy=false}
 }
