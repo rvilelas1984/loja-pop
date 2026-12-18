@@ -6,6 +6,7 @@ function attendanceClassFinished(date,time,now=new Date()) {const x=String(time|
 import { attendanceWeekStarts } from "../lib/evo-attendance-weeks.js";
 import { parseActiveReport } from "../lib/evo-active-report.js";
 import { verifyServiceRequest, getEvoTransport } from "../lib/evo-transport.js";
+import { fetchEvoMemberDetail, missingEvoFields } from "../lib/evo-member-detail.js";
 const WORKER="https://club-pop-api.renato-vilelas-personal.workers.dev";
 function proxyAuth(req,unit,route){const sess=adminSession(req);if(!sess||!(unit==="all"&&route==="teacher-view"?sess.units?.some(u=>u==="bike"||u==="gym"):sess.units?.includes(unit))||!["admin","reception","teacher"].includes(sess.role))return null;const secret=process.env.AUTO_SYNC_SECRET;if(!secret)return null;const claims=Buffer.from(JSON.stringify({role:sess.teacher&&route==="teacher-view"?"teacher":sess.role,units:sess.units,permissions:sess.permissions||[],id:sess.id||null,name:sess.name||"",teacherId:sess.teacherId||null,t:Date.now(),unit,route,method:req.method})).toString("base64url");return claims+"."+crypto.createHmac("sha256",secret).update(claims).digest("hex")}
 export default async function handler(req,res){
@@ -304,11 +305,12 @@ if(String(req.query.route||"")==="tasks"){const unit=String(req.query.unit||"bik
   if(!id)return res.status(400).json({ok:false,error:"ID_EVO_INVALIDO"});
   try{
    const auth=await fetch("https://loja-pop-green.vercel.app/api/admin-auth?route=me",{headers:{Cookie:cookie},cache:"no-store"}),session=await auth.json().catch(()=>({}));if(!auth.ok||session.role!=="admin")return res.status(401).json({ok:false,error:"Sessão administrativa necessária"});
-   const evo=getEvoTransport(unit),rr=await evo.fetch("https://evo-integracao.w12app.com.br/api/v2/members/"+encodeURIComponent(id));if(!rr.ok){const rawError=await rr.text().catch(()=>"");let parsedError={};try{parsedError=JSON.parse(rawError)}catch{}const reason=String(parsedError.message||parsedError.error_description||parsedError.error||"").slice(0,240);return res.status(502).json({ok:false,error:"EVO_ALUNO_HTTP_"+rr.status,requests:1,unit,idMember:id,diagnostic:reason||"EVO retornou erro sem descrição",stage:"consulta_detalhe_evo"});}
-   const raw=await rr.json(),x=Array.isArray(raw)?raw[0]:(raw?.data||raw?.member||raw);if(!x||typeof x!=="object")return res.status(404).json({ok:false,error:"ALUNO_NAO_ENCONTRADO",requests:1});
+   const evo=getEvoTransport(unit),got=await fetchEvoMemberDetail(evo,id);
+   if(!got.ok)return res.status(got.status).json({ok:false,error:got.error,requests:got.requests,unit,idMember:id,diagnostic:got.diagnostic||"",stage:got.stage||"consulta_detalhe_evo"});
+   const x=got.member,requests=got.requests,missing=missingEvoFields(x);
    const payload={unit,idMember:Number(x.idMember||id),member:x};
-   const wr=await fetch(WORKER+"/admin/evo-student-sync-one",{method:"POST",headers:{"Content-Type":"application/json","x-clubpop-admin-cookie":cookie},body:JSON.stringify(payload),cache:"no-store"}),wd=await wr.json().catch(()=>({}));if(!wr.ok||!wd.ok)return res.status(wr.status||502).json({ok:false,error:wd.error||"FALHA_ATUALIZAR_D1",requests:1});
-   return res.json({...wd,ok:true,requests:1});
+   const wr=await fetch(WORKER+"/admin/evo-student-sync-one",{method:"POST",headers:{"Content-Type":"application/json","x-clubpop-admin-cookie":cookie},body:JSON.stringify(payload),cache:"no-store"}),wd=await wr.json().catch(()=>({}));if(!wr.ok||!wd.ok)return res.status(wr.status||502).json({ok:false,error:wd.error||"FALHA_ATUALIZAR_D1",requests});
+   return res.json({...wd,ok:true,requests,source:got.source,missing});
   }catch(e){return res.status(502).json({ok:false,error:e.message||"FALHA_SINCRONIZAR_ALUNO"});}
  }
  if(req.query.route==="student-segments"){
