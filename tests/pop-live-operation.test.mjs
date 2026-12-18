@@ -66,7 +66,8 @@ assert.equal((await autoFinishStaleSessions(DB,started+3599000)).finished,0);
 assert.equal((await autoFinishStaleSessions(DB,started+3600001)).finished,1);
 {const auto=sql.prepare('SELECT status,finished_at,results_json FROM pop_live_sessions WHERE started_at=?').get(started);assert.equal(auto.status,'finished');assert.equal(auto.finished_at,started+3600000);assert.equal(JSON.parse(auto.results_json).auto,true);}
 assert.equal((await call(route+'/close',{operation_key:key})).status,409,'auto-finished class waits for the tablet results before closing');
-a=await call(route+'/finish',{operation_key:key,finished_at:started+10000,people});assert.equal(a.status,200);assert.equal(a.body.session.status,'finished');
+a=await call(route+'/finish',{operation_key:key,finished_at:started+10000,people,sensor_health:[{bike:2,spikes:1,lost_s:0,ride_s:5,rpm_max:90}]});assert.equal(a.status,200);
+assert.equal(JSON.parse(sql.prepare('SELECT results_json FROM pop_live_sessions WHERE started_at=?').get(started).results_json).sensor_health,undefined,'saúde dos sensores só na Bike (esta aula é Gym)');
 assert.equal(JSON.parse(sql.prepare('SELECT results_json FROM pop_live_sessions WHERE started_at=?').get(started).results_json).people.length,1,'late results from the tablet are kept');
 assert.equal(JSON.parse(sql.prepare('SELECT results_json FROM pop_live_sessions WHERE started_at=?').get(started).results_json).auto,undefined);
 assert.equal((await call(route+'/finish',{operation_key:key,finished_at:started+10000,people})).body.session.finished_at,started+10000);

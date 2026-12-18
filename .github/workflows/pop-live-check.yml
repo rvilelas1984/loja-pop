@@ -24,3 +24,4 @@ jobs:
       - run: node tests/pop-live-evo-sync.test.mjs
       - run: node tests/pop-live-remote.test.mjs
       - run: node tests/pop-live-desk.test.mjs
+      - run: node tests/pop-live-sensor-health.test.mjs
