@@ -7,7 +7,8 @@ import {popLiveDesk} from '../lib/pop-live-desk.mjs';
 
 // Limpeza: bike fora de 1–34, repetida ou com números inválidos é descartada; nada impede o fim da aula.
 assert.deepEqual(cleanSensorHealth([{bike:2,spikes:14,lost_s:30,ride_s:2000,rpm_max:198},{bike:2,spikes:1,lost_s:0,ride_s:1,rpm_max:1},{bike:40,spikes:0,lost_s:0,ride_s:1},{bike:1,spikes:-1,lost_s:0,ride_s:1},{bike:5,spikes:0,lost_s:99999,ride_s:1},{bike:3,spikes:0.4,lost_s:10.6,ride_s:100,rpm_max:'x'}],2400),
- [{bike:2,spikes:14,lost_s:30,ride_s:2000,rpm_max:198},{bike:3,spikes:0,lost_s:11,ride_s:100,rpm_max:0}]);
+ [{bike:2,spikes:14,lost_s:30,ride_s:2000,rpm_max:198,battery:null},{bike:3,spikes:0,lost_s:11,ride_s:100,rpm_max:0,battery:null}]);
+assert.deepEqual(cleanSensorHealth([{bike:4,spikes:0,lost_s:0,ride_s:9,battery:15.4},{bike:6,spikes:0,lost_s:0,ride_s:9,battery:140}],100).map(h=>h.battery),[15,null],'bateria fora de 0–100 vira desconhecida');
 assert.equal(cleanSensorHealth('x',100),null);assert.equal(cleanSensorHealth([],100),null);
 // Regras por aula.
 assert.deepEqual(classFlags({spikes:10,lost_s:0,ride_s:100}),['picos']);
@@ -32,7 +33,7 @@ ins.run(950,'bike','closed','2026-12-17T06:15:00','{}');ins.run(954,'bike','clos
 perf.run(950,1,'bike',203,10,'{"bike_position":2}');perf.run(950,2,'bike',126,8.6,'{"bike_position":1}');
 perf.run(954,3,'bike',234,12.7,'{"bike_position":2}');perf.run(954,4,'bike',230,12.5,'{"bike_position":7}');perf.run(954,5,'bike',null,null,'{"bike_position":12,"source":"session_close_fallback_v1"}');
 // Aula nova: sensor_health manda; os resultados dos alunos dessa aula não são relidos.
-ins.run(990,'bike','closed','2026-12-18T07:15:00',JSON.stringify({sensor_health:[{bike:1,spikes:0,lost_s:0,ride_s:2000,rpm_max:150},{bike:7,spikes:3,lost_s:300,ride_s:1800,rpm_max:160},{bike:20,spikes:25,lost_s:0,ride_s:2100,rpm_max:198}]}));
+ins.run(990,'bike','closed','2026-12-18T07:15:00',JSON.stringify({sensor_health:[{bike:1,spikes:0,lost_s:0,ride_s:2000,rpm_max:150},{bike:7,spikes:3,lost_s:300,ride_s:1800,rpm_max:160,battery:85},{bike:20,spikes:25,lost_s:0,ride_s:2100,rpm_max:198,battery:12}]}));
 perf.run(990,6,'bike',250,10,'{"bike_position":1}');
 // Aula em que quase ninguém tem dado: falha da aula, não dos sensores (não marca as bikes).
 ins.run(909,'bike','closed','2026-12-16T18:15:00','{}');for(let i=0;i<4;i++)perf.run(909,20+i,'bike',null,null,JSON.stringify({bike_position:13+i}));perf.run(909,30,'bike',150,10,'{"bike_position":17}');
@@ -46,6 +47,8 @@ assert.deepEqual(r.bikes.map(x=>[x.bike,x.status]),[[2,'verificar'],[7,'verifica
 assert.deepEqual([b(2).problems,b(2).classes,b(2).picos,b(2).rpm_top],[2,2,2,234]);
 assert.deepEqual([b(7).picos,b(7).sinal,b(7).spikes,b(7).lost_s,b(7).detailed],[1,1,3,300,1]);
 assert.deepEqual(b(12).events.map(x=>x.flags),[['sem_leitura']]);
+assert.deepEqual([b(7).battery,b(7).battery_at,b(20).battery,b(2).battery],[85,'2026-12-18T07:15:00',12,null],'bateria só das aulas com o app novo');
+assert.equal(r.limits.battery,20);
 assert.equal(b(1).rpm_top,150,'aula nova usa o RPM aceito pelo filtro, não o resultado antigo');
 assert.equal(b(2).events[0].at,'2026-12-17T07:15:00','mais recente primeiro');
 assert.ok(r.unused.includes(30)&&!r.unused.includes(2));
