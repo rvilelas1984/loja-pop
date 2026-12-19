@@ -27,6 +27,8 @@
 .desk-tvbox{position:relative;width:100%;aspect-ratio:16/9;background:#05070f;border:1px solid #34405c;border-radius:12px;overflow:hidden}
 .desk-tvbox iframe{position:absolute;left:0;top:0;width:1280px;height:720px;border:0;transform-origin:0 0;pointer-events:none}
 .desk-tvwait{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:16px;color:#aebbd1;font-size:14px;background:#05070fe6}
+.desk-tvfull{margin-left:auto;width:auto!important;padding:6px 12px!important;font-size:13px!important;border-radius:8px;background:#2b3a5c;color:#fff;border:1px solid #4a5f8f;cursor:pointer}
+.desk-tvbox:fullscreen{width:100vw;height:100vh;aspect-ratio:auto;border:0;border-radius:0;background:#000}.desk-tvbox:-webkit-full-screen{width:100vw;height:100vh;border:0;border-radius:0;background:#000}
 .desk-tv[hidden],.desk-tvwait[hidden]{display:none}.desk-tvst{font-size:12px;color:#aebbd1;margin-top:6px}.desk-tvst b{color:#7ff0a8}.desk-tvst.old b{color:#ffb0b0}
 #deskAdd{margin-right:8px}#deskStep4 button#deskAdd,#deskStep4 button#deskCancel{width:auto;padding:11px 18px}
 </style></head><body>
@@ -53,7 +55,7 @@
   <button type="button" id="deskAdd" disabled>✓ Adicionar à aula</button><button type="button" class="secondary" id="deskCancel">Cancelar</button>
  </div>
 </div>
-</div><aside class="desk-tv" id="deskTv" hidden><h3>📺 Telão da sala ao vivo</h3>
+</div><aside class="desk-tv" id="deskTv" hidden><h3>📺 Telão da sala ao vivo<button type="button" class="desk-tvfull" id="deskTvFull" title="Mostrar o telão em tela cheia (Esc para sair)">⛶ Tela cheia</button></h3>
  <div class="desk-tvbox" id="deskTvBox"><iframe id="deskTvFrame" title="Prévia do telão" tabindex="-1" referrerpolicy="no-referrer"></iframe><div class="desk-tvwait" id="deskTvWait">Conectando ao tablet…</div></div>
  <p class="desk-tvst" id="deskTvSt"></p>
 </aside></div>
@@ -583,7 +585,14 @@ g('deskCancel').onclick=()=>{st.member=null;st.device=null;paintMember();paintSu
 const TV_ORIGIN='https://bike-pop-live.vercel.app';
 const tv={url:'',state:null,busy:false};
 function tvOn(){return g('deskPanel').open&&!!st.sid&&document.visibilityState==='visible'}
-function tvFit(){const f=g('deskTvFrame'),w=g('deskTvBox').clientWidth;if(w)f.style.transform='scale('+(w/1280)+')'}
+// Ajusta o telão (1280×720) à caixa; em tela cheia mantém a proporção e centraliza.
+function tvFit(){const f=g('deskTvFrame'),b=g('deskTvBox'),w=b.clientWidth,h=b.clientHeight;if(!w)return;const full=(document.fullscreenElement||document.webkitFullscreenElement)===b,k=full&&h?Math.min(w/1280,h/720):w/1280;f.style.transform='translate('+Math.round((w-1280*k)/2)+'px,'+(full?Math.round(Math.max(0,h-720*k)/2):0)+'px) scale('+k+')'}
+// Tela cheia: para transmitir o telão em outra tela da recepção (arraste a janela para lá e toque no botão).
+function tvFull(){const b=g('deskTvBox'),fs=document.fullscreenElement||document.webkitFullscreenElement;
+ if(fs)return (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+ const req=b.requestFullscreen||b.webkitRequestFullscreen;if(!req)return say('Este navegador não permite tela cheia.','err');
+ Promise.resolve(req.call(b)).catch(()=>say('Não foi possível abrir em tela cheia.','err'))}
+function tvFullSync(){const on=!!(document.fullscreenElement||document.webkitFullscreenElement);g('deskTvFull').textContent=on?'✕ Sair da tela cheia':'⛶ Tela cheia';tvFit();if(on)tvTick()}
 function tvPost(){const f=g('deskTvFrame');if(!tv.state||!f.contentWindow)return;try{f.contentWindow.postMessage({type:tv.state.unit==='bike'?'BIKE_POP_PREVIEW':'GYM_POP_PREVIEW',state:tv.state},TV_ORIGIN)}catch{}}
 function tvWait(t){const w=g('deskTvWait');w.hidden=!t;w.textContent=t||''}
 function tvReset(){tv.state=null;tv.url='';g('deskTvFrame').removeAttribute('src');g('deskTvSt').textContent='';g('deskTvSt').className='desk-tvst';tvWait('Conectando ao tablet…');
@@ -606,6 +615,7 @@ setInterval(tvTick,3000);
 g('deskPanel').addEventListener('toggle',()=>{if(g('deskPanel').open){tvFit();tvTick()}});
 document.addEventListener('visibilitychange',()=>{if(tvOn())tvTick()});
 if(window.ResizeObserver)new ResizeObserver(tvFit).observe(g('deskTvBox'));else window.addEventListener('resize',tvFit);
+g('deskTvFull').onclick=tvFull;g('deskTvBox').addEventListener('dblclick',tvFull);document.addEventListener('fullscreenchange',tvFullSync);document.addEventListener('webkitfullscreenchange',tvFullSync);
 g('deskRefresh').onclick=loadSessions;g('deskUnit').onchange=()=>{st.sid=null;loadSessions()};
 const scope=new URLSearchParams(location.search).get('scope')||sessionStorage.getItem('cpAdminScope');if(['bike','gym'].includes(scope))g('deskUnit').value=scope;
 loadSessions();

@@ -50,6 +50,16 @@ const root=path.join(__dirname,'..');
   else assert.ok(bt.y>=bm.y+bm.height-1,'celular: telão abaixo');
   assert.ok(bt.width>300);
   const tvBox=await p.locator('#deskTvBox').boundingBox();assert.ok(Math.abs(tvBox.width/tvBox.height-16/9)<0.02,'16:9');
+  // Tela cheia: o telão ocupa a tela inteira, mantém 16:9 centralizado, e o botão volta ao normal.
+  await p.click('#deskTvFull');
+  await p.waitForFunction(()=>document.fullscreenElement?.id==='deskTvBox');
+  assert.equal(await p.textContent('#deskTvFull'),'✕ Sair da tela cheia');
+  const fsr=await p.locator('#deskTvFrame').boundingBox(),fvp=p.viewportSize();
+  assert.ok(Math.abs(fsr.width-Math.min(fvp.width,fvp.height*16/9))<3,'telão preenche a tela');
+  assert.ok(Math.abs(fsr.x+fsr.width/2-fvp.width/2)<3&&Math.abs(fsr.y+fsr.height/2-fvp.height/2)<3,'centralizado');
+  await p.evaluate(()=>document.exitFullscreen());
+  await p.waitForFunction(()=>!document.fullscreenElement&&document.getElementById('deskTvFull').textContent==='⛶ Tela cheia');
+  await p.waitForFunction(()=>{const f=document.getElementById('deskTvFrame').getBoundingClientRect(),b=document.getElementById('deskTvBox').getBoundingClientRect();return Math.abs(f.width-b.width)<3&&Math.abs(f.left-b.left)<3},null,{timeout:3000}).catch(async()=>{throw Error('volta ao tamanho da prévia: '+JSON.stringify(await p.evaluate(()=>[document.getElementById('deskTvFrame').getBoundingClientRect(),document.getElementById('deskTvBox').getBoundingClientRect(),document.getElementById('deskTvFrame').style.transform])))});
   assert.match(await p.textContent('#deskRiders'),/Ana Souza\s*Bike 13/);
   assert.equal(await p.locator('[data-desk-mid="777"]').count(),0);
   // CPF de cadastro incompleto: orienta usar o tablet e não guarda o CPF no campo.
