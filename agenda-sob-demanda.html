@@ -299,7 +299,7 @@ $("leaveBtn").onclick=()=>$("leaveSheet").hidden=false;$("leaveNo").onclick=()=>
 $("leaveYes").onclick=async()=>{const c=st.cls,b=$("leaveYes");b.disabled=true;try{const r=await api("/demand/withdraw",{method:"POST",body:JSON.stringify({class_id:c.id})});replace(r.class);$("leaveSheet").hidden=true;toast("Interesse retirado. Sem custo.");go(0);renderMine();renderClasses()}catch(e){$("leaveSheet").hidden=true;toast(say(e.message));load()}finally{b.disabled=false}};
 $("back").onclick=()=>{if(st.step===2&&st.cls&&st.cls.unit==="bike"&&!st.cls.mine){go(1);renderMap();return}go(0);renderMine();renderClasses()};$("again").onclick=()=>{go(0);load()};
 window.addEventListener("resize",()=>{if(st.step===1)renderMap()});
-st.day=spDay(0);renderUnits();go(0);load();
+st.day=spDay(0);{const q=new URLSearchParams(location.search);if(["bike","gym"].includes(q.get("u")))st.unit=q.get("u");if(/^\d{4}-\d{2}-\d{2}$/.test(q.get("d")||""))st.day=q.get("d")}renderUnits();go(0);load();
 </script>
 </body>
 </html>

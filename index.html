@@ -256,9 +256,43 @@ html:has(#login[style*="display: block"]),body:has(#login[style*="display: block
 <a href="/pop-live.html" style="display:block;text-align:center;background:#f23b9b;color:white;text-decoration:none;border-radius:12px;padding:13px;font-weight:900">ACESSAR POP LIVE →</a>
 </section>
 <section id="demandEntry" style="margin:0 0 18px;padding:18px;border-radius:20px;background:linear-gradient(125deg,#120830,#24105a);color:white;box-shadow:0 7px 24px #27103c25">
-<div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><div style="font-size:11px;letter-spacing:1.5px;font-weight:900;color:#22e4f0">● AGENDA SOB DEMANDA</div><h2 style="margin:6px 0;font-size:22px">Aulas extras</h2><p style="margin:0 0 12px;color:#d9d0f0;font-size:13px;line-height:1.5">Marque interesse. Quando a turma bate a meta, a aula acontece e sua reserva é confirmada.</p></div><div style="font-size:35px">🎯</div></div>
-<a href="/agenda-sob-demanda.html" style="display:block;text-align:center;background:linear-gradient(90deg,#7b3dff,#22e4f0);color:white;text-decoration:none;border-radius:12px;padding:13px;font-weight:900">VER AULAS SOB DEMANDA →</a>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><div style="font-size:11px;letter-spacing:1.5px;font-weight:900;color:#22e4f0">● AULAS EXTRAS</div><h2 class="dm-title">Aulas <span>sob Demanda</span></h2><p style="margin:0 0 12px;color:#d9d0f0;font-size:13px;line-height:1.5">Marque interesse. Quando a turma bate a meta, a aula acontece e sua reserva é confirmada.</p></div><div style="font-size:35px">🎯</div></div>
+<div id="demandDates" class="dm-dates" aria-live="polite"></div>
+<a href="/agenda-sob-demanda.html" id="demandAll" style="display:block;text-align:center;background:linear-gradient(90deg,#7b3dff,#22e4f0);color:white;text-decoration:none;border-radius:12px;padding:13px;font-weight:900">VER AULAS SOB DEMANDA →</a>
 </section>
+<style>
+.dm-title{margin:6px 0;font-size:26px;font-weight:900;line-height:1.1}.dm-title span{color:#22e4f0;text-shadow:0 0 14px #22e4f088}
+.dm-dates{display:grid;gap:8px;margin:0 0 12px}.dm-dates:empty{display:none}
+.dm-item{display:grid;grid-template-columns:58px 1fr auto;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;border:1px solid #a35cff55;background:#ffffff0d;color:#fff;text-decoration:none}
+.dm-day{display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:12px;padding:6px 0;background:linear-gradient(160deg,#7b3dff,#3a9cff 70%,#22e4f0);font-weight:900;line-height:1.05}.dm-day small{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em}.dm-day b{font-size:20px}
+.dm-info b{display:block;font-size:14.5px}.dm-info small{display:block;color:#cfc3ea;font-size:12px;margin-top:2px}
+.dm-pill{font-size:11.5px;font-weight:900;border-radius:99px;padding:5px 9px;white-space:nowrap;color:#22e4f0;border:1px solid #22e4f066;background:#22e4f014}.dm-pill.ok{color:#3dff8a;border-color:#3dff8a66;background:#3dff8a14}.dm-pill.few{color:#ffc94d;border-color:#ffc94d66;background:#ffc94d14}
+.dm-more{font-size:12.5px;color:#cfc3ea;text-align:center}.dm-empty{font-size:13px;color:#cfc3ea;padding:10px 12px;border-radius:14px;border:1px dashed #a35cff55}
+</style>
+<script>
+// Card "Aulas sob Demanda" da tela inicial: mostra as próximas datas da unidade em exibição para gerar interesse.
+// Uma consulta leve (aulas abertas dos próximos 14 dias), guardada por 5 minutos na sessão.
+(()=>{const box=document.getElementById("demandDates"),all=document.getElementById("demandAll");if(!box)return;
+ const WD=["dom","seg","ter","qua","qui","sex","sáb"],MES=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"],pad=n=>String(n).padStart(2,"0");
+ const esc=v=>String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+ const unitNow=()=>document.getElementById("dashboard")?.classList.contains("gym-view")?"gym":"bike";
+ let shown="";
+ async function list(unit){const key="clubpop_demand_"+unit;try{const c=JSON.parse(sessionStorage.getItem(key)||"null");if(c&&Date.now()-c.at<300000)return c.classes}catch{}
+  const token=sessionStorage.getItem("clubpop_token");if(!token)return null;
+  const r=await fetch("/demand/classes?unit="+unit,{cache:"no-store",headers:{Authorization:"Bearer "+token}});if(!r.ok)return null;const d=await r.json().catch(()=>null);if(!d||!d.ok)return null;
+  try{sessionStorage.setItem(key,JSON.stringify({at:Date.now(),classes:d.classes||[]}))}catch{}return d.classes||[]}
+ function pill(c){if(c.status==="confirmed")return c.mine?'<span class="dm-pill ok">Você vai ✓</span>':'<span class="dm-pill ok">Confirmada</span>';if(c.mine)return '<span class="dm-pill">Seu interesse ✓</span>';const left=Math.max(0,c.goal-c.interested);return left<=2?'<span class="dm-pill few">Falta'+(left===1?' 1':'m '+left)+'</span>':'<span class="dm-pill">'+c.interested+'/'+c.goal+'</span>'}
+ async function paint(){const unit=unitNow();if(shown===unit)return;shown=unit;all.href="/agenda-sob-demanda.html?u="+unit;
+  let l;try{l=await list(unit)}catch{l=null}if(unitNow()!==unit)return;
+  if(!l){box.innerHTML="";return}
+  const open=l.filter(c=>c.status==="confirmed"?!!c.mine:c.open!==false);
+  if(!open.length){box.innerHTML='<div class="dm-empty">Nenhuma aula extra aberta agora. Fique de olho: novas datas aparecem aqui.</div>';return}
+  box.innerHTML=open.slice(0,4).map(c=>{const x=new Date(c.date+"T12:00:00-03:00");return '<a class="dm-item" href="/agenda-sob-demanda.html?u='+unit+'&d='+esc(c.date)+'"><span class="dm-day"><small>'+WD[x.getDay()]+'</small><b>'+pad(x.getDate())+'</b><small>'+MES[x.getMonth()]+'</small></span><span class="dm-info"><b>'+esc(c.time)+' · '+esc(c.name)+'</b><small>'+(c.teacher?'com '+esc(c.teacher)+' · ':'')+(c.status==="confirmed"?'turma fechada':c.interested+' de '+c.goal+' interessados')+'</small></span>'+pill(c)+'</a>'}).join("")
+   +(open.length>4?'<div class="dm-more">+ '+(open.length-4)+' outras datas</div>':'')}
+ const dash=document.getElementById("dashboard");if(dash&&window.MutationObserver)new MutationObserver(()=>paint()).observe(dash,{attributes:true,attributeFilter:["class"]});
+ let tries=0;(function start(){if(!sessionStorage.getItem("clubpop_token")){if(++tries<40)setTimeout(start,1500);return}paint()})();
+})();
+</script>
 <style>#dashboard.gym-view #popCheckinEntry{display:none}</style>
 <section id="popCheckinEntry" style="margin:0 0 20px;padding:22px 20px;border-radius:20px;background:linear-gradient(125deg,#12102e,#2a1760 60%,#0f3b3a);color:white;box-shadow:0 7px 24px #27103c25">
 <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><div style="font-size:11px;letter-spacing:1.5px;font-weight:900;color:#39ff88">● BIKE POP</div><h2 style="margin:6px 0;font-size:23px;line-height:1.2">Check-in adicional<span style="display:block;color:#22e4f0;font-size:18px">e aula avulsa</span></h2><p id="popCheckinText" style="margin:0 0 12px;color:#ddd6f3;font-size:13.5px;line-height:1.5">Pague com Pix ou Fitcoins e reserve sua bike na hora.</p></div><div style="font-size:40px">🚴</div></div>
