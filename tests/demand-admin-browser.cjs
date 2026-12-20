@@ -1,0 +1,23 @@
+// Admin da Agenda sob Demanda: só as próximas aulas no topo; passadas e canceladas num bloco recolhido no fim.
+const {chromium}=require('playwright'),path=require('path'),assert=require('assert/strict');
+const day=n=>new Date(Date.now()+n*86400000-3*3600000).toISOString().slice(0,10);
+const C=(id,name,date,time,status,extra={})=>({id,unit:'bike',name,teacher:'Will',date,time,end:'',duration:45,goal:1,capacity:34,interested:1,deadlineAt:Date.now()+3600e3,status,started:false,deadlinePassed:false,stats:[],...extra});
+const classes=[C(1,'Antiga Confirmada',day(-9),'18:30','confirmed',{started:true}),C(2,'Futura Aberta',day(6),'08:45','open',{interested:0,goal:20}),C(3,'Antiga Cancelada',day(-9),'15:30','cancelled'),C(4,'Futura Cancelada',day(3),'10:00','cancelled'),C(5,'Amanhã Confirmada',day(1),'07:00','confirmed')];
+(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:420,height:900}});
+ await p.route('**/*',r=>{const u=r.request().url();
+  if(u.startsWith('http://x/admin-agenda-sob-demanda.html'))return r.fulfill({path:path.resolve(__dirname,'../admin-agenda-sob-demanda.html'),contentType:'text/html'});
+  if(u.includes('route=demand'))return r.fulfill({json:{ok:true,classes,fees:[],settings:{},units:['bike','gym']}});
+  if(u.includes('/api/'))return r.fulfill({json:{ok:true,role:'admin',units:['bike','gym']}});
+  return r.fulfill({body:''})});
+ await p.goto('http://x/admin-agenda-sob-demanda.html');
+ await p.waitForSelector('#pastBox',{state:'attached',timeout:8000});
+ const top=await p.$$eval('#classes > .cls .hd b',x=>x.map(e=>e.textContent));
+ assert.deepEqual(top,['Amanhã Confirmada','Futura Aberta'],'só próximas aulas, em ordem');
+ assert.equal(await p.$eval('#pastBox',d=>d.open),false,'bloco recolhido');
+ assert.match(await p.textContent('#pastBox summary'),/Aulas que já aconteceram e canceladas \(3\)/);
+ assert.deepEqual(await p.$$eval('#pastBox .cls .hd b',x=>x.map(e=>e.textContent)),['Futura Cancelada','Antiga Confirmada','Antiga Cancelada']);
+ assert.match(await p.textContent('#clsCount'),/2 próximas/);
+ await p.click('#pastBox summary');assert.equal(await p.$eval('#pastBox',d=>d.open),true);
+ assert.ok(await p.isVisible('#pastBox [data-act="presence"][data-id="1"]'),'presença da aula passada continua acessível');
+ await b.close();console.log('PASS: Agenda sob Demanda admin — próximas aulas no topo, passadas e canceladas recolhidas no fim');
+})().catch(e=>{console.error(e);process.exit(1)});
