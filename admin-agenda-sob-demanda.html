@@ -86,6 +86,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;font
 .rules{margin:8px 0 0;padding-left:18px;font-size:13.5px;color:var(--ink)}.rules li{margin:3px 0}
 .unitsw{display:flex;gap:6px;margin-top:10px}.unitsw button{flex:1}
 .person>span{max-width:170px;text-align:right;justify-self:end}
+.past{margin-top:22px;border-top:1px solid #e2e6ea;padding-top:14px}.past summary{cursor:pointer;list-style:none;padding:12px 14px;border:1px solid #d9dee5;border-radius:14px;background:#f6f7f9}.past summary::-webkit-details-marker{display:none}.past summary b::before{content:'▸ ';}.past[open] summary b::before{content:'▾ '}.past summary small{display:block;color:#6b7280;font-weight:500;margin-top:4px}
 </style>
 </head>
 <body>
@@ -185,18 +186,22 @@ function stateOf(c){if(c.status==="cancelled")return ["Cancelada","c-cancelled"]
 function kpis(){const open=S.classes.filter(c=>c.status==="open"),conf=S.classes.filter(c=>c.status==="confirmed"&&!c.started),pend=S.fees.filter(f=>!f.feeState||f.feeState==="failed");
  $("kpis").innerHTML=[[open.length,"Coletando interesse"],[open.reduce((a,c)=>a+c.interested,0),"Interessados agora"],[conf.length,"Confirmadas a acontecer"],[pend.length,"Taxas de falta pendentes"]].map(([v,l])=>'<div class="kpi"><b>'+v+'</b><span>'+l+'</span></div>').join("")}
 function mix(pay){const ks=Object.keys(PAY).filter(k=>pay[k]);return ks.length?'<div class="mix">Forma de reserva:'+ks.map(k=>'<span class="chip '+PAY[k][1]+'">'+PAY[k][0]+' · '+pay[k]+'</span>').join("")+'</div>':""}
-function renderClasses(){const list=S.classes.slice().sort((a,b)=>(a.status==="cancelled")-(b.status==="cancelled")||(a.date+a.time).localeCompare(b.date+b.time));
+// Aula encerrada: cancelada ou já terminou (início + duração, horário de Brasília). Vai para o bloco recolhido no fim.
+function isPast(c){if(c.status==="cancelled")return true;const t=Date.parse(c.date+"T"+c.time+":00-03:00");return Number.isFinite(t)&&Date.now()>=t+(Number(c.duration)||45)*60000}
+function renderClasses(){const byTime=(a,b)=>(a.date+a.time).localeCompare(b.date+b.time),list=S.classes.filter(c=>!isPast(c)).sort(byTime),past=S.classes.filter(isPast).sort((a,b)=>byTime(b,a));
  const all={};S.classes.filter(c=>c.status==="open"||c.status==="confirmed").forEach(c=>{for(const [k,v] of Object.entries(statOf(c).pay))all[k]=(all[k]||0)+v});
- $("mixAll").innerHTML=mix(all).replace("Forma de reserva:","Aulas abertas e confirmadas:");$("clsCount").textContent=S.classes.length+" aula"+(S.classes.length===1?"":"s");
- if(!list.length){$("classes").innerHTML='<p class="hint" style="margin-top:12px">Nenhuma aula ainda. Use <b>+ Nova aula</b> para publicar a primeira.</p>';return}
- $("classes").innerHTML=list.map(c=>{const n=c.interested,pct=Math.min(100,Math.round(n/c.goal*100)),s=stateOf(c),left=Math.max(0,c.goal-n),st=statOf(c);
+ $("mixAll").innerHTML=mix(all).replace("Forma de reserva:","Aulas abertas e confirmadas:");$("clsCount").textContent=list.length+" próxima"+(list.length===1?"":"s");
+ const card=c=>{const n=c.interested,pct=Math.min(100,Math.round(n/c.goal*100)),s=stateOf(c),left=Math.max(0,c.goal-n),st=statOf(c);
   const evoBtn=st.auto+st.pay.credits?(st.booked>=n?"EVO ✓ todos lançados":st.booked?"Lançar na EVO ("+st.booked+"/"+n+")":"Lançar na EVO"):"Lançar na EVO";
   const canAsk=c.status==="open"&&!c.deadlinePassed&&n>0;
   const acts=c.status==="open"?'<button type="button" class="btn" data-act="people" data-id="'+c.id+'">Ver interessados ('+n+')</button>'+(canAsk?'<button type="button" class="btn" data-act="ask_confirm" data-id="'+c.id+'">📲 Pedir confirmação no WhatsApp</button>':'')+'<button type="button" class="btn ok" data-act="confirm" data-id="'+c.id+'"'+(n?'':' disabled')+'>Confirmar agora</button><button type="button" class="btn warn" data-act="cancel" data-id="'+c.id+'">Cancelar aula</button>'
    :c.status==="confirmed"?'<button type="button" class="btn ok" data-act="evo" data-id="'+c.id+'">'+evoBtn+'</button><button type="button" class="btn" data-act="people" data-id="'+c.id+'">Lista de reservas ('+n+')</button><button type="button" class="btn pri" data-act="presence" data-id="'+c.id+'"'+(c.started?'':' disabled title="Libera quando a aula começar"')+'>Marcar presença</button>'+(c.started?'':'<button type="button" class="btn warn" data-act="cancel" data-id="'+c.id+'">Cancelar aula</button>'):'';
   return '<div class="cls"><div class="hd"><div><b>'+esc(c.name)+'</b><small>'+UNIT[c.unit]+' · '+fmtD(c.date)+' às '+esc(c.time)+(c.teacher?' · '+esc(c.teacher):'')+'</small></div><span class="chip '+s[1]+'">'+s[0]+'</span></div>'
    +'<div class="track'+(n>=c.goal?' ok':'')+'"><i style="width:'+pct+'%"></i></div><div class="meta"><span><b>'+n+'</b> de '+c.goal+' (meta) · '+c.capacity+' vagas</span><span>'+(c.status==="open"?(c.deadlinePassed?'Prazo encerrado':left?'Faltam '+left+' · decide '+fmtT(c.deadlineAt):'Meta batida'):'')+'</span></div>'
-   +mix(st.pay)+waLine(c)+'<div class="acts">'+acts+'</div><div id="pp'+c.id+'"'+(S.open[c.id]?'':' hidden')+'></div></div>'}).join("");
+   +mix(st.pay)+waLine(c)+'<div class="acts">'+acts+'</div><div id="pp'+c.id+'"'+(S.open[c.id]?'':' hidden')+'></div></div>'};
+ $("classes").innerHTML=(list.length?list.map(card).join(""):'<p class="hint" style="margin-top:12px">Nenhuma próxima aula. Use <b>+ Nova aula</b> para publicar uma.</p>')
+  +(past.length?'<details class="past" id="pastBox"'+(S.pastOpen?' open':'')+'><summary><b>Aulas que já aconteceram e canceladas ('+past.length+')</b><small>Toque para ver. Aqui ficam a presença, a lista de reservas e o lançamento na EVO das aulas passadas.</small></summary>'+past.map(card).join("")+'</details>':'');
+ const pb=$("pastBox");if(pb)pb.ontoggle=()=>{S.pastOpen=pb.open};
  $("classes").querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>act(b.dataset.act,S.classes.find(c=>c.id===Number(b.dataset.id)),b));
  for(const [id,mode] of Object.entries(S.open))if(mode){const c=S.classes.find(x=>x.id===Number(id));if(c)paint(c,mode)}}
 function waLine(c){const w=c.wa||{};if(!w.asked&&!w.no)return"";const pend=Math.max(0,(w.asked||0)-(w.yes||0)-(w.no||0));
