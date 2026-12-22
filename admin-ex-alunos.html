@@ -67,7 +67,7 @@ details>summary{cursor:pointer;font-weight:800;min-height:40px;display:flex;alig
 <body>
 <main>
 <div class="top">
- <div><h1>Ex-alunos</h1><p class="sub">Quem já teve contrato e hoje não tem nenhum ativo. Escolha quem recebe WhatsApp e acompanhe quantos voltaram.</p></div>
+ <div><h1>Ex-alunos</h1><p class="sub">Quem já teve contrato e hoje não tem nenhum ativo, nem nesta nem na outra unidade. Escolha quem recebe WhatsApp e acompanhe quantos voltaram.</p></div>
  <div class="seg" id="unitSeg" role="group" aria-label="Unidade"><button type="button" data-u="bike">Bike Pop</button><button type="button" data-u="gym">Gym Pop</button></div>
 </div>
 
@@ -128,7 +128,7 @@ const $=id=>document.getElementById(id),E=s=>String(s??"").replace(/[&<>"']/g,c=
 const S={unit:localStorage.getItem("clubpop_ex_unit")||"bike",data:null,sel:new Set(),shown:100,per:"90",mode:"text",flows:null};
 const ERR={NAO_AUTORIZADO:"Você não tem acesso a esta página.",UNIDADE_NAO_AUTORIZADA:"Seu usuário não tem acesso a esta unidade.",LIMITE_200_POR_ENVIO:"Escolha no máximo 200 ex-alunos por envio.",TEXTO_OBRIGATORIO:"Escreva o texto da mensagem.",FLUXO_OBRIGATORIO:"Escolha o fluxo do ChatPro.",CONFIRMACAO_OBRIGATORIA:"Marque a confirmação antes de enviar.",FALHA_CONEXAO_WORKER:"Sem conexão com o servidor. Tente de novo.",WHATSAPP_NAO_CONFIGURADO:"O ChatPro não está configurado."};
 const STATUS={queued:["Na fila","p-gray"],sending:["Enviando","p-amber"],sent:["Enviado","p-green"],failed:["Falhou","p-red"],skipped:["Não enviado","p-amber"],cancelled:["Cancelado","p-gray"],uncertain:["Conferir no ChatPro","p-red"]};
-const DETAIL={VOLTOU_A_SER_ALUNO:"voltou a ser aluno",SEM_CELULAR:"sem celular único no cadastro",CADASTRO_NAO_ENCONTRADO:"cadastro não encontrado",RECEBEU_MENSAGEM_RECENTE:"recebeu mensagem recente",CANCELADO_PELA_RECEPCAO:"cancelado pela recepção"};
+const DETAIL={VOLTOU_A_SER_ALUNO:"voltou a ser aluno",ALUNO_NA_OUTRA_UNIDADE:"é aluno na outra unidade",SEM_CELULAR:"sem celular único no cadastro",CADASTRO_NAO_ENCONTRADO:"cadastro não encontrado",RECEBEU_MENSAGEM_RECENTE:"recebeu mensagem recente",CANCELADO_PELA_RECEPCAO:"cancelado pela recepção"};
 const MODE={text:"Texto",flow:"Fluxo",both:"Texto + fluxo"};
 const toast=t=>{const el=$("toast");el.textContent=t;el.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.display="none",4500)};
 const br=d=>d?d.slice(8,10)+"/"+d.slice(5,7)+"/"+d.slice(0,4):"—";
