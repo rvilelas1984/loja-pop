@@ -1,7 +1,7 @@
 // Ex-alunos: lista (sem contrato ativo), fila de WhatsApp e conversão depois do contato.
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {buildExStudents,exStudentsView,exStudentsAction,exStudentsTick,resetExStudentsForTests,mobileOf,conversionOf,fillText,EX_CACHE_MS} from '../lib/ex-students.mjs';
+import {isCurrent,buildExStudents,exStudentsView,exStudentsAction,exStudentsTick,resetExStudentsForTests,mobileOf,conversionOf,fillText,EX_CACHE_MS} from '../lib/ex-students.mjs';
 const sql=new DatabaseSync(':memory:');
 const stmt=(q,a=[])=>({bind:(...v)=>stmt(q,v),first:async()=>sql.prepare(q).get(...a)||null,all:async()=>({results:sql.prepare(q).all(...a)}),
   run:async()=>{const r=sql.prepare(q).run(...a);return {meta:{changes:Number(r.changes),last_row_id:Number(r.lastInsertRowid)}}}});
@@ -19,16 +19,31 @@ C('3','a','Plano Trimestral','canceled','2026-06-01','2026-12-31','2026-09-10');
 C('4','a','Pacote 12 Aulas','3',null,null,null,{membershipStart:'2025-03-31T00:00:00',membershipEnd:'2025-05-30T00:00:00'});M('4','Davi','5521955554444');
 C('5','a','Plano Mensal','expired','2026-09-01','2026-10-01');C('5','b','Plano Mensal','in queue','2027-01-05','2027-02-05');M('5','Eva','21944445555');
 C('6','a','Plano Mensal','expired','2026-08-01','2026-09-01');M('6','Fabi',null);
+// Nunca entram (têm contrato valendo):
+// 9: Wellhub com status "2" e fim no futuro. 10: TotalPass ativo que venceu ontem (renovação ainda não sincronizou).
+// 11: contrato antigo vencido, mas a sincronização de alunos da EVO diz que é aluno hoje (is_current=1).
+// 12: ativo que venceu há 10 dias (passou da tolerância de 7): é ex-aluno.
+C('9','a','Plano Mensal','expired','2026-01-01','2026-02-01');C('9','b','WELLHUB (GYMPASS)','2','2026-12-10','2027-01-09');M('9','Gabi','21911119999');
+C('10','a','TOTALPASS','1','2026-11-21','2026-12-21');M('10','Hugo','21911110000');
+C('11','a','Plano Mensal','expired','2026-01-01','2026-02-01');sql.prepare('INSERT INTO evo_member_master VALUES(?,?,1,?,?)').run('bike','11','{}','[]');
+C('12','a','Plano Mensal','1','2026-11-12','2026-12-12');M('12','Iris','21911112222');
 // 8: cadastro antigo unido ao 1 (duplicado resolvido): não entra. Ex-alunos ficam com is_current=0 no cadastro.
 C('8','a','Plano Mensal','expired','2026-01-01','2026-02-01');M('8','Ana',null);sql.exec("INSERT INTO evo_member_identity_aliases VALUES('bike','8','1')");
 resetExStudentsForTests();
 
 assert.equal(mobileOf(JSON.stringify([{contactType:'Cellphone',description:'+55 (21) 98888-1111'}])),'21988881111');
 assert.equal(mobileOf(JSON.stringify([{contactType:'Cellphone',description:'21988881111'},{contactType:'Celular',description:'21900001111'}])),null,'dois celulares = ambíguo');
+const T='2026-12-22';
+assert.equal(isCurrent({status:'2',end_day:'2027-01-09'},T),true,'status 2 dentro do prazo');
+assert.equal(isCurrent({status:'1',end_day:'2026-12-16'},T),true,'renovação: tolerância de 7 dias');
+assert.equal(isCurrent({status:'1',end_day:'2026-12-14'},T),false);
+assert.equal(isCurrent({status:'canceled',end_day:'2027-01-09',cancel:'2026-12-01'},T),false,'cancelado');
+assert.equal(isCurrent({status:'2',end_day:'2027-01-09',cancel:'2026-12-20'},T),false,'cancelado com data');
+assert.equal(isCurrent({status:'expired',end_day:'2026-12-21'},T),false);
 assert.equal(fillText('Oi {nome}, volta!','Ana Maria Teste'),'Oi Ana, volta!');
 
 let v=await exStudentsView(db,'bike',{},NOW);
-assert.deepEqual(v.students.map(s=>s.id).sort(),['1','3','4','6'],'sem ativos nem contrato na fila');
+assert.deepEqual(v.students.map(s=>s.id).sort(),['1','12','3','4','6'],'sem ativos nem contrato na fila');
 const by=Object.fromEntries(v.students.map(s=>[s.id,s]));
 assert.equal(by['1'].end,'2026-11-30');assert.equal(by['1'].cancelled,false);assert.equal(by['1'].phoneEnd,'1111');
 assert.equal(by['3'].end,'2026-09-10','cancelado: vale a data do cancelamento');assert.equal(by['3'].cancelled,true);
@@ -38,8 +53,8 @@ assert.equal(JSON.stringify(v).includes('988881111'),false,'celular completo nã
 
 // Cache: abrir de novo não relê os contratos.
 sql.exec("INSERT INTO evo_member_contracts VALUES('bike','7','a','Plano Mensal','expired','2026-01-01','2026-02-01',NULL,NULL,'{}')");
-assert.equal((await exStudentsView(db,'bike',{},NOW+60000)).students.length,4,'usa a lista guardada');
-assert.equal((await exStudentsView(db,'bike',{},NOW+EX_CACHE_MS+1)).students.length,4,'7 sem cadastro não entra');
+assert.equal((await exStudentsView(db,'bike',{},NOW+60000)).students.length,5,'usa a lista guardada');
+assert.equal((await exStudentsView(db,'bike',{},NOW+EX_CACHE_MS+1)).students.length,5,'7 sem cadastro não entra');
 
 // Envio: validações.
 await assert.rejects(exStudentsAction(db,'bike',{action:'send',ids:['1'],mode:'text',text:'oi'},'rec',NOW),/CONFIRMACAO_OBRIGATORIA/);
