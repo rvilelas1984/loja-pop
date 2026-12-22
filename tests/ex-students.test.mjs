@@ -115,4 +115,34 @@ v=await exStudentsView(db,'bike',{refresh:true},Date.parse('2026-12-28T15:00:00Z
 assert.equal(v.students.some(s=>s.id==='1'),false,'voltou a ser aluno');
 const s1=v.sends.find(s=>s.member==='1'&&s.status==='sent');
 assert.equal(s1.convertedAt,'2026-12-27');assert.equal(s1.convertedContract,'Plano Semestral');
+
+// Venda de contrato que só começa no futuro: não chega pela sincronização de contratos (só ativos),
+// mas está nas vendas da EVO gravadas no D1. Conta a conversão pela data da venda e tira da lista.
+sql.exec(`CREATE TABLE evo_member_contract_sales(unit TEXT NOT NULL,id_sale TEXT NOT NULL,id_sale_item TEXT NOT NULL,evo_member_id TEXT,id_membership TEXT,id_member_membership TEXT,membership_name TEXT NOT NULL,sale_date TEXT,start_date TEXT,sale_value REAL,removed INTEGER NOT NULL DEFAULT 0,raw_json TEXT,synced_at TEXT,PRIMARY KEY(unit,id_sale,id_sale_item))`);
+const SALE=(unit,id,sale,start,name,removed=0)=>sql.prepare('INSERT INTO evo_member_contract_sales(unit,id_sale,id_sale_item,evo_member_id,membership_name,sale_date,start_date,removed) VALUES(?,?,?,?,?,?,?,?)').run(unit,'s'+id+sale+name,'1',id,name,sale+'T18:10:00',start?start+'T00:00:00':null,removed);
+const D28=Date.parse('2026-12-28T15:00:00Z');
+await exStudentsAction(db,'bike',{action:'send',confirm:true,ids:['12'],mode:'text',text:'oi',days:0},'rec',D28);
+await exStudentsTick(db,send,D28+60000);
+assert.equal(rows().at(-1).status,'sent');
+SALE('bike','12','2026-12-28','2027-01-11','Plano Recorrente 12 Aulas');
+SALE('bike','12','2026-12-28','2027-01-11','Venda estornada',1);
+v=await exStudentsView(db,'bike',{refresh:true},D28+120000);
+assert.equal(v.students.some(s=>s.id==='12'),false,'contrato vendido que começa no futuro: sai da lista');
+const s12=v.sends.find(s=>s.member==='12'&&s.status==='sent');
+assert.equal(s12.convertedAt,'2026-12-28','conversão pela data da venda');assert.equal(s12.convertedContract,'Plano Recorrente 12 Aulas');
+// Contrato adicional (massagem) vendido para quem está na lista não conta.
+SALE('bike','4','2026-12-28','2027-01-05','Contrato adicional Massagem  (1 sessões)');
+assert.equal((await exStudentsView(db,'bike',{refresh:true},D28+130000)).students.some(s=>s.id==='4'),true,'adicional não tira da lista');
+// Venda de outra unidade não conta.
+SALE('gym','13','2026-12-28','2027-01-11','Gym Mensal');
+assert.equal(v.students.some(s=>s.id==='13'),true);
+// Na hora do envio: venda com início futuro feita depois da lista → não envia.
+await exStudentsAction(db,'bike',{action:'send',confirm:true,ids:['13'],mode:'text',text:'oi',days:0},'rec',D28+120000);
+SALE('bike','13','2026-12-28','2027-01-15','Plano Mensal');
+await exStudentsTick(db,send,D28+180000);
+assert.deepEqual([rows().at(-1).m,rows().at(-1).status,rows().at(-1).detail],['13','skipped','VOLTOU_A_SER_ALUNO']);
+// Venda antiga (contrato já começou e acabou) não tira ninguém da lista.
+SALE('bike','6','2026-08-01','2026-08-01','Plano Mensal');
+v=await exStudentsView(db,'bike',{refresh:true},D28+240000);
+assert.equal(v.students.some(s=>s.id==='6'),true);
 console.log('PASS ex-students');
