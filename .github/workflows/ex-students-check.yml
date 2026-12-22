@@ -2,9 +2,9 @@ name: Validate Ex-alunos
 on:
   push:
     branches: [main]
-    paths: [lib/ex-students.mjs, tests/ex-students.test.mjs, admin-ex-alunos.html, club-pop-worker.mjs, .github/workflows/ex-students-check.yml]
+    paths: [lib/ex-students.mjs, tests/ex-students.test.mjs, lib/service-sales-sync.mjs, tests/service-sales-pages.test.mjs, admin-ex-alunos.html, club-pop-worker.mjs, .github/workflows/ex-students-check.yml]
   pull_request:
-    paths: [lib/ex-students.mjs, tests/ex-students.test.mjs, admin-ex-alunos.html, club-pop-worker.mjs, .github/workflows/ex-students-check.yml]
+    paths: [lib/ex-students.mjs, tests/ex-students.test.mjs, lib/service-sales-sync.mjs, tests/service-sales-pages.test.mjs, admin-ex-alunos.html, club-pop-worker.mjs, .github/workflows/ex-students-check.yml]
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -13,4 +13,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: node tests/ex-students.test.mjs
+      - run: node tests/ex-students.test.mjs && node tests/service-sales-pages.test.mjs
