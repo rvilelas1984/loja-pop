@@ -1,0 +1,16 @@
+name: Validate Ex-alunos
+on:
+  push:
+    branches: [main]
+    paths: [lib/ex-students.mjs, tests/ex-students.test.mjs, admin-ex-alunos.html, club-pop-worker.mjs, .github/workflows/ex-students-check.yml]
+  pull_request:
+    paths: [lib/ex-students.mjs, tests/ex-students.test.mjs, admin-ex-alunos.html, club-pop-worker.mjs, .github/workflows/ex-students-check.yml]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node tests/ex-students.test.mjs

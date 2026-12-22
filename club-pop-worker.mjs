@@ -36,6 +36,7 @@ import {birthdayTick,birthdayPeople,ensureBirthdayTables,birthdayFlagIds} from '
 import {newStudentsJourney,newStudentsJourneyAction} from './lib/new-students-journey.mjs';
 import {trialFunnel,trialFunnelSend,trialFollowupSendNow,recordRescueClick,ensureFunnelTables,tickTrialFollowup,LOST_STAGES,SEND_MODES,recordProgress} from './lib/trial-funnel.mjs';
 import {rescueList,rescueAction} from './lib/rescue.mjs';
+import {exStudentsView,exStudentsAction,exStudentsTick} from './lib/ex-students.mjs';
 import {logWhatsapp,trackWhatsapp,whatsappLogList,whatsappLogSummary,purgeWhatsappLog} from './lib/whatsapp-log.mjs';
 import {absencesView,absenceAction} from './lib/absences.mjs';
 import {equipmentMaintenance} from './lib/equipment-maintenance.mjs';
@@ -183,6 +184,15 @@ async function demandChatproOptions(env){
   fields:list(fields).map(f=>({id:Number(f.id),name:String(f.key||f.name||"Campo "+f.id),type:f.type})).filter(f=>f.id>0).slice(0,300)};
 }
 const DEMAND_BUTTONS_DELAY_MS=4000;
+// Ex-alunos: texto, fluxo do ChatPro ou texto + fluxo (o fluxo sai alguns segundos depois do texto).
+function exStudentsSender(env){
+ return async({unit,member,phone,name,text,flow})=>{
+  const meta={source:'ex_students',unit,member,label:'Ex-alunos'};
+  if(text)await chatproSendText(env,phone,text,name,undefined,meta);
+  if(text&&flow)await new Promise(r=>setTimeout(r,DEMAND_BUTTONS_DELAY_MS));
+  if(flow){try{await chatproSendText(env,phone,"",name,flow,meta)}catch(e){throw Error((text?'TEXTO_ENVIADO_FLUXO_FALHOU: ':'')+String(e.message||'FALHA_CHATPRO'))}}
+ };
+}
 function demandSender(env){
  return async({memberId,unit,text,label,name,buttons,flow})=>{
   const m=await env.DB.prepare("SELECT id,evo_member_id,gym_client_id FROM members WHERE id=?").bind(memberId).first();
@@ -1219,7 +1229,7 @@ async function runScheduledRegistrationSync(env,kind="opportunity"){
  }
 }
 export default {
-  async scheduled(event, env, ctx) { ctx.waitUntil(Promise.allSettled([captureConquestEvents(env.DB).catch(error=>console.error('EVENT_CONQUEST_CAPTURE_FAILED',error.message)),autoFinishStaleSessions(env.DB).catch(e=>console.error('POP_LIVE_AUTO_FINISH',e.message)),popDrawTick(env),journeyAutomationTick(env,journeyChatproAdapters(env)),reconcileAbandonedAutomaticRuns(env.DB),scheduledServiceSales(env,getEvoConfig).catch(e=>console.error('SERVICE_SALES_SYNC',e.message)),runScheduledStudentSync(env),runScheduledContractSync(env),runScheduledAttendanceSync(env),luckyDrawTick(env,{generate:async(p,skip)=>{const r=await generatePromotionBatch(new Request('https://internal/promotion-numbers/admin/generate-batch',{method:'POST',headers:{'Content-Type':'application/json','x-auto-sync-secret':env.AUTO_SYNC_SECRET},body:JSON.stringify({promotionId:p.id,take:10,...(skip==null?{}:{skip})})}),env);const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'GERACAO_HTTP_'+r.status);return d;},profile:(id,unit,beforeRequest)=>evoProfile(env,id,unit,{beforeRequest}),attendance:(id,start,end,unit,beforeRequest)=>evoAttendance(env,id,start,end,null,unit,{beforeRequest,paginate:true}),syncNow:async(kind,unit,key,date)=>{if(kind==="student")await runScheduledStudentSync(env,unit,key);else if(kind==="contract")await runScheduledContractSync(env,unit,key);else if(kind==="attendance")await runScheduledAttendanceSync(env,unit,key,date);const row=await env.DB.prepare("SELECT status,detail FROM evo_sync_schedule_runs WHERE unit=? AND kind=? AND scheduled_minute=?").bind(unit,kind,key).first();if(row?.status!=="done")throw Error("SINCRONIZACAO_"+kind+"_"+unit+"_"+String(row?.detail||row?.status||"SEM_RESULTADO").slice(0,180));return row;}}),runScheduledRegistrationSync(env,"opportunity"),runScheduledRegistrationSync(env,"client"),runScheduledReservationSync(env),runScheduledCatalogSync(env),backfillMissingAttendanceInstructors(env),voucherBatchTick(env),currencyRewardTick(env),whatsappNewStudentsTick(env),(new Date().getUTCMinutes()===17?purgeWhatsappLog(env.DB):Promise.resolve()),(new Date().getUTCMinutes()%10===3?demandWhatsappTick(env):Promise.resolve()),whatsappBirthdayTick(env),ensureTrialTables(env.DB).then(()=>tickTrialFollowup(env.DB,(phone,text,name,flow)=>chatproSendText(env,phone,text,name,flow,{source:'trial',unit:'bike',label:'Follow-up automático'}))),productSalesTick(env)]).then(results=>{results.forEach((result,index)=>{if(result.status==="rejected")console.error("SCHEDULED_TASK_FAILED",index,String(result.reason?.message||result.reason))})})); },
+  async scheduled(event, env, ctx) { ctx.waitUntil(Promise.allSettled([captureConquestEvents(env.DB).catch(error=>console.error('EVENT_CONQUEST_CAPTURE_FAILED',error.message)),autoFinishStaleSessions(env.DB).catch(e=>console.error('POP_LIVE_AUTO_FINISH',e.message)),popDrawTick(env),journeyAutomationTick(env,journeyChatproAdapters(env)),reconcileAbandonedAutomaticRuns(env.DB),scheduledServiceSales(env,getEvoConfig).catch(e=>console.error('SERVICE_SALES_SYNC',e.message)),runScheduledStudentSync(env),runScheduledContractSync(env),runScheduledAttendanceSync(env),luckyDrawTick(env,{generate:async(p,skip)=>{const r=await generatePromotionBatch(new Request('https://internal/promotion-numbers/admin/generate-batch',{method:'POST',headers:{'Content-Type':'application/json','x-auto-sync-secret':env.AUTO_SYNC_SECRET},body:JSON.stringify({promotionId:p.id,take:10,...(skip==null?{}:{skip})})}),env);const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'GERACAO_HTTP_'+r.status);return d;},profile:(id,unit,beforeRequest)=>evoProfile(env,id,unit,{beforeRequest}),attendance:(id,start,end,unit,beforeRequest)=>evoAttendance(env,id,start,end,null,unit,{beforeRequest,paginate:true}),syncNow:async(kind,unit,key,date)=>{if(kind==="student")await runScheduledStudentSync(env,unit,key);else if(kind==="contract")await runScheduledContractSync(env,unit,key);else if(kind==="attendance")await runScheduledAttendanceSync(env,unit,key,date);const row=await env.DB.prepare("SELECT status,detail FROM evo_sync_schedule_runs WHERE unit=? AND kind=? AND scheduled_minute=?").bind(unit,kind,key).first();if(row?.status!=="done")throw Error("SINCRONIZACAO_"+kind+"_"+unit+"_"+String(row?.detail||row?.status||"SEM_RESULTADO").slice(0,180));return row;}}),runScheduledRegistrationSync(env,"opportunity"),runScheduledRegistrationSync(env,"client"),runScheduledReservationSync(env),runScheduledCatalogSync(env),backfillMissingAttendanceInstructors(env),voucherBatchTick(env),currencyRewardTick(env),whatsappNewStudentsTick(env),(new Date().getUTCMinutes()===17?purgeWhatsappLog(env.DB):Promise.resolve()),(new Date().getUTCMinutes()%10===3?demandWhatsappTick(env):Promise.resolve()),exStudentsTick(env.DB,exStudentsSender(env)).catch(e=>console.error('EX_STUDENTS_TICK',e.message)),whatsappBirthdayTick(env),ensureTrialTables(env.DB).then(()=>tickTrialFollowup(env.DB,(phone,text,name,flow)=>chatproSendText(env,phone,text,name,flow,{source:'trial',unit:'bike',label:'Follow-up automático'}))),productSalesTick(env)]).then(results=>{results.forEach((result,index)=>{if(result.status==="rejected")console.error("SCHEDULED_TASK_FAILED",index,String(result.reason?.message||result.reason))})})); },
   async fetch(request, env, ctx) {
     try {
       const url = new URL(request.url);
@@ -2695,6 +2705,23 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         return json({ok:true,...r,workouts:await listWorkouts(env.DB)});
       }
       // Agenda sob Demanda (admin): admin, ou recepção com a página liberada (respeita as unidades dela).
+      // Ex-alunos: lista de quem não tem contrato ativo, envio de WhatsApp em fila e conversão.
+      if(url.pathname==="/admin/ex-students"&&["GET","POST"].includes(request.method)){
+        const ck=request.headers.get("x-clubpop-admin-cookie")||"";
+        if(!ck)return json({ok:false,error:"NAO_AUTORIZADO"},401);
+        const vr=await fetch("https://loja-pop-green.vercel.app/api/admin-auth?route=me",{headers:{Cookie:ck,Accept:"application/json"},cache:"no-store"});
+        const vd=await vr.json().catch(()=>({})),perms=vd.permissions||[];
+        if(!vr.ok||!(vd.role==="admin"||vd.role==="reception"&&perms.some(p=>p==="*"||p==="/admin-ex-alunos.html")))return json({ok:false,error:"NAO_AUTORIZADO"},403);
+        const unit=String(url.searchParams.get("unit")||"");
+        if(!["bike","gym"].includes(unit))return json({ok:false,error:"UNIDADE_INVALIDA"},400);
+        if(vd.role!=="admin"&&vd.units?.length&&!vd.units.includes(unit))return json({ok:false,error:"UNIDADE_NAO_AUTORIZADA"},403);
+        try{
+          if(request.method==="GET")return json(await exStudentsView(env.DB,unit,{refresh:url.searchParams.get("refresh")==="1"}));
+          const body=await request.json().catch(()=>({}));
+          if(body.action==="chatpro-options"){const o=await demandChatproOptions(env);return json({ok:true,flows:o.flows})}
+          return json(await exStudentsAction(env.DB,unit,body,String(vd.email||vd.username||vd.name||vd.role||"admin")));
+        }catch(e){return json({ok:false,error:String(e.message||"FALHA_EX_ALUNOS").slice(0,160)},400)}
+      }
       if(url.pathname==="/admin/demand"&&["GET","POST"].includes(request.method)){
         const ck=request.headers.get("x-clubpop-admin-cookie")||"";
         if(!ck)return json({ok:false,error:"NAO_AUTORIZADO"},401);

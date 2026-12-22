@@ -1,0 +1,44 @@
+// Ex-alunos (tela): filtros, seleção, envio e gráfico de conversão com dados falsos.
+const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+(async()=>{
+ const html=fs.readFileSync(path.resolve('admin-ex-alunos.html'),'utf8').replace('<script src="/admin-common.js"></script>','');
+ const browser=await chromium.launch(),page=await browser.newPage({viewport:{width:1200,height:1400}});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const students=[{id:'1',name:'Ana Teste',contract:'Plano Mensal',end:'2026-11-30',cancelled:false,hasPhone:true,phoneEnd:'1111',lastSent:null,queued:false},
+  {id:'3',name:'Caio Teste',contract:'Plano Trimestral',end:'2026-09-10',cancelled:true,hasPhone:true,phoneEnd:'3333',lastSent:'2026-12-01T10:00:00Z',queued:false},
+  {id:'4',name:'Davi Teste',contract:'Pacote 12 Aulas',end:'2025-05-30',cancelled:false,hasPhone:true,phoneEnd:'4444',lastSent:null,queued:false},
+  {id:'6',name:'Fabi Teste',contract:'Plano Mensal',end:'2026-09-01',cancelled:false,hasPhone:false,phoneEnd:null,lastSent:null,queued:false}];
+ const sends=[];for(let i=0;i<10;i++)sends.push({id:i+1,member:'m'+i,name:'Contato '+i,mode:'text',status:'sent',createdAt:'2026-'+(i<6?'11':'12')+'-0'+(i%9+1)+'T10:00:00Z',sentAt:'2026-'+(i<6?'11':'12')+'-0'+(i%9+1)+'T10:00:00Z',convertedAt:i%3===0?'2026-12-15':null,convertedContract:i%3===0?'Plano Mensal':null});
+ await page.route('**/api/admin-auth**',async route=>{const req=route.request();const b=req.postData()?JSON.parse(req.postData()):null;
+  if(b?.action==='chatpro-options')return route.fulfill({json:{ok:true,flows:[{id:55,name:'Volta Pop'}]}});
+  if(b?.action==='send'){globalThis.lastSend=b;return route.fulfill({json:{ok:true,queued:b.ids.length,skipped:0}})}
+  route.fulfill({json:{ok:true,unit:'bike',today:'2026-12-22',builtAt:Date.now()-120000,students,queue:{queued:0,sending:0},sends}})});
+ let sent=null;page.on('request',r=>{if(r.method()==='POST'&&r.postData()?.includes('"send"'))sent=JSON.parse(r.postData())});
+ await page.route('http://club.test/admin-ex-alunos.html',r=>r.fulfill({contentType:'text/html',body:html}));await page.goto('http://club.test/admin-ex-alunos.html');
+ await page.waitForFunction(()=>document.querySelectorAll('#rows tr').length===4);
+ assert.deepEqual(await page.$$eval('#rows tr td:nth-child(4)',t=>t.map(x=>x.textContent)),['30/11/2026','10/09/2026','01/09/2026','30/05/2025'],'vencimento mais recente primeiro');
+ await page.selectOption('#fSit','can');assert.equal(await page.locator('#rows tr').count(),1);
+ await page.selectOption('#fSit','');await page.selectOption('#fContact','never');assert.equal(await page.locator('#rows tr').count(),3);
+ await page.selectOption('#fContact','');await page.fill('#fFrom','2026-09-05');assert.equal(await page.locator('#rows tr').count(),2);
+ await page.click('#clearF');await page.selectOption('#fContract','Plano Mensal');assert.equal(await page.locator('#rows tr').count(),2);
+ await page.click('#clearF');
+ // Conversão: período "Tudo", janela 30 dias.
+ await page.click('#perSeg [data-p="0"]');
+ assert.equal(await page.textContent('#tSent'),'10');
+ const conv=await page.textContent('#tConv');assert.ok(Number(conv)>=1);
+ assert.equal(await page.locator('#bars .mon').count(),2);
+ // Selecionar todos com celular (3) e enviar texto + fluxo.
+ await page.check('#selAll');assert.equal(await page.textContent('#barN'),'3');
+ assert.equal(await page.locator('#rows input[data-id="6"]').isDisabled(),true);
+ await page.screenshot({path:'/tmp/claude-0/s/469968455074/scratchpad/ex-list.png',fullPage:false});
+ await page.click('#openPanel');await page.click('#modeSeg [data-m="both"]');
+ assert.equal(await page.isDisabled('#sendBtn'),true);
+ await page.fill('#msgText','Oi {nome}! Sentimos sua falta.');await page.click('#loadFlows');await page.waitForFunction(()=>document.querySelectorAll('#flowSel option').length===2);
+ await page.selectOption('#flowSel','55');await page.check('#confirmChk');
+ assert.equal(await page.isDisabled('#sendBtn'),false);
+ await page.screenshot({path:'/tmp/claude-0/s/469968455074/scratchpad/ex-send.png',fullPage:true});
+ page.once('dialog',d=>d.accept());await page.click('#sendBtn');
+ await page.waitForFunction(()=>document.getElementById('toast').textContent.includes('na fila'));
+ assert.deepEqual([sent.mode,sent.ids.sort(),sent.flowId,sent.flowName,sent.confirm,sent.days],['both',['1','3','4'],55,'Volta Pop',true,7]);
+ assert.deepEqual(errors,[]);await browser.close();console.log('PASS ex-students-browser');
+})().catch(e=>{console.error(e);process.exit(1)});

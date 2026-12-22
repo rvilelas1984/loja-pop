@@ -1,0 +1,81 @@
+// Ex-alunos: lista (sem contrato ativo), fila de WhatsApp e conversão depois do contato.
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {buildExStudents,exStudentsView,exStudentsAction,exStudentsTick,resetExStudentsForTests,mobileOf,conversionOf,fillText,EX_CACHE_MS} from '../lib/ex-students.mjs';
+const sql=new DatabaseSync(':memory:');
+const stmt=(q,a=[])=>({bind:(...v)=>stmt(q,v),first:async()=>sql.prepare(q).get(...a)||null,all:async()=>({results:sql.prepare(q).all(...a)}),
+  run:async()=>{const r=sql.prepare(q).run(...a);return {meta:{changes:Number(r.changes),last_row_id:Number(r.lastInsertRowid)}}}});
+const db={prepare:q=>stmt(q),batch:async list=>{for(const s of list)await s.run()}};
+sql.exec(`CREATE TABLE evo_member_contracts(unit TEXT,evo_member_id TEXT,contract_key TEXT,membership_name TEXT,membership_status TEXT,start_date TEXT,end_date TEXT,cancel_date TEXT,sale_date TEXT,raw_json TEXT NOT NULL DEFAULT '{}');
+CREATE TABLE evo_member_master(unit TEXT,evo_member_id TEXT,is_current INTEGER,personal_json TEXT,contacts_json TEXT);`);
+const C=(id,key,name,status,start,end,cancel=null,raw={})=>sql.prepare('INSERT INTO evo_member_contracts VALUES(?,?,?,?,?,?,?,?,?,?)').run('bike',id,key,name,status,start,end,cancel,start,JSON.stringify(raw));
+const M=(id,first,phone)=>sql.prepare('INSERT INTO evo_member_master VALUES(?,?,1,?,?)').run('bike',id,JSON.stringify({firstName:first,lastName:'Teste'}),JSON.stringify(phone?[{contactType:'Cellphone',description:phone}]:[]));
+const NOW=Date.parse('2026-12-22T15:00:00Z');
+// 1: venceu em novembro (ex-aluno). 2: ativo. 3: cancelado. 4: só datas no registro EVO (contrato antigo). 5: na fila. 6: sem celular.
+C('1','a','Plano Mensal','expired','2026-10-01','2026-11-30');M('1','Ana','(21) 98888-1111');
+C('2','a','Plano Anual','1','2026-01-01','2027-01-01');M('2','Bia','21977772222');
+C('3','a','Plano Trimestral','canceled','2026-06-01','2026-12-31','2026-09-10');M('3','Caio','21966663333');
+C('4','a','Pacote 12 Aulas','3',null,null,null,{membershipStart:'2025-03-31T00:00:00',membershipEnd:'2025-05-30T00:00:00'});M('4','Davi','5521955554444');
+C('5','a','Plano Mensal','expired','2026-09-01','2026-10-01');C('5','b','Plano Mensal','in queue','2027-01-05','2027-02-05');M('5','Eva','21944445555');
+C('6','a','Plano Mensal','expired','2026-08-01','2026-09-01');M('6','Fabi',null);
+resetExStudentsForTests();
+
+assert.equal(mobileOf(JSON.stringify([{contactType:'Cellphone',description:'+55 (21) 98888-1111'}])),'21988881111');
+assert.equal(mobileOf(JSON.stringify([{contactType:'Cellphone',description:'21988881111'},{contactType:'Celular',description:'21900001111'}])),null,'dois celulares = ambíguo');
+assert.equal(fillText('Oi {nome}, volta!','Ana Maria Teste'),'Oi Ana, volta!');
+
+let v=await exStudentsView(db,'bike',{},NOW);
+assert.deepEqual(v.students.map(s=>s.id).sort(),['1','3','4','6'],'sem ativos nem contrato na fila');
+const by=Object.fromEntries(v.students.map(s=>[s.id,s]));
+assert.equal(by['1'].end,'2026-11-30');assert.equal(by['1'].cancelled,false);assert.equal(by['1'].phoneEnd,'1111');
+assert.equal(by['3'].end,'2026-09-10','cancelado: vale a data do cancelamento');assert.equal(by['3'].cancelled,true);
+assert.equal(by['4'].end,'2025-05-30','datas do registro EVO');assert.equal(by['4'].contract,'Pacote 12 Aulas');
+assert.equal(by['6'].hasPhone,false);
+assert.equal(JSON.stringify(v).includes('988881111'),false,'celular completo não vai para a tela');
+
+// Cache: abrir de novo não relê os contratos.
+sql.exec("INSERT INTO evo_member_contracts VALUES('bike','7','a','Plano Mensal','expired','2026-01-01','2026-02-01',NULL,NULL,'{}')");
+assert.equal((await exStudentsView(db,'bike',{},NOW+60000)).students.length,4,'usa a lista guardada');
+assert.equal((await exStudentsView(db,'bike',{},NOW+EX_CACHE_MS+1)).students.length,4,'7 sem cadastro não entra');
+
+// Envio: validações.
+await assert.rejects(exStudentsAction(db,'bike',{action:'send',ids:['1'],mode:'text',text:'oi'},'rec',NOW),/CONFIRMACAO_OBRIGATORIA/);
+await assert.rejects(exStudentsAction(db,'bike',{action:'send',confirm:true,ids:['1'],mode:'text',text:' '},'rec',NOW),/TEXTO_OBRIGATORIO/);
+await assert.rejects(exStudentsAction(db,'bike',{action:'send',confirm:true,ids:['1'],mode:'both',text:'oi'},'rec',NOW),/FLUXO_OBRIGATORIO/);
+await assert.rejects(exStudentsAction(db,'bike',{action:'send',confirm:true,ids:Array.from({length:201},(_,i)=>String(i+1)),mode:'text',text:'oi'},'rec',NOW),/LIMITE_200/);
+let r=await exStudentsAction(db,'bike',{action:'send',confirm:true,ids:['1','3','6','2'],mode:'both',text:'Oi {nome}!',flowId:55,flowName:'Volta Pop',days:7},'rec',NOW);
+assert.deepEqual([r.queued,r.skipped],[2,2],'sem celular e aluno ativo ficam de fora');
+r=await exStudentsAction(db,'bike',{action:'send',confirm:true,ids:['1'],mode:'text',text:'oi',days:7},'rec',NOW);
+assert.equal(r.queued,0,'já está na fila');
+
+// Fila: 2 por minuto; confere o contrato de novo antes de enviar.
+const calls=[];const send=async m=>{calls.push(m)};
+sql.exec("INSERT INTO evo_member_contracts VALUES('bike','3','b','Plano Anual','1','2026-12-21','2027-12-21',NULL,'2026-12-21','{}')");
+assert.equal(await exStudentsTick(db,send,NOW+60000),1);
+assert.deepEqual(calls.map(c=>[c.member,c.phone,c.text,c.flow]),[['1','21988881111','Oi Ana!',55]]);
+const rows=()=>sql.prepare('SELECT evo_member_id m,status,detail,mode FROM club_exstudent_sends ORDER BY id').all().map(x=>({...x}));
+assert.deepEqual(rows().map(x=>[x.m,x.status,x.detail]),[['1','sent',null],['3','skipped','VOLTOU_A_SER_ALUNO']]);
+assert.equal(await exStudentsTick(db,send,NOW+120000),0,'fila vazia');
+
+// Falha do ChatPro fica registrada.
+await exStudentsAction(db,'bike',{action:'send',confirm:true,ids:['4'],mode:'flow',flowId:9,days:7},'rec',NOW+EX_CACHE_MS+1);
+await exStudentsTick(db,async()=>{throw Error('CHATPRO_RECUSOU')},NOW+EX_CACHE_MS+60000);
+assert.deepEqual(rows().at(-1),{m:'4',status:'failed',detail:'CHATPRO_RECUSOU',mode:'flow'});
+
+// Antispam: 1 recebeu hoje; novo pedido em 7 dias é pulado.
+r=await exStudentsAction(db,'bike',{action:'send',confirm:true,ids:['1'],mode:'text',text:'de novo',days:7},'rec',NOW+EX_CACHE_MS+1);
+assert.equal(r.queued,0,'recebeu mensagem recente');
+
+// Cancelar fila.
+await exStudentsAction(db,'bike',{action:'send',confirm:true,ids:['4'],mode:'text',text:'oi',days:0},'rec',NOW+EX_CACHE_MS+2);
+assert.equal((await exStudentsAction(db,'bike',{action:'cancel-queue'},'rec',NOW)).cancelled,1);
+
+// Conversão: 1 fecha contrato depois do contato → marcado no envio e sai da lista.
+assert.deepEqual(conversionOf([{name:'Antigo',start:'2026-01-01',sale:'2026-01-01'},{name:'Plano Novo',start:'2026-12-28',sale:'2026-12-27'}],'2026-12-22'),{at:'2026-12-27',contract:'Plano Novo'});
+assert.equal(conversionOf([{name:'Antigo',start:'2026-01-01'}],'2026-12-22'),null);
+sql.exec("INSERT INTO evo_member_contracts VALUES('bike','1','b','Plano Semestral','1','2026-12-27','2027-06-27',NULL,'2026-12-27','{}')");
+v=await exStudentsView(db,'bike',{refresh:true},Date.parse('2026-12-28T15:00:00Z'));
+assert.equal(v.students.some(s=>s.id==='1'),false,'voltou a ser aluno');
+const s1=v.sends.find(s=>s.member==='1'&&s.status==='sent');
+assert.equal(s1.convertedAt,'2026-12-27');assert.equal(s1.convertedContract,'Plano Semestral');
+console.log('PASS ex-students');
