@@ -7,9 +7,10 @@ const stmt=(q,a=[])=>({bind:(...v)=>stmt(q,v),first:async()=>sql.prepare(q).get(
   run:async()=>{const r=sql.prepare(q).run(...a);return {meta:{changes:Number(r.changes),last_row_id:Number(r.lastInsertRowid)}}}});
 const db={prepare:q=>stmt(q),batch:async list=>{for(const s of list)await s.run()}};
 sql.exec(`CREATE TABLE evo_member_contracts(unit TEXT,evo_member_id TEXT,contract_key TEXT,membership_name TEXT,membership_status TEXT,start_date TEXT,end_date TEXT,cancel_date TEXT,sale_date TEXT,raw_json TEXT NOT NULL DEFAULT '{}');
-CREATE TABLE evo_member_master(unit TEXT,evo_member_id TEXT,is_current INTEGER,personal_json TEXT,contacts_json TEXT);`);
+CREATE TABLE evo_member_master(unit TEXT,evo_member_id TEXT,is_current INTEGER,personal_json TEXT,contacts_json TEXT);
+CREATE TABLE evo_member_identity_aliases(unit TEXT,legacy_evo_member_id TEXT,principal_evo_member_id TEXT);`);
 const C=(id,key,name,status,start,end,cancel=null,raw={})=>sql.prepare('INSERT INTO evo_member_contracts VALUES(?,?,?,?,?,?,?,?,?,?)').run('bike',id,key,name,status,start,end,cancel,start,JSON.stringify(raw));
-const M=(id,first,phone)=>sql.prepare('INSERT INTO evo_member_master VALUES(?,?,1,?,?)').run('bike',id,JSON.stringify({firstName:first,lastName:'Teste'}),JSON.stringify(phone?[{contactType:'Cellphone',description:phone}]:[]));
+const M=(id,first,phone)=>sql.prepare('INSERT INTO evo_member_master VALUES(?,?,0,?,?)').run('bike',id,JSON.stringify({firstName:first,lastName:'Teste'}),JSON.stringify(phone?[{contactType:'Cellphone',description:phone}]:[]));
 const NOW=Date.parse('2026-12-22T15:00:00Z');
 // 1: venceu em novembro (ex-aluno). 2: ativo. 3: cancelado. 4: só datas no registro EVO (contrato antigo). 5: na fila. 6: sem celular.
 C('1','a','Plano Mensal','expired','2026-10-01','2026-11-30');M('1','Ana','(21) 98888-1111');
@@ -18,6 +19,8 @@ C('3','a','Plano Trimestral','canceled','2026-06-01','2026-12-31','2026-09-10');
 C('4','a','Pacote 12 Aulas','3',null,null,null,{membershipStart:'2025-03-31T00:00:00',membershipEnd:'2025-05-30T00:00:00'});M('4','Davi','5521955554444');
 C('5','a','Plano Mensal','expired','2026-09-01','2026-10-01');C('5','b','Plano Mensal','in queue','2027-01-05','2027-02-05');M('5','Eva','21944445555');
 C('6','a','Plano Mensal','expired','2026-08-01','2026-09-01');M('6','Fabi',null);
+// 8: cadastro antigo unido ao 1 (duplicado resolvido): não entra. Ex-alunos ficam com is_current=0 no cadastro.
+C('8','a','Plano Mensal','expired','2026-01-01','2026-02-01');M('8','Ana',null);sql.exec("INSERT INTO evo_member_identity_aliases VALUES('bike','8','1')");
 resetExStudentsForTests();
 
 assert.equal(mobileOf(JSON.stringify([{contactType:'Cellphone',description:'+55 (21) 98888-1111'}])),'21988881111');
