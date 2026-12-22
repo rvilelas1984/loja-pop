@@ -4068,7 +4068,7 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
       }
       if (url.pathname === "/internal/evo-current-job" && request.method === "POST") {
         const secret=request.headers.get("x-auto-sync-secret")||"";if(!secret||secret!==String(env.AUTO_SYNC_SECRET||""))return json({ok:false,error:"NAO_AUTORIZADO"},401);
-        const result=await currentStudentJob(env,await request.json());return json(result,result.status||200);
+        const result=await currentStudentJobSafe(env,await request.json().catch(()=>({})));return json(result,result.status||200);
       }
 
       if (url.pathname === "/admin/evo-current-job" && request.method === "POST") {
@@ -4076,7 +4076,7 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
         if(!ck)return json({ok:false,error:"NAO_AUTORIZADO"},401);
         const vr=await fetch("https://loja-pop-green.vercel.app/api/admin-auth?route=me",{headers:{Cookie:ck,Accept:"application/json"}}),vd=await vr.json().catch(()=>({}));
         if(!vr.ok||vd.role!=="admin")return json({ok:false,error:"NAO_AUTORIZADO"},401);
-        const result=await currentStudentJob(env,await request.json());return json(result,result.status||200);
+        const result=await currentStudentJobSafe(env,await request.json().catch(()=>({})));return json(result,result.status||200);
       }
 
       if (url.pathname === "/admin/evo-contracts-summary" && request.method === "GET") {
@@ -7386,13 +7386,25 @@ async function runAutoLinkD1(env,{trigger="manual",actorType="SYSTEM",force=fals
   return {ok:true,enabled,candidates:rows.length,created,skipped,conflicts,evoRequestsMade:0,trigger};
 }
 
+// Se a gravação de um lote quebrar no meio, a sincronização é marcada como falha na hora (com o motivo),
+// em vez de ficar "em andamento" e bloquear novas tentativas.
+async function currentStudentJobSafe(env, body) {
+  try { return await currentStudentJob(env, body); }
+  catch (e) {
+    const msg=String(e?.message||e||"ERRO").replace(/\s+/g," ").slice(0,120);
+    if(body&&body.runId){try{await env.DB.prepare("UPDATE evo_current_runs_v2 SET state='failed',error=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND state='running'").bind(("FALHA_GRAVAR_ALUNOS: "+msg).slice(0,80),String(body.runId)).run()}catch{}}
+    console.error("EVO CURRENT JOB ERROR", e);
+    return {status:500,ok:false,error:"FALHA_GRAVAR_ALUNOS: "+msg};
+  }
+}
+
 async function currentStudentJob(env, body) {
   const unit=String(body.unit||'bike').toLowerCase()==='gym'?'gym':'bike';
   const db=env.DB;
   if(body.action==='begin') {
-    await db.prepare("UPDATE evo_current_runs_v2 SET state='failed',error='SINCRONIZACAO_EXPIRADA' WHERE state='running' AND updated_at<datetime('now','-10 minutes')").run();
+    await db.prepare("UPDATE evo_current_runs_v2 SET state='failed',error='SINCRONIZACAO_EXPIRADA' WHERE state='running' AND updated_at<datetime('now','-3 minutes')").run();
     const running=await db.prepare("SELECT id FROM evo_current_runs_v2 WHERE unit=? AND state='running'").bind(unit).first();
-    if(running)return {status:409,ok:false,error:'SINCRONIZACAO_JA_EM_ANDAMENTO'};
+    if(running)return {status:409,ok:false,error:'SINCRONIZACAO_JA_EM_ANDAMENTO',releaseInMinutes:3};
     const id=crypto.randomUUID();
     await db.prepare("INSERT INTO evo_current_runs_v2(id,unit,state) VALUES(?,?,'running')").bind(id,unit).run();
     return {ok:true,runId:id,nextSkip:0,pageSize:600};
