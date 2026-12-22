@@ -86,7 +86,7 @@ details>summary{cursor:pointer;font-weight:800;min-height:40px;display:flex;alig
 </section>
 
 <section class="card" aria-labelledby="listTitle">
- <div class="row" style="justify-content:space-between"><div><h2 id="listTitle">👥 Lista de ex-alunos</h2><p class="muted" id="builtInfo">Carregando…</p></div><button type="button" class="btn light" id="refresh">↻ Atualizar lista e conversões</button></div>
+ <div class="row" style="justify-content:space-between"><div><h2 id="listTitle">👥 Lista de ex-alunos · <span id="unitName">Bike Pop</span></h2><p class="muted" id="builtInfo">Carregando…</p></div><button type="button" class="btn light" id="refresh">↻ Atualizar lista e conversões</button></div>
  <div class="filters">
   <label>Buscar nome<input id="fQ" type="search" placeholder="Nome do ex-aluno"></label>
   <label>Venceu a partir de<input id="fFrom" type="date"></label>
@@ -103,7 +103,7 @@ details>summary{cursor:pointer;font-weight:800;min-height:40px;display:flex;alig
 </section>
 
 <section class="card panel" id="sendPanel" hidden aria-labelledby="sendTitle">
- <h2 id="sendTitle">💬 Enviar WhatsApp para <span id="selN">0</span> ex-alunos</h2>
+ <h2 id="sendTitle">💬 Enviar WhatsApp para <span id="selN">0</span> ex-alunos do <span id="unitName2">Bike Pop</span></h2>
  <p class="muted">As mensagens entram numa fila e saem 2 por minuto pelo ChatPro. Antes de cada envio o sistema confere de novo se a pessoa continua sem contrato ativo e com um celular só no cadastro.</p>
  <ol class="steps">
   <li><span class="n">1</span><div class="b"><b>Tipo de mensagem</b><div class="seg" id="modeSeg" role="group" aria-label="Tipo de mensagem"><button type="button" data-m="text">Só texto</button><button type="button" data-m="both">Texto + fluxo</button><button type="button" data-m="flow">Só fluxo</button></div></div></li>
@@ -125,7 +125,9 @@ details>summary{cursor:pointer;font-weight:800;min-height:40px;display:flex;alig
 <script src="/admin-common.js"></script>
 <script>
 const $=id=>document.getElementById(id),E=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
-const S={unit:localStorage.getItem("clubpop_ex_unit")||"bike",data:null,sel:new Set(),shown:100,per:"90",mode:"text",flows:null};
+// Unidade: segue a "unidade atual" do admin (seletor do topo). Só em "Configuração geral" usa a última escolhida aqui.
+const scopeUnit=()=>{const s=window.cpAdminScope?.get?.();return s==="bike"||s==="gym"?s:null};
+const S={unit:scopeUnit()||localStorage.getItem("clubpop_ex_unit")||"bike",data:null,sel:new Set(),shown:100,per:"90",mode:"text",flows:null};
 const ERR={NAO_AUTORIZADO:"Você não tem acesso a esta página.",UNIDADE_NAO_AUTORIZADA:"Seu usuário não tem acesso a esta unidade.",LIMITE_200_POR_ENVIO:"Escolha no máximo 200 ex-alunos por envio.",TEXTO_OBRIGATORIO:"Escreva o texto da mensagem.",FLUXO_OBRIGATORIO:"Escolha o fluxo do ChatPro.",CONFIRMACAO_OBRIGATORIA:"Marque a confirmação antes de enviar.",FALHA_CONEXAO_WORKER:"Sem conexão com o servidor. Tente de novo.",WHATSAPP_NAO_CONFIGURADO:"O ChatPro não está configurado."};
 const STATUS={queued:["Na fila","p-gray"],sending:["Enviando","p-amber"],sent:["Enviado","p-green"],failed:["Falhou","p-red"],skipped:["Não enviado","p-amber"],cancelled:["Cancelado","p-gray"],uncertain:["Conferir no ChatPro","p-red"]};
 const DETAIL={VOLTOU_A_SER_ALUNO:"voltou a ser aluno",ALUNO_NA_OUTRA_UNIDADE:"é aluno na outra unidade",SEM_CELULAR:"sem celular único no cadastro",CADASTRO_NAO_ENCONTRADO:"cadastro não encontrado",RECEBEU_MENSAGEM_RECENTE:"recebeu mensagem recente",CANCELADO_PELA_RECEPCAO:"cancelado pela recepção"};
@@ -139,7 +141,7 @@ async function api(body,refresh){
 }
 async function load(refresh){
  $("builtInfo").textContent=refresh?"Atualizando a lista com os contratos da EVO…":"Carregando…";$("refresh").disabled=true;
- try{S.data=await api(null,refresh);const names=[...new Set(S.data.students.map(s=>s.contract))].sort((a,b)=>a.localeCompare(b,"pt-BR"));
+ try{const want=S.unit,d=await api(null,refresh);if(want!==S.unit||d.unit!==want)return;S.data=d;const names=[...new Set(S.data.students.map(s=>s.contract))].sort((a,b)=>a.localeCompare(b,"pt-BR"));
   const cur=$("fContract").value;$("fContract").innerHTML='<option value="">Todos os contratos</option>'+names.map(n=>'<option'+(n===cur?" selected":"")+'>'+E(n)+'</option>').join("");
   for(const id of [...S.sel])if(!S.data.students.some(s=>s.id===id&&s.hasPhone))S.sel.delete(id);
   render()}catch(e){$("rows").innerHTML='<tr><td colspan="7" class="muted">'+E(e.message)+'</td></tr>';$("builtInfo").textContent=""}
@@ -199,7 +201,17 @@ function renderQueue(){
  $("histRows").innerHTML=sends.slice(0,100).map(s=>{const st=STATUS[s.status]||[s.status,"p-gray"];return "<tr><td>"+E(s.name)+"</td><td>"+br((s.sentAt||s.createdAt||"").slice(0,10))+"</td><td class=\"hide-sm\">"+E(MODE[s.mode]||s.mode)+(s.flowName?" · "+E(s.flowName):"")+"</td><td><span class=\"pill "+st[1]+"\">"+st[0]+"</span>"+(s.detail?' <span class="muted">'+E(DETAIL[s.detail]||s.detail)+"</span>":"")+(s.convertedAt?' <span class="pill p-green">Voltou</span>':"")+"</td></tr>"}).join("")||'<tr><td colspan="4" class="muted">Nenhum envio ainda.</td></tr>';
 }
 // Eventos
-document.querySelectorAll("#unitSeg button").forEach(b=>{b.setAttribute("aria-pressed",b.dataset.u===S.unit);b.onclick=()=>{S.unit=b.dataset.u;localStorage.setItem("clubpop_ex_unit",S.unit);S.sel.clear();S.shown=100;document.querySelectorAll("#unitSeg button").forEach(x=>x.setAttribute("aria-pressed",x===b));$("fContract").value="";load()}});
+function setUnit(u,fromScope){
+ if(u!=="bike"&&u!=="gym")return;const changed=u!==S.unit;S.unit=u;localStorage.setItem("clubpop_ex_unit",u);
+ document.querySelectorAll("#unitSeg button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.u===u));
+ $("unitName").textContent=$("unitName2").textContent=u==="gym"?"Gym Pop":"Bike Pop";
+ // Trocar aqui também troca a unidade atual do admin, para as duas nunca ficarem diferentes.
+ if(!fromScope&&scopeUnit()&&scopeUnit()!==u)window.cpAdminScope.set(u);
+ if(changed){S.data=null;S.sel.clear();S.shown=100;$("fContract").value="";$("sendPanel").hidden=true;$("rows").innerHTML='<tr><td colspan="7" class="muted">Carregando…</td></tr>';load()}
+}
+document.querySelectorAll("#unitSeg button").forEach(b=>b.onclick=()=>setUnit(b.dataset.u));
+window.addEventListener("cp:scopechange",e=>setUnit(e.detail?.scope,true));
+$("unitName").textContent=$("unitName2").textContent=S.unit==="gym"?"Gym Pop":"Bike Pop";document.querySelectorAll("#unitSeg button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.u===S.unit));
 document.querySelectorAll("#perSeg button").forEach(b=>b.onclick=()=>{S.per=b.dataset.p;renderConv()});
 $("winSel").onchange=renderConv;
 for(const id of ["fQ","fFrom","fTo","fContract","fSit","fContact","fPhone","fSort"])$(id).addEventListener(id==="fQ"?"input":"change",()=>{S.shown=100;render()});
@@ -214,7 +226,7 @@ $("closePanel").onclick=()=>{$("sendPanel").hidden=true;renderSel()};
 document.querySelectorAll("#modeSeg button").forEach(b=>b.onclick=()=>{S.mode=b.dataset.m;renderSel()});
 for(const id of ["msgText","flowSel","confirmChk"])$(id).addEventListener(id==="msgText"?"input":"change",renderSel);
 $("loadFlows").onclick=async()=>{const b=$("loadFlows");b.disabled=true;$("flowHint").textContent="Buscando fluxos no ChatPro…";try{const d=await api({action:"chatpro-options"});S.flows=d.flows||[];$("flowSel").innerHTML='<option value="">Escolha o fluxo</option>'+S.flows.map(f=>'<option value="'+f.id+'">'+E(f.name)+'</option>').join("");$("flowHint").textContent=S.flows.length+" fluxos encontrados."}catch(e){$("flowHint").textContent=e.message}finally{b.disabled=false;renderSel()}};
-$("sendBtn").onclick=async()=>{const n=S.sel.size;if(!confirm("Colocar "+n+" ex-alunos na fila do WhatsApp?"))return;const b=$("sendBtn");b.disabled=true;
+$("sendBtn").onclick=async()=>{const n=S.sel.size;if(!confirm("Colocar "+n+" ex-alunos do "+(S.unit==="gym"?"Gym Pop":"Bike Pop")+" na fila do WhatsApp?"))return;const b=$("sendBtn");b.disabled=true;
  try{const f=$("flowSel");const d=await api({action:"send",confirm:true,ids:[...S.sel],mode:S.mode,text:$("msgText").value,flowId:Number(f.value)||0,flowName:f.selectedOptions[0]?.textContent||"",days:Number($("spamDays").value)});
   toast(d.queued+" na fila"+(d.skipped?" · "+d.skipped+" pulados (sem celular, já na fila ou mensagem recente)":"")+".");S.sel.clear();$("confirmChk").checked=false;$("sendPanel").hidden=true;await load()}
  catch(e){toast(e.message);b.disabled=false}};

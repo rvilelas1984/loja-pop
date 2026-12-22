@@ -12,7 +12,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:
  await page.route('**/api/admin-auth**',async route=>{const req=route.request();const b=req.postData()?JSON.parse(req.postData()):null;
   if(b?.action==='chatpro-options')return route.fulfill({json:{ok:true,flows:[{id:55,name:'Volta Pop'}]}});
   if(b?.action==='send'){globalThis.lastSend=b;return route.fulfill({json:{ok:true,queued:b.ids.length,skipped:0}})}
-  route.fulfill({json:{ok:true,unit:'bike',today:'2026-12-22',builtAt:Date.now()-120000,students,queue:{queued:0,sending:0},sends}})});
+  route.fulfill({json:{ok:true,unit:new URL(req.url()).searchParams.get('unit'),today:'2026-12-22',builtAt:Date.now()-120000,students,queue:{queued:0,sending:0},sends}})});
  let sent=null;page.on('request',r=>{if(r.method()==='POST'&&r.postData()?.includes('"send"'))sent=JSON.parse(r.postData())});
  await page.route('http://club.test/admin-ex-alunos.html',r=>r.fulfill({contentType:'text/html',body:html}));await page.goto('http://club.test/admin-ex-alunos.html');
  await page.waitForFunction(()=>document.querySelectorAll('#rows tr').length===4);
@@ -49,5 +49,16 @@ const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:
  page.once('dialog',d=>d.accept());await page.click('#sendBtn');
  await page.waitForFunction(()=>document.getElementById('toast').textContent.includes('na fila'));
  assert.deepEqual([sent.mode,sent.ids.sort(),sent.flowId,sent.flowName,sent.confirm,sent.days],['both',['1','3','4'],55,'Volta Pop',true,7]);
+ // Unidade atual do admin = Gym: a página abre na lista do Gym e trocar aqui troca a unidade atual também.
+ const p2=await browser.newPage();const units=[];
+ await p2.addInitScript(()=>{sessionStorage.setItem('cpAdminScope','gym');window.cpAdminScope={get:()=>sessionStorage.getItem('cpAdminScope'),set:s=>{sessionStorage.setItem('cpAdminScope',s);window.dispatchEvent(new CustomEvent('cp:scopechange',{detail:{scope:s}}))}}});
+ await p2.route('http://club.test/admin-ex-alunos.html',r=>r.fulfill({contentType:'text/html',body:html}));
+ await p2.route('**/api/admin-auth**',route=>{const u=new URL(route.request().url()).searchParams.get('unit');units.push(u);route.fulfill({json:{ok:true,unit:u,today:'2026-12-22',builtAt:Date.now(),students:u==='gym'?[students[0]]:students,queue:{queued:0,sending:0},sends:[]}})});
+ await p2.goto('http://club.test/admin-ex-alunos.html');await p2.waitForFunction(()=>document.querySelectorAll('#rows tr input').length===1);
+ assert.equal(units[0],'gym');assert.equal(await p2.textContent('#unitName'),'Gym Pop');
+ assert.equal(await p2.getAttribute('#unitSeg [data-u="gym"]','aria-pressed'),'true');
+ await p2.click('#unitSeg [data-u="bike"]');await p2.waitForFunction(()=>document.querySelectorAll('#rows tr input').length===4);
+ assert.equal(units.at(-1),'bike');assert.equal(await p2.evaluate(()=>sessionStorage.getItem('cpAdminScope')),'bike','unidade atual acompanha');
+ assert.equal(await p2.textContent('#unitName'),'Bike Pop');
  assert.deepEqual(errors,[]);await browser.close();console.log('PASS ex-students-browser');
 })().catch(e=>{console.error(e);process.exit(1)});
