@@ -785,9 +785,11 @@ async function runScheduledContractSync(env,forceUnit=null,forceKey=null){
         const batch=await evo.json();
         if(!Array.isArray(batch)||batch.length>600)throw Error("EVO_RESPOSTA_INVALIDA");
         const done=batch.length===0;
-        const ingest=await fetch("https://club-pop-api.renato-vilelas-personal.workers.dev/admin/evo-contracts-ingest",{method:"POST",headers:{"Content-Type":"application/json","x-auto-sync-secret":String(env.AUTO_SYNC_SECRET||"")},body:JSON.stringify({unit,skip,rows:batch,done,nextSkip:skip+batch.length})});
+        // Gravação por dentro do próprio worker. Antes era um fetch ao endereço workers.dev do próprio worker, que
+        // passou a falhar sempre a partir de 17/12/2026 (resposta sem JSON → FALHA_GRAVAR_CONTRATOS).
+        const ingest=await clubPopWorker.fetch(new Request("https://club-pop-api.internal/admin/evo-contracts-ingest",{method:"POST",headers:{"Content-Type":"application/json","x-auto-sync-secret":String(env.AUTO_SYNC_SECRET||"")},body:JSON.stringify({unit,skip,rows:batch,done,nextSkip:skip+batch.length})}),env,{waitUntil:p=>{Promise.resolve(p).catch(()=>{})},passThroughOnException(){}});
         const result=await ingest.json().catch(()=>({}));
-        if(!ingest.ok||!result.ok)throw Error(result.error||"FALHA_GRAVAR_CONTRATOS");
+        if(!ingest.ok||!result.ok)throw Error(result.error||("FALHA_GRAVAR_CONTRATOS_HTTP_"+ingest.status));
         saved+=Number(result.saved||0);skip+=batch.length;
         if(done){
           await env.DB.prepare("UPDATE evo_sync_schedule_runs SET status='done',detail=?,updated_at=CURRENT_TIMESTAMP WHERE unit=? AND kind='contract' AND scheduled_minute=?").bind(JSON.stringify({requests,records:saved,checkpoint:skip}),unit,due).run();
@@ -1229,7 +1231,9 @@ async function runScheduledRegistrationSync(env,kind="opportunity"){
   }
  }
 }
-export default {
+// Objeto do worker com nome: a sincronização agendada de contratos chama a própria rota de gravação por dentro
+// (clubPopWorker.fetch), sem ir pela internet ao endereço workers.dev do próprio worker.
+const clubPopWorker = {
   async scheduled(event, env, ctx) { ctx.waitUntil(Promise.allSettled([captureConquestEvents(env.DB).catch(error=>console.error('EVENT_CONQUEST_CAPTURE_FAILED',error.message)),autoFinishStaleSessions(env.DB).catch(e=>console.error('POP_LIVE_AUTO_FINISH',e.message)),popDrawTick(env),journeyAutomationTick(env,journeyChatproAdapters(env)),reconcileAbandonedAutomaticRuns(env.DB),scheduledServiceSales(env,getEvoConfig).catch(e=>console.error('SERVICE_SALES_SYNC',e.message)),runScheduledStudentSync(env),runScheduledContractSync(env),runScheduledAttendanceSync(env),luckyDrawTick(env,{generate:async(p,skip)=>{const r=await generatePromotionBatch(new Request('https://internal/promotion-numbers/admin/generate-batch',{method:'POST',headers:{'Content-Type':'application/json','x-auto-sync-secret':env.AUTO_SYNC_SECRET},body:JSON.stringify({promotionId:p.id,take:10,...(skip==null?{}:{skip})})}),env);const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'GERACAO_HTTP_'+r.status);return d;},profile:(id,unit,beforeRequest)=>evoProfile(env,id,unit,{beforeRequest}),attendance:(id,start,end,unit,beforeRequest)=>evoAttendance(env,id,start,end,null,unit,{beforeRequest,paginate:true}),syncNow:async(kind,unit,key,date)=>{if(kind==="student")await runScheduledStudentSync(env,unit,key);else if(kind==="contract")await runScheduledContractSync(env,unit,key);else if(kind==="attendance")await runScheduledAttendanceSync(env,unit,key,date);const row=await env.DB.prepare("SELECT status,detail FROM evo_sync_schedule_runs WHERE unit=? AND kind=? AND scheduled_minute=?").bind(unit,kind,key).first();if(row?.status!=="done")throw Error("SINCRONIZACAO_"+kind+"_"+unit+"_"+String(row?.detail||row?.status||"SEM_RESULTADO").slice(0,180));return row;}}),runScheduledRegistrationSync(env,"opportunity"),runScheduledRegistrationSync(env,"client"),runScheduledReservationSync(env),runScheduledCatalogSync(env),backfillMissingAttendanceInstructors(env),voucherBatchTick(env),currencyRewardTick(env),whatsappNewStudentsTick(env),(new Date().getUTCMinutes()===17?purgeWhatsappLog(env.DB):Promise.resolve()),(new Date().getUTCMinutes()%10===3?demandWhatsappTick(env):Promise.resolve()),exStudentsTick(env.DB,exStudentsSender(env)).catch(e=>console.error('EX_STUDENTS_TICK',e.message)),whatsappBirthdayTick(env),ensureTrialTables(env.DB).then(()=>tickTrialFollowup(env.DB,(phone,text,name,flow)=>chatproSendText(env,phone,text,name,flow,{source:'trial',unit:'bike',label:'Follow-up automático'}))),productSalesTick(env)]).then(results=>{results.forEach((result,index)=>{if(result.status==="rejected")console.error("SCHEDULED_TASK_FAILED",index,String(result.reason?.message||result.reason))})})); },
   async fetch(request, env, ctx) {
     try {
@@ -6635,6 +6639,7 @@ if(url.pathname==="/admin/pix-refund"&&request.method==="POST"){
     }
   },
 };
+export default clubPopWorker;
 
 // =========================================================
 // CLUB POP CAMPAIGNS / MISSIONS
