@@ -36,6 +36,7 @@ import {birthdayTick,birthdayPeople,ensureBirthdayTables,birthdayFlagIds} from '
 import {newStudentsJourney,newStudentsJourneyAction} from './lib/new-students-journey.mjs';
 import {trialFunnel,trialFunnelSend,trialFollowupSendNow,recordRescueClick,ensureFunnelTables,tickTrialFollowup,LOST_STAGES,SEND_MODES,recordProgress} from './lib/trial-funnel.mjs';
 import {rescueList,rescueAction} from './lib/rescue.mjs';
+import {evoContacts} from './lib/evo-contacts.mjs';
 import {exStudentsView,exStudentsAction,exStudentsTick} from './lib/ex-students.mjs';
 import {logWhatsapp,trackWhatsapp,whatsappLogList,whatsappLogSummary,purgeWhatsappLog} from './lib/whatsapp-log.mjs';
 import {absencesView,absenceAction} from './lib/absences.mjs';
@@ -199,7 +200,7 @@ function demandSender(env){
   const evoId=m&&(unit==="gym"?m.gym_client_id:m.evo_member_id);
   const who={source:'demand',unit,member:memberId,name,label};
   let phones=[];
-  if(evoId){const person=await env.DB.prepare("SELECT contacts_json FROM evo_member_master WHERE unit=? AND evo_member_id=? LIMIT 1").bind(unit,String(evoId)).first();let contacts=[];try{contacts=JSON.parse(person?.contacts_json||"[]")}catch{}
+  if(evoId){const person=await env.DB.prepare("SELECT contacts_json FROM evo_member_master WHERE unit=? AND evo_member_id=? LIMIT 1").bind(unit,String(evoId)).first();const contacts=evoContacts(person?.contacts_json);
    phones=[...new Set(contacts.filter(x=>/cell|celular|mobile/i.test(String(x.contactType||""))).map(x=>String(x.description||"").replace(/\D/g,"")).filter(x=>/^\d{10,11}$/.test(x)))];}
   if(!phones.length){try{const t=await env.DB.prepare("SELECT phone FROM trial_leads WHERE member_id=? AND verified_at IS NOT NULL ORDER BY created_at DESC LIMIT 1").bind(memberId).first();if(t?.phone)phones=[String(t.phone)]}catch{}}
   if(phones.length!==1){await logWhatsapp(env.DB,{...who,status:'skipped',error:phones.length?'CELULAR_AMBIGUO':'SEM_CELULAR'});return "no_phone";}
@@ -276,7 +277,7 @@ async function chatproSendTextRaw(env,phone11,text,name,flow){
 // Celular do aluno para o WhatsApp: cadastro EVO (Bike e Gym), conta Pop Live e telefone confirmado na aula experimental.
 async function memberMobile(env,member,gymId){
  const found=[];
- for(const [unit,id] of [["bike",member.evo_member_id],["gym",gymId]]){if(!id)continue;const r=await env.DB.prepare("SELECT contacts_json FROM evo_member_master WHERE unit=? AND evo_member_id=? LIMIT 1").bind(unit,String(id)).first();let c=[];try{c=JSON.parse(r?.contacts_json||"[]")}catch{}for(const x of c)if(/cell|celular|mobile/i.test(String(x?.contactType||"")))found.push(x.description)}
+ for(const [unit,id] of [["bike",member.evo_member_id],["gym",gymId]]){if(!id)continue;const r=await env.DB.prepare("SELECT contacts_json FROM evo_member_master WHERE unit=? AND evo_member_id=? LIMIT 1").bind(unit,String(id)).first();const c=evoContacts(r?.contacts_json);for(const x of c)if(/cell|celular|mobile/i.test(String(x?.contactType||"")))found.push(x.description)}
  try{const p=await env.DB.prepare("SELECT phone FROM pop_live_accounts WHERE member_id=?").bind(member.id).first();if(p?.phone)found.push(p.phone)}catch{}
  try{const t=await env.DB.prepare("SELECT phone FROM trial_leads WHERE member_id=? AND verified_at IS NOT NULL ORDER BY created_at DESC LIMIT 1").bind(member.id).first();if(t?.phone)found.push(t.phone)}catch{}
  return found.map(localPhone).find(x=>x.length===11)||"";
@@ -313,7 +314,7 @@ async function trialDeps(env,ref){
   activeBike:async m=>(await memberUnitAccess(env.DB,m.evo_member_id,m.gym_client_id)).activeUnits.includes("bike"),
   knownPhones:async m=>{
    const out=[];
-   for(const [unit,id] of [["bike",m.evo_member_id],["gym",m.gym_client_id]]){if(!id)continue;const r=await env.DB.prepare("SELECT contacts_json FROM evo_member_master WHERE unit=? AND evo_member_id=? LIMIT 1").bind(unit,String(id)).first();let c=[];try{c=JSON.parse(r?.contacts_json||"[]")}catch{}for(const x of c)if(/cell|celular|mobile/i.test(String(x.contactType||"")))out.push(String(x.description||""))}
+   for(const [unit,id] of [["bike",m.evo_member_id],["gym",m.gym_client_id]]){if(!id)continue;const r=await env.DB.prepare("SELECT contacts_json FROM evo_member_master WHERE unit=? AND evo_member_id=? LIMIT 1").bind(unit,String(id)).first();const c=evoContacts(r?.contacts_json);for(const x of c)if(/cell|celular|mobile/i.test(String(x.contactType||"")))out.push(String(x.description||""))}
    try{const p=await env.DB.prepare("SELECT phone FROM pop_live_accounts WHERE member_id=?").bind(m.id).first();if(p?.phone)out.push(p.phone)}catch{}
    const t=await env.DB.prepare("SELECT phone FROM trial_leads WHERE member_id=? AND verified_at IS NOT NULL").bind(m.id).all();for(const x of t.results||[])out.push(x.phone);
    return out;
@@ -324,7 +325,7 @@ async function trialDeps(env,ref){
    const r=await env.DB.prepare("SELECT evo_member_id,personal_json,contacts_json,address_json FROM evo_member_master WHERE replace(replace(trim(json_extract(personal_json,'$.document')),'.',''),'-','')=? AND unit='bike' ORDER BY is_current DESC LIMIT 1").bind(cpf).first();
    if(!r)return null;
    const j=v=>{try{return JSON.parse(v||"null")}catch{return null}};
-   const p=j(r.personal_json)||{},c=Array.isArray(j(r.contacts_json))?j(r.contacts_json):[],a=j(r.address_json)||{};
+   const p=j(r.personal_json)||{},c=evoContacts(r.contacts_json),a=j(r.address_json)||{};
    const phone=c.filter(x=>x&&/cell|celular|mobile/i.test(String(x.contactType||""))).map(x=>localPhone(x.description)).find(Boolean)||c.filter(x=>x&&!/mail/i.test(String(x.contactType||""))).map(x=>localPhone(x.description)).find(x=>x&&x.length===11)||"";
    const email=String(c.find(x=>x&&/mail/i.test(String(x.contactType||"")))?.description||"");
    return {evoMemberId:String(r.evo_member_id),firstName:p.firstName||"",lastName:p.lastName||"",birthDate:String(p.birthDate||"").slice(0,10),phone,email,address:{zip:String(a.zipCode||"").replace(/\D/g,""),street:a.address||"",number:a.number||"",complement:a.complement||"",district:a.neighborhood||"",city:a.city||"",uf:a.state||""}};
@@ -344,7 +345,7 @@ async function trialAfterPayment(env,order){
 function evoServiceIdOfService(s){const n=Number(s?.evoServiceId||s?.evo_service_id||0);return Number.isSafeInteger(n)&&n>0?n:null}
 async function popBikeNotify(env,member,booking,text){
  const person=await env.DB.prepare("SELECT contacts_json FROM evo_member_master WHERE unit='bike' AND evo_member_id=? LIMIT 1").bind(String(member.evo_member_id)).first();
- let contacts=[];try{contacts=JSON.parse(person?.contacts_json||"[]")}catch{}
+ const contacts=evoContacts(person?.contacts_json);
  let phones=[...new Set(contacts.filter(x=>/cell|celular|mobile/i.test(String(x.contactType||""))).map(x=>String(x.description||"").replace(/\D/g,"")).filter(x=>/^\d{10,11}$/.test(x)))];
  // New trial students are not in the EVO sync yet: use the phone confirmed by code on the trial link.
  if(!phones.length&&member.id){try{const t=await env.DB.prepare("SELECT phone FROM trial_leads WHERE member_id=? AND verified_at IS NOT NULL ORDER BY created_at DESC LIMIT 1").bind(member.id).first();if(t?.phone)return await chatproSendText(env,t.phone,text||bookingMessage(member.first_name,booking),undefined,undefined,{source:'booking',unit:'bike',member:member.id,label:'Confirmação de reserva'},member.first_name).then(()=>"sent")}catch{}}
@@ -1155,7 +1156,7 @@ async function whatsappNewStudentsTick(env){
  for(const cfg of configs){if(!allowed.includes(cfg.unit))continue;const times=JSON.parse(cfg.times_json||"[]"),flows=JSON.parse(cfg.flows_json||"{}");if(!times.includes(time))continue;
   const all=(await env.DB.prepare("SELECT mm.evo_member_id id,COALESCE(json_extract(mm.raw_json,'$.registerDate'),'') registered,CASE WHEN EXISTS(SELECT 1 FROM evo_member_contracts c WHERE c.unit=mm.unit AND c.evo_member_id=mm.evo_member_id AND (c.category_id='5' OR upper(c.membership_name) LIKE '%TOTALPASS%') AND lower(COALESCE(c.membership_status,'')) IN ('active','1') AND (c.end_date IS NULL OR date(c.end_date)>=date('now','-3 hours'))) THEN 'totalpass' WHEN EXISTS(SELECT 1 FROM evo_member_contracts c WHERE c.unit=mm.unit AND c.evo_member_id=mm.evo_member_id AND (c.category_id='4' OR upper(c.membership_name) LIKE '%WELLHUB%' OR upper(c.membership_name) LIKE '%GYMPASS%') AND lower(COALESCE(c.membership_status,'')) IN ('active','1') AND (c.end_date IS NULL OR date(c.end_date)>=date('now','-3 hours'))) THEN 'wellhub' ELSE 'common' END category,COALESCE(m.first_name,'') first_name,COALESCE(m.last_name,'') last_name,mm.contacts_json contacts FROM evo_member_master mm LEFT JOIN members m ON CAST(m.evo_member_id AS TEXT)=CAST(mm.evo_member_id AS TEXT) WHERE mm.unit=? AND mm.is_current=1 AND EXISTS(SELECT 1 FROM evo_member_contracts c WHERE c.unit=mm.unit AND c.evo_member_id=mm.evo_member_id AND lower(COALESCE(c.membership_status,'')) IN ('active','1') AND (c.end_date IS NULL OR date(c.end_date)>=date('now','-3 hours')))").bind(cfg.unit).all()).results||[],today=all.filter(p=>String(p.registered||"").slice(0,10)===date),slot=times.indexOf(time);
   for(let i=0;i<today.length;i++){if(i%times.length!==slot)continue;const p=today[i],flow=String(flows[p.category]||"");if(!/^\d+$/.test(flow))continue;
-   let phone="";try{const contacts=JSON.parse(p.contacts||"[]"),cell=contacts.find(x=>String(x.contactType||"").toLowerCase()==="cellphone");phone=(String(cell?.ddi||"55")+String(cell?.description||"")).replace(/\D/g,"");if(phone.length<12||phone.length>13)phone=""}catch{}
+   let phone="";try{const contacts=evoContacts(p.contacts),cell=contacts.find(x=>String(x.contactType||"").toLowerCase()==="cellphone");phone=(String(cell?.ddi||"55")+String(cell?.description||"")).replace(/\D/g,"");if(phone.length<12||phone.length>13)phone=""}catch{}
    const who={source:'new_students',unit:cfg.unit,member:p.id,name:[p.first_name,p.last_name].filter(Boolean).join(' '),phone,flow,label:'Boas-vindas · '+({wellhub:'Wellhub',totalpass:'TotalPass',common:'Contrato comum'}[p.category]||p.category)};
    if(!phone){await logWhatsapp(env.DB,{...who,status:'skipped',error:'SEM_CELULAR'});continue;}
    const claim=await env.DB.prepare("INSERT OR IGNORE INTO club_whatsapp_new_dispatch(unit,send_date,evo_member_id,category,scheduled_time,flow_id,status) VALUES(?,?,?,?,?,?,'reserved')").bind(cfg.unit,date,String(p.id),p.category,time,flow).run();if(!claim.meta?.changes)continue;
@@ -1584,7 +1585,7 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         if(!member?.pin_hash||!member.pin_salt||await hashPin(pin,member.pin_salt)!==member.pin_hash)return json({ok:false,error:"PIN_NAO_CORRESPONDE_AO_ATUAL"},409);
         if(!member.pin_created_at||Date.now()-Date.parse(member.pin_created_at.replace(" ","T")+"Z")>15*60*1000)return json({ok:false,error:"PIN_EXPIRADO_PARA_ENVIO"},409);
         const person=await env.DB.prepare("SELECT contacts_json FROM evo_member_master WHERE unit=? AND evo_member_id=? LIMIT 1").bind(unit,evoId).first();
-        let contacts=[];try{contacts=JSON.parse(person?.contacts_json||"[]")}catch{}
+        const contacts=evoContacts(person?.contacts_json);
         const phones=contacts.filter(x=>/cell|celular|mobile/i.test(String(x.contactType||""))).map(x=>String(x.description||"").replace(/\D/g,"")).filter(x=>/^\d{10,11}$/.test(x));
         if(phones.length!==1)return json({ok:false,error:"WHATSAPP_CADASTRADO_AUSENTE_OU_AMBIGUO"},409);
         const phone="55"+phones[0];
@@ -3908,7 +3909,7 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
             let v=source;
             if(typeof v==='string'&&/^[\s]*[\[{]/.test(v)){try{v=JSON.parse(v)}catch{}}
             if(!v||typeof v!=='object')continue;
-            const contacts=Array.isArray(v)?v:Array.isArray(v.contacts)?v.contacts:Array.isArray(v.phones)?v.phones:[];
+            const contacts=Array.isArray(v)?v:Array.isArray(v.contacts)?v.contacts:Array.isArray(v.phones)?v.phones:evoContacts(v);
             for(const c of contacts){
               const kind=String(c.contactType||c.type||'').toLowerCase();
               if(/e-mail|email|mail/.test(kind))continue;
@@ -4392,7 +4393,7 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
         const today=new Date(Date.now()-3*3600000).toISOString().slice(0,10);
         const rows=master.filter(m=>ids.has(String(m.evo_member_id))).map(m=>{
           let p={};try{p=JSON.parse(m.personal_json||"{}")}catch{}
-          let contacts=[];try{contacts=JSON.parse(m.contacts_json||"[]")}catch{}
+          let contacts=evoContacts(m.contacts_json);
           const events=grouped.get(String(m.evo_member_id))||[];
           const byHour={},byDay={},byPeriod={},byActivity={},modalityHistory={};let last="";
           for(const a of events){const date=String(a.attendance_date||"").slice(0,10);if(date>last)last=date; if(date<new Date(Date.parse(today+"T12:00:00Z")-(windowDays-1)*86400000).toISOString().slice(0,10))continue;
@@ -4424,7 +4425,7 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
         if(!["bike","gym"].includes(unit)||!adm.units?.includes(unit)||!/^\d{1,12}$/.test(id))return json({ok:false,error:"ALUNO_OU_UNIDADE_INVALIDA"},400);
         const m=await env.DB.prepare("SELECT m.id,m.first_name,m.last_name,mm.contacts_json FROM evo_member_master mm JOIN members m ON CAST(CASE WHEN mm.unit='gym' THEN m.gym_client_id ELSE m.evo_member_id END AS TEXT)=CAST(mm.evo_member_id AS TEXT) WHERE mm.unit=? AND mm.evo_member_id=? LIMIT 1").bind(unit,id).first();
         if(!m)return json({ok:false,error:"ALUNO_NAO_ENCONTRADO"},404);
-        let contacts=[];try{contacts=JSON.parse(m.contacts_json||"[]")}catch{}
+        let contacts=evoContacts(m.contacts_json);
         const phones=(Array.isArray(contacts)?contacts:[]).filter(c=>/cell|phone|mobile|whats|celular|telefone/i.test(String(c.contactType||c.type||""))).map(c=>String(c.description||c.value||"").replace(/\D/g,"")).filter(x=>x.length>=10&&x.length<=15);
         const phone=phones[0]||null;
         const masked=phone?phone.slice(0,2)+"*****"+phone.slice(-4):null;
@@ -4480,7 +4481,7 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
         const profiles=[];
         for(const x of ids){
           const m=await env.DB.prepare("SELECT personal_json,contacts_json,address_json,synced_at FROM evo_member_master WHERE unit=? AND evo_member_id=? LIMIT 1").bind(x.unit,x.id).first();
-          if(m){let personal={},contacts=[],address={};try{personal=JSON.parse(m.personal_json||"{}")}catch{}try{contacts=JSON.parse(m.contacts_json||"[]")}catch{}try{address=JSON.parse(m.address_json||"{}")}catch{}
+          if(m){let personal={},contacts=[],address={};try{personal=JSON.parse(m.personal_json||"{}")}catch{}contacts=evoContacts(m.contacts_json);try{address=JSON.parse(m.address_json||"{}")}catch{}
             const email=Array.isArray(contacts)?contacts.find(c=>/mail/i.test(c.contactType||""))?.description:null;
             const phone=Array.isArray(contacts)?contacts.find(c=>/cell|phone|mobile/i.test(c.contactType||""))?.description:null;
             profiles.push({unit:x.unit,registeredAt:personal.registerDate||null,birthDate:personal.birthDate||null,gender:personal.gender||null,documentMasked:personal.document?String(personal.document).replace(/\\D/g,"").replace(/^(\\d{3})\\d+(\\d{2})$/,"$1******$2"):null,email:email||null,phone:phone||null,address:address&&typeof address==="object"?{city:address.city||address.cityName||null,state:address.state||address.stateName||null}:null,syncedAt:m.synced_at});
@@ -4947,7 +4948,7 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
         let selected=null;
         for(const p of profiles){
           const row=await env.DB.prepare("SELECT contacts_json FROM evo_member_master WHERE unit=? AND evo_member_id=? LIMIT 1").bind(p.unit,String(p.id)).first();
-          let contacts=[];try{contacts=JSON.parse(row?.contacts_json||"[]")}catch{}
+          const contacts=evoContacts(row?.contacts_json);
           const phones=[...new Set(contacts.filter(x=>/cell|celular|mobile/i.test(String(x.contactType||""))).map(x=>String(x.description||"").replace(/\D/g,"")).filter(x=>/^\d{10,11}$/.test(x)))];
           if(phones.length===1){selected={unit:p.unit,phone:"55"+phones[0]};break}
         }
@@ -6652,7 +6653,7 @@ async function clubMissionWhatsappEvent(env,member,unit,event){
   const evoId=unit==="gym"?member.gym_client_id:member.evo_member_id;
   if(!evoId)return;
   const master=await env.DB.prepare("SELECT contacts_json FROM evo_member_master WHERE unit=? AND evo_member_id=? LIMIT 1").bind(unit,String(evoId)).first();
-  const contacts=JSON.parse(master?.contacts_json||"[]");
+  const contacts=evoContacts(master?.contacts_json);
   const numbers=[...new Set(contacts.filter(c=>String(c.contactType).toLowerCase()==="cellphone").map(c=>{
    const raw=String(c.description||"").replace(/\D/g,""),ddi=String(c.ddi||"").replace(/\D/g,"");
    let n=raw.startsWith("55")?raw:(ddi==="55"?"55"+raw:"55"+raw);
