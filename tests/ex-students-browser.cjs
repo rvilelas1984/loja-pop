@@ -31,7 +31,16 @@ const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:
  await page.check('#selAll');assert.equal(await page.textContent('#barN'),'3');
  assert.equal(await page.locator('#rows input[data-id="6"]').isDisabled(),true);
  await page.screenshot({path:'/tmp/claude-0/s/469968455074/scratchpad/ex-list.png',fullPage:false});
- await page.click('#openPanel');await page.click('#modeSeg [data-m="both"]');
+ await page.click('#openPanel');
+ // Tipo de mensagem muda os passos na tela.
+ assert.deepEqual([await page.isVisible('#stText'),await page.isVisible('#stFlow')],[true,false],'só texto: sem passo do fluxo');
+ assert.deepEqual([await page.textContent('#spamN'),await page.textContent('#confN')],['3','4']);
+ await page.click('#modeSeg [data-m="flow"]');
+ assert.deepEqual([await page.isVisible('#stText'),await page.isVisible('#stFlow')],[false,true],'só fluxo: sem passo do texto');
+ assert.equal(await page.textContent('#flowN'),'2');
+ await page.click('#modeSeg [data-m="both"]');
+ assert.deepEqual([await page.isVisible('#stText'),await page.isVisible('#stFlow')],[true,true],'texto + fluxo: os dois');
+ assert.deepEqual([await page.textContent('#flowN'),await page.textContent('#spamN'),await page.textContent('#confN')],['3','4','5']);
  assert.equal(await page.isDisabled('#sendBtn'),true);
  await page.fill('#msgText','Oi {nome}! Sentimos sua falta.');await page.click('#loadFlows');await page.waitForFunction(()=>document.querySelectorAll('#flowSel option').length===2);
  await page.selectOption('#flowSel','55');await page.check('#confirmChk');
