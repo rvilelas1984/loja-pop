@@ -110,6 +110,8 @@ assert.equal((await exStudentsAction(db,'bike',{action:'cancel-queue'},'rec',NOW
 // Conversão: 1 fecha contrato depois do contato → marcado no envio e sai da lista.
 assert.deepEqual(conversionOf([{name:'Antigo',start:'2026-01-01',sale:'2026-01-01'},{name:'Plano Novo',start:'2026-12-28',sale:'2026-12-27'}],'2026-12-22'),{at:'2026-12-27',contract:'Plano Novo'});
 assert.equal(conversionOf([{name:'Antigo',start:'2026-01-01'}],'2026-12-22'),null);
+assert.equal(conversionOf([{name:'Comprou antes',sale:'2026-12-07',start:'2027-01-05'}],'2026-12-22'),null,'venda antes do contato não é conversão');
+assert.deepEqual(conversionOf([{name:'Sem venda',start:'2026-12-23'}],'2026-12-22'),{at:'2026-12-23',contract:'Sem venda'});
 sql.exec("INSERT INTO evo_member_contracts VALUES('bike','1','b','Plano Semestral','1','2026-12-27','2027-06-27',NULL,'2026-12-27','{}')");
 v=await exStudentsView(db,'bike',{refresh:true},Date.parse('2026-12-28T15:00:00Z'));
 assert.equal(v.students.some(s=>s.id==='1'),false,'voltou a ser aluno');
@@ -145,4 +147,10 @@ assert.deepEqual([rows().at(-1).m,rows().at(-1).status,rows().at(-1).detail],['1
 SALE('bike','6','2026-08-01','2026-08-01','Plano Mensal');
 v=await exStudentsView(db,'bike',{refresh:true},D28+240000);
 assert.equal(v.students.some(s=>s.id==='6'),true);
+// Conversão marcada por engano antes (venda anterior ao contato) é desmarcada ao refazer a lista.
+sql.exec("INSERT INTO club_exstudent_sends(unit,batch_id,evo_member_id,mode,status,created_at,updated_at,sent_at,converted_at,converted_contract) VALUES('bike','t','16','text','sent','2026-12-28T15:00:00Z','2026-12-28T15:00:00Z','2026-12-28T15:00:00Z','2027-01-05','Errado')");
+SALE('bike','16','2026-12-07','2027-01-05','Comprou antes');
+v=await exStudentsView(db,'bike',{refresh:true},D28+300000);
+const s16=v.sends.find(s=>s.member==='16'&&s.status==='sent');
+assert.equal(s16.convertedAt,null,'conversão errada desmarcada');
 console.log('PASS ex-students');
