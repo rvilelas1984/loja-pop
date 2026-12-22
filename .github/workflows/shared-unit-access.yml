@@ -19,6 +19,7 @@ on:
       - 'lib/checkin-mirror.mjs'
       - 'admin-configuracoes.html'
       - 'tests/scheduled-isolation.test.mjs'
+      - 'tests/contract-sync-internal.test.mjs'
       - 'tests/reservation-invalid-session.test.mjs'
       - 'lib/reservation-sync.mjs'
       - 'tests/reservation-sync.test.mjs'
@@ -40,4 +41,4 @@ jobs:
       - run: node --test tests/aula-experimental.test.mjs
       - run: node --test tests/evo-student-sync-placeholder.test.mjs
       - run: node --test tests/shared-unit-access.test.mjs tests/member-identity.test.mjs tests/promotion-eligibility.test.mjs tests/student-lucky-numbers.test.mjs tests/reservation-sync.test.mjs
-      - run: node --test tests/checkin-unit-race.test.mjs tests/checkin-highlights.test.mjs tests/checkin-mirror.test.mjs tests/checkin-layout.test.mjs tests/scheduled-isolation.test.mjs tests/reservation-invalid-session.test.mjs tests/partner-media.test.mjs
+      - run: node --test tests/checkin-unit-race.test.mjs tests/checkin-highlights.test.mjs tests/checkin-mirror.test.mjs tests/checkin-layout.test.mjs tests/scheduled-isolation.test.mjs tests/contract-sync-internal.test.mjs tests/reservation-invalid-session.test.mjs tests/partner-media.test.mjs
