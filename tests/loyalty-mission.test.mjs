@@ -64,7 +64,7 @@ assert.equal(await loyaltyEligible(DB,member,{...mission,eligibility:'active'},t
 const win2={};vm.runInNewContext(readFileSync(new URL('../club-mission-card.js',import.meta.url),'utf8'),{window:win2,document:{addEventListener(){}},console});
 const html=st=>win2.ClubMissionCard.render(mission,{challengeProgress:{fid:st}},{},{allowClaim:true});
 let h=html({month:'2026-12',stamps:3,need:4,claimed:false});
-assert.match(h,/CARTÃO FIDELIDADE · BIKE POP/);assert.match(h,/Faltam <b[^>]*>1<\/b>/);assert.equal((h.match(/🚲<\/div>/g)||[]).length,3);assert.doesNotMatch(h,/mc-claim/);
+assert.match(h,/★ CARTÃO FIDELIDADE ★/);assert.match(h,/Faltam <b[^>]*>1<\/b>/);assert.equal((h.match(/🚲<\/div>/g)||[]).length,3);assert.doesNotMatch(h,/mc-claim/);
 h=html({month:'2026-12',stamps:4,need:4,claimed:false});assert.match(h,/class="mc-claim" data-mission="fid" data-goal="goal-1"/);assert.match(h,/RESGATAR 1 POP CRÉDITO</);
 h=html({month:'2026-12',stamps:4,need:4,claimed:true});assert.match(h,/recomeça em 1º de janeiro/);assert.doesNotMatch(h,/mc-claim/);
 h=win2.ClubMissionCard.render(mission,{challengeProgress:{fid:{month:'2026-12',stamps:4,need:4}}},{},{});assert.match(h,/href="\/missoes.html"/);
