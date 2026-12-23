@@ -930,6 +930,17 @@ if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return await logFailure(400,{ok:false,error
  if(req.query.route==="reservation-run"){if(req.method!=="POST")return res.status(405).json({ok:false});const unit=String(req.body?.unit||"");if(!["bike","gym"].includes(unit))return res.status(400).json({ok:false,error:"UNIDADE_INVALIDA"});try{const r=await fetch(WORKER+"/admin/evo-reservation-run",{method:"POST",headers:{"Content-Type":"application/json","x-clubpop-admin-cookie":String(req.headers.cookie||"")},body:JSON.stringify({unit})});const t=await r.text();res.status(r.status);res.setHeader("Cache-Control","no-store");res.setHeader("Content-Type","application/json; charset=utf-8");return res.send(t)}catch{return res.status(502).json({ok:false,error:"FALHA_EXECUCAO_RESERVAS"})}}
  if(req.query.route==="instructor-link-run"){if(req.method!=="POST")return res.status(405).json({ok:false});const unit=String(req.body?.unit||"");if(!["bike","gym"].includes(unit))return res.status(400).json({ok:false,error:"UNIDADE_INVALIDA"});try{const r=await fetch(WORKER+"/admin/evo-instructor-link-run",{method:"POST",headers:{"Content-Type":"application/json","x-clubpop-admin-cookie":String(req.headers.cookie||"")},body:JSON.stringify({unit,date:req.body?.date||null})});const t=await r.text();res.status(r.status);res.setHeader("Cache-Control","no-store");res.setHeader("Content-Type","application/json; charset=utf-8");return res.send(t)}catch{return res.status(502).json({ok:false,error:"FALHA_EXECUCAO_PROFESSORES"})}}
  if(req.query.route==="automation-runs"){if(req.method!=="GET")return res.status(405).json({ok:false});const unit=String(req.query.unit||"bike").toLowerCase()==="gym"?"gym":"bike";try{const r=await fetch(WORKER+"/admin/evo-automation-runs?unit="+unit,{headers:{"x-clubpop-admin-cookie":String(req.headers.cookie||"")},cache:"no-store"});const t=await r.text();res.status(r.status);res.setHeader("Cache-Control","no-store");res.setHeader("Content-Type","application/json; charset=utf-8");return res.send(t)}catch{return res.status(502).json({ok:false,error:"Falha ao consultar histórico de automações"})}}
+ if(req.query.route==="missions-panel"){
+  const sess=adminSession(req);
+  if(!sess||sess.role!=="admin")return res.status(403).json({ok:false,error:"NAO_AUTORIZADO"});
+  if(!["GET","POST"].includes(req.method))return res.status(405).json({ok:false,error:"METODO_INVALIDO"});
+  const view=String(req.query.view||"winners"),mission=String(req.query.mission||"");
+  if(!["winners","whatsapp","pending","process"].includes(view))return res.status(400).json({ok:false,error:"ACAO_INVALIDA"});
+  try{
+   const r=await fetch(WORKER+"/admin/missions-panel?view="+encodeURIComponent(view)+"&mission="+encodeURIComponent(mission),{method:req.method,headers:{"content-type":"application/json","x-clubpop-admin-cookie":String(req.headers.cookie||"")},body:req.method==="POST"?"{}":undefined,signal:AbortSignal.timeout(55000)});
+   const result=await r.json();res.setHeader("Cache-Control","no-store");return res.status(r.status).json(result);
+  }catch(e){return res.status(502).json({ok:false,error:"FALHA_PAINEL_MISSOES",detail:String(e.message||e)})}
+ }
  if(req.query.route==="service-sales-sync"){
   const unit=String(req.query.unit||req.body?.unit||"bike");
   const sess=adminSession(req);

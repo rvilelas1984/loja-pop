@@ -13,6 +13,7 @@ import {studentRecords,adminRecords} from './lib/pop-live-records.mjs';
 import {adminEvents,studentEvents,studentEventRoute,eventOrderValid,eventOrderSettled,EVENT_ITEM,TICKET_ITEM} from './lib/pop-live-events.mjs';
 import {memberUnitAccess,readAccessSettings,saveAccessSettings,accessCatalog} from './lib/unit-access.mjs';
 import {memberAttendanceIds,unitAttendanceHistory,unitAttendanceRows,unitStars} from './lib/unit-progress.mjs';
+import {missionWinners,missionWhatsappList,loyaltyPending} from './lib/mission-admin-panel.mjs';
 import {serviceSalesAdmin,scheduledServiceSales,ensureServiceSalesTables} from './lib/service-sales-sync.mjs';
 import {salesDashboardRoute} from './lib/sales-dashboard.mjs';
 import {loadJourneyPeople,loadJourneyFacts,auditJourneyIdentities} from './lib/journey-data.mjs';
@@ -3577,6 +3578,30 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
         return salesDashboardRoute(env,url,actor);
       }
       // Horários operacionais persistidos no D1. Consultar/salvar não chama a EVO.
+      if(url.pathname==="/admin/missions-panel"&&["GET","POST"].includes(request.method)){
+        const ck=request.headers.get("x-clubpop-admin-cookie")||"";
+        if(!ck)return json({ok:false,error:"NAO_AUTORIZADO"},401);
+        const vr=await fetch("https://loja-pop-green.vercel.app/api/admin-auth?route=me",{headers:{Cookie:ck,Accept:"application/json"}});
+        const actor=await vr.json().catch(()=>({}));
+        if(!vr.ok||actor.role!=="admin")return json({ok:false,error:"NAO_AUTORIZADO"},403);
+        const content=await clubContent(env),missions=content.missionList||[],view=String(url.searchParams.get("view")||"winners");
+        if(request.method==="GET"&&view==="winners")return json({ok:true,winners:await missionWinners(env.DB,{missions,limit:40})});
+        if(request.method==="GET"&&view==="whatsapp")return json({ok:true,dispatches:await missionWhatsappList(env.DB,{missions,limit:50})});
+        const missionId=String(url.searchParams.get("mission")||"");
+        const mission=missions.find(m=>String(m.id)===missionId&&isLoyalty(m));
+        if(!mission)return json({ok:false,error:"MISSAO_NAO_ENCONTRADA"},404);
+        const today=localToday();
+        if(mission.status!=="Ativo"||(mission.start&&mission.start>today)||(mission.end&&mission.end<today))return json({ok:false,error:"MISSAO_FORA_DO_PERIODO"},409);
+        if(request.method==="GET"&&view==="pending")return json(await loyaltyPending(env.DB,{mission,today}));
+        if(request.method==="POST"&&view==="process"){
+          const before=await loyaltyPending(env.DB,{mission,today});
+          const byUnit={};for(const r of before.rows||[])if(r.memberId&&(!r.credit||!r.message))(byUnit[r.unit]||(byUnit[r.unit]=[])).push(r.evoId);
+          const results={};for(const [u,ids] of Object.entries(byUnit))results[u]=await loyaltyAttendanceHook(env,u,ids);
+          const after=await loyaltyPending(env.DB,{mission,today});
+          return json({ok:true,processed:Object.values(byUnit).reduce((a,x)=>a+x.length,0),results,pending:after});
+        }
+        return json({ok:false,error:"ACAO_INVALIDA"},400);
+      }
       if(url.pathname==="/admin/evo-service-sales-sync"&&["GET","POST"].includes(request.method)){
         const ck=request.headers.get("x-clubpop-admin-cookie")||"";
         if(!ck)return json({ok:false,error:"NAO_AUTORIZADO"},401);
@@ -6677,7 +6702,7 @@ async function loyaltyAttendanceHook(env,unit,evoIds){
    const key=new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:Uint8Array.from(atob(iv),c=>c.charCodeAt(0)),additionalData:new TextEncoder().encode("chatpro:config")},cryptoKey,Uint8Array.from(atob(body),c=>c.charCodeAt(0))));
    chat={ok:true,base:config.base_url.replace(/\/$/,""),headers:{"API-KEY":key,"Accept":"application/json","Content-Type":"application/json"}};return chat;
   };
-  const sendFlow=async(member,evoId,mission,flow)=>{
+  const sendFlow=async(member,evoId,mission,flow,text)=>{
    const master=await env.DB.prepare("SELECT contacts_json FROM evo_member_master WHERE unit=? AND evo_member_id=? LIMIT 1").bind(unit,String(evoId)).first();
    const numbers=[...new Set(evoContacts(master?.contacts_json).filter(c=>String(c.contactType).toLowerCase()==="cellphone").map(c=>{const raw=String(c.description||"").replace(/\D/g,""),ddi=String(c.ddi||"").replace(/\D/g,"");const n=raw.startsWith("55")?raw:(ddi==="55"?"55"+raw:"55"+raw);return /^55\d{10,11}$/.test(n)?n:null}).filter(Boolean))];
    let state="send_uncertain";
@@ -6689,9 +6714,9 @@ async function loyaltyAttendanceHook(env,unit,evoIds){
       if(!lookup.ok)state="lookup_failed";
       else{const sub=await lookup.json();const sid=String(sub.id||"");
        if(!/^[a-zA-Z0-9_-]{1,80}$/.test(sid))state="contact_missing";
-       else{const send=await fetch(c.base+"/subscriber/"+encodeURIComponent(sid)+"/send_flow/",{method:"POST",headers:c.headers,body:JSON.stringify({flow}),redirect:"manual",signal:AbortSignal.timeout(10000)});state=send.ok?"sent":"send_uncertain"}}}}
+       else{const send=text?await fetch(c.base+"/subscriber/"+encodeURIComponent(sid)+"/send_message/",{method:"POST",headers:c.headers,body:JSON.stringify({type:"text",value:text}),redirect:"manual",signal:AbortSignal.timeout(10000)}):await fetch(c.base+"/subscriber/"+encodeURIComponent(sid)+"/send_flow/",{method:"POST",headers:c.headers,body:JSON.stringify({flow}),redirect:"manual",signal:AbortSignal.timeout(10000)});state=send.ok?"sent":"send_uncertain"}}}}
    }catch{state="send_uncertain"}
-   await logWhatsapp(env.DB,{source:'mission',unit,member:member.id,name:[member.first_name,member.last_name].filter(Boolean).join(' '),phone:numbers[0]||null,flow,label:'Missão Fidelidade: '+String(mission.name||mission.id).slice(0,80),status:state==='sent'?'sent':'failed',error:state==='sent'?null:'MISSAO_'+state.toUpperCase()});
+   await logWhatsapp(env.DB,{source:'mission',unit,member:member.id,name:[member.first_name,member.last_name].filter(Boolean).join(' '),phone:numbers[0]||null,flow:text?null:flow,kind:text?'text':'flow',label:'Missão Fidelidade: '+String(mission.name||mission.id).slice(0,80),status:state==='sent'?'sent':'failed',error:state==='sent'?null:'MISSAO_'+state.toUpperCase()});
    return state;
   };
   const grant=(member,windowed,goal,n)=>claimMissionPopCredit(env.DB,{member,mission:windowed,goal,today,progress:async()=>n});
