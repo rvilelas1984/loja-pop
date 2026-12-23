@@ -1,6 +1,6 @@
 import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
-import {cancelHoursFor,cancelInfo,isHoliday,hhmm,syncGrants,grantForOrder,sellGrantAtEvo,listEvoSales,cancelEvoSale,markEvoSaleDeleted,creditOrders,adminCancelBooking,creditBalance,book,cancel,schedule,room,popBikeRoute,ensurePopBikeTables,serviceCredits,startsAt,bookingMessage} from '../lib/pop-bike.mjs';
+import {sellPrizeGrantsAtEvo,DEFAULT_PRIZE_EVO_SERVICE_ID,cancelHoursFor,cancelInfo,isHoliday,hhmm,syncGrants,grantForOrder,sellGrantAtEvo,listEvoSales,cancelEvoSale,markEvoSaleDeleted,creditOrders,adminCancelBooking,creditBalance,book,cancel,schedule,room,popBikeRoute,ensurePopBikeTables,serviceCredits,startsAt,bookingMessage} from '../lib/pop-bike.mjs';
 
 const sql=new DatabaseSync(':memory:');
 sql.exec(`CREATE TABLE club_pix_orders(id TEXT PRIMARY KEY,member_id INTEGER,unit TEXT,item_type TEXT,item_id TEXT,item_name TEXT,status TEXT,currency_quantity INTEGER DEFAULT 0,external_state TEXT DEFAULT 'none',created_at TEXT DEFAULT CURRENT_TIMESTAMP,updated_at TEXT DEFAULT CURRENT_TIMESTAMP);`);
@@ -184,9 +184,9 @@ console.log('pop-bike cancel policy tests passed');
  assert.equal(sales.length,1,'released sale is reused, no new sale');
  assert.equal(sql.prepare("SELECT booking_id FROM pop_bike_evo_sales").get().booking_id,'e2');
  await cancel(DB,evo2,member,'e2',{now:NOW});
- // Service without an EVO id: no sale at all.
+ // Credit without an EVO service (mission prize, manual credit): zero-value sale of the default 'Check-in adicional Alunos'.
  await book(DB,evo2,member,{idConfiguration:455651,date:'2026-12-08',bike:22,acceptedPolicy:true},{now:NOW,id:'e3',evoServiceFor:async()=>null});
- assert.equal(sales.length,1);await cancel(DB,evo2,member,'e3',{now:NOW});
+ assert.equal(sales.length,2);assert.deepEqual([sales[1].idService,sales[1].serviceValue],[22416,0]);await cancel(DB,evo2,member,'e3',{now:NOW});
  // A refused sale fails the booking before the enroll and returns the credit.
  sql.prepare("UPDATE pop_bike_evo_sales SET booking_id='x'").run();saleMode='refuse';
  const enrollsBefore=calls.filter(c=>c.includes('/enroll')).length,bal=(await creditBalance(DB,member,NOW)).balance;
@@ -282,4 +282,15 @@ console.log('pop-bike evo sale cancel tests passed');
  await assert.rejects(adminCancelBooking(DB,evo,'nao-existe',{now:NOW}),/RESERVA_NAO_ENCONTRADA/);
  sql.prepare("UPDATE pop_bike_evo_sales SET state='cancel_pending' WHERE id='order:p1:1'").run();
  assert.equal((await markEvoSaleDeleted(DB,'order:p1:1')).state,'deleted');}
+// Pop Crédito de prêmio: venda zerada lançada na EVO logo depois da entrega, uma por crédito, só uma vez.
+{sql.prepare("INSERT OR IGNORE INTO members(id,evo_member_id) VALUES(10,'777')").run();
+ const sold=[];const evo4=async(path,method='GET',opts={})=>{if(path==='/api/v2/sales'&&method==='POST'){sold.push(opts.body);return {ok:true,status:200,data:{idVenda:9000+sold.length}}}return {ok:true,status:200,data:null}};
+ sql.prepare("INSERT INTO pop_credit_grants(id,member_id,unit,order_id,service_id,service_name,credits) VALUES('mission:10:x:g:2026-12',10,'bike',NULL,NULL,'Prêmio de missão',2)").run();
+ sql.prepare("INSERT INTO pop_credit_grants(id,member_id,unit,order_id,service_id,service_name,credits) VALUES('mission:10:y:g:2026-12',10,'bike',NULL,'svc-am','Prêmio de missão',1)").run();
+ sql.prepare("INSERT INTO pop_credit_grants(id,member_id,unit,order_id,service_id,service_name,credits) VALUES('adj:manual',10,'bike',NULL,NULL,'Ajuste',1)").run();
+ const r=await sellPrizeGrantsAtEvo(DB,evo4,async sid=>sid==='svc-am'?30047:null,{now:NOW});
+ assert.deepEqual(r,['sold','sold','sold']);
+ assert.deepEqual(sold.map(x=>[x.idService,x.serviceValue,x.memberData.idMember]),[[DEFAULT_PRIZE_EVO_SERVICE_ID,0,777],[DEFAULT_PRIZE_EVO_SERVICE_ID,0,777],[30047,0,777]]);
+ assert.deepEqual(await sellPrizeGrantsAtEvo(DB,evo4,async()=>null,{now:NOW}),[],'never sold twice');
+ assert.equal(sql.prepare("SELECT count(*) n FROM pop_bike_evo_sales WHERE grant_id LIKE 'mission:10:%' AND state='sold'").get().n,3);}
 console.log('pop-bike central tests passed');
