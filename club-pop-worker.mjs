@@ -29,6 +29,8 @@ import {popDrawAdmin,popDrawTick} from './lib/pop-draws.mjs';
 import {luckyDrawTick,luckyDrawStatus} from './lib/lucky-draw-official.mjs';
 import {flashClasses} from './lib/flash-mission-classes.mjs';
 import {journeyAutomationAdmin} from './lib/journey-automations.mjs';
+import {cleanupWhatsappImages} from './lib/whatsapp-image-cleanup.mjs';
+import {loadLoyaltyWaKit,renderLoyaltyWaImage} from './lib/loyalty-wa-image.mjs';
 import {queueMissionWhatsapp} from './lib/mission-whatsapp-queue.mjs';
 import {journeyAutomationTick} from './lib/journey-engine.mjs';
 import {switchBike} from './lib/pop-live-switch.mjs';
@@ -1240,7 +1242,7 @@ async function runScheduledRegistrationSync(env,kind="opportunity"){
 // Objeto do worker com nome: a sincronização agendada de contratos chama a própria rota de gravação por dentro
 // (clubPopWorker.fetch), sem ir pela internet ao endereço workers.dev do próprio worker.
 const clubPopWorker = {
-  async scheduled(event, env, ctx) { ctx.waitUntil(Promise.allSettled([captureConquestEvents(env.DB).catch(error=>console.error('EVENT_CONQUEST_CAPTURE_FAILED',error.message)),autoFinishStaleSessions(env.DB).catch(e=>console.error('POP_LIVE_AUTO_FINISH',e.message)),popDrawTick(env),journeyAutomationTick(env,journeyChatproAdapters(env)),reconcileAbandonedAutomaticRuns(env.DB),scheduledServiceSales(env,getEvoConfig).catch(e=>console.error('SERVICE_SALES_SYNC',e.message)),runScheduledStudentSync(env),runScheduledContractSync(env),runScheduledAttendanceSync(env),luckyDrawTick(env,{generate:async(p,skip)=>{const r=await generatePromotionBatch(new Request('https://internal/promotion-numbers/admin/generate-batch',{method:'POST',headers:{'Content-Type':'application/json','x-auto-sync-secret':env.AUTO_SYNC_SECRET},body:JSON.stringify({promotionId:p.id,take:10,...(skip==null?{}:{skip})})}),env);const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'GERACAO_HTTP_'+r.status);return d;},profile:(id,unit,beforeRequest)=>evoProfile(env,id,unit,{beforeRequest}),attendance:(id,start,end,unit,beforeRequest)=>evoAttendance(env,id,start,end,null,unit,{beforeRequest,paginate:true}),syncNow:async(kind,unit,key,date)=>{if(kind==="student")await runScheduledStudentSync(env,unit,key);else if(kind==="contract")await runScheduledContractSync(env,unit,key);else if(kind==="attendance")await runScheduledAttendanceSync(env,unit,key,date);const row=await env.DB.prepare("SELECT status,detail FROM evo_sync_schedule_runs WHERE unit=? AND kind=? AND scheduled_minute=?").bind(unit,kind,key).first();if(row?.status!=="done")throw Error("SINCRONIZACAO_"+kind+"_"+unit+"_"+String(row?.detail||row?.status||"SEM_RESULTADO").slice(0,180));return row;}}),runScheduledRegistrationSync(env,"opportunity"),runScheduledRegistrationSync(env,"client"),runScheduledReservationSync(env),runScheduledCatalogSync(env),backfillMissingAttendanceInstructors(env),voucherBatchTick(env),currencyRewardTick(env),whatsappNewStudentsTick(env),(new Date().getUTCMinutes()===17?purgeWhatsappLog(env.DB):Promise.resolve()),(new Date().getUTCMinutes()%10===3?demandWhatsappTick(env):Promise.resolve()),exStudentsTick(env.DB,exStudentsSender(env)).catch(e=>console.error('EX_STUDENTS_TICK',e.message)),whatsappBirthdayTick(env),ensureTrialTables(env.DB).then(()=>tickTrialFollowup(env.DB,(phone,text,name,flow)=>chatproSendText(env,phone,text,name,flow,{source:'trial',unit:'bike',label:'Follow-up automático'}))),productSalesTick(env)]).then(results=>{results.forEach((result,index)=>{if(result.status==="rejected")console.error("SCHEDULED_TASK_FAILED",index,String(result.reason?.message||result.reason))})})); },
+  async scheduled(event, env, ctx) { ctx.waitUntil(Promise.allSettled([captureConquestEvents(env.DB).catch(error=>console.error('EVENT_CONQUEST_CAPTURE_FAILED',error.message)),autoFinishStaleSessions(env.DB).catch(e=>console.error('POP_LIVE_AUTO_FINISH',e.message)),popDrawTick(env),whatsappImageCleanupTick(env,event.scheduledTime),journeyAutomationTick(env,journeyChatproAdapters(env)),reconcileAbandonedAutomaticRuns(env.DB),scheduledServiceSales(env,getEvoConfig).catch(e=>console.error('SERVICE_SALES_SYNC',e.message)),runScheduledStudentSync(env),runScheduledContractSync(env),runScheduledAttendanceSync(env),luckyDrawTick(env,{generate:async(p,skip)=>{const r=await generatePromotionBatch(new Request('https://internal/promotion-numbers/admin/generate-batch',{method:'POST',headers:{'Content-Type':'application/json','x-auto-sync-secret':env.AUTO_SYNC_SECRET},body:JSON.stringify({promotionId:p.id,take:10,...(skip==null?{}:{skip})})}),env);const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'GERACAO_HTTP_'+r.status);return d;},profile:(id,unit,beforeRequest)=>evoProfile(env,id,unit,{beforeRequest}),attendance:(id,start,end,unit,beforeRequest)=>evoAttendance(env,id,start,end,null,unit,{beforeRequest,paginate:true}),syncNow:async(kind,unit,key,date)=>{if(kind==="student")await runScheduledStudentSync(env,unit,key);else if(kind==="contract")await runScheduledContractSync(env,unit,key);else if(kind==="attendance")await runScheduledAttendanceSync(env,unit,key,date);const row=await env.DB.prepare("SELECT status,detail FROM evo_sync_schedule_runs WHERE unit=? AND kind=? AND scheduled_minute=?").bind(unit,kind,key).first();if(row?.status!=="done")throw Error("SINCRONIZACAO_"+kind+"_"+unit+"_"+String(row?.detail||row?.status||"SEM_RESULTADO").slice(0,180));return row;}}),runScheduledRegistrationSync(env,"opportunity"),runScheduledRegistrationSync(env,"client"),runScheduledReservationSync(env),runScheduledCatalogSync(env),backfillMissingAttendanceInstructors(env),voucherBatchTick(env),currencyRewardTick(env),whatsappNewStudentsTick(env),(new Date().getUTCMinutes()===17?purgeWhatsappLog(env.DB):Promise.resolve()),(new Date().getUTCMinutes()%10===3?demandWhatsappTick(env):Promise.resolve()),exStudentsTick(env.DB,exStudentsSender(env)).catch(e=>console.error('EX_STUDENTS_TICK',e.message)),whatsappBirthdayTick(env),ensureTrialTables(env.DB).then(()=>tickTrialFollowup(env.DB,(phone,text,name,flow)=>chatproSendText(env,phone,text,name,flow,{source:'trial',unit:'bike',label:'Follow-up automático'}))),productSalesTick(env)]).then(results=>{results.forEach((result,index)=>{if(result.status==="rejected")console.error("SCHEDULED_TASK_FAILED",index,String(result.reason?.message||result.reason))})})); },
   async fetch(request, env, ctx) {
     try {
       const url = new URL(request.url);
@@ -1361,6 +1363,12 @@ const clubPopWorker = {
         return json({ok:true,unit,days,online:unique(active),visitors:unique(list),sessions:list.length,averageSeconds:average(list),pages,updatedAt:new Date().toISOString(),note:list.length===10000?"LIMITED_TO_10000_SESSIONS":null});
       }
 
+      // Imagem de parabéns da Missão Fidelidade (WhatsApp): pública, nome aleatório (UUID); apagada após 7 dias.
+      if(request.method==="GET"&&/^\/loyalty-wa\/img\/[0-9a-f-]{36}\.png$/.test(url.pathname)){
+        const obj=env.MEDIA_BUCKET?await env.MEDIA_BUCKET.get("loyalty-wa/"+url.pathname.slice("/loyalty-wa/img/".length)):null;
+        if(!obj)return new Response("Not found",{status:404});
+        return new Response(obj.body,{headers:{"Content-Type":"image/png","Cache-Control":"public, max-age=604800","X-Content-Type-Options":"nosniff"}});
+      }
       // Imagem de parabéns do vencedor da aula (WhatsApp): pública, com nome aleatório de 32 caracteres.
       if(request.method==="GET"&&/^\/pop-live-win\/img\/[0-9a-f]{32}\.(jpg|png)$/.test(url.pathname)){
         const obj=env.MEDIA_BUCKET?await env.MEDIA_BUCKET.get("pop-live-win/"+url.pathname.slice("/pop-live-win/img/".length)):null;
@@ -6695,6 +6703,29 @@ async function loyaltyAttendanceHook(env,unit,evoIds){
   return await loyaltyAfterAttendance(env.DB,{unit,evoIds,missions,today,grant});
  }catch(e){console.error("LOYALTY_ATTENDANCE_HOOK",String(e?.message||e));return null}
 }
+// Imagem de parabéns da Missão Fidelidade (stories), montada no servidor e enviada logo depois do texto.
+// Fica no R2 (loyalty-wa/) só até o WhatsApp baixar: a limpeza diária apaga depois de 7 dias.
+const LOYALTY_WA_KIT_BASE="https://clubpopfit.com.br/fidelidade-wa/",LOYALTY_WA_IMG_BASE="https://club-pop-api.renato-vilelas-personal.workers.dev/loyalty-wa/img/";
+async function missionWhatsappImage(env,c,sid,payload,phone){
+ const entry={source:'mission',unit:payload.unit,member:payload.memberId,name:payload.name,phone,kind:'image',label:'Imagem de parabéns: '+String(payload.label||'Missão').replace(/^Missão Fidelidade: /,'').slice(0,80)};
+ try{
+  if(!env.MEDIA_BUCKET)throw Error('ARMAZENAMENTO_INDISPONIVEL');
+  const kit=await loadLoyaltyWaKit(async name=>{const r=await fetch(LOYALTY_WA_KIT_BASE+name+"?v=1",{signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('KIT_IMAGEM_'+r.status);return new Uint8Array(await r.arrayBuffer())});
+  const png=await renderLoyaltyWaImage(kit,payload.image),file=crypto.randomUUID()+".png";
+  await env.MEDIA_BUCKET.put("loyalty-wa/"+file,png,{httpMetadata:{contentType:"image/png",cacheControl:"public, max-age=604800"}});
+  const send=type=>fetch(c.base+"/subscriber/"+encodeURIComponent(sid)+"/send_message/",{method:"POST",headers:c.headers,body:JSON.stringify({type,value:LOYALTY_WA_IMG_BASE+file}),redirect:"manual",signal:AbortSignal.timeout(15000)});
+  let r=await send("image");if(!r.ok)r=await send("file");
+  await logWhatsapp(env.DB,{...entry,status:r.ok?'sent':'failed',error:r.ok?null:'IMAGEM_HTTP_'+r.status});
+ }catch(e){await logWhatsapp(env.DB,{...entry,status:'failed',error:'IMAGEM_'+String(e?.message||e).slice(0,120)})}
+}
+// Uma vez por dia (04:23 de São Paulo) apaga as imagens de parabéns com mais de 7 dias.
+async function whatsappImageCleanupTick(env,at){
+ try{
+  const p=new Intl.DateTimeFormat("en-GB",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(at||Date.now()));
+  if(p!=="04:23")return null;
+  const r=await cleanupWhatsappImages(env.MEDIA_BUCKET,{now:Date.now()});console.log("WHATSAPP_IMAGE_CLEANUP",JSON.stringify(r));return r;
+ }catch(e){console.error("WHATSAPP_IMAGE_CLEANUP",String(e?.message||e));return null}
+}
 // Envio de uma mensagem de missão (texto ou fluxo do ChatPro). Só o motor único do WhatsApp chama isto,
 // pela fila (lib/mission-whatsapp-queue.mjs), no ritmo de 1 por minuto.
 async function missionWhatsappSend(env,payload){
@@ -6726,7 +6757,7 @@ async function missionWhatsappSend(env,payload){
       if(!lookup.ok)state="lookup_failed";
       else{const sub=await lookup.json();const sid=String(sub.id||"");
        if(!/^[a-zA-Z0-9_-]{1,80}$/.test(sid))state="contact_missing";
-       else{const send=text?await fetch(c.base+"/subscriber/"+encodeURIComponent(sid)+"/send_message/",{method:"POST",headers:c.headers,body:JSON.stringify({type:"text",value:text}),redirect:"manual",signal:AbortSignal.timeout(10000)}):await fetch(c.base+"/subscriber/"+encodeURIComponent(sid)+"/send_flow/",{method:"POST",headers:c.headers,body:JSON.stringify({flow}),redirect:"manual",signal:AbortSignal.timeout(10000)});state=send.ok?"sent":"send_uncertain"}}}}
+       else{const send=text?await fetch(c.base+"/subscriber/"+encodeURIComponent(sid)+"/send_message/",{method:"POST",headers:c.headers,body:JSON.stringify({type:"text",value:text}),redirect:"manual",signal:AbortSignal.timeout(10000)}):await fetch(c.base+"/subscriber/"+encodeURIComponent(sid)+"/send_flow/",{method:"POST",headers:c.headers,body:JSON.stringify({flow}),redirect:"manual",signal:AbortSignal.timeout(10000)});state=send.ok?"sent":"send_uncertain";if(state==="sent"&&payload.image)await missionWhatsappImage(env,c,sid,payload,numbers[0])}}}}
    }catch{state="send_uncertain"}
    await logWhatsapp(env.DB,{source:'mission',unit,member:member.id,name:[member.first_name,member.last_name].filter(Boolean).join(' '),phone:numbers[0]||null,flow:text?null:flow,kind:text?'text':'flow',label:String(payload.label||'Missão').slice(0,120),status:state==='sent'?'sent':'failed',error:state==='sent'?null:'MISSAO_'+state.toUpperCase()});
    return state;

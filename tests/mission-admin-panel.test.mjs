@@ -36,6 +36,8 @@ const drain=async()=>{let n=0;while(await missionQueueTick(DB,sender,new Date())
 let o=await loyaltyAfterAttendance(DB,{unit:'bike',evoIds:['100','200'],missions:[mission],today,grant});
 assert.deepEqual([o.granted,o.queued,sent.length],[2,2,0]);
 assert.equal((await missionWhatsappList(DB,{missions:[mission]}))[0].stateLabel,'Na fila');
+{const q=JSON.parse(sql.prepare("SELECT payload FROM club_whatsapp_mission_dispatch WHERE member_id=1").get().payload);
+ assert.equal(q.image.name,'Ana Maria');assert.ok(['a','b','c'].includes(q.image.design));assert.deepEqual([q.image.need,q.image.days,q.image.month,q.image.prize,q.image.unit],[8,8,'2026-12','1 Pop Crédito','bike']);}
 assert.equal(await drain(),2);
 assert.equal(sent[0].flow,null);assert.match(sent.find(x=>x.id===1).text,/^Parabéns, Ana! 🎉 .*dezembro com 8 aulas e ganhou 1 Pop Crédito!/);
 o=await loyaltyAfterAttendance(DB,{unit:'bike',evoIds:['100','200'],missions:[mission],today,grant});await drain();
@@ -64,7 +66,7 @@ const {readFileSync}=await import('node:fs');
 const eng=readFileSync(new URL('../lib/journey-engine.mjs',import.meta.url),'utf8'),wk=readFileSync(new URL('../club-pop-worker.mjs',import.meta.url),'utf8');
 assert.match(eng,/missionQueueTick\(db,adapters\.missionSend,now,\{canSend:sends<MAX_SENDS_PER_TICK\}\)/);
 assert.match(eng,/FROM club_whatsapp_mission_dispatch WHERE state IN \('sending','sent','send_uncertain'\)/);
-const hook=wk.slice(wk.indexOf('async function loyaltyAttendanceHook'),wk.indexOf('async function missionWhatsappSend'));
+const hook=wk.slice(wk.indexOf('async function loyaltyAttendanceHook'),wk.indexOf('// Imagem de parabéns da Missão Fidelidade (stories)'));
 assert.ok(hook.length>100&&!/fetch\(|send_message|send_flow/.test(hook),'gancho da fidelidade não envia direto');
 const ev=wk.slice(wk.indexOf('async function clubMissionWhatsappEvent'),wk.indexOf('async function clubContent'));
 assert.ok(/queueMissionWhatsapp\(/.test(ev)&&!/send_flow/.test(ev),'missões de desafio também vão para a fila');
