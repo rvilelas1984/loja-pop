@@ -17,7 +17,8 @@ assert.equal(firstName('  maria de lourdes'),'Maria');assert.equal(firstName('JO
 const kit=await loadLoyaltyWaKit(async n=>readFileSync(new URL('../fidelidade-wa/'+n,import.meta.url)),'test');
 for(const design of ['a','b','c']){
  const png=await renderLoyaltyWaImage(kit,{design,name:'Ana',phrase:LOYALTY_WA_PHRASES[0],missionName:'Fiel ao Pop',need:12,days:13,month:'2026-12',prize:'1 Pop Crédito',unit:'bike'});
- const img=await decodePng(png);assert.deepEqual([img.w,img.h],[1080,1920]);assert.ok(png.length<1500000,'tamanho razoável para WhatsApp');
+ assert.deepEqual([png[0],png[1],png.at(-2),png.at(-1)],[0xff,0xd8,0xff,0xd9],'JPEG');assert.ok(png.length<600000,'tamanho razoável para WhatsApp');
+ const img=await decodePng(await renderLoyaltyWaImage(kit,{design,name:'Ana',need:12,days:12,month:'2026-12',unit:'bike'},'png'));assert.deepEqual([img.w,img.h],[1080,1920]);
 }
 // Nome longo, 40 carimbos e Gym: cabe sem erro.
 assert.ok((await renderLoyaltyWaImage(kit,{design:'c',name:'Maximiliana Bartolomeuzinha',missionName:'Uma missão com nome bem comprido demais para o cartão',need:40,days:40,month:'2027-01',prize:'Massagem relaxante de 30 minutos',unit:'gym'})).length>1000);
@@ -31,6 +32,6 @@ assert.deepEqual([...store.keys()].sort(),['loyalty-wa/d.png','pop-live-win/b.jp
 // Worker: imagem enviada depois do texto, rota pública da imagem e limpeza diária no cron.
 const wk=readFileSync(new URL('../club-pop-worker.mjs',import.meta.url),'utf8');
 assert.match(wk,/state=send\.ok\?"sent":"send_uncertain";if\(state==="sent"&&payload\.image\)await missionWhatsappImage\(/);
-assert.match(wk,/\/\^\\\/loyalty-wa\\\/img\\\/\[0-9a-f-\]\{36\}\\\.png\$\//);
+assert.match(wk,/loyalty-wa\\\/img\\\/\[0-9a-f-\]\{36\}\\\.\(jpg\|png\)/);assert.match(wk,/crypto\.randomUUID\(\)\+"\.jpg"/);
 assert.match(wk,/popDrawTick\(env\),whatsappImageCleanupTick\(env,event\.scheduledTime\)/);
 console.log('PASS loyalty-wa-image');
