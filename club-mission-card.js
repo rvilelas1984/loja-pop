@@ -98,7 +98,7 @@ function loyaltyCard(m,state={},catalog={},options={}){
  const prize=String((rewardItems(goal,catalog)[0]||{}).name||"seu prêmio").replace(/ para reservar aula$/,""),done=stamps>=need,claimed=p?.claimed===true,unit=String(m.unit||"bike")==="gym"?"GYM POP":String(m.unit||"bike")==="club"?"CLUB POP":"BIKE POP";
  const st=p?.streak&&p.streak.enabled?p.streak:null;
  let h=st?'<div class="mc-loy-panel" style="'+LOY_PANEL+'">':'<section class="club-mission-card mc-loyalty" style="'+LOY_PANEL.replace('flex:0 0 100%;scroll-snap-align:start;','width:100%;max-width:100%;min-width:0;')+'">';
- h+='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="font-size:11px;font-weight:800;letter-spacing:.08em;background:#ffffff26;padding:5px 10px;border-radius:99px">💳 CARTÃO FIDELIDADE · '+unit+'</span>'+(st?'<button type="button" class="mc-loy-go" data-go="1" style="'+LOY_NAV+'">🔥 Sequência ›</button>':'<b style="font-size:14px">'+esc(monthName.slice(0,3).toUpperCase())+'</b>')+'</div>';
+ h+=loyHead('★ CARTÃO FIDELIDADE ★');
  const isCredit=(goal.rewards||[]).some(r=>r.type==="pop_credit");
  h+='<h2 style="margin:12px 0 2px;font-size:22px;color:#fff">'+(claimed?(isCredit?'Pop Crédito liberado! ✓':'Prêmio resgatado! ✓'):done?'Cartão completo! 🎉':esc(m.name||"Missão Fidelidade"))+'</h2><p style="margin:0;font-size:13px;opacity:.92;color:#fff">'+(done?'Você fez '+stamps+(stamps===1?' aula':' aulas')+' em '+monthName+'.':esc(m.description||"Cada aula vale um carimbo. Complete o cartão no mês!"))+'</p>';
  const cols=need<=8?4:need<=15?5:6,fs=need<=8?22:need<=15?18:15;h+='<div style="display:grid;grid-template-columns:repeat('+cols+',minmax(0,1fr));gap:'+(need<=8?10:8)+'px;margin:18px 0 14px">';
@@ -109,16 +109,17 @@ function loyaltyCard(m,state={},catalog={},options={}){
  else h+='<div style="background:#ffffff22;border-radius:14px;padding:11px 13px;font-size:14px;font-weight:700">Você fez <b style="color:#ffe47e">'+stamps+(stamps===1?' aula':' aulas')+'</b> em '+monthName+'. Faltam <b style="color:#ffe47e">'+(need-stamps)+'</b> para ganhar <b style="color:#ffe47e">'+esc(prize)+'</b>!</div>';
  h+='<div style="font-size:11px;opacity:.85;margin-top:10px">'+(done&&!claimed?'Use o prêmio quando quiser. ':'')+'Cada dia com aula vale um carimbo. O cartão recomeça no dia 1º de cada mês.</div>';
  if(!st)return h+'</section>';
- h+=loyDots(0)+'</div>'+streakPanel(m,st,need,mi,options);
+ h+='<button type="button" class="mc-loy-go" data-go="1" style="'+LOY_FOOT+'">🔥 Ver minha sequência ›</button>'+loyDots(0)+'</div>'+streakPanel(m,st,need,mi,options);
  return '<section class="club-mission-card mc-loyalty" style="padding:0;background:transparent;box-shadow:none;border:0;overflow:hidden;width:100%;max-width:100%;min-width:0;border-radius:22px"><div class="mc-loy-track" style="width:100%;min-width:0;display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain">'+h+'</div></section>';
 }
 const LOY_PANEL='flex:0 0 100%;min-width:0;scroll-snap-align:start;box-sizing:border-box;border-radius:22px;padding:20px;background:linear-gradient(135deg,#ff2f7d,#7b2ff7);color:#fff;box-shadow:0 10px 30px #7b2ff733;position:relative;overflow:hidden';
-const LOY_NAV='border:0;cursor:pointer;font:inherit;font-size:12px;font-weight:800;background:#fff;color:#7b2ff7;border-radius:99px;padding:6px 12px;white-space:nowrap';
+const loyHead=t=>'<div style="margin:-20px -20px 16px;padding:16px 20px;background:linear-gradient(90deg,#ffd84d,#ffb347);color:#4a1d6e;text-align:center;font-size:19px;font-weight:950;letter-spacing:.08em;line-height:1.15;border-bottom:2px dashed #ffffffaa">'+t+'</div>';
+const LOY_FOOT='display:block;width:100%;margin-top:14px;border:0;cursor:pointer;font:inherit;font-size:14px;font-weight:850;background:#ffffff;color:#7b2ff7;border-radius:14px;padding:11px 12px;box-shadow:0 3px 0 #0002';
 const loyDots=i=>'<div style="display:flex;justify-content:center;gap:6px;margin-top:12px" aria-hidden="true"><i style="height:7px;border-radius:9px;background:'+(i===0?'#fff;width:20px':'#ffffff66;width:7px')+'"></i><i style="height:7px;border-radius:9px;background:'+(i===1?'#fff;width:20px':'#ffffff66;width:7px')+'"></i></div>';
 const MSHORT=["JAN","FEV","MAR","ABR","MAI","JUN","JUL","AGO","SET","OUT","NOV","DEZ"];
 function streakPanel(m,st,need,mi,options){
  const n=Math.max(0,Number(st.count||0)),y='<b style="color:#ffe47e">',name=i=>MONTHS[((i%12)+12)%12];
- let h='<div class="mc-loy-panel" style="'+LOY_PANEL+'"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><button type="button" class="mc-loy-go" data-go="0" style="'+LOY_NAV+'">‹ Mês atual</button><span style="font-size:11px;font-weight:800;letter-spacing:.08em;background:#ffffff26;padding:5px 10px;border-radius:99px">🔥 SUA SEQUÊNCIA</span></div>';
+ let h='<div class="mc-loy-panel" style="'+LOY_PANEL+'">'+loyHead('🔥 SUA SEQUÊNCIA 🔥');
  h+='<div style="display:flex;align-items:center;gap:12px;margin-top:14px"><div style="font-size:46px;font-weight:900;line-height:1">'+n+'</div><div><b style="font-size:17px">'+(n===1?'mês seguido':'meses seguidos')+'</b><br><span style="font-size:13px;opacity:.9">completando o cartão fidelidade</span></div></div>';
  h+='<div style="display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin:16px 0 12px">';
  for(const x of (st.months||[]).slice(-6)){const mo=Number(String(x.month).slice(5,7))-1,lab=MSHORT[mo]||"";
@@ -138,7 +139,7 @@ function streakPanel(m,st,need,mi,options){
  }else h+=box(n?'Continue completando o cartão todo mês para aumentar sua sequência!':'Complete o cartão deste mês para começar sua sequência!');
  if(got.length){const g=got[got.length-1];h+='<div style="font-size:12px;opacity:.95;margin-top:10px">🎁 Você já ganhou '+esc(g.name)+' pela sequência de '+g.target+' meses.</div>'}
  h+='<div style="font-size:12px;opacity:.9;margin-top:10px">🏆 Sua melhor sequência: '+Math.max(n,Number(st.best||0))+(Math.max(n,Number(st.best||0))===1?' mês':' meses')+(Number(st.grace)>0?' · Você pode falhar até '+Number(st.grace)+(Number(st.grace)===1?' mês':' meses')+' sem perder a sequência.':'')+'</div>';
- return h+loyDots(1)+'</div>';
+ return h+'<button type="button" class="mc-loy-go" data-go="0" style="'+LOY_FOOT+'">‹ Voltar ao cartão do mês</button>'+loyDots(1)+'</div>';
 }
 document.addEventListener("click",e=>{const b=e.target.closest(".mc-loy-go");if(!b)return;const t=b.closest(".mc-loyalty")?.querySelector(".mc-loy-track");if(t)t.scrollTo({left:Number(b.dataset.go)*t.clientWidth,behavior:"smooth"})});
 window.ClubMissionCard={render,rewardLabels};
