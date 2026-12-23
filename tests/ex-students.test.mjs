@@ -153,4 +153,16 @@ SALE('bike','16','2026-12-07','2027-01-05','Comprou antes');
 v=await exStudentsView(db,'bike',{refresh:true},D28+300000);
 const s16=v.sends.find(s=>s.member==='16'&&s.status==='sent');
 assert.equal(s16.convertedAt,null,'conversão errada desmarcada');
+// Troca de plano no mesmo dia (Pix agendado → cartão): a conversão passa a mostrar o contrato que vale.
+assert.deepEqual(conversionOf([{name:'Pop Pass (Pix Agendado)',sale:'2026-12-22',start:'2026-12-22',status:'canceled',cancel:'2026-12-23'},{name:'Pop Pass (Cartão de credito)',sale:'2026-12-23',start:'2026-12-23',status:'1'}],'2026-12-22'),{at:'2026-12-22',contract:'Pop Pass (Cartão de credito)'});
+sql.exec("INSERT INTO club_exstudent_sends(unit,batch_id,evo_member_id,mode,status,created_at,updated_at,sent_at,converted_at,converted_contract) VALUES('bike','t','6','text','sent','2026-12-28T15:00:00Z','2026-12-28T15:00:00Z','2026-12-28T15:00:00Z','2026-12-28','Pop Pass (Pix Agendado)')");
+sql.exec("INSERT INTO evo_member_contracts VALUES('bike','6','m100','Pop Pass (Pix Agendado)','canceled','2026-12-28','2027-01-28','2026-12-29','2026-12-28','{}')");
+sql.exec("INSERT INTO evo_member_contracts VALUES('bike','6','m101','Pop Pass (Cartão de credito)','1','2026-12-29','2027-01-29',NULL,'2026-12-29','{}')");
+v=await exStudentsView(db,'bike',{refresh:true},Date.parse('2026-12-29T18:00:00Z'));
+const s6=v.sends.find(s=>s.member==='6'&&s.status==='sent');
+assert.equal(s6.convertedAt,'2026-12-28');assert.equal(s6.convertedContract,'Pop Pass (Cartão de credito)','nome atualizado depois da troca');
+// Venda de contrato futuro que foi cancelado na EVO (mesmo idMemberMembership) não tira da lista.
+sql.prepare('INSERT INTO evo_member_contract_sales(unit,id_sale,id_sale_item,evo_member_id,id_member_membership,membership_name,sale_date,start_date,removed) VALUES(?,?,?,?,?,?,?,?,0)').run('bike','x9','1','4','m400','Plano Futuro','2026-12-29T10:00:00','2027-02-01T00:00:00');
+sql.exec("INSERT INTO evo_member_contracts VALUES('bike','4','m400','Plano Futuro','canceled','2027-02-01','2027-03-01','2026-12-29','2026-12-29','{}')");
+assert.equal((await exStudentsView(db,'bike',{refresh:true},Date.parse('2026-12-29T19:00:00Z'))).students.some(s=>s.id==='4'),true,'venda cancelada não conta como volta');
 console.log('PASS ex-students');
