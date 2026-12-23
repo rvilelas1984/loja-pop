@@ -1,4 +1,5 @@
 import {removePopLiveDevice,ensureDeviceRemovedColumn,syncBikeReference} from "./lib/pop-live-device-remove.mjs";
+import { claimMissionPopCredit, missionPopCreditReward } from './lib/mission-pop-credit.mjs';
 import {freeBikes,freeStart,freeGo,freeFinish,freeShare} from "./lib/pop-free.mjs";
 import {listWorkouts,saveWorkout,deleteWorkout} from "./lib/pop-free-workouts.mjs";
 import {accessState,requestAccess,hasRelease,useRelease,chooseIndividual,chooseGroup,adminList as freeAccessList,adminMember as freeAccessMember,adminRelease as freeAccessRelease,adminCancel as freeAccessCancel} from "./lib/pop-free-access.mjs";
@@ -6537,6 +6538,7 @@ if(url.pathname==="/admin/pix-refund"&&request.method==="POST"){
           }
         }
         const rewards=Array.isArray(goal.rewards)?goal.rewards.filter(x=>x&&x.type):[];
+        if(missionPopCreditReward(goal)){const r=await claimMissionPopCredit(env.DB,{member,mission,goal,today:localToday(),progress:()=>voucherMissionProgress(env,member,mission).catch(e=>{if(e.voucherError)return 0;throw e})});return json(r,r.ok?200:r.status||409)}
         if(mission.type==="challenge"&&goal.rewardType==="fitcoins")return await challengeFitcoinClaim(env,member,mission,goal,json);
         if(goal.rewardType==="currency"||rewards.some(x=>x.type==="currency")){
           const unit=String(mission.unit||"bike"),today=localToday();
