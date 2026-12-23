@@ -34,4 +34,6 @@ const wk=readFileSync(new URL('../club-pop-worker.mjs',import.meta.url),'utf8');
 assert.match(wk,/state=send\.ok\?"sent":"send_uncertain";if\(state==="sent"&&payload\.image\)await missionWhatsappImage\(/);
 assert.match(wk,/loyalty-wa\\\/img\\\/\[0-9a-f-\]\{36\}\\\.\(jpg\|png\)/);assert.match(wk,/crypto\.randomUUID\(\)\+"\.jpg"/);
 assert.match(wk,/popDrawTick\(env\),whatsappImageCleanupTick\(env,event\.scheduledTime\)/);
+// Reenvio só da imagem (sem repetir o texto).
+assert.match(wk,/else if\(imageOnly\)state=await missionWhatsappImage\(/);assert.match(wk,/const imageOnly=payload\?\.imageOnly===true&&!!payload\?\.image;/);
 console.log('PASS loyalty-wa-image');

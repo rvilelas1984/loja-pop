@@ -6715,8 +6715,8 @@ async function missionWhatsappImage(env,c,sid,payload,phone){
   await env.MEDIA_BUCKET.put("loyalty-wa/"+file,jpg,{httpMetadata:{contentType:"image/jpeg",cacheControl:"public, max-age=604800"}});
   const send=type=>fetch(c.base+"/subscriber/"+encodeURIComponent(sid)+"/send_message/",{method:"POST",headers:c.headers,body:JSON.stringify({type,value:LOYALTY_WA_IMG_BASE+file}),redirect:"manual",signal:AbortSignal.timeout(15000)});
   let r=await send("image");if(!r.ok)r=await send("file");
-  await logWhatsapp(env.DB,{...entry,status:r.ok?'sent':'failed',error:r.ok?null:'IMAGEM_HTTP_'+r.status});
- }catch(e){await logWhatsapp(env.DB,{...entry,status:'failed',error:'IMAGEM_'+String(e?.message||e).slice(0,120)})}
+  await logWhatsapp(env.DB,{...entry,status:r.ok?'sent':'failed',error:r.ok?null:'IMAGEM_HTTP_'+r.status});return r.ok;
+ }catch(e){await logWhatsapp(env.DB,{...entry,status:'failed',error:'IMAGEM_'+String(e?.message||e).slice(0,120)});return false}
 }
 // Uma vez por dia (04:23 de São Paulo) apaga as imagens de parabéns com mais de 7 dias.
 async function whatsappImageCleanupTick(env,at){
@@ -6730,7 +6730,8 @@ async function whatsappImageCleanupTick(env,at){
 // pela fila (lib/mission-whatsapp-queue.mjs), no ritmo de 1 por minuto.
 async function missionWhatsappSend(env,payload){
  const unit=payload?.unit==="gym"?"gym":"bike",evoId=String(payload?.evoId||""),flow=Number(payload?.flow)||0,text=payload?.text?String(payload.text).slice(0,1500):null;
- if(!evoId||(!text&&!flow))return "invalid";
+ const imageOnly=payload?.imageOnly===true&&!!payload?.image;
+ if(!evoId||(!text&&!flow&&!imageOnly))return "invalid";
  const member={id:payload.memberId,first_name:String(payload.name||""),last_name:""},mission={name:String(payload.label||"Missão").replace(/^Missão Fidelidade: /,""),id:""};
   let chat=null;
   const chatpro=async()=>{
@@ -6757,9 +6758,10 @@ async function missionWhatsappSend(env,payload){
       if(!lookup.ok)state="lookup_failed";
       else{const sub=await lookup.json();const sid=String(sub.id||"");
        if(!/^[a-zA-Z0-9_-]{1,80}$/.test(sid))state="contact_missing";
+       else if(imageOnly)state=await missionWhatsappImage(env,c,sid,payload,numbers[0])?"sent":"send_uncertain";
        else{const send=text?await fetch(c.base+"/subscriber/"+encodeURIComponent(sid)+"/send_message/",{method:"POST",headers:c.headers,body:JSON.stringify({type:"text",value:text}),redirect:"manual",signal:AbortSignal.timeout(10000)}):await fetch(c.base+"/subscriber/"+encodeURIComponent(sid)+"/send_flow/",{method:"POST",headers:c.headers,body:JSON.stringify({flow}),redirect:"manual",signal:AbortSignal.timeout(10000)});state=send.ok?"sent":"send_uncertain";if(state==="sent"&&payload.image)await missionWhatsappImage(env,c,sid,payload,numbers[0])}}}}
    }catch{state="send_uncertain"}
-   await logWhatsapp(env.DB,{source:'mission',unit,member:member.id,name:[member.first_name,member.last_name].filter(Boolean).join(' '),phone:numbers[0]||null,flow:text?null:flow,kind:text?'text':'flow',label:String(payload.label||'Missão').slice(0,120),status:state==='sent'?'sent':'failed',error:state==='sent'?null:'MISSAO_'+state.toUpperCase()});
+   if(!imageOnly||state!=="sent")await logWhatsapp(env.DB,{source:'mission',unit,member:member.id,name:[member.first_name,member.last_name].filter(Boolean).join(' '),phone:numbers[0]||null,flow:text?null:flow,kind:text?'text':'flow',label:String(payload.label||'Missão').slice(0,120),status:state==='sent'?'sent':'failed',error:state==='sent'?null:'MISSAO_'+state.toUpperCase()});
    return state;
   };
  return sendFlow();
