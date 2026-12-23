@@ -57,13 +57,13 @@ assert.deepEqual(p.streak.due,[]);assert.equal(p.streak._due,undefined,'interno 
 // Novembro completo pela sincronização: crédito do mês + Massagem da sequência (em conferência).
 add('2026-11',4);
 const grant=(m2,w,goal,n)=>claimMissionPopCredit(DB,{member:m2,mission:w,goal,today:'2026-11-25',now:Date.parse('2026-11-25T12:00:00Z'),progress:async()=>n});
-let o=await loyaltyAfterAttendance(DB,{unit:'bike',evoIds:['965062'],missions:[mission],today:'2026-11-25',grant,sendFlow:async()=>'sent'});
+let o=await loyaltyAfterAttendance(DB,{unit:'bike',evoIds:['965062'],missions:[mission],today:'2026-11-25',grant});
 assert.equal(o.granted,1);assert.equal(o.streakGranted,1);
 let red=sql.prepare("SELECT redemption_type,status,source_type,source_id,title,details FROM redemptions WHERE dedupe_key LIKE 'STREAK:%'").all().map(x=>({...x}));
 assert.deepEqual(red,[{redemption_type:'service',status:'PENDING',source_type:'MISSION',source_id:'streak:3',title:'Massagem',details:'Missão Fidelidade · sequência de 3 meses'}]);
 assert.equal(sql.prepare("SELECT count(*) n FROM vouchers").get().n,1);
 // Segunda sincronização: nada duplica.
-o=await loyaltyAfterAttendance(DB,{unit:'bike',evoIds:['965062'],missions:[mission],today:'2026-11-26',grant,sendFlow:async()=>'sent'});
+o=await loyaltyAfterAttendance(DB,{unit:'bike',evoIds:['965062'],missions:[mission],today:'2026-11-26',grant});
 assert.equal(o.streakGranted||0,0);
 p=await loyaltyProgress(DB,member,mission,'2026-11-26');assert.deepEqual(p.streak.granted.map(x=>x.target),[3]);assert.equal(p.streak.next.target,6);
 // Dez, Jan, Fev completos -> 6 meses: 2 Pop Créditos sem validade, pelo resgate do app.

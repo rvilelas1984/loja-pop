@@ -29,6 +29,7 @@ import {popDrawAdmin,popDrawTick} from './lib/pop-draws.mjs';
 import {luckyDrawTick,luckyDrawStatus} from './lib/lucky-draw-official.mjs';
 import {flashClasses} from './lib/flash-mission-classes.mjs';
 import {journeyAutomationAdmin} from './lib/journey-automations.mjs';
+import {queueMissionWhatsapp} from './lib/mission-whatsapp-queue.mjs';
 import {journeyAutomationTick} from './lib/journey-engine.mjs';
 import {switchBike} from './lib/pop-live-switch.mjs';
 import {popLiveRemote} from './lib/pop-live-remote.mjs';
@@ -521,6 +522,7 @@ function journeyChatproAdapters(env){
    const result=await call('/subscriber/'+encodeURIComponent(sub.id)+'/send_flow/','POST',{flow:b.flow});return {contactCreated:sub.created,providerId:result?.message_id||result?.id||null};
    });
   },
+  missionSend:(payload)=>missionWhatsappSend(env,payload),
   recordContact:(b,flow)=>recordJourneyChatproContact(env,b,flow)
  };
 }
@@ -6689,6 +6691,16 @@ async function loyaltyAttendanceHook(env,unit,evoIds){
   const content=await clubContent(env),today=localToday();
   const missions=(content.missionList||[]).filter(m=>isLoyalty(m)&&m.status==="Ativo"&&(m.unit===unit||m.unit==="club"));
   if(!missions.length)return null;
+  const grant=(member,windowed,goal,n)=>claimMissionPopCredit(env.DB,{member,mission:windowed,goal,today,progress:async()=>n});
+  return await loyaltyAfterAttendance(env.DB,{unit,evoIds,missions,today,grant});
+ }catch(e){console.error("LOYALTY_ATTENDANCE_HOOK",String(e?.message||e));return null}
+}
+// Envio de uma mensagem de missão (texto ou fluxo do ChatPro). Só o motor único do WhatsApp chama isto,
+// pela fila (lib/mission-whatsapp-queue.mjs), no ritmo de 1 por minuto.
+async function missionWhatsappSend(env,payload){
+ const unit=payload?.unit==="gym"?"gym":"bike",evoId=String(payload?.evoId||""),flow=Number(payload?.flow)||0,text=payload?.text?String(payload.text).slice(0,1500):null;
+ if(!evoId||(!text&&!flow))return "invalid";
+ const member={id:payload.memberId,first_name:String(payload.name||""),last_name:""},mission={name:String(payload.label||"Missão").replace(/^Missão Fidelidade: /,""),id:""};
   let chat=null;
   const chatpro=async()=>{
    if(chat)return chat;chat={ok:false};
@@ -6702,7 +6714,7 @@ async function loyaltyAttendanceHook(env,unit,evoIds){
    const key=new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:Uint8Array.from(atob(iv),c=>c.charCodeAt(0)),additionalData:new TextEncoder().encode("chatpro:config")},cryptoKey,Uint8Array.from(atob(body),c=>c.charCodeAt(0))));
    chat={ok:true,base:config.base_url.replace(/\/$/,""),headers:{"API-KEY":key,"Accept":"application/json","Content-Type":"application/json"}};return chat;
   };
-  const sendFlow=async(member,evoId,mission,flow,text)=>{
+  const sendFlow=async()=>{
    const master=await env.DB.prepare("SELECT contacts_json FROM evo_member_master WHERE unit=? AND evo_member_id=? LIMIT 1").bind(unit,String(evoId)).first();
    const numbers=[...new Set(evoContacts(master?.contacts_json).filter(c=>String(c.contactType).toLowerCase()==="cellphone").map(c=>{const raw=String(c.description||"").replace(/\D/g,""),ddi=String(c.ddi||"").replace(/\D/g,"");const n=raw.startsWith("55")?raw:(ddi==="55"?"55"+raw:"55"+raw);return /^55\d{10,11}$/.test(n)?n:null}).filter(Boolean))];
    let state="send_uncertain";
@@ -6716,12 +6728,10 @@ async function loyaltyAttendanceHook(env,unit,evoIds){
        if(!/^[a-zA-Z0-9_-]{1,80}$/.test(sid))state="contact_missing";
        else{const send=text?await fetch(c.base+"/subscriber/"+encodeURIComponent(sid)+"/send_message/",{method:"POST",headers:c.headers,body:JSON.stringify({type:"text",value:text}),redirect:"manual",signal:AbortSignal.timeout(10000)}):await fetch(c.base+"/subscriber/"+encodeURIComponent(sid)+"/send_flow/",{method:"POST",headers:c.headers,body:JSON.stringify({flow}),redirect:"manual",signal:AbortSignal.timeout(10000)});state=send.ok?"sent":"send_uncertain"}}}}
    }catch{state="send_uncertain"}
-   await logWhatsapp(env.DB,{source:'mission',unit,member:member.id,name:[member.first_name,member.last_name].filter(Boolean).join(' '),phone:numbers[0]||null,flow:text?null:flow,kind:text?'text':'flow',label:'Missão Fidelidade: '+String(mission.name||mission.id).slice(0,80),status:state==='sent'?'sent':'failed',error:state==='sent'?null:'MISSAO_'+state.toUpperCase()});
+   await logWhatsapp(env.DB,{source:'mission',unit,member:member.id,name:[member.first_name,member.last_name].filter(Boolean).join(' '),phone:numbers[0]||null,flow:text?null:flow,kind:text?'text':'flow',label:String(payload.label||'Missão').slice(0,120),status:state==='sent'?'sent':'failed',error:state==='sent'?null:'MISSAO_'+state.toUpperCase()});
    return state;
   };
-  const grant=(member,windowed,goal,n)=>claimMissionPopCredit(env.DB,{member,mission:windowed,goal,today,progress:async()=>n});
-  return await loyaltyAfterAttendance(env.DB,{unit,evoIds,missions,today,grant,sendFlow});
- }catch(e){console.error("LOYALTY_ATTENDANCE_HOOK",String(e?.message||e));return null}
+ return sendFlow();
 }
 // WhatsApp mission events: D1-only, opt-in test allowlist, no EVO calls.
 async function clubMissionWhatsappEvent(env,member,unit,event){
@@ -6744,16 +6754,6 @@ async function clubMissionWhatsappEvent(env,member,unit,event){
    return /^55\d{10,11}$/.test(n)?n:null;
   }).filter(Boolean))];
   if(numbers.length!==1)return;
-  const config=await env.DB.prepare("SELECT api_key_cipher,base_url,enabled,enabled_units FROM club_chatpro_config WHERE id=1").first();
-  let allowedUnits=["bike"];try{allowedUnits=JSON.parse(config?.enabled_units||'["bike"]')}catch{}
-  if(!Array.isArray(allowedUnits)||!allowedUnits.includes(unit))return;
-  if(!config?.enabled||!config.api_key_cipher||!chatproSafeApiUrl(config.base_url)||!env.MERCADOPAGO_CONFIG_ENCRYPTION_KEY)return;
-  const keyBytes=Uint8Array.from(atob(env.MERCADOPAGO_CONFIG_ENCRYPTION_KEY),c=>c.charCodeAt(0));
-  if(keyBytes.length!==32)return;
-  const cryptoKey=await crypto.subtle.importKey("raw",keyBytes,"AES-GCM",false,["decrypt"]);
-  const [iv,body]=config.api_key_cipher.split(".");
-  const key=new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:Uint8Array.from(atob(iv),c=>c.charCodeAt(0)),additionalData:new TextEncoder().encode("chatpro:config")},cryptoKey,Uint8Array.from(atob(body),c=>c.charCodeAt(0))));
-  await env.DB.prepare("CREATE TABLE IF NOT EXISTS club_whatsapp_mission_dispatch(id INTEGER PRIMARY KEY AUTOINCREMENT,member_id INTEGER NOT NULL,mission_id TEXT NOT NULL,rule_key TEXT NOT NULL,flow_id INTEGER NOT NULL,state TEXT NOT NULL DEFAULT 'reserved',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE(member_id,mission_id,rule_key))").run();
   for(const m of missions){
    for(let i=0;i<m.tasks.length;i++){
     const task=m.tasks[i];if(task.type!==event)continue;
@@ -6764,21 +6764,8 @@ async function clubMissionWhatsappEvent(env,member,unit,event){
      const threshold=Number(r.threshold||task.quantity||1),flow=Number(r.flowId);
      if(!Number.isSafeInteger(threshold)||threshold<1||Number(count?.n||0)<threshold||!Number.isSafeInteger(flow)||flow<1)continue;
      const ruleKey=String(ri)+":"+r.event+":"+threshold;
-     const reserved=await env.DB.prepare("INSERT OR IGNORE INTO club_whatsapp_mission_dispatch(member_id,mission_id,rule_key,flow_id) VALUES(?,?,?,?)").bind(member.id,String(m.id),ruleKey,flow).run();
-     if(!reserved.meta?.changes)continue;
-     let state="uncertain";
-     try{
-      const base=config.base_url.replace(/\/$/,"");
-      const headers={"API-KEY":key,"Accept":"application/json","Content-Type":"application/json"};
-      const lookup=await fetch(base+"/subscriber/get_by_phone/"+encodeURIComponent(numbers[0])+"/",{headers,redirect:"manual",signal:AbortSignal.timeout(10000)});
-      if(!lookup.ok){state="lookup_failed";continue}
-      const sub=await lookup.json();const sid=String(sub.id||"");
-      if(!/^[a-zA-Z0-9_-]{1,80}$/.test(sid)){state="contact_missing";continue}
-      const send=await fetch(base+"/subscriber/"+encodeURIComponent(sid)+"/send_flow/",{method:"POST",headers,body:JSON.stringify({flow}),redirect:"manual",signal:AbortSignal.timeout(10000)});
-      state=send.ok?"sent":"send_uncertain";
-     }catch{state="send_uncertain"}
-     finally{await env.DB.prepare("UPDATE club_whatsapp_mission_dispatch SET state=?,updated_at=CURRENT_TIMESTAMP WHERE member_id=? AND mission_id=? AND rule_key=?").bind(state,member.id,String(m.id),ruleKey).run();
-      await logWhatsapp(env.DB,{source:'mission',unit,member:member.id,name:[member.first_name,member.last_name].filter(Boolean).join(' '),phone:numbers[0],flow,label:'Missão: '+String(m.name||m.title||m.id).slice(0,80),status:state==='sent'?'sent':'failed',error:state==='sent'?null:'MISSAO_'+state.toUpperCase()})}
+     // Não envia aqui: entra na fila do motor único do WhatsApp (1 por minuto).
+     await queueMissionWhatsapp(env.DB,{memberId:member.id,missionId:m.id,ruleKey,flow,payload:{unit,evoId:String(evoId),memberId:member.id,name:[member.first_name,member.last_name].filter(Boolean).join(' '),flow,text:null,label:'Missão: '+String(m.name||m.title||m.id).slice(0,80)}});
     }
    }
   }
