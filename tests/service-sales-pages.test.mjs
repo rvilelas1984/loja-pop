@@ -1,7 +1,7 @@
 // Sincronização agendada de vendas: lê várias páginas de 100 no mesmo horário (antes lia só 1).
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {scheduledServiceSales,SALES_PAGES_PER_RUN} from '../lib/service-sales-sync.mjs';
+import {scheduledServiceSales,serviceSalesAdmin,SALES_PAGES_PER_RUN} from '../lib/service-sales-sync.mjs';
 const sql=new DatabaseSync(':memory:');
 const stmt=(q,a=[])=>({bind:(...v)=>stmt(q,v),first:async()=>sql.prepare(q).get(...a)||null,all:async()=>({results:sql.prepare(q).all(...a)}),
  run:async()=>{const r=sql.prepare(q).run(...a);return {meta:{changes:Number(r.changes)}}}});
@@ -22,4 +22,9 @@ const run=sql.prepare('SELECT status,next_skip,requests FROM evo_service_sales_s
 assert.deepEqual({...run},{status:'done',next_skip:230,requests:3});
 assert.equal(sql.prepare("SELECT COUNT(*) n FROM evo_member_contract_sales WHERE start_date LIKE '2027-01-11%'").get().n,230);
 assert.ok(SALES_PAGES_PER_RUN>=3);
+// Central de Automação: o histórico vem linha a linha (últimas execuções).
+const res=await serviceSalesAdmin(new Request('https://x.test/admin/service-sales?unit=bike'),env,new URL('https://x.test/admin/service-sales?unit=bike'),async()=>({}));
+const body=await res.json();
+assert.equal(body.ok,true);assert.ok(Array.isArray(body.runs));
+assert.deepEqual(body.runs.map(r=>[r.status,r.saved,r.requests]),[['done',0,3]]);
 console.log('PASS service-sales-pages');
