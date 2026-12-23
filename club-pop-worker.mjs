@@ -1,6 +1,6 @@
 import {removePopLiveDevice,ensureDeviceRemovedColumn,syncBikeReference} from "./lib/pop-live-device-remove.mjs";
 import { claimMissionPopCredit, missionPopCreditReward } from './lib/mission-pop-credit.mjs';
-import { isLoyalty, loyaltyWindow, loyaltyRewardError, loyaltyProgress, loyaltyEligible } from './lib/loyalty-mission.mjs';
+import { isLoyalty, loyaltyWindow, loyaltyRewardError, loyaltyProgress, loyaltyEligible, loyaltyAfterAttendance } from './lib/loyalty-mission.mjs';
 import {freeBikes,freeStart,freeGo,freeFinish,freeShare} from "./lib/pop-free.mjs";
 import {listWorkouts,saveWorkout,deleteWorkout} from "./lib/pop-free-workouts.mjs";
 import {accessState,requestAccess,hasRelease,useRelease,chooseIndividual,chooseGroup,adminList as freeAccessList,adminMember as freeAccessMember,adminRelease as freeAccessRelease,adminCancel as freeAccessCancel} from "./lib/pop-free-access.mjs";
@@ -1127,14 +1127,15 @@ async function runScheduledAttendanceSync(env,forceUnit=null,forceKey=null,force
       for(let i=0;i<futureStatements.length;i+=40)await env.DB.batch(futureStatements.slice(i,i+40));
       const unique=[...new Map(sessions.map(x=>[x.id,x])).values()];classesFound=unique.length;
       let done=new Set();if(unique.length){const ids=unique.map(x=>x.id),q=await env.DB.prepare("SELECT id_activity_session FROM evo_attendance_sessions WHERE unit=? AND status='done' AND id_activity_session IN ("+ids.map(()=>"?").join(",")+")").bind(unit,...ids).all();done=new Set((q.results||[]).map(x=>String(x.id_activity_session)))}
-      const pending=unique.filter(x=>!done.has(x.id));newClasses=pending.length;
+      const pending=unique.filter(x=>!done.has(x.id));newClasses=pending.length;const presentIds=new Set();
       for(const s of pending){const dr=await evo("https://evo-integracao-api.w12app.com.br/api/v1/activities/schedule/detail?idActivitySession="+encodeURIComponent(s.id),"checkin_detail");if(!dr.ok)throw new Error("EVO_DETALHE_HTTP_"+dr.status);const payload=await dr.json(),d=Array.isArray(payload)&&payload.length===1?payload[0]:payload;if(!d||String(d.idActivitySession)!==s.id||![4,6].includes(Number(d.status))||!Array.isArray(d.enrollments))throw new Error("DETALHE_AULA_INVALIDO");
         const mt=String(d.startTime||"").trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i);if(!mt)throw new Error("HORARIO_AULA_INVALIDO");let h=Number(mt[1]);if(mt[3])h=h%12+(mt[3].toUpperCase()==="PM"?12:0);const st=String(h).padStart(2,"0")+":"+mt[2],stm=[],absenceStatements=[];if(!attendanceClassFinished(date,st,now))continue;
         for(const e of d.enrollments){if(e.removed===true||!Number.isSafeInteger(e.idMember)||e.idMember<=0)continue;
-        const state=Number(e.status);if(e.status!==null&&e.status!==undefined&&[0,1,2].includes(state)){absenceStatements.push(env.DB.prepare("INSERT INTO evo_member_attendance_states(unit,evo_member_id,id_activity_session,attendance_date,start_time,activity_name,evo_status,justified_absence,raw_json,synced_at) VALUES(?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(unit,evo_member_id,id_activity_session) DO UPDATE SET attendance_date=excluded.attendance_date,start_time=excluded.start_time,activity_name=excluded.activity_name,evo_status=excluded.evo_status,justified_absence=excluded.justified_absence,raw_json=excluded.raw_json,synced_at=CURRENT_TIMESTAMP").bind(unit,String(e.idMember),s.id,date,st,String(d.name||""),state,state===2?1:0,JSON.stringify({...e,idActivity:d.idActivity,isReplacement:e.replacement})));}if(e.status!==0)continue;const mid=String(e.idMember),x={id:mid,date,startTime:st,activity:String(d.name||"").slice(0,200),idActivitySession:s.id,presenca:true,isFinalized:true};stm.push(env.DB.prepare("INSERT OR REPLACE INTO evo_member_attendance(unit,evo_member_id,attendance_key,attendance_date,start_time,activity_name,id_activity_session,raw_json,synced_at) VALUES(?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)").bind(unit,mid,s.id,date,st,x.activity,s.id,JSON.stringify(x)))}
+        const state=Number(e.status);if(e.status!==null&&e.status!==undefined&&[0,1,2].includes(state)){absenceStatements.push(env.DB.prepare("INSERT INTO evo_member_attendance_states(unit,evo_member_id,id_activity_session,attendance_date,start_time,activity_name,evo_status,justified_absence,raw_json,synced_at) VALUES(?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(unit,evo_member_id,id_activity_session) DO UPDATE SET attendance_date=excluded.attendance_date,start_time=excluded.start_time,activity_name=excluded.activity_name,evo_status=excluded.evo_status,justified_absence=excluded.justified_absence,raw_json=excluded.raw_json,synced_at=CURRENT_TIMESTAMP").bind(unit,String(e.idMember),s.id,date,st,String(d.name||""),state,state===2?1:0,JSON.stringify({...e,idActivity:d.idActivity,isReplacement:e.replacement})));}if(e.status!==0)continue;const mid=String(e.idMember);presentIds.add(mid);const x={id:mid,date,startTime:st,activity:String(d.name||"").slice(0,200),idActivitySession:s.id,presenca:true,isFinalized:true};stm.push(env.DB.prepare("INSERT OR REPLACE INTO evo_member_attendance(unit,evo_member_id,attendance_key,attendance_date,start_time,activity_name,id_activity_session,raw_json,synced_at) VALUES(?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)").bind(unit,mid,s.id,date,st,x.activity,s.id,JSON.stringify(x)))}
         if(stm.length)for(let i=0;i<stm.length;i+=40)await env.DB.batch(stm.slice(i,i+40));if(absenceStatements.length)for(let i=0;i<absenceStatements.length;i+=40)await env.DB.batch(absenceStatements.slice(i,i+40));saved+=stm.length;
         await env.DB.prepare("INSERT INTO evo_attendance_sessions(unit,id_activity_session,activity_date,start_time,activity_name,status,attendance_count,instructor_name,synced_at) VALUES(?,?,?,?,?, 'done',?,?,CURRENT_TIMESTAMP) ON CONFLICT(unit,id_activity_session) DO UPDATE SET activity_date=excluded.activity_date,start_time=excluded.start_time,activity_name=excluded.activity_name,status='done',attendance_count=excluded.attendance_count,instructor_name=COALESCE(excluded.instructor_name,evo_attendance_sessions.instructor_name),synced_at=CURRENT_TIMESTAMP").bind(unit,s.id,date,st,String(d.name||"").slice(0,200),stm.length,attendanceInstructorName(d)).run();
       }
+      if(presentIds.size)diagnostic.loyalty=await loyaltyAttendanceHook(env,unit,[...presentIds]);
       if(unit==="bike")await syncBikeFutureWeeks(env,date,evo);
       await env.DB.prepare("UPDATE evo_sync_schedule_runs SET status='done',detail=?,updated_at=CURRENT_TIMESTAMP WHERE unit=? AND kind='attendance' AND scheduled_minute=?").bind(JSON.stringify({date,requests,classesFound,newClasses,presencesSaved:saved,diagnostic}).slice(0,1000),unit,dueKey).run();
     }catch(e){await env.DB.prepare("UPDATE evo_sync_schedule_runs SET status='failed',detail=?,updated_at=CURRENT_TIMESTAMP WHERE unit=? AND kind='attendance' AND scheduled_minute=?").bind(JSON.stringify({date,requests,classesFound,newClasses,presencesSaved:saved,error:String(e.message||e)}).slice(0,1000),unit,dueKey).run()}
@@ -6654,6 +6655,48 @@ export default clubPopWorker;
 // =========================================================
 // CLUB POP CAMPAIGNS / MISSIONS
 // =========================================================
+// Missão Fidelidade: depois da sincronização de presenças, entrega o Pop Crédito de quem completou o
+// cartão do mês e dispara o fluxo de WhatsApp configurado (ChatPro). Sem chamadas à EVO.
+async function loyaltyAttendanceHook(env,unit,evoIds){
+ try{
+  if(!["bike","gym"].includes(unit)||!evoIds?.length)return null;
+  const content=await clubContent(env),today=localToday();
+  const missions=(content.missionList||[]).filter(m=>isLoyalty(m)&&m.status==="Ativo"&&(m.unit===unit||m.unit==="club"));
+  if(!missions.length)return null;
+  let chat=null;
+  const chatpro=async()=>{
+   if(chat)return chat;chat={ok:false};
+   const config=await env.DB.prepare("SELECT api_key_cipher,base_url,enabled,enabled_units FROM club_chatpro_config WHERE id=1").first();
+   let allowedUnits=["bike"];try{allowedUnits=JSON.parse(config?.enabled_units||'["bike"]')}catch{}
+   if(!Array.isArray(allowedUnits)||!allowedUnits.includes(unit))return chat;
+   if(!config?.enabled||!config.api_key_cipher||!chatproSafeApiUrl(config.base_url)||!env.MERCADOPAGO_CONFIG_ENCRYPTION_KEY)return chat;
+   const keyBytes=Uint8Array.from(atob(env.MERCADOPAGO_CONFIG_ENCRYPTION_KEY),c=>c.charCodeAt(0));if(keyBytes.length!==32)return chat;
+   const cryptoKey=await crypto.subtle.importKey("raw",keyBytes,"AES-GCM",false,["decrypt"]);
+   const [iv,body]=config.api_key_cipher.split(".");
+   const key=new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:Uint8Array.from(atob(iv),c=>c.charCodeAt(0)),additionalData:new TextEncoder().encode("chatpro:config")},cryptoKey,Uint8Array.from(atob(body),c=>c.charCodeAt(0))));
+   chat={ok:true,base:config.base_url.replace(/\/$/,""),headers:{"API-KEY":key,"Accept":"application/json","Content-Type":"application/json"}};return chat;
+  };
+  const sendFlow=async(member,evoId,mission,flow)=>{
+   const master=await env.DB.prepare("SELECT contacts_json FROM evo_member_master WHERE unit=? AND evo_member_id=? LIMIT 1").bind(unit,String(evoId)).first();
+   const numbers=[...new Set(evoContacts(master?.contacts_json).filter(c=>String(c.contactType).toLowerCase()==="cellphone").map(c=>{const raw=String(c.description||"").replace(/\D/g,""),ddi=String(c.ddi||"").replace(/\D/g,"");const n=raw.startsWith("55")?raw:(ddi==="55"?"55"+raw:"55"+raw);return /^55\d{10,11}$/.test(n)?n:null}).filter(Boolean))];
+   let state="send_uncertain";
+   try{
+    if(numbers.length!==1)state=numbers.length?"phone_ambiguous":"phone_missing";
+    else{const c=await chatpro();
+     if(!c.ok)state="chatpro_off";
+     else{const lookup=await fetch(c.base+"/subscriber/get_by_phone/"+encodeURIComponent(numbers[0])+"/",{headers:c.headers,redirect:"manual",signal:AbortSignal.timeout(10000)});
+      if(!lookup.ok)state="lookup_failed";
+      else{const sub=await lookup.json();const sid=String(sub.id||"");
+       if(!/^[a-zA-Z0-9_-]{1,80}$/.test(sid))state="contact_missing";
+       else{const send=await fetch(c.base+"/subscriber/"+encodeURIComponent(sid)+"/send_flow/",{method:"POST",headers:c.headers,body:JSON.stringify({flow}),redirect:"manual",signal:AbortSignal.timeout(10000)});state=send.ok?"sent":"send_uncertain"}}}}
+   }catch{state="send_uncertain"}
+   await logWhatsapp(env.DB,{source:'mission',unit,member:member.id,name:[member.first_name,member.last_name].filter(Boolean).join(' '),phone:numbers[0]||null,flow,label:'Missão Fidelidade: '+String(mission.name||mission.id).slice(0,80),status:state==='sent'?'sent':'failed',error:state==='sent'?null:'MISSAO_'+state.toUpperCase()});
+   return state;
+  };
+  const grant=(member,windowed,goal,n)=>claimMissionPopCredit(env.DB,{member,mission:windowed,goal,today,progress:async()=>n});
+  return await loyaltyAfterAttendance(env.DB,{unit,evoIds,missions,today,grant,sendFlow});
+ }catch(e){console.error("LOYALTY_ATTENDANCE_HOOK",String(e?.message||e));return null}
+}
 // WhatsApp mission events: D1-only, opt-in test allowlist, no EVO calls.
 async function clubMissionWhatsappEvent(env,member,unit,event){
  try{
