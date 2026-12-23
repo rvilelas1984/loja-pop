@@ -1,6 +1,6 @@
 import {removePopLiveDevice,ensureDeviceRemovedColumn,syncBikeReference} from "./lib/pop-live-device-remove.mjs";
 import { claimMissionPopCredit, missionPopCreditReward } from './lib/mission-pop-credit.mjs';
-import { isLoyalty, loyaltyWindow, loyaltyRewardError, loyaltyProgress, loyaltyEligible, loyaltyAfterAttendance } from './lib/loyalty-mission.mjs';
+import { isLoyalty, loyaltyWindow, loyaltyRewardError, loyaltyProgress, loyaltyEligible, loyaltyAfterAttendance, loyaltyStreakClaim } from './lib/loyalty-mission.mjs';
 import {freeBikes,freeStart,freeGo,freeFinish,freeShare} from "./lib/pop-free.mjs";
 import {listWorkouts,saveWorkout,deleteWorkout} from "./lib/pop-free-workouts.mjs";
 import {accessState,requestAccess,hasRelease,useRelease,chooseIndividual,chooseGroup,adminList as freeAccessList,adminMember as freeAccessMember,adminRelease as freeAccessRelease,adminCancel as freeAccessCancel} from "./lib/pop-free-access.mjs";
@@ -6524,6 +6524,7 @@ if(url.pathname==="/admin/pix-refund"&&request.method==="POST"){
         const member=await authenticatedMember(request,env); if(!member)return json({ok:false,error:"NAO_AUTORIZADO"},401);
         const body=await readJson(request),missionKey=String(body.missionId||""),goalKey=String(body.goalId||"");
         let mission=await clubContentItem(env,"mission",missionKey); if(!mission)return json({ok:false,error:"MISSAO_NAO_ENCONTRADA"},404);
+        if(isLoyalty(mission)&&goalKey==="streak"){const r=await loyaltyStreakClaim(env.DB,member,mission,localToday());return json(r,r.ok?200:r.status||409)}
         const goal=(mission.goals||[]).find(x=>String(x.id)===goalKey); if(!goal)return json({ok:false,error:"META_NAO_ENCONTRADA"},404);
         if(isLoyalty(mission)){ // Missão Fidelidade: vale o mês de hoje, um carimbo por dia, um prêmio por mês.
           const le=loyaltyRewardError(goal);if(le)return json({ok:false,error:le},409);
