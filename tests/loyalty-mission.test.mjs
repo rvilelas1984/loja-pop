@@ -66,7 +66,12 @@ const html=st=>win2.ClubMissionCard.render(mission,{challengeProgress:{fid:st}},
 let h=html({month:'2026-12',stamps:3,need:4,claimed:false});
 assert.match(h,/★ CARTÃO FIDELIDADE ★/);assert.match(h,/Faltam <b[^>]*>1<\/b>/);assert.equal((h.match(/🚲<\/div>/g)||[]).length,3);assert.doesNotMatch(h,/mc-claim/);
 h=html({month:'2026-12',stamps:4,need:4,claimed:false});assert.match(h,/class="mc-claim" data-mission="fid" data-goal="goal-1"/);assert.match(h,/RESGATAR 1 POP CRÉDITO</);
-h=html({month:'2026-12',stamps:4,need:4,claimed:true});assert.match(h,/recomeça em 1º de janeiro/);assert.doesNotMatch(h,/mc-claim/);
+h=html({month:'2026-12',stamps:4,need:4,claimed:true});assert.match(h,/recomeça em 1º de janeiro/);
+// Compartilhar: só com o cartão completo, com os dados do cartão.
+assert.match(h,/class="mc-loy-share" data-share="\{&quot;days&quot;:4,&quot;need&quot;:4,&quot;mi&quot;:11,/);
+assert.doesNotMatch(html({month:'2026-12',stamps:3,need:4,claimed:false}),/mc-loy-share/);
+assert.match(html({month:'2026-12',stamps:4,need:4,claimed:false}),/class="mc-claim" data-mission="fid" data-goal="goal-1" data-share="/);
+assert.doesNotMatch(h,/mc-claim/);
 h=win2.ClubMissionCard.render(mission,{challengeProgress:{fid:{month:'2026-12',stamps:4,need:4}}},{},{});assert.match(h,/href="\/missoes.html"/);
 
 // Worker: a fidelidade passa pela janela do mês, prêmio e elegibilidade antes do resgate.
