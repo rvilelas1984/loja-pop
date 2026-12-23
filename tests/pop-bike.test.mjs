@@ -1,6 +1,6 @@
 import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
-import {sellPrizeGrantsAtEvo,DEFAULT_PRIZE_EVO_SERVICE_ID,cancelHoursFor,cancelInfo,isHoliday,hhmm,syncGrants,grantForOrder,sellGrantAtEvo,listEvoSales,cancelEvoSale,markEvoSaleDeleted,creditOrders,adminCancelBooking,creditBalance,book,cancel,schedule,room,popBikeRoute,ensurePopBikeTables,serviceCredits,startsAt,bookingMessage} from '../lib/pop-bike.mjs';
+import {grantEvoServiceId,sellPrizeGrantsAtEvo,DEFAULT_PRIZE_EVO_SERVICE_ID,cancelHoursFor,cancelInfo,isHoliday,hhmm,syncGrants,grantForOrder,sellGrantAtEvo,listEvoSales,cancelEvoSale,markEvoSaleDeleted,creditOrders,adminCancelBooking,creditBalance,book,cancel,schedule,room,popBikeRoute,ensurePopBikeTables,serviceCredits,startsAt,bookingMessage} from '../lib/pop-bike.mjs';
 
 const sql=new DatabaseSync(':memory:');
 sql.exec(`CREATE TABLE club_pix_orders(id TEXT PRIMARY KEY,member_id INTEGER,unit TEXT,item_type TEXT,item_id TEXT,item_name TEXT,status TEXT,currency_quantity INTEGER DEFAULT 0,external_state TEXT DEFAULT 'none',created_at TEXT DEFAULT CURRENT_TIMESTAMP,updated_at TEXT DEFAULT CURRENT_TIMESTAMP);`);
@@ -291,6 +291,10 @@ console.log('pop-bike evo sale cancel tests passed');
  const r=await sellPrizeGrantsAtEvo(DB,evo4,async sid=>sid==='svc-am'?30047:null,{now:NOW});
  assert.deepEqual(r,['sold','sold','sold']);
  assert.deepEqual(sold.map(x=>[x.idService,x.serviceValue,x.memberData.idMember]),[[DEFAULT_PRIZE_EVO_SERVICE_ID,0,777],[DEFAULT_PRIZE_EVO_SERVICE_ID,0,777],[30047,0,777]]);
+ // Serviço escolhido direto do catálogo da EVO ('evo:<id>').
+ sql.prepare("INSERT INTO pop_credit_grants(id,member_id,unit,order_id,service_id,service_name,credits) VALUES('mission:10:z:g:2026-12',10,'bike',NULL,'evo:30100','Prêmio de missão',1)").run();
+ assert.deepEqual(await sellPrizeGrantsAtEvo(DB,evo4,async()=>null,{now:NOW}),['sold']);assert.equal(sold.at(-1).idService,30100);
+ assert.equal(await grantEvoServiceId('evo:22416',null),22416);assert.equal(await grantEvoServiceId('svc-am',async s=>s==='svc-am'?30047:null),30047);
  assert.deepEqual(await sellPrizeGrantsAtEvo(DB,evo4,async()=>null,{now:NOW}),[],'never sold twice');
- assert.equal(sql.prepare("SELECT count(*) n FROM pop_bike_evo_sales WHERE grant_id LIKE 'mission:10:%' AND state='sold'").get().n,3);}
+ assert.equal(sql.prepare("SELECT count(*) n FROM pop_bike_evo_sales WHERE grant_id LIKE 'mission:10:%' AND state='sold'").get().n,4);}
 console.log('pop-bike central tests passed');

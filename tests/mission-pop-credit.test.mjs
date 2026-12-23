@@ -18,6 +18,7 @@ let calls=0;const progress=v=>async()=>{calls++;return v};
 
 assert.deepEqual(missionPopCreditReward(goal),{credits:2,days:30,serviceId:null});
 assert.equal(missionPopCreditReward({rewards:[{type:'pop_credit',amount:1,days:30,serviceId:'svc-x'}]}).serviceId,'svc-x');
+assert.equal(missionPopCreditReward({rewards:[{type:'pop_credit',amount:1,days:30,evoServiceId:'30100'}]}).serviceId,'evo:30100');
 assert.equal(missionPopCreditReward({rewards:[{type:'voucher',rewardId:'bike:1'}]}),null);
 assert.equal(missionPopCreditReward({rewards:[{type:'pop_credit',amount:1},{type:'fitcoins',amount:10}]}).invalid,'POP_CREDITO_DEVE_SER_UNICO_PREMIO_DA_META');
 assert.equal(missionPopCreditReward({rewards:[{type:'pop_credit',amount:21}]}).invalid,'POP_CREDITO_QUANTIDADE_INVALIDA');
