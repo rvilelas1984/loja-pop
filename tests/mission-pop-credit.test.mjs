@@ -16,7 +16,8 @@ const mission={id:'m1',name:'Natal Pop',unit:'bike',status:'Ativo',start:'2026-1
 const goal={id:'goal-1',value:8,rewardType:'pop_credit',rewards:[{type:'pop_credit',amount:2,days:30}]};
 let calls=0;const progress=v=>async()=>{calls++;return v};
 
-assert.deepEqual(missionPopCreditReward(goal),{credits:2,days:30});
+assert.deepEqual(missionPopCreditReward(goal),{credits:2,days:30,serviceId:null});
+assert.equal(missionPopCreditReward({rewards:[{type:'pop_credit',amount:1,days:30,serviceId:'svc-x'}]}).serviceId,'svc-x');
 assert.equal(missionPopCreditReward({rewards:[{type:'voucher',rewardId:'bike:1'}]}),null);
 assert.equal(missionPopCreditReward({rewards:[{type:'pop_credit',amount:1},{type:'fitcoins',amount:10}]}).invalid,'POP_CREDITO_DEVE_SER_UNICO_PREMIO_DA_META');
 assert.equal(missionPopCreditReward({rewards:[{type:'pop_credit',amount:21}]}).invalid,'POP_CREDITO_QUANTIDADE_INVALIDA');
@@ -54,4 +55,8 @@ assert.equal(r2.expiresAt,null);assert.equal((await creditBalance(DB,member,NOW)
 // Worker usa o prêmio antes dos outros tipos.
 const w=readFileSync(new URL('../club-pop-worker.mjs',import.meta.url),'utf8');
 assert.ok(w.indexOf('if(missionPopCreditReward(goal))')>0&&w.indexOf('if(missionPopCreditReward(goal))')<w.indexOf('if(mission.type==="challenge"&&goal.rewardType==="fitcoins")'));
+// O serviço escolhido na missão fica no crédito: na reserva ele é vendido zerado na EVO.
+{const g2={...goal,id:'goal-svc',rewards:[{type:'pop_credit',amount:1,days:30,serviceId:'service-checkin'}]};
+ const r2=await claimMissionPopCredit(DB,{member,mission,goal:g2,today,now:NOW,progress:progress(99)});assert.equal(r2.claimed,true);
+ assert.equal(sql.prepare("SELECT service_id FROM pop_credit_grants WHERE id LIKE '%goal-svc%'").get().service_id,'service-checkin');}
 console.log('PASS mission-pop-credit');
