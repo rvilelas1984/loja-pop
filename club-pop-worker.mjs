@@ -1364,10 +1364,10 @@ const clubPopWorker = {
       }
 
       // Imagem de parabéns da Missão Fidelidade (WhatsApp): pública, nome aleatório (UUID); apagada após 7 dias.
-      if(request.method==="GET"&&/^\/loyalty-wa\/img\/[0-9a-f-]{36}\.png$/.test(url.pathname)){
+      if(request.method==="GET"&&/^\/loyalty-wa\/img\/[0-9a-f-]{36}\.(jpg|png)$/.test(url.pathname)){
         const obj=env.MEDIA_BUCKET?await env.MEDIA_BUCKET.get("loyalty-wa/"+url.pathname.slice("/loyalty-wa/img/".length)):null;
         if(!obj)return new Response("Not found",{status:404});
-        return new Response(obj.body,{headers:{"Content-Type":"image/png","Cache-Control":"public, max-age=604800","X-Content-Type-Options":"nosniff"}});
+        return new Response(obj.body,{headers:{"Content-Type":obj.httpMetadata?.contentType||"image/jpeg","Cache-Control":"public, max-age=604800","X-Content-Type-Options":"nosniff"}});
       }
       // Imagem de parabéns do vencedor da aula (WhatsApp): pública, com nome aleatório de 32 caracteres.
       if(request.method==="GET"&&/^\/pop-live-win\/img\/[0-9a-f]{32}\.(jpg|png)$/.test(url.pathname)){
@@ -6711,8 +6711,8 @@ async function missionWhatsappImage(env,c,sid,payload,phone){
  try{
   if(!env.MEDIA_BUCKET)throw Error('ARMAZENAMENTO_INDISPONIVEL');
   const kit=await loadLoyaltyWaKit(async name=>{const r=await fetch(LOYALTY_WA_KIT_BASE+name+"?v=1",{signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('KIT_IMAGEM_'+r.status);return new Uint8Array(await r.arrayBuffer())});
-  const png=await renderLoyaltyWaImage(kit,payload.image),file=crypto.randomUUID()+".png";
-  await env.MEDIA_BUCKET.put("loyalty-wa/"+file,png,{httpMetadata:{contentType:"image/png",cacheControl:"public, max-age=604800"}});
+  const jpg=await renderLoyaltyWaImage(kit,payload.image),file=crypto.randomUUID()+".jpg";
+  await env.MEDIA_BUCKET.put("loyalty-wa/"+file,jpg,{httpMetadata:{contentType:"image/jpeg",cacheControl:"public, max-age=604800"}});
   const send=type=>fetch(c.base+"/subscriber/"+encodeURIComponent(sid)+"/send_message/",{method:"POST",headers:c.headers,body:JSON.stringify({type,value:LOYALTY_WA_IMG_BASE+file}),redirect:"manual",signal:AbortSignal.timeout(15000)});
   let r=await send("image");if(!r.ok)r=await send("file");
   await logWhatsapp(env.DB,{...entry,status:r.ok?'sent':'failed',error:r.ok?null:'IMAGEM_HTTP_'+r.status});

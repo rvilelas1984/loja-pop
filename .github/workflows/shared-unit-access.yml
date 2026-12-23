@@ -29,6 +29,7 @@ on:
       - 'lib/loyalty-message.mjs'
       - 'lib/mission-whatsapp-queue.mjs'
       - 'lib/loyalty-wa-image.mjs'
+      - 'lib/jpeg-encode.mjs'
       - 'lib/whatsapp-image-cleanup.mjs'
       - 'fidelidade-wa/**'
       - 'tests/loyalty-wa-image.test.mjs'
