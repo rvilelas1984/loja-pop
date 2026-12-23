@@ -27,6 +27,8 @@ on:
       - 'lib/loyalty-streak.mjs'
       - 'lib/mission-admin-panel.mjs'
       - 'lib/loyalty-message.mjs'
+      - 'lib/mission-whatsapp-queue.mjs'
+      - 'lib/journey-engine.mjs'
       - 'tests/mission-admin-panel.test.mjs'
       - 'tests/loyalty-mission.test.mjs'
       - 'lib/loyalty-mission.mjs'

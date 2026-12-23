@@ -1,3 +1,4 @@
+import {missionQueueTick} from '../lib/mission-whatsapp-queue.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -84,35 +85,40 @@ assert.ok(at('if(isLoyalty(mission))return json(await loyaltyProgress(')>0);
 sql.exec("CREATE TABLE members(id INTEGER PRIMARY KEY,first_name TEXT,last_name TEXT,evo_member_id TEXT,gym_client_id TEXT)");
 sql.exec("INSERT INTO members VALUES(20,'Ana','Teste','777',NULL)");
 const ana={id:20,evo_member_id:'777'};
-const fev={...mission,id:'fid2',goals:[{id:'goal-1',value:3,rewards:[{type:'pop_credit',amount:1,days:30}]}],whatsappRules:[{enabled:true,event:'presence',threshold:3,flowId:'55'}]};
-const sent=[];const sendFlow=async(member,evoId,m,flow)=>{sent.push([member.id,evoId,m.id,flow]);return 'sent'};
+const fev={...mission,id:'fid2',goals:[{id:'goal-1',value:3,rewards:[{type:'pop_credit',amount:1,days:30}]}],whatsappRules:[{enabled:true,event:'presence',threshold:3,flowId:'55'}],loyaltyMessage:{enabled:false}};
+// O gancho só põe na fila; o motor único do WhatsApp envia (aqui: drain).
+const sent=[];let sendResult='sent';const sender=async(p)=>{sent.push([p.memberId,p.evoId,p.flow]);return sendResult};
+const drain=async()=>{let n=0;while(await missionQueueTick(DB,sender,new Date()))n++;return n};
 const grant=(member,w,goal,n)=>claimMissionPopCredit(DB,{member,mission:w,goal,today:w.start,now:Date.parse(w.start+'T12:00:00Z'),progress:async()=>n});
-const tick=(ids,day='2027-02-10',missions=[fev])=>loyaltyAfterAttendance(DB,{unit:'bike',evoIds:ids,missions,today:day,grant,sendFlow});
+const tick=(ids,day='2027-02-10',missions=[fev])=>loyaltyAfterAttendance(DB,{unit:'bike',evoIds:ids,missions,today:day,grant});
 const a2=(d,k)=>sql.prepare("INSERT INTO evo_member_attendance(unit,evo_member_id,attendance_key,attendance_date) VALUES('bike','777',?,?)").run(k,d);
 a2('2027-02-02T07:00:00','f1');a2('2027-02-05T07:00:00','f2');
-let t=await tick(['777']);assert.deepEqual(t,{granted:0,sent:0,skipped:0});assert.equal(sent.length,0);
+let t=await tick(['777']);assert.deepEqual(t,{granted:0,queued:0,skipped:0});await drain();assert.equal(sent.length,0);
 a2('2027-02-10T07:00:00','f3');a2('2027-02-10T19:00:00','f4'); // 3º dia (duas aulas no mesmo dia = 1 carimbo)
 t=await tick(['777','999999']);
-assert.deepEqual(t,{granted:1,sent:1,skipped:0});assert.deepEqual(sent,[[20,'777','fid2',55]]);
+assert.deepEqual(t,{granted:1,queued:1,skipped:0});assert.equal(sent.length,0,'nada sai direto do gancho');
+assert.equal(sql.prepare("SELECT state FROM club_whatsapp_mission_dispatch WHERE mission_id='fid2'").get().state,'queued');
+assert.equal(await drain(),1);assert.deepEqual(sent,[[20,'777',55]]);
 assert.equal((await creditBalance(DB,ana,Date.parse('2027-02-10T12:00:00Z'))).balance,1,'crédito já no saldo antes da mensagem');
 assert.equal((await loyaltyProgress(DB,ana,fev,'2027-02-10')).claimed,true);
 // Próxima sincronização no mesmo mês: não manda de novo nem duplica o crédito.
-a2('2027-02-12T07:00:00','f5');t=await tick(['777'],'2027-02-12');assert.deepEqual(t,{granted:0,sent:0,skipped:0});assert.equal(sent.length,1);
+a2('2027-02-12T07:00:00','f5');t=await tick(['777'],'2027-02-12');assert.deepEqual(t,{granted:0,queued:0,skipped:0});await drain();assert.equal(sent.length,1);
 assert.equal((await creditBalance(DB,ana,Date.parse('2027-02-12T12:00:00Z'))).balance,1);
 // Março: novo cartão, nova mensagem.
 for(const [i,d] of ['2027-03-01','2027-03-03','2027-03-04'].entries())a2(d+'T07:00:00','m'+i);
-t=await tick(['777'],'2027-03-04');assert.deepEqual(t,{granted:1,sent:1,skipped:0});assert.equal(sent.length,2);
+t=await tick(['777'],'2027-03-04');assert.deepEqual(t,{granted:1,queued:1,skipped:0});await drain();assert.equal(sent.length,2);
 // Sem fluxo configurado: o crédito entra mesmo assim, sem mensagem.
 sql.exec("INSERT INTO members VALUES(21,'Bia','Teste','778',NULL)");
 for(const [i,d] of ['2027-03-01','2027-03-02','2027-03-03'].entries())sql.prepare("INSERT INTO evo_member_attendance(unit,evo_member_id,attendance_key,attendance_date) VALUES('bike','778',?,?)").run('b'+i,d+'T07:00:00');
-t=await tick(['778'],'2027-03-04',[{...fev,id:'fid3',whatsappRules:[]}]);assert.deepEqual(t,{granted:1,sent:0,skipped:0});assert.equal(sent.length,2);
+t=await tick(['778'],'2027-03-04',[{...fev,id:'fid3',whatsappRules:[]}]);assert.deepEqual(t,{granted:1,queued:0,skipped:0});await drain();assert.equal(sent.length,2);
 // Não elegível: nem crédito nem mensagem.
-t=await tick(['778'],'2027-03-04',[{...fev,id:'fid4',eligibility:'selected',contracts:['bike:1']}]);assert.deepEqual(t,{granted:0,sent:0,skipped:1});
+t=await tick(['778'],'2027-03-04',[{...fev,id:'fid4',eligibility:'selected',contracts:['bike:1']}]);assert.deepEqual(t,{granted:0,queued:0,skipped:1});
 // Prêmio voucher: só a mensagem (o voucher continua sendo resgatado no app).
-t=await tick(['778'],'2027-03-04',[{...fev,id:'fid5',goals:[{id:'goal-1',value:3,rewards:[{type:'voucher',rewardId:'bike:9'}]}]}]);assert.deepEqual(t,{granted:0,sent:1,skipped:0});
+t=await tick(['778'],'2027-03-04',[{...fev,id:'fid5',goals:[{id:'goal-1',value:3,rewards:[{type:'voucher',rewardId:'bike:9'}]}]}]);assert.deepEqual(t,{granted:0,queued:1,skipped:0});await drain();
 // Falha no envio fica registrada e não repete.
-const failing=async()=>'lookup_failed';
-t=await loyaltyAfterAttendance(DB,{unit:'bike',evoIds:['778'],missions:[{...fev,id:'fid6'}],today:'2027-03-04',grant,sendFlow:failing});assert.equal(t.sent,0);
+sendResult='lookup_failed';
+t=await loyaltyAfterAttendance(DB,{unit:'bike',evoIds:['778'],missions:[{...fev,id:'fid6'}],today:'2027-03-04',grant});assert.equal(t.queued,1);
+assert.equal(await drain(),0,'falha antes do ChatPro não ocupa o minuto');sendResult='sent';
 assert.equal(sql.prepare("SELECT state FROM club_whatsapp_mission_dispatch WHERE mission_id='fid6'").get().state,'lookup_failed');
 // Worker chama o gancho depois de gravar as presenças da sincronização.
 assert.ok(w.indexOf('diagnostic.loyalty=await loyaltyAttendanceHook(env,unit,[...presentIds])')>w.indexOf('presentIds.add(mid)'));
