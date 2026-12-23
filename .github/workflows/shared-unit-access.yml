@@ -22,7 +22,11 @@ on:
       - 'tests/contract-sync-internal.test.mjs'
       - 'tests/student-sync-fail-release.test.mjs'
       - 'tests/reservation-invalid-session.test.mjs'
-      - 'tests/mission-pop-credit.test.mjs'
+      - 'tests/mission-pop-credit.test.mjs tests/loyalty-mission.test.mjs'
+      - 'tests/loyalty-mission.test.mjs'
+      - 'lib/loyalty-mission.mjs'
+      - 'club-mission-card.js'
+      - 'index.html'
       - 'lib/mission-pop-credit.mjs'
       - 'lib/pop-credit-admin.mjs'
       - 'admin-missoes.html'
@@ -47,4 +51,4 @@ jobs:
       - run: node --test tests/aula-experimental.test.mjs
       - run: node --test tests/evo-student-sync-placeholder.test.mjs
       - run: node --test tests/shared-unit-access.test.mjs tests/member-identity.test.mjs tests/promotion-eligibility.test.mjs tests/student-lucky-numbers.test.mjs tests/reservation-sync.test.mjs
-      - run: node --test tests/checkin-unit-race.test.mjs tests/checkin-highlights.test.mjs tests/checkin-mirror.test.mjs tests/checkin-layout.test.mjs tests/scheduled-isolation.test.mjs tests/contract-sync-internal.test.mjs tests/student-sync-fail-release.test.mjs tests/reservation-invalid-session.test.mjs tests/partner-media.test.mjs tests/mission-pop-credit.test.mjs
+      - run: node --test tests/checkin-unit-race.test.mjs tests/checkin-highlights.test.mjs tests/checkin-mirror.test.mjs tests/checkin-layout.test.mjs tests/scheduled-isolation.test.mjs tests/contract-sync-internal.test.mjs tests/student-sync-fail-release.test.mjs tests/reservation-invalid-session.test.mjs tests/partner-media.test.mjs tests/mission-pop-credit.test.mjs tests/loyalty-mission.test.mjs

@@ -1,5 +1,6 @@
 import {removePopLiveDevice,ensureDeviceRemovedColumn,syncBikeReference} from "./lib/pop-live-device-remove.mjs";
 import { claimMissionPopCredit, missionPopCreditReward } from './lib/mission-pop-credit.mjs';
+import { isLoyalty, loyaltyWindow, loyaltyRewardError, loyaltyProgress, loyaltyEligible } from './lib/loyalty-mission.mjs';
 import {freeBikes,freeStart,freeGo,freeFinish,freeShare} from "./lib/pop-free.mjs";
 import {listWorkouts,saveWorkout,deleteWorkout} from "./lib/pop-free-workouts.mjs";
 import {accessState,requestAccess,hasRelease,useRelease,chooseIndividual,chooseGroup,adminList as freeAccessList,adminMember as freeAccessMember,adminRelease as freeAccessRelease,adminCancel as freeAccessCancel} from "./lib/pop-free-access.mjs";
@@ -6503,6 +6504,7 @@ if(url.pathname==="/admin/pix-refund"&&request.method==="POST"){
       if(url.pathname==="/mission-redemptions/progress"&&request.method==="GET"){
         const member=await authenticatedMember(request,env);if(!member)return json({ok:false,error:"NAO_AUTORIZADO"},401);
         const mission=await clubContentItem(env,"mission",String(url.searchParams.get("mission")||""));
+        if(isLoyalty(mission))return json(await loyaltyProgress(env.DB,member,mission,localToday()));
         if(!mission||mission.type!=="challenge")return json({ok:false,error:"DESAFIO_NAO_ENCONTRADO"},404);
         const tasks=await challengeTaskProgress(env,member,mission);
         const goal=(mission.goals||[])[0],unit=String(mission.unit||"bike");
@@ -6520,8 +6522,14 @@ if(url.pathname==="/admin/pix-refund"&&request.method==="POST"){
       if (url.pathname === "/mission-redemptions/claim" && request.method === "POST") {
         const member=await authenticatedMember(request,env); if(!member)return json({ok:false,error:"NAO_AUTORIZADO"},401);
         const body=await readJson(request),missionKey=String(body.missionId||""),goalKey=String(body.goalId||"");
-        const mission=await clubContentItem(env,"mission",missionKey); if(!mission)return json({ok:false,error:"MISSAO_NAO_ENCONTRADA"},404);
+        let mission=await clubContentItem(env,"mission",missionKey); if(!mission)return json({ok:false,error:"MISSAO_NAO_ENCONTRADA"},404);
         const goal=(mission.goals||[]).find(x=>String(x.id)===goalKey); if(!goal)return json({ok:false,error:"META_NAO_ENCONTRADA"},404);
+        if(isLoyalty(mission)){ // Missão Fidelidade: vale o mês de hoje, um carimbo por dia, um prêmio por mês.
+          const le=loyaltyRewardError(goal);if(le)return json({ok:false,error:le},409);
+          const today=localToday();mission=loyaltyWindow(mission,today);
+          if(mission.status!=="Ativo"||today<mission.start||today>mission.end)return json({ok:false,error:"MISSAO_FORA_DO_PERIODO"},409);
+          if(!await loyaltyEligible(env.DB,member,mission,today))return json({ok:false,error:"ALUNO_NAO_ELEGIVEL"},403);
+        }
         // A mission with tiered rewards grants one final choice per student.
         if(mission.type==="presence" && (mission.goals||[]).length>1){
           await env.DB.prepare("CREATE TABLE IF NOT EXISTS club_mission_final_choice (member_id INTEGER NOT NULL,mission_id TEXT NOT NULL,period_key TEXT NOT NULL,goal_id TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(member_id,mission_id,period_key))").run();await ensureEventSourceCapture(env.DB,'club_mission_final_choice');
