@@ -8,12 +8,12 @@ import {missionQueueTick} from '../lib/mission-whatsapp-queue.mjs';
 const sql=new DatabaseSync(':memory:');
 sql.exec(`CREATE TABLE club_pix_orders(id TEXT PRIMARY KEY,member_id INTEGER,unit TEXT,item_type TEXT,item_id TEXT,item_name TEXT,status TEXT,amount_cents INTEGER DEFAULT 0,currency_quantity INTEGER DEFAULT 0,payment_mode TEXT,external_state TEXT DEFAULT 'none',created_at TEXT DEFAULT CURRENT_TIMESTAMP,updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE redemptions(id INTEGER PRIMARY KEY AUTOINCREMENT,member_id INTEGER,redemption_type TEXT,reference_id TEXT,status TEXT,source_type TEXT,source_id TEXT,title TEXT,details TEXT,unit TEXT,dedupe_key TEXT UNIQUE,requested_at TEXT DEFAULT CURRENT_TIMESTAMP,completed_at TEXT);
-CREATE TABLE evo_member_attendance(unit TEXT,evo_member_id TEXT,attendance_key TEXT,attendance_date TEXT,PRIMARY KEY(unit,evo_member_id,attendance_key));
+CREATE TABLE evo_member_attendance(unit TEXT,evo_member_id TEXT,attendance_key TEXT,attendance_date TEXT,start_time TEXT,PRIMARY KEY(unit,evo_member_id,attendance_key));
 CREATE TABLE members(id INTEGER PRIMARY KEY,first_name TEXT,last_name TEXT,evo_member_id TEXT,gym_client_id TEXT);
 INSERT INTO members VALUES(1,'Ana Maria','Teste','100',NULL),(2,'Bia','Teste','200',NULL),(3,'Caio','Teste','300',NULL);`);
 const stmt=q=>{let p=[];return {bind(...a){p=a;return this},async first(){return sql.prepare(q).get(...p)||null},async all(){return {results:sql.prepare(q).all(...p)}},async run(){return {meta:{changes:sql.prepare(q).run(...p).changes}}}}};
 const DB={prepare:stmt,async batch(items){sql.exec('BEGIN');try{for(const i of items)await i.run();sql.exec('COMMIT')}catch(e){sql.exec('ROLLBACK');throw e}}};
-const add=(evo,n)=>{for(let i=1;i<=n;i++){const d='2026-12-'+String(i).padStart(2,'0');sql.prepare("INSERT OR IGNORE INTO evo_member_attendance VALUES('bike',?,?,?)").run(evo,d+'a',d+'T07:00:00')}};
+const add=(evo,n)=>{for(let i=1;i<=n;i++){const d='2026-12-'+String(i).padStart(2,'0');sql.prepare("INSERT OR IGNORE INTO evo_member_attendance VALUES('bike',?,?,?,'07:00')").run(evo,d+'a',d+'T07:00:00')}};
 add('100',8);add('200',9);add('300',3);add('999',10); // 999 sem cadastro no Club Pop
 
 const mission={id:'fid',type:'loyalty',name:'FIEL AO POP',unit:'bike',status:'Ativo',start:'2026-12-01',end:'2027-06-30',eligibility:'all',

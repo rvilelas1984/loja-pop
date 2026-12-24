@@ -41,12 +41,12 @@ const sql=new DatabaseSync(':memory:');
 sql.exec(`CREATE TABLE club_pix_orders(id TEXT PRIMARY KEY,member_id INTEGER,unit TEXT,item_type TEXT,item_id TEXT,item_name TEXT,status TEXT,amount_cents INTEGER DEFAULT 0,currency_quantity INTEGER DEFAULT 0,payment_mode TEXT,external_state TEXT DEFAULT 'none',created_at TEXT DEFAULT CURRENT_TIMESTAMP,updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE redemptions(id INTEGER PRIMARY KEY AUTOINCREMENT,member_id INTEGER,redemption_type TEXT,reference_id TEXT,status TEXT,source_type TEXT,source_id TEXT,title TEXT,details TEXT,unit TEXT,dedupe_key TEXT UNIQUE,requested_at TEXT DEFAULT CURRENT_TIMESTAMP,completed_at TEXT);
 CREATE TABLE vouchers(id INTEGER PRIMARY KEY AUTOINCREMENT,member_id INTEGER,code TEXT,type TEXT,description TEXT,status TEXT,redemption_id INTEGER,source_type TEXT,source_id TEXT,title TEXT,metadata_json TEXT);
-CREATE TABLE evo_member_attendance(unit TEXT,evo_member_id TEXT,attendance_key TEXT,attendance_date TEXT,PRIMARY KEY(unit,evo_member_id,attendance_key));
+CREATE TABLE evo_member_attendance(unit TEXT,evo_member_id TEXT,attendance_key TEXT,attendance_date TEXT,start_time TEXT,PRIMARY KEY(unit,evo_member_id,attendance_key));
 CREATE TABLE members(id INTEGER PRIMARY KEY,first_name TEXT,last_name TEXT,evo_member_id TEXT,gym_client_id TEXT);INSERT INTO members VALUES(7,'Ana','T','965062',NULL);`);
 const stmt=q=>{let p=[];return {bind(...a){p=a;return this},async first(){return sql.prepare(q).get(...p)||null},async all(){return {results:sql.prepare(q).all(...p)}},async run(){return {meta:{changes:sql.prepare(q).run(...p).changes}}}}};
 const DB={prepare:stmt,async batch(items){sql.exec('BEGIN');try{for(const i of items)await i.run();sql.exec('COMMIT')}catch(e){sql.exec('ROLLBACK');throw e}}};
 const member={id:7,evo_member_id:'965062'};
-const add=(m,n)=>{for(const d of daysOf(m,n))sql.prepare("INSERT OR IGNORE INTO evo_member_attendance VALUES('bike','965062',?,?)").run(d,d+'T07:00:00')};
+const add=(m,n)=>{for(const d of daysOf(m,n))sql.prepare("INSERT OR IGNORE INTO evo_member_attendance VALUES('bike','965062',?,?,'07:00')").run(d,d+'T07:00:00')};
 const mission={id:'fid',type:'loyalty',name:'Missão Fidelidade',unit:'bike',status:'Ativo',start:'2026-06-01',end:'2028-12-31',eligibility:'all',
  goals:[{id:'goal-1',value:4,rewards:[{type:'pop_credit',amount:1,days:30}]}],
  streak:{enabled:true,rewardsEnabled:true,afterLast:'restart',grace:0,tiers:[{months:3,rewards:[{type:'service',rewardId:'svc-massagem',rewardName:'Massagem · Bike Pop'}],rewardName:'Massagem · Bike Pop'},{months:6,rewards:[{type:'pop_credit',amount:2,days:0}]}]}};

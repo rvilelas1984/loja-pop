@@ -1,6 +1,6 @@
 import {removePopLiveDevice,ensureDeviceRemovedColumn,syncBikeReference} from "./lib/pop-live-device-remove.mjs";
 import { claimMissionPopCredit, missionPopCreditReward } from './lib/mission-pop-credit.mjs';
-import { isLoyalty, loyaltyWindow, loyaltyRewardError, loyaltyProgress, loyaltyEligible, loyaltyAfterAttendance, loyaltyStreakClaim } from './lib/loyalty-mission.mjs';
+import { isLoyalty, loyaltyWindow, loyaltyRewardError, loyaltyProgress, loyaltyEligible, loyaltyAfterAttendance, loyaltyStreakClaim, loyaltyStamps } from './lib/loyalty-mission.mjs';
 import {freeBikes,freeStart,freeGo,freeFinish,freeShare} from "./lib/pop-free.mjs";
 import {listWorkouts,saveWorkout,deleteWorkout} from "./lib/pop-free-workouts.mjs";
 import {accessState,requestAccess,hasRelease,useRelease,chooseIndividual,chooseGroup,adminList as freeAccessList,adminMember as freeAccessMember,adminRelease as freeAccessRelease,adminCancel as freeAccessCancel} from "./lib/pop-free-access.mjs";
@@ -7778,7 +7778,7 @@ async function challengeFitcoinClaim(env,member,mission,goal,json){
 async function voucherMissionProgress(env,member,mission){
   const units=mission.unit==='club'?['bike','gym']:[mission.unit||'bike'],rows=[];
   for(const unit of units){const id=unit==='gym'?member.gym_client_id:member.evo_member_id;if(!id)continue;
-    const r=await env.DB.prepare('SELECT attendance_date,activity_name FROM evo_member_attendance WHERE unit=? AND evo_member_id=? AND substr(attendance_date,1,10) BETWEEN ? AND ?').bind(unit,String(id),mission.start,mission.end).all();rows.push(...(r.results||[]));}
+    const r=await env.DB.prepare('SELECT attendance_date,activity_name,COALESCE(start_time,attendance_key) k FROM evo_member_attendance WHERE unit=? AND evo_member_id=? AND substr(attendance_date,1,10) BETWEEN ? AND ?').bind(unit,String(id),mission.start,mission.end).all();rows.push(...(r.results||[]).map(x=>({...x,k:unit+'|'+x.k})));}
   const count=(a,distinct)=>distinct?new Set(a.map(x=>String(x.attendance_date).slice(0,10))).size:a.length;
   if(mission.type==='challenge'){
     if(!Array.isArray(mission.tasks)||!mission.tasks.length)throw voucherError('DESAFIO_SEM_TAREFAS');
@@ -7795,6 +7795,8 @@ async function voucherMissionProgress(env,member,mission){
     }return 1;
   }
   if(mission.type==='consistency'){const weeks={};for(const x of rows){const day=String(x.attendance_date).slice(0,10),d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);const key=d.toISOString().slice(0,10);(weeks[key]??=new Set()).add(day)}return Object.values(weeks).filter(x=>x.size>=Number(mission.requirements?.[0]?.quantity||1)).length;}
+  // Missão Fidelidade: carimbos por dia configuráveis (1 por dia, ou até N aulas diferentes no mesmo dia).
+  if(mission.type==='loyalty')return loyaltyStamps(rows.map(x=>({d:String(x.attendance_date).slice(0,10),k:x.k})),mission).length;
   return count(rows,mission.requireDistinctDays===true);
 }
 function voucherSelection(raw){

@@ -90,7 +90,7 @@ html+='<div class="mc-status">'+(pct>=100?"🏆 META ATINGIDA":"MISSÃO EM ANDAM
 return html;
 }
 document.addEventListener("click",e=>{const btn=e.target.closest(".mc-claim");if(btn&&typeof window.claimMission==="function")window.claimMission(btn.dataset.mission,btn.dataset.goal,btn)});
-// Missão Fidelidade: cartão de carimbos do mês (1 carimbo por dia com aula), recomeça todo dia 1º.
+// Missão Fidelidade: cartão de carimbos do mês (1 por dia, ou até stampLimit aulas no mesmo dia), recomeça todo dia 1º.
 const MONTHS=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
 function loyaltyCard(m,state={},catalog={},options={}){
  const p=(state.challengeProgress||{})[m.id]||null,goal=(m.goals||[])[0]||{},need=Math.max(1,Math.min(40,Number(p?.need||goal.value||1))),stamps=Math.min(need,Math.max(0,Number(p?.stamps||0)));
@@ -109,7 +109,7 @@ function loyaltyCard(m,state={},catalog={},options={}){
  else h+='<div style="background:#ffffff22;border-radius:14px;padding:11px 13px;font-size:14px;font-weight:700">Você fez <b style="color:#ffe47e">'+stamps+(stamps===1?' aula':' aulas')+'</b> em '+monthName+'. Faltam <b style="color:#ffe47e">'+(need-stamps)+'</b> para ganhar <b style="color:#ffe47e">'+esc(prize)+'</b>!</div>';
  const shareData=esc(JSON.stringify({days:stamps,need,mi,prize:isCredit?prize.replace(/^🚲\s*/,''):prize,unit:String(m.unit||"bike")==="gym"?"gym":"bike"}));
  if(done)h=h.replace(/(class="mc-claim"[^>]*?data-goal="[^"]*")/,(x)=>x+' data-share="'+shareData+'"')+'<button type="button" class="mc-loy-share" data-share="'+shareData+'" style="display:block;width:100%;margin-top:10px;padding:12px;border:2px solid #fff;border-radius:14px;background:transparent;color:#fff;font-weight:900;font-size:14px;cursor:pointer">↗ COMPARTILHAR MINHA CONQUISTA</button>';
- h+='<div style="font-size:11px;opacity:.85;margin-top:10px">'+(done&&!claimed?'Use o prêmio quando quiser. ':'')+'Cada dia com aula vale um carimbo. O cartão recomeça no dia 1º de cada mês.</div>';
+ h+='<div style="font-size:11px;opacity:.85;margin-top:10px">'+(done&&!claimed?'Use o prêmio quando quiser. ':'')+(Number(p?.stampLimit)>1?'Cada aula vale um carimbo (até '+Number(p.stampLimit)+' por dia).':'Cada dia com aula vale um carimbo.')+' O cartão recomeça no dia 1º de cada mês.</div>';
  if(!st)return h+'</section>';
  h+='<button type="button" class="mc-loy-go" data-go="1" style="'+LOY_FOOT+'">🔥 Ver minha sequência ›</button>'+loyDots(0)+'</div>'+streakPanel(m,st,need,mi,options);
  return '<section class="club-mission-card mc-loyalty" style="padding:0;background:transparent;box-shadow:none;border:0;overflow:hidden;width:100%;max-width:100%;min-width:0;border-radius:22px"><div class="mc-loy-track" style="width:100%;min-width:0;display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain">'+h+'</div></section>';
