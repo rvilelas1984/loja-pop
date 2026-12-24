@@ -14,3 +14,23 @@ document.body.insertAdjacentHTML("afterbegin",'<aside class="cp-admin-side"><div
 document.body.classList.add("cp-admin-ready");document.querySelectorAll(".cp-nav-group>summary").forEach(sm=>sm.addEventListener("click",()=>setTimeout(()=>{const d=sm.parentNode;try{const o=JSON.parse(localStorage.getItem("cpAdminNavOpen")||"{}")||{};o[d.dataset.group]=d.open;localStorage.setItem("cpAdminNavOpen",JSON.stringify(o))}catch{}},0)));document.querySelector(".cp-admin-nav a.active")?.scrollIntoView?.({block:"nearest"});const b=document.getElementById("cpAdmMenu"),x=document.getElementById("cpAdmDrawer");b?.addEventListener("click",()=>{const open=x.classList.toggle("open");b.setAttribute("aria-expanded",String(open))});document.addEventListener("click",e=>{if(x?.classList.contains("open")&&!x.contains(e.target)&&!b?.contains(e.target)){x.classList.remove("open");b?.setAttribute("aria-expanded","false")}});document.querySelectorAll("[data-cp-logout]").forEach(el=>el.addEventListener("click",logout))}
 boot()})();
 (()=>{const classify=()=>document.querySelectorAll("button").forEach(b=>{if(b.closest("[data-cp-plain]"))return;const t=(b.textContent||"").trim().toLowerCase();if(/cancel|excluir|remover|rejeitar|reverter|desativar/.test(t))b.classList.add("cp-danger");else if(/sincron|atualizar|reprocess|refresh/.test(t))b.classList.add("cp-warning");else if(/novo|nova|adicionar|salvar|aprovar|buscar|consultar|cadastrar|gerar/.test(t))b.classList.add("cp-positive")});new MutationObserver(classify).observe(document.documentElement,{childList:true,subtree:true});document.addEventListener("DOMContentLoaded",classify)})();
+// Unidade do topo organiza a página: com Bike Pop ou Gym Pop escolhida, todo seletor de unidade da
+// própria página (select com opções bike e gym e id/nome de unidade) fica preso nessa unidade; com
+// "Geral • Club Pop" fica livre (as duas unidades). Vale também para seletores criados depois (observer).
+// Uma página pode ficar de fora marcando o select com data-cp-unit-free.
+(()=>{const scope=()=>window.cpAdminScope?.get?.()||"club";
+ // Opção da unidade: valor "bike"/"gym" ou texto "Bike Pop"/"Gym Pop" (alguns seletores usam o texto como valor).
+ const optFor=(s,u)=>[...s.options].find(o=>o.value===u)||[...s.options].find(o=>new RegExp("^(studio )?"+u+"( pop)?$","i").test((o.value||o.textContent||"").trim()));
+ const isUnitSelect=s=>s.id!=="cpUnitSelect"&&!s.hasAttribute("data-cp-unit-free")&&/unit|unidade/i.test((s.id||"")+" "+(s.name||"")+" "+(s.className||"")+" "+(s.getAttribute("aria-label")||""))&&!!optFor(s,"bike")&&!!optFor(s,"gym");
+ const lock=s=>{const sc=scope();if(sc!=="bike"&&sc!=="gym"||s.dataset.cpUnitLocked===sc)return;const want=optFor(s,sc).value;s.dataset.cpUnitLocked=sc;
+  if(s.value!==want){s.value=want;s.dispatchEvent(new Event("input",{bubbles:true}));s.dispatchEvent(new Event("change",{bubbles:true}))}
+  // Trava sem "disabled" (campo desabilitado some do envio de formulários): não abre, não recebe foco e volta se mudar.
+  s.style.pointerEvents="none";s.style.opacity=".75";s.tabIndex=-1;s.setAttribute("aria-disabled","true");
+  s.addEventListener("change",()=>{if(s.value!==want){s.value=want;s.dispatchEvent(new Event("change",{bubbles:true}))}});
+  const w=s.closest("label,.field,.f,div")||s.parentElement;if(w&&!w.querySelector(".cp-unit-lock-hint")){const h=document.createElement("small");h.className="cp-unit-lock-hint";h.style.cssText="display:block;color:#6b7280;font-size:11px;margin-top:3px";h.textContent="Definida no topo (Unidade atual)";s.insertAdjacentElement("afterend",h)}
+  s.title="Unidade definida no topo (Unidade atual). Para ver as duas, escolha Geral • Club Pop.";};
+ const run=()=>document.querySelectorAll("select").forEach(s=>{if(isUnitSelect(s))lock(s)});
+ window.cpAdminLockUnitSelects=run;
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>setTimeout(run,0));else setTimeout(run,0);
+ let t=0;new MutationObserver(()=>{clearTimeout(t);t=setTimeout(run,60)}).observe(document.documentElement,{childList:true,subtree:true});
+})();
