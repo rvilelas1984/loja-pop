@@ -11,7 +11,78 @@
 </style><style>
 .cp-evo-card{padding:20px;min-width:0}.cp-evo-card h2{margin-top:0}.cp-evo-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:16px 0}.cp-evo-card label{display:block;font-size:13px;font-weight:700}.cp-evo-card input,.cp-evo-card select{width:100%;max-width:100%;margin-top:6px;padding:10px;border:1px solid #dce4df;border-radius:9px;background:white;font:inherit;min-width:0}.cp-evo-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}.cp-evo-kpis .card{padding:16px;background:#f8faf9;border:1px solid #e1e6ea;border-radius:12px}.cp-evo-kpis h3{font-size:28px;margin:8px 0}.cp-evo-scroll{overflow:auto;max-width:100%;border:1px solid #e1e6ea;border-radius:10px}.cp-evo-scroll table{border-collapse:collapse;min-width:1150px;width:100%;text-align:left;font-size:13px}.cp-evo-scroll th{background:#edf3ef;color:#294937}.cp-evo-scroll td,.cp-evo-scroll th{padding:12px;border-bottom:1px solid #e1e6ea;vertical-align:top;min-width:100px;max-width:260px;overflow-wrap:anywhere}.cp-evo-actions{display:flex;gap:9px;flex-wrap:wrap;margin:16px 0}.cp-evo-actions button{padding:10px 14px;border-radius:24px;border:1px solid #dce4df;background:#f4f6f5;font:inherit;font-weight:650;cursor:pointer}.cp-evo-actions .active{background:#176f45;color:white}.cp-evo-actions input[type=file]{width:auto;max-width:100%}.cp-evo-card button:disabled{opacity:.5;cursor:default}.cp-evo-card details{margin-top:20px}.cp-evo-card hr{border:0;border-top:1px solid #e1e6ea;margin:24px 0}@media(max-width:650px){.cp-evo-card{padding:14px}.cp-evo-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.cp-evo-controls{grid-template-columns:1fr}.cp-evo-actions button{max-width:100%}}
 </style></head><body><main><div class="top"><div><div class="eyebrow">RECEPÇÃO • CLUB POP</div><h1>Central de Resgates</h1><p>Entregas, utilizações e estornos em um só lugar.</p></div><button class="back" onclick="location.href='/admin.html'">Voltar</button></div>
-<nav id="cpUnifiedTabs" aria-label="Seções de resgates e transações" style="display:flex;gap:10px;margin:20px 0;flex-wrap:wrap"><button type="button" id="cpTabOperation" class="back" style="background:#168ed1;color:white" onclick="cpUnifiedSwitch('operation')">▣ Central (fila e passos)</button><button type="button" id="cpTabEvo" class="back" onclick="cpUnifiedSwitch('evo')">▤ Planilha EVO (gerência)</button></nav><div id="cpUnifiedOperation"><section id="cpFlow" data-cp-plain aria-label="Central de Resgates">
+<nav id="cpUnifiedTabs" aria-label="Seções de resgates e transações" style="display:flex;gap:10px;margin:20px 0;flex-wrap:wrap"><button type="button" id="cpTabOperation" class="back" style="background:#168ed1;color:white" onclick="cpUnifiedSwitch('operation')">▣ Central (fila e passos)</button><button type="button" id="cpTabEvo" class="back" onclick="cpUnifiedSwitch('evo')">▤ Planilha EVO (gerência)</button></nav><div id="cpUnifiedOperation"><section id="cpGymLoyalty" aria-label="Pop Crédito Gym Pop (Fidelidade)" style="display:none;background:#fff;border:1px solid #e2e5e8;border-radius:18px;padding:16px;margin:0 0 18px">
+<style>
+#cpGymLoyalty h2{margin:0 0 4px;font-size:19px}#cpGymLoyalty .gl-hint{color:#5b6470;font-size:13px;margin:0 0 10px}
+#cpGymLoyalty .gl-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}#cpGymLoyalty .gl-tabs button{width:auto;border-radius:99px;padding:7px 12px;background:#eceff2;border:0;font-weight:800}
+#cpGymLoyalty .gl-tabs button.on{background:#101217;color:#fff}
+#cpGymLoyalty .gl-card{border:1px solid #e2e5e8;border-left:7px solid #e5ad20;border-radius:16px;padding:14px;margin:9px 0;display:grid;grid-template-columns:1fr 240px;gap:12px;align-items:center}
+#cpGymLoyalty .gl-card.wait{border-left-color:#9aa3ad}#cpGymLoyalty .gl-card.ok{border-left-color:#1aa260}#cpGymLoyalty .gl-card.exp{border-left-color:#d64545;opacity:.8}
+#cpGymLoyalty .gl-t{font-weight:900;font-size:16px}#cpGymLoyalty .gl-s{color:#5b6470;font-size:13px;margin-top:4px}
+#cpGymLoyalty .gl-pill{display:inline-block;border-radius:99px;padding:3px 9px;font-size:12px;font-weight:800;margin-right:6px}
+#cpGymLoyalty .gl-chk{background:#f7f8fa;border-radius:12px;padding:9px;font-size:13px;margin-top:8px}
+#cpGymLoyalty .gl-btn{display:block;width:100%;margin:4px 0;border:1px solid #dce0e4;border-radius:11px;background:#fff;padding:10px 12px;font-weight:900;cursor:pointer}
+#cpGymLoyalty .gl-btn.p{background:#101217;color:#fff;border-color:#101217}
+#cpGymLoyalty .gl-confirm{background:#fffbea;border:1px solid #f1d27a;border-radius:12px;padding:10px;margin-top:6px;font-size:13px}
+#cpGymLoyalty .gl-confirm ol{margin:4px 0 8px 18px;padding:0}
+@media(max-width:700px){#cpGymLoyalty .gl-card{grid-template-columns:1fr}}
+</style>
+<h2>Pop Crédito Gym Pop · Fidelidade</h2>
+<p class="gl-hint">Alunos do Gym Pop que completaram o Cartão Fidelidade. O sistema já conferiu os carimbos. Lance o Pop Crédito na EVO do Gym Pop e confirme aqui.</p>
+<div class="gl-tabs" id="glTabs"></div><div id="glList"></div><p class="gl-hint" id="glMsg"></p>
+</section>
+<script>
+(()=>{
+ const box=document.getElementById('cpGymLoyalty');if(!box)return;
+ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const MONTHS=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+ const dm=d=>d?String(d).slice(8,10)+'/'+String(d).slice(5,7):'';
+ const when=iso=>{if(!iso)return'';const d=new Date(iso);return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})};
+ const short=n=>{const p=String(n||'Aluno').trim().split(/\s+/);return p[0]+(p.length>1?' '+p[p.length-1][0]+'.':'')};
+ const TABS=[['requested','Pediram',r=>r.state==='requested'],['waiting','Aguardando resposta',r=>r.state==='waiting'],['delivered','Entregues',r=>r.state==='delivered'],['expired','Vencidos',r=>r.state==='expired']];
+ let rows=[],tab='requested',confirmId=null,busy=false;
+ const via={whatsapp:'pelo WhatsApp',app:'pelo app',recepcao:'na recepção'};
+ function card(r){
+  const credits=Number(r.credits)===1?'1 Pop Crédito':r.credits+' Pop Créditos',mes=MONTHS[Number(String(r.month).slice(5,7))-1]||r.month;
+  const cls=r.state==='waiting'?'wait':r.state==='delivered'?'ok':r.state==='expired'?'exp':'';
+  const pill=r.state==='requested'?'<span class="gl-pill" style="background:#fff3cd;color:#8a5a00">Pediu '+esc(via[r.requestedVia]||'')+'</span>'+esc(when(r.requestedAt))
+   :r.state==='waiting'?'<span class="gl-pill" style="background:#eceff2;color:#4b5560">Aguardando resposta</span>'+(r.reminderAt?'lembrete enviado '+esc(when(r.reminderAt)):'')
+   :r.state==='delivered'?'<span class="gl-pill" style="background:#ddf5e7;color:#13723f">Entregue</span>'+esc(when(r.deliveredAt))+' por '+esc(r.deliveredBy||'recepção')
+   :'<span class="gl-pill" style="background:#fde2e2;color:#9b1c1c">Vencido</span>não pediu até '+esc(dm(r.expiresOn));
+  const open=r.state==='waiting'||r.state==='requested';
+  const chk=open?'<div class="gl-chk">✔ Conferido pelo sistema: <b>'+esc(r.stamps)+' de '+esc(r.need)+' carimbos</b> em '+esc(mes)+' (presenças da EVO) · ainda não entregue · vale até '+esc(dm(r.expiresOn))+'</div>':'';
+  let act='';
+  if(open&&confirmId===r.id)act='<div class="gl-confirm"><b>Confirmar entrega para '+esc(short(r.memberName))+'?</b><ol><li>Abra a EVO do Gym Pop e lance <b>'+esc(credits)+'</b> para o aluno.</li><li>Volte aqui e toque em "Confirmo que adicionei".</li></ol><button class="gl-btn p" data-gl-do="'+r.id+'">Confirmo que adicionei na EVO</button><button class="gl-btn" data-gl-cancel>Cancelar</button></div>';
+  else if(open)act='<button class="gl-btn'+(r.state==='requested'?' p':'')+'" data-gl-ask="'+r.id+'">'+(r.state==='requested'?'Adicionei o Pop Crédito na EVO':'Aluno pediu na recepção: entregar')+'</button>';
+  return '<div class="gl-card '+cls+'"><div><div class="gl-t">'+esc(short(r.memberName))+' · '+esc(credits)+'</div><div class="gl-s">'+pill+' · '+esc(r.missionName||'Missão Fidelidade')+' · '+esc(mes)+(r.gymId?' · EVO '+esc(r.gymId):'')+'</div>'+chk+'</div><div>'+act+'</div></div>';
+ }
+ function render(){
+  document.getElementById('glTabs').innerHTML=TABS.map(([k,l,f])=>'<button type="button" class="'+(k===tab?'on':'')+'" data-gl-tab="'+k+'">'+l+' ('+rows.filter(f).length+')</button>').join('');
+  const list=rows.filter(TABS.find(t=>t[0]===tab)[2]);
+  document.getElementById('glList').innerHTML=list.length?list.map(card).join(''):'<p class="gl-hint">Nada aqui agora.</p>';
+ }
+ async function load(){
+  try{const r=await fetch('/api/redemption?route=gym-loyalty',{cache:'no-store',credentials:'same-origin'});const d=await r.json().catch(()=>({}));
+   if(!r.ok||!d.ok){box.style.display='none';return}
+   rows=d.redeems||[];box.style.display=rows.length?'block':'none';
+   if(!rows.some(r=>r.state==='requested')&&rows.some(r=>r.state==='waiting')&&tab==='requested')tab='waiting';render();
+  }catch{box.style.display='none'}
+ }
+ box.addEventListener('click',async e=>{
+  const t=e.target.closest('[data-gl-tab]');if(t){tab=t.dataset.glTab;confirmId=null;return render()}
+  const a=e.target.closest('[data-gl-ask]');if(a){confirmId=Number(a.dataset.glAsk);return render()}
+  if(e.target.closest('[data-gl-cancel]')){confirmId=null;return render()}
+  const d=e.target.closest('[data-gl-do]');if(!d||busy)return;
+  busy=true;d.disabled=true;d.textContent='Registrando…';const msg=document.getElementById('glMsg');
+  try{const r=await fetch('/api/redemption?route=gym-loyalty',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'deliver',id:Number(d.dataset.glDo),confirm:true})});const j=await r.json().catch(()=>({}));
+   msg.textContent=j.ok?'✅ Entrega registrada. O aluno recebe o WhatsApp "Pronto" em alguns minutos (fila do WhatsApp).':j.error==='JA_ENTREGUE'?'Este Pop Crédito já tinha sido entregue.':'Não foi possível registrar ('+(j.error||r.status)+').';
+  }catch{msg.textContent='Sem conexão. Tente de novo.'}
+  busy=false;confirmId=null;await load();
+ });
+ load();setInterval(()=>{if(!confirmId&&!busy&&document.visibilityState==='visible')load()},120000);
+})();
+</script>
+<section id="cpFlow" data-cp-plain aria-label="Central de Resgates">
 <div class="cpf-top"><p class="cpf-muted" style="margin:0">Escolha um pedido da fila e siga os passos. O próximo toque fica sempre em destaque.</p><div class="cpf-search"><label for="cpfQ">Buscar aluno ou pedido</label><div style="display:flex;gap:8px"><input id="cpfQ" type="search" placeholder="Nome do aluno, produto ou nº do pedido"><button type="button" id="cpfReload" class="cpf-btn cpf-light">Atualizar</button></div></div></div>
 <nav id="cpfQueues" class="cpf-queues" aria-label="Filas"></nav>
 <div class="cpf-main"><section class="cpf-listbox" aria-label="Pedidos"><div class="cpf-listhead" id="cpfListTitle">Carregando…</div><div id="cpfList"><p class="cpf-empty">Carregando pedidos…</p></div></section><section id="cpfDetail" class="cpf-detail" aria-label="Pedido selecionado"></section></div>
