@@ -937,7 +937,7 @@ if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return await logFailure(400,{ok:false,error
   const view=String(req.query.view||"winners"),mission=String(req.query.mission||"");
   if(!["winners","whatsapp","pending","process","near","near-send"].includes(view))return res.status(400).json({ok:false,error:"ACAO_INVALIDA"});
   try{
-   const max=/^\d{1,2}$/.test(String(req.query.max||""))?"&max="+req.query.max:"";
+   const max=(/^\d{1,2}$/.test(String(req.query.max||""))?"&max="+req.query.max:"")+(["bike","gym"].includes(String(req.query.unit||""))?"&unit="+req.query.unit:"");
    const r=await fetch(WORKER+"/admin/missions-panel?view="+encodeURIComponent(view)+"&mission="+encodeURIComponent(mission)+max,{method:req.method,headers:{"content-type":"application/json","x-clubpop-admin-cookie":String(req.headers.cookie||"")},body:req.method==="POST"?(view==="near-send"?JSON.stringify(req.body||{}):"{}"):undefined,signal:AbortSignal.timeout(55000)});
    const result=await r.json();res.setHeader("Cache-Control","no-store");return res.status(r.status).json(result);
   }catch(e){return res.status(502).json({ok:false,error:"FALHA_PAINEL_MISSOES",detail:String(e.message||e)})}

@@ -56,6 +56,13 @@ const w=await missionWinners(DB,{missions:[mission,off]});
 assert.equal(w.length,3);assert.deepEqual(w.map(x=>[x.name,x.mission,x.prize,x.status]),[['Caio Teste','FIEL AO POP','1 Pop Crédito','COMPLETED'],['Bia Teste','FIEL AO POP','1 Pop Crédito','COMPLETED'],['Ana Maria Teste','FIEL AO POP','1 Pop Crédito','COMPLETED']].map((x,i)=>i===0?[x[0],'FIEL AO POP',x[2],x[3]]:x));
 const wa=await missionWhatsappList(DB,{missions:[mission]});
 assert.deepEqual(wa.map(x=>[x.kind,x.stateLabel,x.ok,x.mission]),[['text','Enviado',true,'FIEL AO POP'],['text','Enviado',true,'FIEL AO POP']]);
+// Unidade do topo do admin: Bike Pop / Gym Pop filtram; vazio (Club Pop) mostra tudo.
+assert.equal((await missionWinners(DB,{missions:[mission,off],unit:'bike'})).length,3);
+assert.equal((await missionWinners(DB,{missions:[mission,off],unit:'gym'})).length,0);
+assert.equal((await missionWhatsappList(DB,{missions:[mission],unit:'bike'})).length,2);
+assert.equal((await missionWhatsappList(DB,{missions:[mission],unit:'gym'})).length,0);
+assert.equal((await missionWhatsappList(DB,{missions:[mission],unit:'x'})).length,2);
+assert.ok((await import('node:fs')).readFileSync(new URL('../admin-missoes.html',import.meta.url),'utf8').includes("window.addEventListener('cp:scopechange',()=>setTimeout(reloadMon,50))"));
 // Missão criada antes da opção (sem loyaltyMessage): a mensagem fica ligada com o texto sugerido.
 const old={...mission,id:'fid3'};delete old.loyaltyMessage;
 o=await loyaltyAfterAttendance(DB,{unit:'bike',evoIds:['300'],missions:[old],today,grant});

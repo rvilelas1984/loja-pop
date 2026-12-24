@@ -61,10 +61,13 @@
   const list=rows.filter(TABS.find(t=>t[0]===tab)[2]);
   document.getElementById('glList').innerHTML=list.length?list.map(card).join(''):'<p class="gl-hint">Nada aqui agora.</p>';
  }
+ // Unidade do topo: com Bike Pop escolhida, o bloco do Gym Pop some (Gym Pop e Club Pop mostram).
+ const bikeOnly=()=>{let v=window.cpAdminScope?.get?.();if(!v){try{v=new URLSearchParams(location.search).get('scope')||sessionStorage.getItem('cpAdminScope')}catch{}}return v==='bike'};
+ window.addEventListener('cp:scopechange',()=>setTimeout(()=>{box.style.display=rows.length&&!bikeOnly()?'block':'none'},50));
  async function load(){
   try{const r=await fetch('/api/redemption?route=gym-loyalty',{cache:'no-store',credentials:'same-origin'});const d=await r.json().catch(()=>({}));
    if(!r.ok||!d.ok){box.style.display='none';return}
-   rows=d.redeems||[];box.style.display=rows.length?'block':'none';
+   rows=d.redeems||[];box.style.display=rows.length&&!bikeOnly()?'block':'none';
    if(!rows.some(r=>r.state==='requested')&&rows.some(r=>r.state==='waiting')&&tab==='requested')tab='waiting';render();
   }catch{box.style.display='none'}
  }

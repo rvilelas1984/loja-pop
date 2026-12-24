@@ -3599,8 +3599,9 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
         const actor=await vr.json().catch(()=>({}));
         if(!vr.ok||actor.role!=="admin")return json({ok:false,error:"NAO_AUTORIZADO"},403);
         const content=await clubContent(env),missions=content.missionList||[],view=String(url.searchParams.get("view")||"winners");
-        if(request.method==="GET"&&view==="winners")return json({ok:true,winners:await missionWinners(env.DB,{missions,limit:40})});
-        if(request.method==="GET"&&view==="whatsapp")return json({ok:true,dispatches:await missionWhatsappList(env.DB,{missions,limit:50})});
+        const unitF=String(url.searchParams.get("unit")||"");
+        if(request.method==="GET"&&view==="winners")return json({ok:true,winners:await missionWinners(env.DB,{missions,limit:40,unit:unitF})});
+        if(request.method==="GET"&&view==="whatsapp")return json({ok:true,dispatches:await missionWhatsappList(env.DB,{missions,limit:50,unit:unitF})});
         const missionId=String(url.searchParams.get("mission")||"");
         const mission=missions.find(m=>String(m.id)===missionId&&isLoyalty(m));
         if(!mission)return json({ok:false,error:"MISSAO_NAO_ENCONTRADA"},404);
