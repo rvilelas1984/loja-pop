@@ -1,6 +1,7 @@
 import {removePopLiveDevice,ensureDeviceRemovedColumn,syncBikeReference} from "./lib/pop-live-device-remove.mjs";
 import { claimMissionPopCredit, missionPopCreditReward } from './lib/mission-pop-credit.mjs';
 import { isLoyalty, loyaltyWindow, loyaltyRewardError, loyaltyProgress, loyaltyEligible, loyaltyAfterAttendance, loyaltyStreakClaim, loyaltyStamps } from './lib/loyalty-mission.mjs';
+import { isGymRedeem, handleGymReply, listGymRedeems, deliverGymRedeem, requestGymRedeemFromApp, gymRedeemDaily } from './lib/gym-loyalty-redeem.mjs';
 import {freeBikes,freeStart,freeGo,freeFinish,freeShare} from "./lib/pop-free.mjs";
 import {listWorkouts,saveWorkout,deleteWorkout} from "./lib/pop-free-workouts.mjs";
 import {accessState,requestAccess,hasRelease,useRelease,chooseIndividual,chooseGroup,adminList as freeAccessList,adminMember as freeAccessMember,adminRelease as freeAccessRelease,adminCancel as freeAccessCancel} from "./lib/pop-free-access.mjs";
@@ -626,7 +627,7 @@ async function chatproAdminConfig(request,env,url,json){
   await env.DB.prepare("INSERT INTO club_chatpro_config(id,api_key_cipher,base_url,enabled) VALUES(1,?,?,0) ON CONFLICT(id) DO UPDATE SET api_key_cipher=excluded.api_key_cipher,base_url=excluded.base_url,enabled=0,updated_at=CURRENT_TIMESTAMP").bind(cipher,baseUrl).run();
   return respond({ok:true,configured:true,enabled:false,message:"Credenciais salvas. Teste a conexão antes de ativar."});
  }
- if(request.method==="POST"&&(action==="find"||action==="send"||action==="flows")){
+ if(request.method==="POST"&&(action==="find"||action==="send"||action==="flows"||action==="fields")){
   if(!record?.enabled||!record?.api_key_cipher)return respond({ok:false,error:"CHATPRO_NAO_ATIVADO"},409);
   if(!chatproSafeApiUrl(record.base_url))return respond({ok:false,error:"URL_API_INVALIDA"},400);
   const b=await request.json().catch(()=>({}));
@@ -661,6 +662,7 @@ async function chatproAdminConfig(request,env,url,json){
   }
   try{
    if(action==="flows"){const flows=await call("/flows/");return respond({ok:true,flows})}
+   if(action==="fields"){const d=await call("/custom_fields/"),l=Array.isArray(d)?d:(d?.results||d?.data||[]);return respond({ok:true,fields:l.map(f=>({id:Number(f.id),name:String(f.key||f.name||"Campo "+f.id)})).filter(f=>f.id>0).slice(0,300)})}
    if(action==="find"){const subscriber=await call("/subscriber/get_by_phone/"+encodeURIComponent(phone)+"/");return respond({ok:true,subscriber})}
    let contactCreated=false;
    if(!sid){const sub=await resolveChatproSubscriber(call,phone,{allowCreate:b.journey===true,hasOptIn:b.hasOptIn,name:b.studentName});sid=sub.id;contactCreated=sub.created;}
@@ -1243,7 +1245,7 @@ async function runScheduledRegistrationSync(env,kind="opportunity"){
 // Objeto do worker com nome: a sincronização agendada de contratos chama a própria rota de gravação por dentro
 // (clubPopWorker.fetch), sem ir pela internet ao endereço workers.dev do próprio worker.
 const clubPopWorker = {
-  async scheduled(event, env, ctx) { ctx.waitUntil(Promise.allSettled([captureConquestEvents(env.DB).catch(error=>console.error('EVENT_CONQUEST_CAPTURE_FAILED',error.message)),autoFinishStaleSessions(env.DB).catch(e=>console.error('POP_LIVE_AUTO_FINISH',e.message)),popDrawTick(env),whatsappImageCleanupTick(env,event.scheduledTime),prizeEvoSaleTick(env,event.scheduledTime),journeyAutomationTick(env,journeyChatproAdapters(env)),reconcileAbandonedAutomaticRuns(env.DB),scheduledServiceSales(env,getEvoConfig).catch(e=>console.error('SERVICE_SALES_SYNC',e.message)),runScheduledStudentSync(env),runScheduledContractSync(env),runScheduledAttendanceSync(env),luckyDrawTick(env,{generate:async(p,skip)=>{const r=await generatePromotionBatch(new Request('https://internal/promotion-numbers/admin/generate-batch',{method:'POST',headers:{'Content-Type':'application/json','x-auto-sync-secret':env.AUTO_SYNC_SECRET},body:JSON.stringify({promotionId:p.id,take:10,...(skip==null?{}:{skip})})}),env);const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'GERACAO_HTTP_'+r.status);return d;},profile:(id,unit,beforeRequest)=>evoProfile(env,id,unit,{beforeRequest}),attendance:(id,start,end,unit,beforeRequest)=>evoAttendance(env,id,start,end,null,unit,{beforeRequest,paginate:true}),syncNow:async(kind,unit,key,date)=>{if(kind==="student")await runScheduledStudentSync(env,unit,key);else if(kind==="contract")await runScheduledContractSync(env,unit,key);else if(kind==="attendance")await runScheduledAttendanceSync(env,unit,key,date);const row=await env.DB.prepare("SELECT status,detail FROM evo_sync_schedule_runs WHERE unit=? AND kind=? AND scheduled_minute=?").bind(unit,kind,key).first();if(row?.status!=="done")throw Error("SINCRONIZACAO_"+kind+"_"+unit+"_"+String(row?.detail||row?.status||"SEM_RESULTADO").slice(0,180));return row;}}),runScheduledRegistrationSync(env,"opportunity"),runScheduledRegistrationSync(env,"client"),runScheduledReservationSync(env),runScheduledCatalogSync(env),backfillMissingAttendanceInstructors(env),voucherBatchTick(env),currencyRewardTick(env),whatsappNewStudentsTick(env),(new Date().getUTCMinutes()===17?purgeWhatsappLog(env.DB):Promise.resolve()),(new Date().getUTCMinutes()%10===3?demandWhatsappTick(env):Promise.resolve()),exStudentsTick(env.DB,exStudentsSender(env)).catch(e=>console.error('EX_STUDENTS_TICK',e.message)),whatsappBirthdayTick(env),ensureTrialTables(env.DB).then(()=>tickTrialFollowup(env.DB,(phone,text,name,flow)=>chatproSendText(env,phone,text,name,flow,{source:'trial',unit:'bike',label:'Follow-up automático'}))),productSalesTick(env)]).then(results=>{results.forEach((result,index)=>{if(result.status==="rejected")console.error("SCHEDULED_TASK_FAILED",index,String(result.reason?.message||result.reason))})})); },
+  async scheduled(event, env, ctx) { ctx.waitUntil(Promise.allSettled([captureConquestEvents(env.DB).catch(error=>console.error('EVENT_CONQUEST_CAPTURE_FAILED',error.message)),autoFinishStaleSessions(env.DB).catch(e=>console.error('POP_LIVE_AUTO_FINISH',e.message)),popDrawTick(env),whatsappImageCleanupTick(env,event.scheduledTime),gymRedeemTick(env,event.scheduledTime),prizeEvoSaleTick(env,event.scheduledTime),journeyAutomationTick(env,journeyChatproAdapters(env)),reconcileAbandonedAutomaticRuns(env.DB),scheduledServiceSales(env,getEvoConfig).catch(e=>console.error('SERVICE_SALES_SYNC',e.message)),runScheduledStudentSync(env),runScheduledContractSync(env),runScheduledAttendanceSync(env),luckyDrawTick(env,{generate:async(p,skip)=>{const r=await generatePromotionBatch(new Request('https://internal/promotion-numbers/admin/generate-batch',{method:'POST',headers:{'Content-Type':'application/json','x-auto-sync-secret':env.AUTO_SYNC_SECRET},body:JSON.stringify({promotionId:p.id,take:10,...(skip==null?{}:{skip})})}),env);const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'GERACAO_HTTP_'+r.status);return d;},profile:(id,unit,beforeRequest)=>evoProfile(env,id,unit,{beforeRequest}),attendance:(id,start,end,unit,beforeRequest)=>evoAttendance(env,id,start,end,null,unit,{beforeRequest,paginate:true}),syncNow:async(kind,unit,key,date)=>{if(kind==="student")await runScheduledStudentSync(env,unit,key);else if(kind==="contract")await runScheduledContractSync(env,unit,key);else if(kind==="attendance")await runScheduledAttendanceSync(env,unit,key,date);const row=await env.DB.prepare("SELECT status,detail FROM evo_sync_schedule_runs WHERE unit=? AND kind=? AND scheduled_minute=?").bind(unit,kind,key).first();if(row?.status!=="done")throw Error("SINCRONIZACAO_"+kind+"_"+unit+"_"+String(row?.detail||row?.status||"SEM_RESULTADO").slice(0,180));return row;}}),runScheduledRegistrationSync(env,"opportunity"),runScheduledRegistrationSync(env,"client"),runScheduledReservationSync(env),runScheduledCatalogSync(env),backfillMissingAttendanceInstructors(env),voucherBatchTick(env),currencyRewardTick(env),whatsappNewStudentsTick(env),(new Date().getUTCMinutes()===17?purgeWhatsappLog(env.DB):Promise.resolve()),(new Date().getUTCMinutes()%10===3?demandWhatsappTick(env):Promise.resolve()),exStudentsTick(env.DB,exStudentsSender(env)).catch(e=>console.error('EX_STUDENTS_TICK',e.message)),whatsappBirthdayTick(env),ensureTrialTables(env.DB).then(()=>tickTrialFollowup(env.DB,(phone,text,name,flow)=>chatproSendText(env,phone,text,name,flow,{source:'trial',unit:'bike',label:'Follow-up automático'}))),productSalesTick(env)]).then(results=>{results.forEach((result,index)=>{if(result.status==="rejected")console.error("SCHEDULED_TASK_FAILED",index,String(result.reason?.message||result.reason))})})); },
   async fetch(request, env, ctx) {
     try {
       const url = new URL(request.url);
@@ -5407,6 +5409,29 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
         try{return json(await receptionAction(env.DB,o,String(b.action||''),['refund','coins_check','coins_retry'].includes(String(b.action||''))?await checkoutEvo(env,o.unit,"refund:"+o.id):null,{...b,actor:String(auth.id||auth.email||auth.name||'recepcao')}));}catch(e){return json({ok:false,error:e.checkoutError?e.message:"FITCOINS_REQUER_CONFERENCIA"},409)}
       }
 
+      // Fidelidade Gym Pop: resposta "Sim, quero resgatar" / "Depois" pelos botões do WhatsApp (fluxo do ChatPro).
+      // Sem login: a credencial é o código aleatório do resgate gravado no contato. As respostas ao aluno
+      // vão para a fila do motor único do WhatsApp.
+      if(url.pathname==="/loyalty-gym/reply"){
+        if(request.method!=="POST")return json({ok:false,error:"METODO_INVALIDO"},405);
+        const r=await handleGymReply(env.DB,(await request.text()).slice(0,4000));
+        return json({ok:r.ok,resultado:r.resultado});
+      }
+      // Central de Resgates: Pop Crédito da Fidelidade do Gym Pop (recepção confirma que lançou na EVO).
+      if(url.pathname==="/admin/gym-loyalty-redeems"){
+        const ck=request.headers.get("x-clubpop-admin-cookie")||"";
+        if(!ck)return json({ok:false,error:"NAO_AUTORIZADO"},401);
+        const vr=await fetch("https://loja-pop-green.vercel.app/api/admin-auth?route=me",{headers:{Cookie:ck,Accept:"application/json"},cache:"no-store"});
+        const vd=await vr.json().catch(()=>({}));
+        if(!vr.ok||!["admin","reception"].includes(vd.role))return json({ok:false,error:"NAO_AUTORIZADO"},401);
+        if(vd.role!=="admin"&&Array.isArray(vd.units)&&vd.units.length&&!vd.units.includes("gym"))return json({ok:false,error:"UNIDADE_NAO_AUTORIZADA"},403);
+        if(request.method==="GET")return json(await listGymRedeems(env.DB));
+        if(request.method!=="POST")return json({ok:false,error:"METODO_INVALIDO"},405);
+        const b=await request.json().catch(()=>({}));
+        if(b.action!=="deliver"||b.confirm!==true)return json({ok:false,error:"CONFIRMACAO_OBRIGATORIA"},400);
+        const r=await deliverGymRedeem(env.DB,{id:b.id,by:String(vd.name||vd.email||vd.username||vd.role||"recepcao")});
+        return json(r,r.ok?200:r.status||409);
+      }
       // Agenda sob Demanda: resposta do aluno pelos botões do WhatsApp (webhook do fluxo do ChatPro).
       // Sem login: a credencial é o código aleatório da reserva que o sistema gravou no contato.
       if(url.pathname==="/demand-whatsapp/reply"){
@@ -6564,6 +6589,8 @@ if(url.pathname==="/admin/pix-refund"&&request.method==="POST"){
         const goal=(mission.goals||[]).find(x=>String(x.id)===goalKey); if(!goal)return json({ok:false,error:"META_NAO_ENCONTRADA"},404);
         if(isLoyalty(mission)){ // Missão Fidelidade: vale o mês de hoje, um carimbo por dia, um prêmio por mês.
           const le=loyaltyRewardError(goal);if(le)return json({ok:false,error:le},409);
+          // Gym Pop: o aluno só pede; a recepção lança o Pop Crédito na EVO (Central de Resgates).
+          if(isGymRedeem(mission,goal)){if(!await loyaltyEligible(env.DB,member,mission,localToday()))return json({ok:false,error:"ALUNO_NAO_ELEGIVEL"},403);const r=await requestGymRedeemFromApp(env.DB,member,mission);return json(r,r.ok?200:r.status||409)}
           const today=localToday();mission=loyaltyWindow(mission,today);
           if(mission.status!=="Ativo"||today<mission.start||today>mission.end)return json({ok:false,error:"MISSAO_FORA_DO_PERIODO"},409);
           if(!await loyaltyEligible(env.DB,member,mission,today))return json({ok:false,error:"ALUNO_NAO_ELEGIVEL"},403);
@@ -6729,6 +6756,15 @@ async function prizeEvoSaleTick(env,at){
  }catch(e){console.error("PRIZE_EVO_SALES",String(e?.message||e));return null}
 }
 // Uma vez por dia (04:23 de São Paulo) apaga as imagens de parabéns com mais de 7 dias.
+// Fidelidade Gym Pop: uma vez por dia (10:17 de Brasília), lembrete antes de vencer e vencimento dos resgates.
+async function gymRedeemTick(env,at){
+ try{
+  const p=new Intl.DateTimeFormat("en-GB",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(at||Date.now()));
+  if(p!=="10:17")return null;
+  const content=await clubContent(env);
+  const r=await gymRedeemDaily(env.DB,{missions:(content.missionList||[]).filter(m=>isLoyalty(m)),today:localToday()});console.log("GYM_REDEEM_DAILY",JSON.stringify(r));return r;
+ }catch(e){console.error("GYM_REDEEM_DAILY",String(e?.message||e));return null}
+}
 async function whatsappImageCleanupTick(env,at){
  try{
   const p=new Intl.DateTimeFormat("en-GB",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(at||Date.now()));
@@ -6769,7 +6805,9 @@ async function missionWhatsappSend(env,payload){
       else{const sub=await lookup.json();const sid=String(sub.id||"");
        if(!/^[a-zA-Z0-9_-]{1,80}$/.test(sid))state="contact_missing";
        else if(imageOnly)state=await missionWhatsappImage(env,c,sid,payload,numbers[0])?"sent":"send_uncertain";
-       else{const send=text?await fetch(c.base+"/subscriber/"+encodeURIComponent(sid)+"/send_message/",{method:"POST",headers:c.headers,body:JSON.stringify({type:"text",value:text}),redirect:"manual",signal:AbortSignal.timeout(10000)}):await fetch(c.base+"/subscriber/"+encodeURIComponent(sid)+"/send_flow/",{method:"POST",headers:c.headers,body:JSON.stringify({flow}),redirect:"manual",signal:AbortSignal.timeout(10000)});state=send.ok?"sent":"send_uncertain";if(state==="sent"&&payload.image)await missionWhatsappImage(env,c,sid,payload,numbers[0])}}}}
+       else{const send=text?await fetch(c.base+"/subscriber/"+encodeURIComponent(sid)+"/send_message/",{method:"POST",headers:c.headers,body:JSON.stringify({type:"text",value:text}),redirect:"manual",signal:AbortSignal.timeout(10000)}):await fetch(c.base+"/subscriber/"+encodeURIComponent(sid)+"/send_flow/",{method:"POST",headers:c.headers,body:JSON.stringify({flow}),redirect:"manual",signal:AbortSignal.timeout(10000)});state=send.ok?"sent":"send_uncertain";if(state==="sent"&&payload.image)await missionWhatsappImage(env,c,sid,payload,numbers[0]);
+        // Botões (resgate do Gym Pop): grava o código no campo do contato e dispara o fluxo com Sim / Depois.
+        const bt=payload.buttons;if(state==="sent"&&text&&Number(bt?.flow)>0&&Number(bt?.field)>0&&/^FG[0-9A-F]{24}$/.test(String(bt?.code||""))){try{await new Promise(r=>setTimeout(r,DEMAND_BUTTONS_DELAY_MS));const f=await fetch(c.base+"/subscriber/"+encodeURIComponent(sid)+"/custom_fields/"+Number(bt.field)+"/",{method:"POST",headers:c.headers,body:JSON.stringify({value:bt.code}),redirect:"manual",signal:AbortSignal.timeout(10000)});const fl=f.ok?await fetch(c.base+"/subscriber/"+encodeURIComponent(sid)+"/send_flow/",{method:"POST",headers:c.headers,body:JSON.stringify({flow:Number(bt.flow)}),redirect:"manual",signal:AbortSignal.timeout(10000)}):null;if(!fl?.ok)throw Error(f.ok?"FLUXO_BOTOES_FALHOU":"CAMPO_CODIGO_FALHOU");}catch(e){await logWhatsapp(env.DB,{source:'mission',unit,member:member.id,name:member.first_name,phone:numbers[0],flow:Number(bt.flow),kind:'flow',label:'Botões do resgate Gym Pop',status:'failed',error:String(e?.message||e).slice(0,80)})}}}}}}
    }catch{state="send_uncertain"}
    if(!imageOnly||state!=="sent")await logWhatsapp(env.DB,{source:'mission',unit,member:member.id,name:[member.first_name,member.last_name].filter(Boolean).join(' '),phone:numbers[0]||null,flow:text?null:flow,kind:text?'text':'flow',label:String(payload.label||'Missão').slice(0,120),status:state==='sent'?'sent':'failed',error:state==='sent'?null:'MISSAO_'+state.toUpperCase()});
    return state;

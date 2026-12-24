@@ -30,10 +30,14 @@ on:
       - 'lib/mission-whatsapp-queue.mjs'
       - 'lib/loyalty-wa-image.mjs'
       - 'lib/jpeg-encode.mjs'
+      - 'lib/gym-loyalty-redeem.mjs'
       - 'lib/whatsapp-image-cleanup.mjs'
       - 'fidelidade-wa/**'
       - 'tests/loyalty-wa-image.test.mjs'
       - 'tests/loyalty-stamps.test.mjs'
+      - 'tests/gym-loyalty-redeem.test.mjs'
+      - 'admin-resgates.html'
+      - 'api/redemption.js'
       - 'club-mission-card.js'
       - 'lib/journey-engine.mjs'
       - 'tests/mission-admin-panel.test.mjs'
@@ -64,4 +68,4 @@ jobs:
       - run: node --test tests/aula-experimental.test.mjs
       - run: node --test tests/evo-student-sync-placeholder.test.mjs
       - run: node --test tests/shared-unit-access.test.mjs tests/member-identity.test.mjs tests/promotion-eligibility.test.mjs tests/student-lucky-numbers.test.mjs tests/reservation-sync.test.mjs
-      - run: node --test tests/checkin-unit-race.test.mjs tests/checkin-highlights.test.mjs tests/checkin-mirror.test.mjs tests/checkin-layout.test.mjs tests/scheduled-isolation.test.mjs tests/contract-sync-internal.test.mjs tests/student-sync-fail-release.test.mjs tests/reservation-invalid-session.test.mjs tests/partner-media.test.mjs tests/mission-pop-credit.test.mjs tests/loyalty-mission.test.mjs tests/loyalty-streak.test.mjs tests/mission-admin-panel.test.mjs tests/loyalty-wa-image.test.mjs tests/loyalty-stamps.test.mjs
+      - run: node --test tests/checkin-unit-race.test.mjs tests/checkin-highlights.test.mjs tests/checkin-mirror.test.mjs tests/checkin-layout.test.mjs tests/scheduled-isolation.test.mjs tests/contract-sync-internal.test.mjs tests/student-sync-fail-release.test.mjs tests/reservation-invalid-session.test.mjs tests/partner-media.test.mjs tests/mission-pop-credit.test.mjs tests/loyalty-mission.test.mjs tests/loyalty-streak.test.mjs tests/mission-admin-panel.test.mjs tests/loyalty-wa-image.test.mjs tests/loyalty-stamps.test.mjs tests/gym-loyalty-redeem.test.mjs

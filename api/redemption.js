@@ -42,6 +42,14 @@ export default async function handler(req,res){
   if(!["GET","POST"].includes(req.method))return res.status(405).json({ok:false,error:"METODO_INVALIDO"});
   try{const r=await fetch("https://club-pop-api.renato-vilelas-personal.workers.dev/admin/roleta-product-redemptions",{method:req.method,headers:{"x-clubpop-admin-cookie":req.headers.cookie||"","content-type":"application/json"},body:req.method==="POST"?JSON.stringify(req.body||{}):undefined,cache:"no-store"});res.status(r.status).setHeader("Cache-Control","no-store").setHeader("Content-Type","application/json; charset=utf-8");return res.send(await r.text())}catch{return res.status(502).json({ok:false,error:"FALHA_RESGATES_ROLETA"})}
  }
+ // Fidelidade Gym Pop: pedidos de Pop Crédito que a recepção lança na EVO e confirma aqui.
+ if(String(req.query.route||"")==="gym-loyalty"){
+  if(!["GET","POST"].includes(req.method))return res.status(405).json({ok:false,error:"METODO_NAO_PERMITIDO"});
+  try{
+   const r=await fetch("https://club-pop-api.renato-vilelas-personal.workers.dev/admin/gym-loyalty-redeems",{method:req.method,headers:{"x-clubpop-admin-cookie":req.headers.cookie||"","content-type":"application/json"},body:req.method==="POST"?JSON.stringify(req.body||{}):undefined,cache:"no-store"});
+   res.status(r.status).setHeader("Cache-Control","no-store").setHeader("Content-Type","application/json; charset=utf-8");return res.send(await r.text());
+  }catch(e){return res.status(502).json({ok:false,error:"FALHA_CONSULTA_D1"})}
+ }
  if(String(req.query.route||"")==="mission-d1"){
   if(req.method!=="GET")return res.status(405).json({ok:false,error:"METODO_NAO_PERMITIDO"});
   try{
