@@ -121,7 +121,7 @@ body:not(.cp-mission-editing) .cp-preview-toggle{display:none!important}
 #cpMissionMonitor .sum{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}#cpMissionMonitor .sum div{background:#f5f7fb;border-radius:12px;padding:10px 14px;font-size:13px}#cpMissionMonitor .sum b{display:block;font-size:20px}
 </style>
 <h2 id="cpMonTitle">📊 Acompanhamento das missões</h2><div class="muted">Quem ganhou, o WhatsApp que saiu e o que ainda falta entregar na Missão Fidelidade.</div>
-<div class="mon-tabs" role="tablist"><button type="button" class="on" data-mon="winners">🏆 Últimos ganhadores</button><button type="button" data-mon="whatsapp">💬 WhatsApp das missões</button><button type="button" data-mon="pending">💳 Fidelidade: pendentes</button></div>
+<div class="mon-tabs" role="tablist"><button type="button" class="on" data-mon="winners">🏆 Últimos ganhadores</button><button type="button" data-mon="whatsapp">💬 WhatsApp das missões</button><button type="button" data-mon="pending">💳 Fidelidade: pendentes</button><button type="button" data-mon="near">🎯 Fidelidade: próximos a ganhar</button></div>
 <div id="cpMonBody"><div class="muted">Carregando…</div></div>
 <script>
 (()=>{
@@ -150,7 +150,52 @@ async function runPending(id,d){if(!confirm('Entregar agora para quem já comple
  try{const r=await api('process',{method:'POST'},id);const res=Object.values(r.results||{}).filter(Boolean);const g=res.reduce((a,x)=>a+(x.granted||0),0),s=res.reduce((a,x)=>a+(x.queued||x.sent||0),0);
   box.innerHTML='<p class="pill ok" style="display:block;white-space:normal;padding:10px 12px;border-radius:12px">Pronto: '+g+' prêmio(s) entregue(s) e '+s+' WhatsApp na fila (sai um por minuto; toque em Ver quem já completou para acompanhar).</p>'+pendTable(r.pending);const nb=document.getElementById('cpMonRun');if(nb)nb.onclick=()=>runPending(id,r.pending)}
  catch(e){alert('Não foi possível entregar: '+e.message);b.disabled=false;b.textContent='Entregar pendentes agora'}}
-const views={winners,whatsapp,pending};
+// Próximos a ganhar: alunos a poucos carimbos do cartão do mês; WhatsApp de incentivo escolhido aqui.
+const NEAR_TXT='Oi, {nome}! 💪 Faltam só {faltam} para você completar o Cartão Fidelidade de {mes} e ganhar {premio}! Você tem até {fim}. Bora? 🔥';
+const MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+let nearD=null,nearSel=new Set(),nearMode='text',nearText=NEAR_TXT,nearFlow='',nearFlows=null;
+async function near(){
+ try{const c=await(await fetch('/api/content?pub=1',{cache:'no-store'})).json();const today=new Date().toISOString().slice(0,10);loyalty=(c.missionList||[]).filter(m=>m.type==='loyalty'&&m.status==='Ativo'&&(!m.start||m.start<=today)&&(!m.end||m.end>=today))}catch{loyalty=[]}
+ if(!loyalty.length){el.innerHTML='<p>Nenhuma Missão Fidelidade ativa hoje.</p>';return}
+ const U={bike:'Bike Pop',gym:'Gym Pop',club:'Club Pop'};
+ el.innerHTML='<ol class="steps"><li>Escolha a Missão Fidelidade (Bike Pop ou Gym Pop) e quantos carimbos podem faltar.</li><li>Toque em <b>Ver próximos a ganhar</b>.</li><li>Marque os alunos que vão receber o incentivo.</li><li>Escolha o tipo de envio: <b>só texto</b>, <b>texto + fluxo</b> ou <b>só fluxo</b> do ChatPro.</li><li>Confira a prévia e toque em <b>Enviar</b>. As mensagens entram na fila do envio automático (uma por minuto). Cada aluno recebe no máximo um incentivo por dia nesta missão.</li></ol><div class="row"><select id="cpNearMission">'+loyalty.map(m=>'<option value="'+E(m.id)+'">'+E(m.name||m.id)+' · '+E(U[m.unit]||m.unit)+'</option>').join('')+'</select><label>Faltam até <select id="cpNearMax">'+[1,2,3,4,5].map(n=>'<option '+(n===3?'selected':'')+'>'+n+'</option>').join('')+'</select> carimbos</label><button type="button" class="btn alt" id="cpNearLoad">Ver próximos a ganhar</button></div><div id="cpNearBox"></div>';
+ document.getElementById('cpNearLoad').onclick=loadNear;
+}
+async function loadNear(){const box=document.getElementById('cpNearBox'),id=document.getElementById('cpNearMission').value,max=document.getElementById('cpNearMax').value;box.innerHTML='<div class="muted">Consultando…</div>';
+ try{const r=await fetch('/api/evo-config?route=missions-panel&view=near&mission='+encodeURIComponent(id)+'&max='+max,{credentials:'same-origin',cache:'no-store'});const d=await r.json().catch(()=>({}));if(!r.ok||d.ok===false)throw Error(({MISSAO_FORA_DO_PERIODO:'A missão não está ativa hoje.'})[d.error]||d.error||('Erro '+r.status));
+  nearD=d;nearSel=new Set();if(!nearFlows)loadNearFlows();paintNear()}catch(e){box.innerHTML='<p class="pill bad">'+E(e.message)+'</p>'}}
+async function loadNearFlows(){try{const r=await fetch('/api/promo-numbers?route=whatsapp',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'flows'})});const d=await r.json();const l=Array.isArray(d.flows)?d.flows:(d.flows?.results||d.flows?.data||[]);nearFlows=l.map(x=>({id:Number(x.id),name:String(x.name||x.title||'Fluxo '+x.id)})).filter(x=>x.id>0)}catch{nearFlows=[]}if(nearD)paintNear()}
+const nearKey=x=>x.unit+':'+x.evoId;
+function nearPreview(){const d=nearD,x=d.rows.find(r=>nearSel.has(nearKey(r)))||d.rows[0];if(!x)return '';const miss=x.need-x.stamps,mi=Number(String(d.month).slice(5,7))-1;
+ return String(nearText||'').replace(/\{nome\}/g,String(x.name||'aluno').split(' ')[0]).replace(/\{faltam\}/g,miss===1?'1 aula':miss+' aulas').replace(/\{carimbos\}/g,x.stamps).replace(/\{meta\}/g,x.need).replace(/\{premio\}/g,d.prize).replace(/\{mes\}/g,MESES[mi]||'').replace(/\{fim\}/g,String(d.end).slice(8,10)+'/'+String(d.end).slice(5,7)).replace(/\{missao\}/g,(loyalty.find(m=>String(m.id)===String(d.missionId))||{}).name||'').replace(/\{link\}/g,'https://clubpopfit.com.br/')}
+function paintNear(){const d=nearD,box=document.getElementById('cpNearBox');if(!box||!d)return;const rows=d.rows,ok=rows.filter(r=>r.memberId);
+ const n=nearSel.size,flowSel='<select id="cpNearFlow"><option value="">'+(nearFlows?'Escolha o fluxo':'Carregando fluxos…')+'</option>'+(nearFlows||[]).map(f=>'<option value="'+f.id+'" '+(String(f.id)===String(nearFlow)?'selected':'')+'>'+E(f.name)+'</option>').join('')+'</select>';
+ box.innerHTML='<div class="sum"><div><b>'+rows.length+'</b>a até '+d.maxMissing+' carimbo(s) do cartão</div><div><b>'+rows.filter(r=>r.missing===1).length+'</b>falta 1</div><div><b>'+rows.filter(r=>r.nudges).length+'</b>já incentivados este mês</div><div><b>'+d.need+'</b>carimbos completam'+(d.stampLimit>1?' (até '+d.stampLimit+' por dia)':'')+'</div></div>'
+ +(rows.length?'<div class="scroll"><table><thead><tr><th><input type="checkbox" id="cpNearAll" '+(n&&n===ok.length?'checked':'')+' aria-label="Selecionar todos"></th><th>Aluno</th><th>Carimbos</th><th>Faltam</th><th>Última aula</th><th>Último incentivo</th></tr></thead><tbody>'
+ +rows.map(x=>'<tr><td><input type="checkbox" data-near="'+E(nearKey(x))+'" '+(x.memberId?'':'disabled')+' '+(nearSel.has(nearKey(x))?'checked':'')+'></td><td>'+(x.name?E(x.name):'<span class="pill bad">Sem cadastro no Club Pop</span>')+(d.unit==='club'?' <span class="pill">'+(x.unit==='gym'?'Gym':'Bike')+'</span>':'')+'</td><td>'+x.stamps+' de '+x.need+'</td><td><b>'+x.missing+'</b></td><td>'+E(String(x.lastDay||'').split('-').reverse().slice(0,2).join('/'))+'</td><td>'+(x.lastNudge?when(x.lastNudge)+(x.nudges>1?' ('+x.nudges+'x)':''):'—')+'</td></tr>').join('')+'</tbody></table></div>':'<p>Ninguém nessa faixa agora.</p>')
+ +(rows.length?'<h3 style="margin:16px 0 6px">Mensagem de incentivo</h3><div class="row">'+[['text','Só texto'],['text_flow','Texto + fluxo'],['flow','Só fluxo']].map(([k,l])=>'<label class="pill" style="cursor:pointer"><input type="radio" name="cpNearMode" value="'+k+'" '+(nearMode===k?'checked':'')+'> '+l+'</label>').join('')+'</div>'
+ +(nearMode!=='flow'?'<textarea id="cpNearText" rows="4" maxlength="1000" style="width:100%;box-sizing:border-box;border:1px solid #dce0e4;border-radius:12px;padding:10px;font:inherit">'+E(nearText)+'</textarea><div class="muted">Use {nome}, {faltam}, {carimbos}, {meta}, {premio}, {mes}, {fim} (último dia do mês), {missao} e {link}. <a href="#" id="cpNearReset">Usar o texto sugerido</a></div><div class="muted" style="margin-top:8px"><b>Prévia:</b></div><div style="background:#e7f8dc;border-radius:12px;padding:10px 12px;white-space:pre-wrap;font-size:14px">'+E(nearPreview())+'</div>':'')
+ +(nearMode!=='text'?'<div class="row"><label>Fluxo do ChatPro'+(nearMode==='text_flow'?' (sai logo depois do texto)':'')+'</label>'+flowSel+'</div>':'')
+ +'<div class="row"><button type="button" class="btn" id="cpNearSend" '+(n?'':'disabled')+'>Enviar para '+n+' aluno(s)</button><span class="muted">Sai um por minuto, pela fila do WhatsApp.</span></div>':'');
+ const all=document.getElementById('cpNearAll');if(all)all.onchange=()=>{nearSel=all.checked?new Set(ok.map(nearKey)):new Set();paintNear()};
+ box.querySelectorAll('[data-near]').forEach(c=>c.onchange=()=>{c.checked?nearSel.add(c.dataset.near):nearSel.delete(c.dataset.near);paintNear()});
+ box.querySelectorAll('[name=cpNearMode]').forEach(r=>r.onchange=()=>{nearMode=r.value;paintNear()});
+ const t=document.getElementById('cpNearText');if(t)t.onchange=()=>{nearText=t.value;paintNear()};
+ const rs=document.getElementById('cpNearReset');if(rs)rs.onclick=e=>{e.preventDefault();nearText=NEAR_TXT;paintNear()};
+ const fs=document.getElementById('cpNearFlow');if(fs)fs.onchange=()=>{nearFlow=fs.value};
+ const sb=document.getElementById('cpNearSend');if(sb)sb.onclick=sendNear;
+}
+async function sendNear(){const d=nearD,n=nearSel.size,t=document.getElementById('cpNearText');if(t)nearText=t.value;
+ if(nearMode!=='text'&&!nearFlow){alert('Escolha o fluxo do ChatPro.');return}
+ if(nearMode!=='flow'&&!String(nearText).trim()){alert('Escreva o texto.');return}
+ const tipo={text:'só texto',text_flow:'texto + fluxo',flow:'só fluxo'}[nearMode];
+ if(!confirm('Enviar o incentivo para '+n+' aluno(s)?\n\n• Tipo: '+tipo+'\n• Sai um por minuto (cerca de '+n+' min no total)\n• Quem já recebeu incentivo hoje nesta missão não recebe de novo'))return;
+ const b=document.getElementById('cpNearSend');b.disabled=true;b.textContent='Colocando na fila…';
+ try{const r=await fetch('/api/evo-config?route=missions-panel&view=near-send&mission='+encodeURIComponent(d.missionId)+'&max='+d.maxMissing,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirm:true,students:[...nearSel],mode:nearMode,text:nearMode==='flow'?'':nearText,flow:nearMode==='text'?null:Number(nearFlow),max:d.maxMissing})});const j=await r.json().catch(()=>({}));
+  if(!r.ok||j.ok===false)throw Error(({ESCOLHA_O_FLUXO:'Escolha o fluxo.',ESCREVA_O_TEXTO:'Escreva o texto.',SELECIONE_ALUNOS:'Selecione os alunos.'})[j.error]||j.error||('Erro '+r.status));
+  alert('Pronto: '+j.queued+' mensagem(ns) na fila.'+(j.already?'\n'+j.already+' já tinham recebido incentivo hoje.':'')+(j.notNear?'\n'+j.notNear+' não estão mais na faixa (completaram ou mudaram).':''));await loadNear();
+ }catch(e){alert('Não foi possível enviar: '+e.message);b.disabled=false;b.textContent='Enviar para '+n+' aluno(s)'}}
+const views={winners,whatsapp,pending,near};
 document.querySelectorAll('#cpMissionMonitor [data-mon]').forEach(b=>b.onclick=async()=>{document.querySelectorAll('#cpMissionMonitor [data-mon]').forEach(x=>x.classList.toggle('on',x===b));el.innerHTML='<div class="muted">Carregando…</div>';try{await views[b.dataset.mon]()}catch(e){el.innerHTML='<p class="pill bad">'+E(e.message)+'</p>'}});
 winners().catch(e=>{el.innerHTML='<p class="pill bad">'+E(e.message)+'</p>'});
 })();

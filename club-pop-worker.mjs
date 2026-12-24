@@ -2,6 +2,7 @@ import {removePopLiveDevice,ensureDeviceRemovedColumn,syncBikeReference} from ".
 import { claimMissionPopCredit, missionPopCreditReward } from './lib/mission-pop-credit.mjs';
 import { isLoyalty, loyaltyWindow, loyaltyRewardError, loyaltyProgress, loyaltyEligible, loyaltyAfterAttendance, loyaltyStreakClaim, loyaltyStamps } from './lib/loyalty-mission.mjs';
 import { isGymRedeem, handleGymReply, listGymRedeems, deliverGymRedeem, requestGymRedeemFromApp, gymRedeemDaily } from './lib/gym-loyalty-redeem.mjs';
+import { loyaltyNear, loyaltyNearSend } from './lib/loyalty-near.mjs';
 import {freeBikes,freeStart,freeGo,freeFinish,freeShare} from "./lib/pop-free.mjs";
 import {listWorkouts,saveWorkout,deleteWorkout} from "./lib/pop-free-workouts.mjs";
 import {accessState,requestAccess,hasRelease,useRelease,chooseIndividual,chooseGroup,adminList as freeAccessList,adminMember as freeAccessMember,adminRelease as freeAccessRelease,adminCancel as freeAccessCancel} from "./lib/pop-free-access.mjs";
@@ -3606,6 +3607,9 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
         const today=localToday();
         if(mission.status!=="Ativo"||(mission.start&&mission.start>today)||(mission.end&&mission.end<today))return json({ok:false,error:"MISSAO_FORA_DO_PERIODO"},409);
         if(request.method==="GET"&&view==="pending")return json(await loyaltyPending(env.DB,{mission,today}));
+        // Próximos a ganhar: lista e WhatsApp de incentivo escolhido pelo admin (fila do motor único).
+        if(request.method==="GET"&&view==="near")return json(await loyaltyNear(env.DB,{mission,today,maxMissing:url.searchParams.get("max")}));
+        if(request.method==="POST"&&view==="near-send"){const b=await request.json().catch(()=>({}));if(b.confirm!==true)return json({ok:false,error:"CONFIRMACAO_OBRIGATORIA"},400);const r=await loyaltyNearSend(env.DB,{mission,today,evoIds:b.students,mode:b.mode,text:b.text,flow:b.flow,maxMissing:b.max});return json(r,r.ok?200:r.status||409)}
         if(request.method==="POST"&&view==="process"){
           const before=await loyaltyPending(env.DB,{mission,today});
           const byUnit={};for(const r of before.rows||[])if(r.memberId&&(!r.credit||!r.message))(byUnit[r.unit]||(byUnit[r.unit]=[])).push(r.evoId);
@@ -6806,6 +6810,8 @@ async function missionWhatsappSend(env,payload){
        if(!/^[a-zA-Z0-9_-]{1,80}$/.test(sid))state="contact_missing";
        else if(imageOnly)state=await missionWhatsappImage(env,c,sid,payload,numbers[0])?"sent":"send_uncertain";
        else{const send=text?await fetch(c.base+"/subscriber/"+encodeURIComponent(sid)+"/send_message/",{method:"POST",headers:c.headers,body:JSON.stringify({type:"text",value:text}),redirect:"manual",signal:AbortSignal.timeout(10000)}):await fetch(c.base+"/subscriber/"+encodeURIComponent(sid)+"/send_flow/",{method:"POST",headers:c.headers,body:JSON.stringify({flow}),redirect:"manual",signal:AbortSignal.timeout(10000)});state=send.ok?"sent":"send_uncertain";if(state==="sent"&&payload.image)await missionWhatsappImage(env,c,sid,payload,numbers[0]);
+        // Texto + fluxo (incentivo da Fidelidade): o fluxo escolhido sai alguns segundos depois do texto.
+        const fa=Number(payload.flowAfter)||0;if(state==="sent"&&text&&fa>0){try{await new Promise(r=>setTimeout(r,DEMAND_BUTTONS_DELAY_MS));const fr=await fetch(c.base+"/subscriber/"+encodeURIComponent(sid)+"/send_flow/",{method:"POST",headers:c.headers,body:JSON.stringify({flow:fa}),redirect:"manual",signal:AbortSignal.timeout(10000)});if(!fr.ok)throw Error("FLUXO_FALHOU_"+fr.status)}catch(e){await logWhatsapp(env.DB,{source:'mission',unit,member:member.id,name:member.first_name,phone:numbers[0],flow:fa,kind:'flow',label:'Fluxo depois do texto (missão)',status:'failed',error:'TEXTO_ENVIADO_'+String(e?.message||e).slice(0,60)})}}
         // Botões (resgate do Gym Pop): grava o código no campo do contato e dispara o fluxo com Sim / Depois.
         const bt=payload.buttons;if(state==="sent"&&text&&Number(bt?.flow)>0&&Number(bt?.field)>0&&/^FG[0-9A-F]{24}$/.test(String(bt?.code||""))){try{await new Promise(r=>setTimeout(r,DEMAND_BUTTONS_DELAY_MS));const f=await fetch(c.base+"/subscriber/"+encodeURIComponent(sid)+"/custom_fields/"+Number(bt.field)+"/",{method:"POST",headers:c.headers,body:JSON.stringify({value:bt.code}),redirect:"manual",signal:AbortSignal.timeout(10000)});const fl=f.ok?await fetch(c.base+"/subscriber/"+encodeURIComponent(sid)+"/send_flow/",{method:"POST",headers:c.headers,body:JSON.stringify({flow:Number(bt.flow)}),redirect:"manual",signal:AbortSignal.timeout(10000)}):null;if(!fl?.ok)throw Error(f.ok?"FLUXO_BOTOES_FALHOU":"CAMPO_CODIGO_FALHOU");}catch(e){await logWhatsapp(env.DB,{source:'mission',unit,member:member.id,name:member.first_name,phone:numbers[0],flow:Number(bt.flow),kind:'flow',label:'Botões do resgate Gym Pop',status:'failed',error:String(e?.message||e).slice(0,80)})}}}}}}
    }catch{state="send_uncertain"}
