@@ -632,7 +632,7 @@ async function shareImage(){const f=S.final,W=1080,H=1350,cv=document.createElem
  c.save();c.globalAlpha=.16;c.strokeStyle='#e41fd1';c.lineWidth=26;c.beginPath();c.moveTo(-40,260);c.lineTo(520,-40);c.stroke();c.lineWidth=14;c.beginPath();c.moveTo(560,1400);c.lineTo(1120,1060);c.stroke();c.restore();
  const glow=(col,b)=>{c.shadowColor=col;c.shadowBlur=b},noGlow=()=>{c.shadowBlur=0};
  const box=(x,y,w,h,r,strong)=>{rr(c,x,y,w,h,r);g=c.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,strong?'#51105d':'#532064');g.addColorStop(.5,strong?'#230c36':'#2a1239');g.addColorStop(1,strong?'#49115e':'#241034');c.fillStyle=g;glow(strong?'#fb43f5':'#b53ac9',strong?26:12);c.fill();noGlow();c.strokeStyle=strong?'#f75dfa':'#a73cb8';c.lineWidth=strong?3:2;c.stroke()};
- const logo=await loadImg('/assets/bike-pop-logo-original.png');
+ const logo=await loadImg('/assets/bike-pop-logo-original.webp');
  // Marca
  if(logo){glow('#ac4ef0',18);c.drawImage(logo,56,44,104,96);noGlow()}
  c.fillStyle='#fff';c.font=F(900,56,1);c.fillText('BIKE POP',176,100);c.font=F(400,20);c.letterSpacing='4px';c.fillText('CICLISMO INDOOR',178,132);c.letterSpacing='0px';

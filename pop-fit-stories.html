@@ -669,7 +669,7 @@ controls.innerHTML='<b>📱 Rede Social</b><p class="note">O perfil acompanha a 
 category.closest('.panel')?.append(controls);
 for(const id of ['popSocialCaption','popSocialLikes','popSocialComments'])document.getElementById(id).addEventListener('input',()=>{if(category.value==='social')draw()});
 const oldDraw=draw;
-const bikeLogo=new Image();bikeLogo.src='/assets/bike-pop-logo-original.png';bikeLogo.onload=()=>{if(category.value==='social')draw()};
+const bikeLogo=new Image();bikeLogo.src='/assets/bike-pop-logo-original.webp';bikeLogo.onload=()=>{if(category.value==='social')draw()};
 const line=(x1,y1,x2,y2)=>{ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()};
 const icon=(name,x,y,size=48,color='#111')=>{
  ctx.save();ctx.translate(x,y);ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=5;ctx.lineCap='round';ctx.lineJoin='round';
