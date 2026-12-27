@@ -30,3 +30,11 @@ test('sala cheia, largada sozinho e entradas inválidas',async()=>{
  assert.equal((await worker.fetch(new Request('https://x/room/AB2C'),env)).status,426);
  assert.equal((await (await worker.fetch(new Request('https://x/health'),env)).json()).ok,true);
 });
+test('Bike de Força: modo forca é 1 contra 1, sem bots, e repassa força e posição do cabo',async()=>{
+ assert.deepEqual(cleanCfg({mode:'forca',bots:7}),{mode:'forca',goal:500,dur:60,bots:0});
+ const room=new Room({});const a=await join(room,'Dono');a.say({type:'cfg',cfg:{mode:'forca'}});const b=await join(room,'Amigo');
+ assert.equal(b.last('lobby').cfg.mode,'forca');
+ const c=await join(room,'Terceiro');a.say({type:'start'});assert.match(a.last('err').msg,/1 contra 1/);assert.equal(b.last('start'),undefined);
+ c.srv.emit('close');a.say({type:'start'});assert.equal(b.last('start').cfg.mode,'forca');
+ a.say({type:'st',d:1.25,kmh:8.5,fin:null});assert.equal(b.last('st').d,1.25);b.say({type:'st',d:0,kmh:6.2,fin:null});assert.equal(a.last('st').kmh,6.2);
+});
