@@ -1,8 +1,8 @@
 // Bike Pop Race · salas ao vivo (WebSocket). Uma sala = um Durable Object, pelo código de 4 letras.
-// Protocolo (JSON): cliente → hello{name,sex} · cfg{mode,goal,dur,bots} (só o dono) · start (só o dono) · st{d,kmh,fin} · ping{t}
+// Até MAX_PLAYERS pessoas por sala. Protocolo (JSON): cliente → hello{name,sex} · cfg{mode,goal,dur,bots} (só o dono) · start (só o dono) · st{d,kmh,fin} · ping{t}
 //                   servidor → lobby{you,host,players,cfg,phase} · start{at,seed,cfg,players} · st{id,d,kmh,fin} · left{id} · pong{t,s} · err{msg}
 // Sem banco: o estado vive na memória da sala e some quando todos saem.
-export const MAX_PLAYERS = 4;
+export const MAX_PLAYERS = 8;
 export const CODE_RE = /^[A-HJ-NP-Z2-9]{4}$/;
 const MODES = { distance: [200, 500, 1000], time: [30, 60] };
 
