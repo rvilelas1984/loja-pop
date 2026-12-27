@@ -124,6 +124,7 @@ function botAim(me, others, R, rnd = Math.random) {
 
 // server/room.mjs
 var MAX_PLAYERS = 34;
+var MAX_CELULAR = 12;
 var CODE_RE = /^[A-HJ-NP-Z2-9]{4}$/;
 var KEY_RE = /^[A-Za-z0-9]{16,40}$/;
 var PID_RE = /^[a-z0-9]{8,24}$/;
@@ -150,6 +151,8 @@ var Party = class {
     this.conns = /* @__PURE__ */ new Set();
     this.players = /* @__PURE__ */ new Map();
     this.kicked = /* @__PURE__ */ new Set();
+    this.mode = "telao";
+    this.hostPid = null;
     this.phase = "lobby";
     this.round = 0;
     this.R = ARENA.raio0;
@@ -164,7 +167,13 @@ var Party = class {
   async fetch(req) {
     const url = new URL(req.url);
     if (req.headers.get("upgrade") !== "websocket") return new Response("use websocket", { status: 426 });
-    if (!this.key && this.state?.storage) this.key = await this.state.storage.get("key") || null;
+    if (!this.key && this.state?.storage) {
+      this.key = await this.state.storage.get("key") || null;
+      if (this.key) {
+        this.mode = await this.state.storage.get("mode") || "telao";
+        this.hostPid = await this.state.storage.get("host") || null;
+      }
+    }
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     server.accept();
@@ -194,12 +203,24 @@ var Party = class {
         this.state?.storage?.put("key", q.key);
       } else if (q.key !== this.key) return this.fail(ws, "ocupada", "Este c\xF3digo j\xE1 est\xE1 em uso por outro tel\xE3o.");
       if ([...this.conns].filter((c2) => c2.role !== "player").length >= 6) return this.fail(ws, "cheio", "Muitos tel\xF5es e pain\xE9is abertos nesta sala.");
-    } else {
-      if (!this.key) return this.fail(ws, "sem-sala", "Sala n\xE3o encontrada. Confira o c\xF3digo no tel\xE3o.");
-      if (!PID_RE.test(q.pid || "")) return this.fail(ws, "pid", "Recarregue a p\xE1gina.");
-      if (this.kicked.has(q.pid)) return this.fail(ws, "removido", "O professor tirou voc\xEA desta sala.");
     }
-    const c = { ws, role, pid: role === "player" ? q.pid : null };
+    let admin = role !== "player";
+    if (role === "player") {
+      if (!PID_RE.test(q.pid || "")) return this.fail(ws, "pid", "Recarregue a p\xE1gina.");
+      if (q.host === "1") {
+        if (!KEY_RE.test(q.key || "")) return this.fail(ws, "chave", "Chave da sala inv\xE1lida.");
+        if (!this.key) {
+          this.key = q.key;
+          this.mode = "celular";
+          this.hostPid = q.pid;
+          this.state?.storage?.put({ key: q.key, mode: "celular", host: q.pid });
+        } else if (q.key !== this.key) return this.fail(ws, "ocupada", "Este c\xF3digo j\xE1 est\xE1 em uso.");
+        admin = true;
+      }
+      if (!this.key) return this.fail(ws, "sem-sala", "Sala n\xE3o encontrada. Confira o c\xF3digo.");
+      if (this.kicked.has(q.pid)) return this.fail(ws, "removido", this.mode === "celular" ? "Quem criou a sala tirou voc\xEA." : "O professor tirou voc\xEA desta sala.");
+    }
+    const c = { ws, role, admin, pid: role === "player" ? q.pid : null };
     this.conns.add(c);
     ws.addEventListener("message", (e) => this.onMsg(c, e.data));
     const bye = () => this.onClose(c);
@@ -210,9 +231,9 @@ var Party = class {
       p.on = true;
       this.broadcast();
     }
-    this.send(ws, { type: "you", id: c.pid, role });
+    this.send(ws, { type: "you", id: c.pid, role, admin, mode: this.mode });
     this.send(ws, this.stateMsg());
-    if (this.lastPlay && this.phase === "play" && role !== "player") this.send(ws, this.lastPlay);
+    if (this.lastPlay && this.phase === "play" && (role !== "player" || this.mode === "celular")) this.send(ws, this.lastPlay);
   }
   onClose(c) {
     if (!this.conns.delete(c)) return;
@@ -236,14 +257,21 @@ var Party = class {
       return;
     }
     if (m.type === "ping") return this.send(c.ws, { type: "pong", t: m.t });
+    if (m.type === "cmd" && (c.admin || this.semAnfitriao(c))) return this.cmd(c, m);
     if (c.role === "player") return this.playerMsg(c, m);
-    if (m.type === "cmd") return this.cmd(c, m);
+  }
+  // Modo celular: se o anfitrião saiu, qualquer celular pode comandar.
+  semAnfitriao(c) {
+    return this.mode === "celular" && c.role === "player" && ![...this.conns].some((o) => o.admin && o.ws !== c.ws);
+  }
+  max() {
+    return this.mode === "celular" ? MAX_CELULAR : MAX_PLAYERS;
   }
   playerMsg(c, m) {
     let p = this.players.get(c.pid);
     if (m.type === "join") {
       if (!p) {
-        if (this.players.size >= MAX_PLAYERS) return this.send(c.ws, { type: "err", code: "cheia", msg: `Sala cheia (${MAX_PLAYERS} jogadores).`, fatal: true });
+        if (this.players.size >= this.max()) return this.send(c.ws, { type: "err", code: "cheia", msg: `Sala cheia (${this.max()} jogadores).`, fatal: true });
         p = { id: c.pid, bot: false, ready: false, on: true, coins: 0, inGame: false, alive: false, x: 0, z: 0, outAt: 0 };
         this.players.set(c.pid, p);
       }
@@ -271,8 +299,8 @@ var Party = class {
   cmd(c, m) {
     const d = m.do;
     if (d === "bot+") {
-      if (this.players.size >= MAX_PLAYERS) return this.send(c.ws, { type: "err", msg: `Limite de ${MAX_PLAYERS} jogadores.` });
-      const n = Math.min(MAX_PLAYERS - this.players.size, num(m.n, 1, MAX_PLAYERS, 1));
+      if (this.players.size >= this.max()) return this.send(c.ws, { type: "err", msg: `Limite de ${this.max()} jogadores.` });
+      const n = Math.min(this.max() - this.players.size, num(m.n, 1, MAX_PLAYERS, 1));
       for (let i = 0; i < n; i++) this.addBot();
       return this.broadcast();
     }
@@ -283,7 +311,7 @@ var Party = class {
     }
     if (d === "kick") {
       const p = this.players.get(m.id);
-      if (!p) return;
+      if (!p || p.id === c.pid) return;
       this.players.delete(p.id);
       if (!p.bot) {
         this.kicked.add(p.id);
@@ -432,7 +460,7 @@ var Party = class {
     };
     this.lastPlay = JSON.stringify(play);
     const outs = play.events.filter((e) => e.type === "out").map((e) => e.id);
-    for (const c of this.conns) this.send(c.ws, c.role === "player" ? { type: "play", round: this.round, outs, dur: play.dur } : this.lastPlay);
+    for (const c of this.conns) this.send(c.ws, c.role === "player" && this.mode !== "celular" ? { type: "play", round: this.round, outs, dur: play.dur } : this.lastPlay);
     const decisivo = outs.length && this.alive().length <= 1;
     this.sched(sim.dur * 1e3 + TEMPO.folgaLance + (decisivo ? 1500 : 0), this.afterPlay);
     this.broadcast();
@@ -466,11 +494,13 @@ var Party = class {
   stateMsg() {
     return {
       type: "state",
+      mode: this.mode,
+      host: this.hostPid,
       phase: this.phase,
       round: this.round,
       R: this.R,
       paused: !!this.paused,
-      max: MAX_PLAYERS,
+      max: this.max(),
       left: this.paused ? this.paused.left * this.fast : this.timer ? Math.max(0, (this.timer.at - Date.now()) * this.fast) : 0,
       players: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, char: p.char, cor: p.cor, acc: p.acc, bot: p.bot, ready: p.ready, on: p.on, coins: p.coins, inGame: p.inGame, alive: p.alive, aimed: !!p.aimed, x: p.x, z: p.z })),
       result: this.result
@@ -483,7 +513,7 @@ var Party = class {
 };
 
 // server/worker.mjs
-var PAGES = { tv: "/telao.html", j: "/celular.html", prof: "/professor.html" };
+var PAGES = { tv: "/telao.html", j: "/celular.html", prof: "/professor.html", jogo: "/jogo.html" };
 var worker_default = {
   async fetch(req, env) {
     const url = new URL(req.url), path = url.pathname;
@@ -498,6 +528,7 @@ var worker_default = {
     if (path === "/" || path === "/telao") page = PAGES.tv;
     else if (/^\/j(\/[A-Za-z0-9]{0,4})?\/?$/.test(path)) page = PAGES.j;
     else if (/^\/prof\/[A-Za-z0-9]{4}\/?$/.test(path)) page = PAGES.prof;
+    else if (/^\/jogo(\/[A-Za-z0-9]{0,4})?\/?$/.test(path)) page = PAGES.jogo;
     if (!page) return new Response("n\xE3o encontrado", { status: 404 });
     const r = await env.ASSETS.fetch(new Request(new URL(page, url)));
     const h = new Headers(r.headers);
