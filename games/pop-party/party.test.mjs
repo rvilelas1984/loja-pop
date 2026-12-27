@@ -60,3 +60,14 @@ test('modo celular: um celular cria a sala, manda os comandos e todos recebem o 
 
 test('modo celular sem internet: a sala roda dentro do celular sem guardar nada',()=>{const r=new Party(null,{});const s=new Sock();r.attach(s,{role:'player',pid:'local00001',host:'1',key:KEY});
  s.msg({type:'join',name:'Eu'});s.msg({type:'ready',v:true});s.msg({type:'cmd',do:'bot+',n:3});s.msg({type:'cmd',do:'start'});assert.equal(s.last('state').phase,'intro');r.stop()});
+
+test('segredo da mira: ninguém recebe direção ou força dos outros antes de todos lançarem',async()=>{
+ const r=new Party(null,{PARTY_FAST:50});const a=new Sock(),b=new Sock();r.attach(a,{role:'player',pid:'jogadora01',host:'1',key:KEY});
+ await until(()=>a.last('you'));r.attach(b,{role:'player',pid:'jogadorb01'});await until(()=>b.last('you'));
+ for(const s of [a,b]){s.msg({type:'join',name:'X'});s.msg({type:'ready',v:true})}
+ a.msg({type:'cmd',do:'start'});await until(()=>b.last('state')?.phase==='aim');
+ const idA=a.last('you').id;b.got.length=0;a.msg({type:'aim',angle:1.234,power:.777});
+ const visto=JSON.stringify(b.got)+JSON.stringify(r.stateMsg());
+ assert.ok(!visto.includes('1.23')&&!visto.includes('0.78')&&!visto.includes('.777'),'mira vazou');
+ assert.ok(r.stateMsg().players.find(p=>p.id===idA).aimed,'só mostra que já mirou');
+ b.msg({type:'aim',angle:0,power:.5});await until(()=>b.last('play'));assert.equal(b.last('play').aims[idA].angle,1.23,'revela tudo junto no lance');r.stop()});
