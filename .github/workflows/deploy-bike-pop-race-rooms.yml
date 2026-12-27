@@ -1,0 +1,21 @@
+name: Deploy Bike Pop Race rooms
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['games/bike-pop-race-rooms/**', '.github/workflows/deploy-bike-pop-race-rooms.yml']
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Test rooms
+        run: node --test games/bike-pop-race-rooms/rooms.test.mjs
+      - name: Deploy Cloudflare Worker (bike-pop-race)
+        run: npx --yes wrangler@4 deploy --config games/bike-pop-race-rooms/wrangler.jsonc
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
