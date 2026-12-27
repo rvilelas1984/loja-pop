@@ -45,3 +45,18 @@ test('partida com 34 jogadores (2 alunos + 32 virtuais) termina com ranking e mo
 test('pausar congela o tempo e continuar retoma',async()=>{const [r,tv]=sala(20);tv.msg({type:'cmd',do:'bot+',n:3});tv.msg({type:'cmd',do:'start'});
  tv.msg({type:'cmd',do:'pause'});assert.equal(tv.last('state').paused,true);await new Promise(r=>setTimeout(r,600));assert.equal(tv.last('state').phase,'intro');
  tv.msg({type:'cmd',do:'resume'});await until(()=>tv.last('state').phase!=='intro');tv.msg({type:'cmd',do:'lobby'})});
+
+test('modo celular: um celular cria a sala, manda os comandos e todos recebem o lance; até 12 jogadores',async()=>{
+ const r=new Party(null,{PARTY_FAST:400});const host=new Sock();r.attach(host,{role:'player',pid:'anfitriao1',host:'1',key:KEY});
+ assert.equal(host.last('you').admin,true);assert.equal(host.last('state').mode,'celular');
+ const ami=new Sock();r.attach(ami,{role:'player',pid:'amigo00001'});assert.equal(ami.last('you').admin,false);
+ for(const s of [host,ami]){s.msg({type:'join',name:'X'});s.msg({type:'ready',v:true})}
+ ami.msg({type:'cmd',do:'bot+'});assert.equal(host.last('state').players.length,2,'amigo não manda comandos');
+ host.msg({type:'cmd',do:'bot+',n:20});assert.equal(host.last('state').players.length,12,'limite de 12 no modo celular');
+ const intruso=new Sock();r.attach(intruso,{role:'player',pid:'intruso001',host:'1',key:'Outrachavexxxxxxxxxx'});assert.equal(intruso.last('err').code,'ocupada');
+ host.msg({type:'cmd',do:'start'});const t0=Date.now();
+ while(host.last('state').phase!=='end'&&Date.now()-t0<15000)await new Promise(r=>setTimeout(r,2));
+ assert.equal(host.last('state').phase,'end');assert.ok(Array.isArray(ami.last('play')?.frames),'amigo recebe a animação do lance')});
+
+test('modo celular sem internet: a sala roda dentro do celular sem guardar nada',()=>{const r=new Party(null,{});const s=new Sock();r.attach(s,{role:'player',pid:'local00001',host:'1',key:KEY});
+ s.msg({type:'join',name:'Eu'});s.msg({type:'ready',v:true});s.msg({type:'cmd',do:'bot+',n:3});s.msg({type:'cmd',do:'start'});assert.equal(s.last('state').phase,'intro');r.stop()});
