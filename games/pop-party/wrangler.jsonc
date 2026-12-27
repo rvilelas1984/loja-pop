@@ -1,0 +1,11 @@
+{
+  // POP PARTY: jogo de festa (telão + celulares + professor). Código-fonte em rvilelas1984/bike-pop-race (pasta party/).
+  // worker.mjs e public/*.html são GERADOS por party/build.mjs --loja. Não usa D1 nem R2: um Durable Object por sala.
+  "name": "pop-party",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-10-05",
+  "workers_dev": true,
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true, "html_handling": "none" },
+  "durable_objects": { "bindings": [{ "name": "PARTY", "class_name": "Party" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Party"] }]
+}

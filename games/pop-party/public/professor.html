@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#1a0b3a"><meta name="robots" content="noindex">
+<title>POP PARTY · Professor</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#1a0b3a;color:#fff;font-family:system-ui,-apple-system,Roboto,"Segoe UI",Arial,sans-serif;padding:16px 14px 40px}
+[hidden]{display:none!important}
+h1{font:italic 900 30px system-ui}h1 i{color:#35e0ff;font-style:inherit}
+.sub{display:flex;justify-content:space-between;color:#cdbff0;font:800 15px system-ui;margin:6px 0 14px}
+#code{color:#ffd84a;letter-spacing:4px}
+#fase{display:block;background:#2a1650;border-radius:14px;padding:12px;font:900 18px system-ui;margin-bottom:12px;text-align:center}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{font-family:inherit;color:#fff;cursor:pointer}
+.b{border:0;border-radius:16px;padding:15px 10px;font:900 18px system-ui;background:#5a2fd6;box-shadow:0 4px 0 #2a1070}
+.b.go{grid-column:1/-1;background:linear-gradient(#ffe48b,#ffb900);color:#2a1050;box-shadow:0 4px 0 #a26f00;font-size:21px}
+.b.red{background:#d6304f;box-shadow:0 4px 0 #7a1020}.b:disabled{opacity:.45}
+.fill{grid-column:1/-1;display:flex;gap:8px}.fill input{width:80px;border-radius:14px;border:2px solid #ffffff33;background:#1f1240;color:#fff;font:900 20px system-ui;text-align:center}
+.fill .b{flex:1}
+h2{font:900 16px system-ui;letter-spacing:2px;color:#cdbff0;margin:20px 0 8px;display:flex;justify-content:space-between}
+ul{list-style:none;display:flex;flex-direction:column;gap:6px}
+li{display:grid;grid-template-columns:40px 1fr auto;grid-template-rows:auto auto;column-gap:10px;align-items:center;background:#ffffff10;border-radius:14px;padding:8px 10px}
+li.off{opacity:.55}li.vazio{display:block;text-align:center;color:#cdbff0}
+.av{grid-row:1/3;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font:900 18px system-ui;color:#1a0d33;border:3px solid #fff}
+li b{font:900 17px system-ui}li small{font:700 13px system-ui;color:#cdbff0;grid-column:2}
+li button{grid-row:1/3;grid-column:3;border:2px solid #ff6b8a;background:none;border-radius:12px;padding:8px 10px;font:800 13px system-ui;color:#ffb3c2}
+#net{position:fixed;left:0;right:0;top:0;background:#ff3b6b;text-align:center;font:900 14px system-ui;padding:6px}
+#fim{margin-top:40px;text-align:center;font:800 20px/1.4 system-ui}
+#toast{position:fixed;left:14px;right:14px;bottom:20px;background:#ff3b6b;text-align:center;font:900 16px system-ui;padding:12px;border-radius:14px;opacity:0;transition:opacity .3s;pointer-events:none}#toast.on{opacity:1}
+</style></head><body>
+<div id="net" hidden>Reconectando…</div>
+<h1>POP <i>PARTY</i> · Professor</h1>
+<div class="sub"><span>Sala <b id="code"></b></span><span id="cnt"></span></div>
+<div id="main">
+ <span id="fase">Conectando…</span>
+ <div class="grid">
+  <button class="b go" id="bStart" disabled>▶ Começar</button>
+  <button class="b" id="bSkip" hidden>⏭ Pular regras</button>
+  <button class="b" id="bPause" hidden>⏸ Pausar</button>
+  <button class="b red" id="bLobby" hidden>⏹ Voltar para a sala</button>
+  <button class="b" id="bAdd">🤖 + Virtual</button><button class="b" id="bDel">🤖 − Virtual</button>
+  <div class="fill"><input id="nFill" type="number" min="1" max="33" value="4"><button class="b" id="bFill">🤖 Adicionar vários virtuais</button></div>
+ </div>
+ <h2>JOGADORES</h2><ul id="lista"></ul>
+</div>
+<p id="fim" hidden>Painel desconectado. Abra de novo pelo QR Code do telão.</p>
+<div id="toast"></div>
+<script>(()=>{function h(t,{onMsg:n,onStatus:s=()=>{}}){let e=null,b=0,l=!1,u=null,f=()=>{l||(e=new WebSocket(t),s("wait"),e.onopen=()=>{b=0,s("on"),clearInterval(u),u=setInterval(()=>p({type:"ping",t:Date.now()}),2e4)},e.onmessage=d=>{let c;try{c=JSON.parse(d.data)}catch{return}(c.fatal||c.type==="kicked")&&(l=!0),n(c)},e.onclose=()=>{if(clearInterval(u),l){s("fim");return}s("off"),setTimeout(f,Math.min(5e3,400*2**b++))})},p=d=>e&&e.readyState===1?(e.send(JSON.stringify(d)),!0):!1;return f(),{send:p,close(){l=!0;try{e.close()}catch{}},get ok(){return e&&e.readyState===1}}}function y(){return(new URLSearchParams(location.search).get("srv")||location.origin).replace(/^http/,"ws")}var g=/^[A-HJ-NP-Z2-9]{4}$/,i=t=>String(t??"").replace(/[&<>"']/g,n=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[n]);var o=t=>document.getElementById(t),m=(location.pathname.match(/\/prof\/([A-Za-z0-9]{4})/)?.[1]||"").toUpperCase(),k=location.hash.slice(1),a=null,C=null,S={lobby:"Sala aberta (escolhendo personagens)",intro:"Explicando as regras",countdown:"Contagem",aim:"Mirando",play:"Lan\xE7amento",shrink:"Arena encolhendo",end:"Resultado"};function v(t){t.type==="state"&&(a=t,$()),t.type==="err"&&w(t.msg)}function $(){let t=a.players,n=["intro","countdown","aim","play","shrink"].includes(a.phase);o("fase").textContent=(a.paused?"\u23F8 PAUSADO \xB7 ":"")+(S[a.phase]||a.phase)+(a.round&&a.phase!=="lobby"?" \xB7 rodada "+a.round:""),o("cnt").textContent=t.length+" / "+a.max;let s=t.filter(e=>(e.ready||e.bot)&&e.on).length;o("bStart").disabled=n||s<2,o("bStart").textContent=a.phase==="end"?"\u{1F501} Jogar de novo ("+s+")":"\u25B6 Come\xE7ar Rei da Arena ("+s+")",o("bSkip").hidden=a.phase!=="intro",o("bPause").hidden=!n,o("bPause").textContent=a.paused?"\u25B6 Continuar":"\u23F8 Pausar",o("bLobby").hidden=a.phase==="lobby",o("bDel").disabled=!t.some(e=>e.bot),o("bAdd").disabled=t.length>=a.max,o("lista").innerHTML=t.map(e=>`<li class="${e.on?"":"off"}"><span class="av" style="background:${e.cor}">${i(e.name[0])}</span><b>${i(e.name)}${e.bot?" \u{1F916}":""}</b>
+  <small>${e.on?e.inGame&&a.phase!=="lobby"?e.alive?"na arena":"caiu":e.ready||e.bot?"\u2705 pronto":"\u23F3 escolhendo":"\u{1F4F5} sem sinal"} \xB7 ${e.coins} \u{1FA99}</small><button data-kick="${i(e.id)}" data-nome="${i(e.name)}">Remover</button></li>`).join("")||'<li class="vazio">Ningu\xE9m na sala ainda.</li>'}var r=(t,n={})=>C.send({type:"cmd",do:t,...n});document.addEventListener("click",t=>{let n=t.target.closest("button");if(!n)return;if(n.dataset.kick){confirm("Remover "+n.dataset.nome+" da sala?")&&r("kick",{id:n.dataset.kick});return}let s={bStart:"start",bSkip:"skip",bAdd:"bot+",bDel:"bot-"}[n.id];if(s)return r(s);if(n.id==="bPause")return r(a?.paused?"resume":"pause");if(n.id==="bLobby"&&confirm("Encerrar e voltar para a sala?"))return r("lobby");if(n.id==="bFill"){let e=Math.max(0,Math.min(a.max-a.players.length,+o("nFill").value||0));e&&r("bot+",{n:e})}});var x=null;function w(t){let n=o("toast");n.textContent=t,n.classList.add("on"),clearTimeout(x),x=setTimeout(()=>n.classList.remove("on"),3e3)}o("code").textContent=m;!g.test(m)||!k?(o("main").hidden=!0,o("fim").hidden=!1,o("fim").textContent="Abra o painel pelo QR Code do tel\xE3o (bot\xE3o \u201CPainel do professor\u201D)."):C=h(`${y()}/ws/${m}?role=prof&key=${encodeURIComponent(k)}`,{onMsg:v,onStatus:t=>{o("net").hidden=t==="on",t==="fim"&&(o("main").hidden=!0,o("fim").hidden=!1)}});window.__prof={get S(){return a},cmd:r};})();
+</script>
+</body></html>
