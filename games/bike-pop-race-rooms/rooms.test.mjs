@@ -21,7 +21,7 @@ test('sala: dono, configuração, largada sincronizada, posições e saída',asy
 });
 test('sala cheia, largada sozinho e entradas inválidas',async()=>{
  const room=new Room({});const a=await join(room,'A');a.say({type:'start'});assert.match(a.last('err').msg,/amigo/);
- for(let i=0;i<3;i++)await join(room,'P'+i);const r=await room.fetch(req());assert.equal(r.status,409);
+ for(let i=0;i<7;i++)await join(room,'P'+i);assert.equal(room.list().length,8,'8 na sala');const r=await room.fetch(req());assert.equal(r.status,409);
  assert.equal(cleanName(''),'Ciclista');assert.equal(cleanName('x'.repeat(40)).length,18);assert.deepEqual(cleanCfg({mode:'?',goal:7,bots:99}),{mode:'distance',goal:500,dur:30,bots:0});
  assert.ok(CODE_RE.test('K7PX'));assert.ok(!CODE_RE.test('K0PX'));
  const env={ROOMS:{idFromName:n=>n,get:()=>({fetch:()=>new Response('ok')})}};
