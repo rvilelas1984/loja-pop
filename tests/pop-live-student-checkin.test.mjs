@@ -62,4 +62,14 @@ assert.equal((await call('/pop-live/student?unit=gym&action=health',{weight:72,s
  const later=new Date(now.getTime()+3*3600e3),hm2=pad(later.getUTCHours())+':'+pad(later.getUTCMinutes());
  if(later.toISOString().slice(0,10)===day){sql.exec(`UPDATE evo_attendance_sessions SET start_time='${hm2}:00' WHERE id_activity_session='777'`);assert.equal((await L('booked-now')).body.class,null);sql.exec(`UPDATE evo_attendance_sessions SET start_time='${hm}:00' WHERE id_activity_session='777'`)}
  sql.exec(`UPDATE checkin_reservation_snapshots SET removed=1`);assert.equal((await L('booked-now')).body.class,null);}
+// Pop Games e Pop Play abrem sessões pelo tablet, mas são jogos: não aparecem como aula para o aluno nem aceitam check-in.
+{sql.exec(`INSERT INTO pop_live_sessions(id,source,source_class_id,unit,class_name,starts_at,status) VALUES
+  (900,'manual','aula-avulsa','gym','Aulão de sábado','${day}T${hm}:00','planned'),
+  (901,'manual','event-activity-5','gym','Desafio de Distância','${day}T${hm}:00','planned'),
+  (902,'manual','pop-play','gym','Pop Play · Cabo de Guerra','${day}T${hm}:00','planned');
+  INSERT INTO pop_live_game_rounds(session_id,event_id,game_type,config_json) VALUES(901,1,'distance','{}');`);
+ const ids=(await L('classes')).body.classes.map(c=>c.id);
+ assert.ok(ids.includes('manual-900'),'aula manual continua aparecendo');
+ assert.ok(!ids.includes('manual-901')&&!ids.includes('manual-902'),'jogos não aparecem: '+ids);
+ for(const id of ['manual-901','manual-902']){const x=await call('/pop-live/student?unit=gym&action=checkin',{class_id:id,device_type:'heart_rate',device_number:'25'},t);assert.equal(x.status,409);assert.equal(x.body.error,'AULA_FORA_DA_JANELA_DE_CHECKIN')}}
 console.log('ok');

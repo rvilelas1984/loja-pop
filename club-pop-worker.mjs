@@ -3135,6 +3135,8 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
             ORDER BY activity_date,start_time LIMIT 60`).bind(unit).all();
           const manual=await env.DB.prepare(`SELECT 'manual-'||id id,substr(starts_at,1,10) activity_date,substr(starts_at,12,5) start_time,class_name name,teacher_name teacher,'manual' source
             FROM pop_live_sessions WHERE unit=? AND source='manual' AND status IN ('planned','running')
+            -- Pop Games e Pop Play são jogos abertos pelo tablet, não aulas: não aparecem para check-in do aluno.
+            AND id NOT IN (SELECT session_id FROM pop_live_game_rounds) AND COALESCE(source_class_id,'')<>'pop-play'
             AND date(starts_at) BETWEEN date('now','-3 hours') AND date('now','-3 hours','+2 days')
             AND datetime(starts_at,'+'||duration_minutes||' minutes')>=datetime('now','-3 hours','-30 minutes')
             ORDER BY starts_at LIMIT 30`).bind(unit).all();
@@ -3157,7 +3159,7 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         let c=null,manualSession=null;
         if(manualId){
           manualSession=await env.DB.prepare(`SELECT id,status,starts_at,duration_minutes FROM pop_live_sessions
-            WHERE id=? AND unit=? AND source='manual' AND status IN ('planned','running')
+            WHERE id=? AND unit=? AND source='manual' AND status IN ('planned','running') AND id NOT IN (SELECT session_id FROM pop_live_game_rounds) AND COALESCE(source_class_id,'')<>'pop-play'
             AND datetime(starts_at) <= datetime('now','-3 hours','+90 minutes')
             AND datetime(starts_at,'+'||duration_minutes||' minutes') >= datetime('now','-3 hours','-30 minutes')`).bind(Number(manualId[1]),unit).first();
           if(!manualSession)return json({ok:false,error:"AULA_FORA_DA_JANELA_DE_CHECKIN"},409);
