@@ -53,4 +53,16 @@ assert.equal(c1.event.name,'Pop Play');assert.equal(c1.event.id,c2.event.id,'um 
 assert.ok(!(await call('/pop-live/games/events')).body.events.some(e=>e.id===c1.event.id),'evento do Pop Play fora da lista do Pop Games');
 const pr=(await call('/pop-live/games/rounds',{event_id:c1.event.id,game_type:'distance',config:{m:500,end:'first'}})).body;
 assert.ok(pr.round.session_id>0,'prova de distância criada no evento do Pop Play');
-console.log('PASS Pop Games routes: events, rounds as manual Bike sessions, hidden from classes, result storage, Pop Play (cabo de guerra e corrida)');
+// Sugeridos do Pop Play: quem reservou a próxima aula de Bike da grade (está esperando a aula começar).
+sql.exec(`CREATE TABLE IF NOT EXISTS checkin_reservation_snapshots(unit TEXT,session_id TEXT,activity_date TEXT,evo_member_id TEXT,member_name TEXT,slot_number INTEGER,updated_at TEXT,removed INTEGER DEFAULT 0)`);
+const day=sql.prepare("SELECT date('now','-3 hours') d,strftime('%H:%M',datetime('now','-3 hours','+40 minutes')) t,strftime('%H:%M',datetime('now','-3 hours','+100 minutes')) t2").get();
+sql.prepare("INSERT INTO evo_attendance_sessions VALUES('bike','901',?,?,'Bike Pop','Prof','scheduled')").run(day.d,day.t);
+sql.prepare("INSERT INTO evo_attendance_sessions VALUES('bike','902',?,?,'Bike Pop','Prof','scheduled')").run(day.d,day.t2);
+sql.prepare("INSERT INTO checkin_reservation_snapshots VALUES('bike','901',?,'5001','Aluna Próxima',4,'2026-12-28 10:00:00',0)").run(day.d);
+sql.prepare("INSERT INTO checkin_reservation_snapshots VALUES('bike','902',?,'5002','Aluno Depois',5,'2026-12-28 10:00:00',0)").run(day.d);
+const ppSug=(await call('/pop-live/sessions/'+pp.session_id+'/suggested')).body;
+assert.deepEqual(ppSug.students.map(x=>x.member_id),['5001'],'só a próxima aula da grade');
+assert.equal(ppSug.next_class.time,day.t);
+const corSug=(await call('/pop-live/sessions/'+pr.round.session_id+'/suggested')).body;
+assert.deepEqual(corSug.students.map(x=>x.member_id),['5001'],'corrida do Pop Play também sugere a próxima aula');
+console.log('PASS Pop Games routes: events, rounds as manual Bike sessions, hidden from classes, result storage, Pop Play (cabo de guerra, corrida e sugeridos da próxima aula)');
