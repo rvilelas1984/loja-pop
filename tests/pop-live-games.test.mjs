@@ -47,4 +47,10 @@ assert.equal((await call('/pop-live/games/play')).status,405);
 assert.ok(!(await call('/pop-live/classes?unit=bike')).body.classes.some(c=>c.id===pp.class_id),'Pop Play fora da lista de aulas');
 const ps=(await call('/pop-live/sessions',{unit:'bike',class_id:pp.class_id})).body.session;
 assert.equal(ps.id,pp.session_id);assert.equal(ps.status,'planned');
-console.log('PASS Pop Games routes: events, rounds as manual Bike sessions, hidden from classes, result storage, Pop Play');
+// Pop Play · Corrida de Distância: evento automático do dia (um só), fora da lista de eventos do Pop Games.
+const c1=(await call('/pop-live/games/play',{jogo:'corrida'})).body,c2=(await call('/pop-live/games/play',{jogo:'corrida'})).body;
+assert.equal(c1.event.name,'Pop Play');assert.equal(c1.event.id,c2.event.id,'um evento Pop Play por dia');
+assert.ok(!(await call('/pop-live/games/events')).body.events.some(e=>e.id===c1.event.id),'evento do Pop Play fora da lista do Pop Games');
+const pr=(await call('/pop-live/games/rounds',{event_id:c1.event.id,game_type:'distance',config:{m:500,end:'first'}})).body;
+assert.ok(pr.round.session_id>0,'prova de distância criada no evento do Pop Play');
+console.log('PASS Pop Games routes: events, rounds as manual Bike sessions, hidden from classes, result storage, Pop Play (cabo de guerra e corrida)');
