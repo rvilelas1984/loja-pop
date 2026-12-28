@@ -99,6 +99,10 @@ for(const payload of [{kind:'relay',km:2,size:2},{kind:'survival',cfg:{rpm:'80',
 for(const kind of ['class-go','class-stop','class-close','session-finish'])assert.equal((await call('/pop-live/remote/sessions/1/command',{method:'POST',body:{kind,payload:{}},cookie:COOKIE})).ok,true);
 {const v=await call('/pop-live/remote/sessions/1/command',{method:'POST',body:{kind:'screen-view',payload:{pick:'tower',lock:true}},cookie:COOKIE});assert.equal(v.ok,true);
  const pv=await call('/pop-live/sessions/1/remote-poll',{method:'POST',body:{after:v.id-1}});assert.deepEqual(pv.commands.map(c=>[c.kind,c.payload]),[['screen-view',{pick:'tower',lock:true}]]);}
+// Tela do telão na aula pelo celular: cards, pista 2D ou pista 3D.
+for(const payload of [{},{screen:'mapa'}])assert.equal((await call('/pop-live/remote/sessions/1/command',{method:'POST',body:{kind:'tv-screen',payload},cookie:COOKIE})).error,'PEDIDO_INVALIDO');
+{const v=await call('/pop-live/remote/sessions/1/command',{method:'POST',body:{kind:'tv-screen',payload:{screen:'track3d'}},cookie:COOKIE});assert.equal(v.ok,true);
+ const pv=await call('/pop-live/sessions/1/remote-poll',{method:'POST',body:{after:v.id-1}});assert.deepEqual(pv.commands.map(c=>[c.kind,c.payload]),[['tv-screen',{screen:'track3d'}]]);}
 // Login with e-mail works the same way (staff admin).
 assert.equal((await remoteLogin({email:'x@y.z',password:'senha-admin'},fetcher)).ok,true);
 console.log('PASS: Pop Live remote control (admin login, commands, tablet poll, proxied class routes)');
