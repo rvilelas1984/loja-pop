@@ -40,4 +40,11 @@ assert.equal((await call('/pop-live/games/rounds/'+r.session_id+'/result',{opera
 assert.equal((await call('/pop-live/games/rounds/'+r.session_id)).body.round.result.placings[0].name,'Ana');
 assert.equal((await call('/pop-live/games/events')).body.events[0].done,1);
 assert.throws(()=>validateGameConfig('survival',{rpm:'80'.repeat(3000)}));
-console.log('PASS Pop Games routes: events, rounds as manual Bike sessions, hidden from classes, result storage');
+// Pop Play: sessão manual de Bike sem evento, escondida da lista de aulas, que o tablet abre como qualquer aula manual.
+const pp=(await call('/pop-live/games/play',{teacher:'Prof'})).body;
+assert.ok(pp.ok&&/^manual-\d+$/.test(pp.class_id));
+assert.equal((await call('/pop-live/games/play')).status,405);
+assert.ok(!(await call('/pop-live/classes?unit=bike')).body.classes.some(c=>c.id===pp.class_id),'Pop Play fora da lista de aulas');
+const ps=(await call('/pop-live/sessions',{unit:'bike',class_id:pp.class_id})).body.session;
+assert.equal(ps.id,pp.session_id);assert.equal(ps.status,'planned');
+console.log('PASS Pop Games routes: events, rounds as manual Bike sessions, hidden from classes, result storage, Pop Play');
