@@ -299,6 +299,11 @@ if(String(req.query.route||"")==="tasks"){const unit=String(req.query.unit||"bik
   const cookie=String(req.headers.cookie||"");if(!cookie)return res.status(401).json({ok:false,error:"SESSAO_NECESSARIA"});
   try{const r=await fetch(WORKER+"/admin/evo-student-merge",{method:"POST",headers:{"Content-Type":"application/json","x-clubpop-admin-cookie":cookie},body:JSON.stringify(req.body||{}),cache:"no-store"}),d=await r.json().catch(()=>({}));return res.status(r.status).json(d)}catch{return res.status(502).json({ok:false,error:"FALHA_CONEXAO_WORKER"})}
  }
+ if(req.query.route==="student-manual-edit"){
+  res.setHeader("Cache-Control","no-store");if(req.method!=="POST")return res.status(405).json({ok:false,error:"METODO_INVALIDO"});
+  const cookie=String(req.headers.cookie||"");if(!cookie)return res.status(401).json({ok:false,error:"SESSAO_NECESSARIA"});
+  try{const r=await fetch(WORKER+"/admin/student-manual-edit",{method:"POST",headers:{"Content-Type":"application/json","x-clubpop-admin-cookie":cookie},body:JSON.stringify(req.body||{}),cache:"no-store"}),d=await r.json().catch(()=>({}));return res.status(r.status).json(d)}catch{return res.status(502).json({ok:false,error:"FALHA_CONEXAO_WORKER"})}
+ }
  if(req.query.route==="member-conflict-resolve"){
   res.setHeader("Cache-Control","no-store");if(req.method!=="POST")return res.status(405).json({ok:false,error:"METODO_INVALIDO"});
   const cookie=String(req.headers.cookie||"");if(!cookie)return res.status(401).json({ok:false,error:"SESSAO_NECESSARIA"});

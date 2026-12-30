@@ -82,3 +82,21 @@ test('sync-one in D1 mode reads the mirror, makes no EVO request and does not to
  const row=sql.prepare("SELECT is_current,synced_at FROM evo_member_master WHERE evo_member_id='2326735'").get();assert.equal(row.is_current,0);assert.equal(row.synced_at,'2026-10-13');
  r=await call(999);assert.equal(r.status,404);assert.equal((await r.json()).error,'NAO_ESTA_NO_D1');
 }));
+
+test('manual edit writes CPF, birth date, e-mail, phone and sex to D1 only, keeping is_current and synced_at',()=>run(async()=>{
+ const {sql,env:e}=mk();sql.exec("CREATE TABLE pop_live_health_overrides(member_id INTEGER PRIMARY KEY,sex TEXT,updated_at TEXT);ALTER TABLE evo_member_master ADD COLUMN contacts_json TEXT");
+ sql.exec(`INSERT INTO members(id,gym_client_id,cpf_hash,first_name,last_name) VALUES(5,'900','evo-placeholder:900','Ana','Souza'),(6,NULL,'other','Outra','Pessoa');
+ INSERT INTO evo_member_master(unit,evo_member_id,is_current,personal_json,contacts_json,synced_at) VALUES('gym','900',0,'{"firstName":"Ana","lastName":"Souza"}','[{"contactType":"E-mail","description":"a@x.com"}]','2026-10-01')`);
+ const call=body=>worker.fetch(new Request('https://w/admin/student-manual-edit',{method:'POST',headers:{'x-clubpop-admin-cookie':'c','Content-Type':'application/json'},body:JSON.stringify({unit:'gym',evoId:'900',...body})}),e);
+ let r=await call({fields:{cpf:'11111111111'}});assert.equal(r.status,400);
+ r=await call({fields:{cpf:'52998224725',birthDate:'1990-05-17',email:'Ana@Nova.com',phone:'(11) 98888-7777',sex:'f'},reason:'EVO sem requisições'});assert.equal(r.status,200,await r.clone().text());
+ const m=sql.prepare('SELECT * FROM members WHERE id=5').get();assert.equal(m.cpf_hash,await sha('52998224725'));assert.equal(m.cpf_last4,'4725');assert.equal(m.birth_date,'1990-05-17');assert.equal(m.email,'ana@nova.com');
+ const mm=sql.prepare("SELECT * FROM evo_member_master WHERE evo_member_id='900'").get();assert.equal(mm.is_current,0);assert.equal(mm.synced_at,'2026-10-01');
+ const pj=JSON.parse(mm.personal_json);assert.equal(pj.document,'52998224725');assert.equal(pj.gender,'Female');
+ const cj=JSON.parse(mm.contacts_json);assert.equal(cj.find(c=>/mail/i.test(c.contactType)).description,'ana@nova.com');assert.equal(cj.find(c=>/cell/i.test(c.contactType)).description,'11988887777');
+ assert.equal(sql.prepare('SELECT sex FROM pop_live_health_overrides WHERE member_id=5').get().sex,'f');
+ assert.equal(sql.prepare('SELECT fields FROM member_manual_edits').get().fields,'cpf,birthDate,sex,email,phone');
+ sql.exec(`UPDATE members SET cpf_hash='${await sha('39053344705')}' WHERE id=6`);
+ r=await call({fields:{cpf:'39053344705'}});assert.equal(r.status,409);assert.equal((await r.json()).error,'CPF_JA_USADO_EM_OUTRO_CADASTRO');
+ r=await call({fields:{cpf:'39053344705'.replace('39053344705','11144477735')}});assert.equal(r.status,409);assert.equal((await r.json()).error,'CPF_DIFERENTE_CONFIRMAR');
+}));
