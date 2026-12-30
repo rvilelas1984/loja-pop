@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import worker from '../club-pop-worker.mjs';
+import {readFileSync} from 'node:fs';
 import {resetWhatsappLogForTests} from '../lib/whatsapp-log.mjs';
 
 const sha=async v=>Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))).toString('hex');
@@ -134,24 +135,27 @@ test('confirming a Roleta prize sends one WhatsApp; no phone or switched off nev
  sql.prepare('INSERT INTO club_chatpro_config VALUES(1,?,?,1,?)').run(b64(iv)+'.'+b64(new Uint8Array(cipher)),process.env.CHATPRO_TEST_URL||'https://bikepop.chatpro.com.br/api','["bike","gym"]');
  const phone=v=>sql.prepare("INSERT INTO evo_member_master(unit,evo_member_id,is_current,contacts_json) VALUES('bike','10',1,?)").run(JSON.stringify([{contactType:'Cellphone',description:v}]));
  sql.exec("INSERT INTO redemptions(member_id,redemption_type,source_type,title,unit) VALUES(1,'FITCOINS','ROLETA','15 Fitcoins ','bike'),(1,'FITCOINS','ROLETA','B','bike'),(1,'FITCOINS','ROLETA','C','bike'),(1,'manual','MISSION','D','bike'),(1,'FITCOINS','ROLETA','E','bike')");
- const saved=globalThis.fetch,sent=[];let down=false;
- globalThis.fetch=async(u,o)=>{u=String(u);if(/admin-auth/.test(u))return Response.json({role:'admin',name:'Rita',units:['bike','gym']});if(down)return new Response('x',{status:500});if(/get_by_phone/.test(u))return Response.json({id:'77'});if(/send_flow/.test(u)){sent.push('flow:'+JSON.parse(o.body).flow);return Response.json({ok:true})}if(/flows/.test(u))return Response.json([{id:9,name:'Parabéns'}]);if(/custom_fields/.test(u))return Response.json([]);if(/send_message/.test(u)){sent.push(JSON.parse(o.body).value);return Response.json({ok:true})}throw Error('unexpected '+u)};
+ const saved=globalThis.fetch,sent=[],imgs=[],files=new Map();let down=false;env.MEDIA_BUCKET={async put(k,v){files.set(k,v)}};
+ globalThis.fetch=async(u,o)=>{u=String(u);if(/admin-auth/.test(u))return Response.json({role:'admin',name:'Rita',units:['bike','gym']});if(down)return new Response('x',{status:500});if(/get_by_phone/.test(u))return Response.json({id:'77'});if(/send_flow/.test(u)){sent.push('flow:'+JSON.parse(o.body).flow);return Response.json({ok:true})}if(/flows/.test(u))return Response.json([{id:9,name:'Parabéns'}]);if(/custom_fields/.test(u))return Response.json([]);if(/roleta-wa\//.test(u)){return new Response(readFileSync(new URL('../roleta-wa/'+u.split('/').pop().split('?')[0],import.meta.url)))}if(/send_message/.test(u)){const b=JSON.parse(o.body);(b.type==='image'?imgs:sent).push(b.value);return Response.json({ok:true})}throw Error('unexpected '+u)};
  try{
   const post=(p,b)=>worker.fetch(new Request('https://w'+p,{method:'POST',headers:{'x-clubpop-admin-cookie':'c'},body:JSON.stringify(b)}),env),deliver=async id=>(await post('/admin/roleta-product-redemptions',{redemptionId:id,action:'deliver'})).json();
   let d=await deliver(5);assert.equal(d.ok,true);assert.equal(d.whatsapp,'no_phone');
   phone('21987654321');
   const two=await Promise.all([deliver(1),deliver(1)]);assert.deepEqual(two.map(x=>x.ok).sort(),[false,true]);assert.equal(two.find(x=>x.ok).whatsapp,'sent',JSON.stringify(two));
+  assert.equal(imgs.length,1);const jpg=files.get('loyalty-wa/'+imgs[0].split('/').pop());assert.deepEqual([jpg[0],jpg[1]],[0xff,0xd8]);assert.ok(jpg.length<600000);
   assert.equal(sent.length,1);assert.match(sent[0],/Parabéns, Ana!/);assert.match(sent[0],/\*15 Fitcoins\*/);assert.doesNotMatch(sent[0],/[{}]/);
   assert.equal((await deliver(4)).whatsapp,undefined);assert.equal(sent.length,1,'missions do not send');
   down=true;d=await deliver(2);assert.equal(d.ok,true);assert.equal(d.whatsapp,'failed');down=false;
   const prizes=[{name:'A',type:'prize',pct:40,category:'custom'},{name:'B',type:'no_prize',pct:60}];
   const wa=async b=>(await post('/admin/roleta-whatsapp',b)).json();
   assert.equal((await wa({mode:'flow'})).error,'ESCOLHA_O_FLUXO');assert.equal((await (await worker.fetch(new Request('https://w/admin/roleta-flows',{headers:{'x-clubpop-admin-cookie':'c'}}),env)).json()).flows[0].id,9);
-  await wa({enabled:true,mode:'both',text:'Oi {nome}: {premio}',flow:9,flowName:'Parabéns'});assert.equal((await post('/admin/roleta-prizes',{prizes})).status,200);
+  await wa({enabled:true,image:false,mode:'both',text:'Oi {nome}: {premio}',flow:9,flowName:'Parabéns'});assert.equal((await post('/admin/roleta-prizes',{prizes})).status,200);
   assert.equal((await deliver(3)).whatsapp,'sent');assert.deepEqual(sent.slice(1),['Oi Ana: C','flow:9'],'saving prizes keeps the message');
   sql.exec("INSERT INTO redemptions(member_id,redemption_type,source_type,title,unit) VALUES(1,'FITCOINS','ROLETA','F','bike'),(1,'FITCOINS','ROLETA','G','bike')");
-  await wa({enabled:true,mode:'flow',flow:9});assert.equal((await deliver(6)).whatsapp,'sent');assert.deepEqual(sent.slice(3),['flow:9']);
-  await wa({enabled:false,mode:'text'});assert.equal((await deliver(7)).whatsapp,'off');assert.equal(sent.length,4);
-  assert.deepEqual(sql.prepare('SELECT source,status FROM club_whatsapp_log ORDER BY id').all().map(x=>x.source+':'+x.status),['roleta:skipped','roleta:sent','roleta:failed','roleta:sent','roleta:sent','roleta:sent']);
+  await wa({enabled:true,image:false,mode:'flow',flow:9});assert.equal((await deliver(6)).whatsapp,'sent');assert.deepEqual(sent.slice(3),['flow:9']);
+  await wa({enabled:false,mode:'text'});assert.equal((await deliver(7)).whatsapp,'off');assert.equal(sent.length,4);assert.equal(imgs.length,1,'image can be switched off');
+  sql.exec("INSERT INTO redemptions(member_id,redemption_type,source_type,title,unit) VALUES(1,'FITCOINS','ROLETA','H','bike')");const bucket=env.MEDIA_BUCKET;env.MEDIA_BUCKET=null;
+  await wa({enabled:true,mode:'text'});assert.equal((await deliver(8)).whatsapp,'image_failed');assert.equal(sent.length,5,'text still goes when the image fails');env.MEDIA_BUCKET=bucket;
+  assert.deepEqual(sql.prepare('SELECT source,kind,status FROM club_whatsapp_log ORDER BY id').all().map(x=>x.source+':'+x.kind+':'+x.status),['roleta:text:skipped','roleta:image:sent','roleta:text:sent','roleta:image:failed','roleta:text:failed','roleta:text:sent','roleta:flow:sent','roleta:flow:sent','roleta:image:failed','roleta:text:sent']);
  }finally{globalThis.fetch=saved}
 });
