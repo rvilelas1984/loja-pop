@@ -8134,6 +8134,15 @@ async function mcResolve(env,b,admin){
       for(const w of ws){const kw=await env.DB.prepare("SELECT id FROM club_currency_wallets WHERE member_id=? AND currency_id=? AND unit=?").bind(keepId,w.currency_id,w.unit).first();
         if(kw){st.push(env.DB.prepare("UPDATE club_currency_wallets SET balance=balance+?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(Number(w.balance||0),kw.id));if(tables.has("club_currency_transactions"))st.push(env.DB.prepare("UPDATE club_currency_transactions SET wallet_id=?,member_id=? WHERE wallet_id=?").bind(kw.id,keepId,w.id));st.push(env.DB.prepare("DELETE FROM club_currency_wallets WHERE id=?").bind(w.id))}
         else{st.push(env.DB.prepare("UPDATE club_currency_wallets SET member_id=? WHERE id=?").bind(keepId,w.id));if(tables.has("club_currency_transactions"))st.push(env.DB.prepare("UPDATE club_currency_transactions SET member_id=? WHERE wallet_id=?").bind(keepId,w.id))}}}
+    // Dois IDs EVO da mesma unidade: o do cadastro removido vira legado do principal (mesma regra da mescla por ID EVO).
+    for(const [unit,kv,dv] of [["bike",keep.evo_member_id,drop.evo_member_id],["gym",keep.gym_client_id,drop.gym_client_id]]){
+      if(kv==null||dv==null||String(kv)===String(dv))continue;
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS evo_member_identity_aliases(unit TEXT NOT NULL,legacy_evo_member_id TEXT NOT NULL,principal_evo_member_id TEXT NOT NULL,merged_by TEXT,merged_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(unit,legacy_evo_member_id))").run();
+      st.push(env.DB.prepare("INSERT INTO evo_member_identity_aliases(unit,legacy_evo_member_id,principal_evo_member_id,merged_by,merged_at) VALUES(?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(unit,legacy_evo_member_id) DO UPDATE SET principal_evo_member_id=excluded.principal_evo_member_id,merged_by=excluded.merged_by,merged_at=CURRENT_TIMESTAMP").bind(unit,String(dv),String(kv),who));
+      if(tables.has("evo_member_master"))st.push(env.DB.prepare("UPDATE evo_member_master SET is_current=CASE WHEN CAST(evo_member_id AS TEXT)=? THEN 1 ELSE 0 END WHERE unit=? AND CAST(evo_member_id AS TEXT) IN (?,?)").bind(String(kv),unit,String(kv),String(dv)));
+      if(tables.has("aggregator_member_links"))st.push(env.DB.prepare("UPDATE aggregator_member_links SET evo_member_id=?,updated_at=CURRENT_TIMESTAMP WHERE unit=? AND CAST(evo_member_id AS TEXT)=?").bind(String(kv),unit,String(dv)));
+      if(tables.has("club_tasks"))st.push(env.DB.prepare("UPDATE club_tasks SET evo_member_id=?,updated_at=CURRENT_TIMESTAMP WHERE unit=? AND CAST(evo_member_id AS TEXT)=?").bind(String(kv),unit,String(dv)));
+    }
     for(const t of MC_MOVE)if(tables.has(t))st.push(env.DB.prepare("UPDATE OR IGNORE "+t+" SET member_id=? WHERE member_id=?").bind(keepId,dropId));
     for(const t of MC_DEDUP)if(tables.has(t)){st.push(env.DB.prepare("UPDATE OR IGNORE "+t+" SET member_id=? WHERE member_id=?").bind(keepId,dropId));st.push(env.DB.prepare("DELETE FROM "+t+" WHERE member_id=?").bind(dropId))}
     st.push(env.DB.prepare("DELETE FROM members WHERE id=?").bind(dropId));
