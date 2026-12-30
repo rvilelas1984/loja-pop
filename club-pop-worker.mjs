@@ -2381,7 +2381,7 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
       }
       if(url.pathname==="/member/roleta-status"&&request.method==="GET"){
         const member=await authenticatedMember(request,env);if(!member)return json({ok:false,error:"NAO_AUTORIZADO"},401);
-        const s=await roletaState(env,member);return json({ok:true,enabled:s.enabled,spinsReady:s.spinsReady,confirmedAttendances:s.confirmedAttendances,spinsAvailable:s.spinsAvailable,spinsUsedToday:s.spinsUsed,subtitle:String(s.config?.subtitle||""),wheel:roletaWheel(s.config)});
+        const s=await roletaState(env,member);return json({ok:true,enabled:s.enabled,spinsReady:s.spinsReady,confirmedAttendances:s.confirmedAttendances,spinsAvailable:s.spinsAvailable,spinsUsedToday:s.spinsUsed,subtitle:String(s.config?.subtitle||""),wheel:roletaWheel(s.config,s.monthlyWon)});
       }
       if(url.pathname==="/member/roleta-spin"&&request.method==="POST"){
         const member=await authenticatedMember(request,env);if(!member)return json({ok:false,error:"NAO_AUTORIZADO"},401);
@@ -8260,10 +8260,17 @@ async function roletaState(env,member){
   const bonus=await env.DB.prepare("SELECT COUNT(*) n FROM roleta_spin_bonus WHERE member_id=? AND spin_day=?").bind(memberId,today).first();
   const spp=Math.max(1,Number(st?.spp||1)),total=confirmed*spp+Number(bonus?.n||0),usedN=Number(used?.n||0);
   let config=null;try{config=JSON.parse(cfg?.config_json||"null")}catch{}
-  return {enabled:!!st?.enabled,spinsReady:!!rel?.released,confirmedAttendances:confirmed,spinsTotal:total,spinsUsed:usedN,spinsAvailable:Math.max(0,total-usedN),unit:byUnit.bike>0||!byUnit.gym?"bike":"gym",today,config};
+  return {enabled:!!st?.enabled,spinsReady:!!rel?.released,confirmedAttendances:confirmed,spinsTotal:total,spinsUsed:usedN,spinsAvailable:Math.max(0,total-usedN),unit:byUnit.bike>0||!byUnit.gym?"bike":"gym",today,config,monthlyWon:await roletaMonthlyWon(env,memberId,today,config)};
+}
+// Prêmios marcados como "1 vez por mês": o que este aluno já ganhou no mês corrente (São Paulo), pelo nome do prêmio.
+const roletaKey=v=>String(v||"").trim().toLowerCase(),roletaMonthly=p=>!!p&&p.monthly===true&&p.type==="prize";
+async function roletaMonthlyWon(env,memberId,today,config){
+  if(!(Array.isArray(config?.prizes)?config.prizes:[]).some(roletaMonthly))return [];
+  const rows=(await env.DB.prepare("SELECT DISTINCT prize_name n FROM roleta_spins WHERE member_id=? AND spin_day>=? AND spin_day<=?").bind(memberId,today.slice(0,7)+"-01",today).all()).results||[];
+  return rows.map(x=>roletaKey(x.n));
 }
 // Desenho da roda para o aluno: sem percentuais. "i" é o índice original, o mesmo de prizeIndex no giro.
-function roletaWheel(config){return (Array.isArray(config?.prizes)?config.prizes:[]).map((p,i)=>({p,i})).filter(x=>x.p&&x.p.enabled!==false&&Number(x.p.pct)>0).map(({p,i})=>({i,name:String(p.name||"Prêmio").trim(),emoji:String(p.emoji||"🎁"),color:String(p.color||"")}))}
+function roletaWheel(config,won=[]){return (Array.isArray(config?.prizes)?config.prizes:[]).map((p,i)=>({p,i})).filter(x=>x.p&&x.p.enabled!==false&&Number(x.p.pct)>0&&!(roletaMonthly(x.p)&&won.includes(roletaKey(x.p.name)))).map(({p,i})=>({i,name:String(p.name||"Prêmio").trim(),emoji:String(p.emoji||"🎁"),color:String(p.color||"")}))}
 function roletaPick(prizes){
   const list=prizes.filter(p=>p&&p.enabled!==false&&Number(p.pct)>0),sum=list.reduce((a,p)=>a+Number(p.pct),0);if(!list.length||sum<=0)return null;
   const r=crypto.getRandomValues(new Uint32Array(1))[0]/4294967296*sum;let acc=0;for(const p of list){acc+=Number(p.pct);if(r<acc)return p}return list[list.length-1];
@@ -8277,15 +8284,17 @@ function roletaFulfillment(p){
   if(fc)return {type:"FITCOINS",catalogId:null,fitcoins:Number(fc[1])};
   return {type:"CUSTOM",catalogId:null,fitcoins:0};
 }
-async function roletaMemberSpin(env,member){
+async function roletaMemberSpin(env,member,attempt=0){
   const s=await roletaState(env,member);
   if(!s.enabled)return {status:403,body:{ok:false,error:"ROLETA_DESATIVADA",message:"Campanha ainda não ativada pelo Club Pop."}};
   if(!s.spinsReady)return {status:403,body:{ok:false,error:"GIROS_NAO_LIBERADOS",message:"Giros reais ainda não estão liberados."}};
   if(s.spinsAvailable<1)return {status:409,body:{ok:false,error:"SEM_GIROS",message:"Você não tem giros disponíveis hoje. Volte no dia seguinte à sua próxima aula confirmada!"}};
-  const prizes=Array.isArray(s.config?.prizes)?s.config.prizes:[],p=roletaPick(prizes);
+  const prizes=Array.isArray(s.config?.prizes)?s.config.prizes:[],p=roletaPick(prizes.filter(x=>!(roletaMonthly(x)&&s.monthlyWon.includes(roletaKey(x.name)))));
   if(!p)return {status:503,body:{ok:false,error:"PREMIOS_NAO_CONFIGURADOS",message:"A roleta está sem prêmios configurados."}};
   const idx=prizes.indexOf(p),token="p"+idx+"-"+crypto.randomUUID().slice(0,8),f=roletaFulfillment(p),manual=!!f&&["VOUCHER","CUSTOM"].includes(f.type);
-  const st=[env.DB.prepare("INSERT INTO roleta_spins(member_id,spin_day,spin_index,prize_id,prize_name,status) SELECT ?,?,COALESCE((SELECT MAX(spin_index) FROM roleta_spins WHERE member_id=? AND spin_day=?),0)+1,?,?,'completed' WHERE (SELECT COUNT(*) FROM roleta_spins WHERE member_id=? AND spin_day=?)<?").bind(member.id,s.today,member.id,s.today,token,String(p.name||"Prêmio"),member.id,s.today,s.spinsTotal)];
+  // O limite mensal é conferido de novo na gravação, para dois giros ao mesmo tempo não repetirem o prêmio.
+  const once=roletaMonthly(p),name=String(p.name||"Prêmio");
+  const st=[env.DB.prepare("INSERT INTO roleta_spins(member_id,spin_day,spin_index,prize_id,prize_name,status) SELECT ?,?,COALESCE((SELECT MAX(spin_index) FROM roleta_spins WHERE member_id=? AND spin_day=?),0)+1,?,?,'completed' WHERE (SELECT COUNT(*) FROM roleta_spins WHERE member_id=? AND spin_day=?)<?"+(once?" AND NOT EXISTS(SELECT 1 FROM roleta_spins WHERE member_id=? AND spin_day>=? AND trim(prize_name)=trim(?))":"")).bind(member.id,s.today,member.id,s.today,token,name,member.id,s.today,s.spinsTotal,...(once?[member.id,s.today.slice(0,7)+"-01",name]:[]))];
   if(f)st.push(env.DB.prepare("INSERT INTO roleta_prize_fulfillment(spin_id,member_id,prize_type,prize_catalog_id,prize_name,status,fitcoins_amount) SELECT id,member_id,?,?,?,?,? FROM roleta_spins WHERE prize_id=?").bind(f.type,f.catalogId,String(p.name||"Prêmio"),manual?"QUEUED":"PENDING",f.fitcoins,token));
   // Voucher e prêmio personalizado: entrega manual pela Central de Resgates (sem emissão automática na EVO).
   if(manual){
@@ -8295,6 +8304,7 @@ async function roletaMemberSpin(env,member){
   // A tarefa da recepção nasce na unidade em que o aluno treinou.
   if(f&&f.type!=="RETRY")st.push(env.DB.prepare("UPDATE redemptions SET unit=? WHERE source_type='ROLETA' AND source_id=(SELECT CAST(id AS TEXT) FROM roleta_spins WHERE prize_id=?)").bind(s.unit,token));
   let res;try{res=await env.DB.batch(st)}catch(e){return {status:409,body:{ok:false,error:"GIRO_NAO_REGISTRADO",message:"Não foi possível registrar o giro. Tente de novo."}}}
+  if(!res[0]?.meta?.changes&&once&&attempt<2)return roletaMemberSpin(env,member,attempt+1);
   if(!res[0]?.meta?.changes)return {status:409,body:{ok:false,error:"SEM_GIROS",message:"Você não tem giros disponíveis hoje."}};
   const ful=f?await env.DB.prepare("SELECT status FROM roleta_prize_fulfillment WHERE spin_id=(SELECT id FROM roleta_spins WHERE prize_id=?)").bind(token).first():null;
   return {status:200,body:{ok:true,prizeName:String(p.name||""),prizeType:p.type,emoji:p.emoji||null,prizeIndex:idx,fulfillmentStatus:ful?.status||null,retry:p.type==="retry"}};
@@ -8312,11 +8322,13 @@ async function roletaAdminPrizes(env,request){
   if(request.method==="POST"){
     const b=await request.json().catch(()=>({})),prizes=Array.isArray(b.prizes)?b.prizes:[];
     if(prizes.length<2||prizes.length>24)return {status:400,body:{ok:false,error:"QUANTIDADE_DE_PREMIOS_INVALIDA"}};
-    const clean=prizes.map(p=>({name:String(p.name||"").slice(0,80),type:["prize","no_prize","retry"].includes(p.type)?p.type:"prize",pct:Math.max(0,Math.min(100,Number(p.pct)||0)),category:["voucher","product","custom"].includes(p.category)?p.category:"custom",catalogId:p.catalogId==null||p.catalogId===""?null:String(p.catalogId),emoji:String(p.emoji||"").slice(0,8),color:/^#[0-9a-f]{6}$/i.test(p.color)?p.color:"#888888",enabled:p.enabled!==false}));
+    const clean=prizes.map(p=>({name:String(p.name||"").slice(0,80),type:["prize","no_prize","retry"].includes(p.type)?p.type:"prize",pct:Math.max(0,Math.min(100,Number(p.pct)||0)),category:["voucher","product","custom"].includes(p.category)?p.category:"custom",catalogId:p.catalogId==null||p.catalogId===""?null:String(p.catalogId),emoji:String(p.emoji||"").slice(0,8),color:/^#[0-9a-f]{6}$/i.test(p.color)?p.color:"#888888",enabled:p.enabled!==false,monthly:p.monthly===true&&(p.type||"prize")==="prize"}));
     if(clean.some(p=>!p.name))return {status:400,body:{ok:false,error:"PREMIO_SEM_NOME"}};
     const sum=clean.filter(p=>p.enabled).reduce((a,p)=>a+p.pct,0);
     if(Math.abs(sum-100)>0.01)return {status:400,body:{ok:false,error:"PERCENTUAL_DEVE_SOMAR_100",sum}};
     if(clean.some(p=>p.enabled&&p.pct>0&&p.type==="prize"&&["voucher","product"].includes(p.category)&&!p.catalogId))return {status:400,body:{ok:false,error:"PREMIO_SEM_CATALOGO"}};
+    const live=clean.filter(p=>p.enabled&&p.pct>0&&!p.monthly);
+    if(clean.some(p=>p.monthly)&&(live.length<2||!live.some(p=>p.type!=="retry")))return {status:400,body:{ok:false,error:"DEIXE_PELO_MENOS_2_RESULTADOS_SEM_LIMITE_MENSAL"}};
     const cfg={prizes:clean,title:String(b.title||"ROLETA POP").slice(0,60),subtitle:String(b.subtitle||"").slice(0,140),bg:String(b.bg||"#000000"),center:String(b.center||"#26112e"),font:Number(b.font)||12,distance:Number(b.distance)||63,unit:b.unit==="gym"?"gym":"bike"};
     await env.DB.prepare("INSERT INTO roleta_prize_config(id,config_json,updated_at) VALUES(1,?,CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET config_json=excluded.config_json,updated_at=CURRENT_TIMESTAMP").bind(JSON.stringify(cfg)).run();
     return {status:200,body:{ok:true}};
