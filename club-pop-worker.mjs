@@ -2392,7 +2392,9 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         let o=null;
         if(url.pathname==="/admin/roleta-settings"&&["GET","POST"].includes(request.method))o=await roletaAdminSettings(env,request,admin);
         else if(url.pathname==="/admin/roleta-prizes"&&["GET","POST"].includes(request.method))o=await roletaAdminPrizes(env,request);
-        else if(url.pathname==="/admin/roleta-product-redemptions"&&["GET","POST"].includes(request.method))o=await roletaAdminProducts(env,request,admin);
+        else if(url.pathname==="/admin/roleta-product-redemptions"&&["GET","POST"].includes(request.method))o=await roletaAdminProducts(env,request,admin,ctx);
+        else if(url.pathname==="/admin/roleta-whatsapp"&&["GET","POST"].includes(request.method))o=await roletaAdminWhatsapp(env,request);
+        else if(url.pathname==="/admin/roleta-flows"&&request.method==="GET")o=await roletaAdminFlows(env);
         else if(url.pathname==="/admin/roleta-analytics"&&request.method==="GET")o=await roletaAdminAnalytics(env,url);
         else if(url.pathname==="/admin/roleta-voucher-issue")o={status:501,body:{ok:false,error:"EMISSAO_MANUAL_INDISPONIVEL",message:"Voucher da roleta é emitido automaticamente pelo pedido de voucher do Club Pop."}};
         if(o)return json(o.body,o.status);
@@ -8330,25 +8332,67 @@ async function roletaAdminPrizes(env,request){
     const live=clean.filter(p=>p.enabled&&p.pct>0&&!p.monthly);
     if(clean.some(p=>p.monthly)&&(live.length<2||!live.some(p=>p.type!=="retry")))return {status:400,body:{ok:false,error:"DEIXE_PELO_MENOS_2_RESULTADOS_SEM_LIMITE_MENSAL"}};
     const cfg={prizes:clean,title:String(b.title||"ROLETA POP").slice(0,60),subtitle:String(b.subtitle||"").slice(0,140),bg:String(b.bg||"#000000"),center:String(b.center||"#26112e"),font:Number(b.font)||12,distance:Number(b.distance)||63,unit:b.unit==="gym"?"gym":"bike"};
+    // A mensagem do WhatsApp é salva à parte; salvar os prêmios não mexe nela.
+    const old=await roletaSavedConfig(env);if(old.wa)cfg.wa=old.wa;
     await env.DB.prepare("INSERT INTO roleta_prize_config(id,config_json,updated_at) VALUES(1,?,CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET config_json=excluded.config_json,updated_at=CURRENT_TIMESTAMP").bind(JSON.stringify(cfg)).run();
     return {status:200,body:{ok:true}};
   }
   const r=await env.DB.prepare("SELECT config_json,updated_at FROM roleta_prize_config WHERE id=1").first();let config=null;try{config=JSON.parse(r?.config_json||"null")}catch{}
   return {status:200,body:{ok:true,config,updatedAt:r?.updated_at||null}};
 }
-async function roletaAdminProducts(env,request,admin){
+// Parabéns por WhatsApp quando a recepção confirma o prêmio da Roleta. Texto e liga/desliga na configuração da Roleta.
+const ROLETA_WA_TEXT="🎉 *Parabéns, {nome}!*\n\nVocê girou a nossa *Roleta Pop* e ganhou:\n🎁 *{premio}*\n\nSeu prêmio já foi adicionado à sua conta. Se tiver alguma dúvida, é só falar com a recepção.\n\nContinue treinando: cada aula confirmada libera um novo giro no dia seguinte. Boa sorte na próxima! 🍀";
+function roletaWaMessage(template,name,prize){
+  const first=String(name||"").trim().split(/\s+/)[0]||"",nome=first?first.charAt(0).toLocaleUpperCase("pt-BR")+first.slice(1).toLocaleLowerCase("pt-BR"):"aluno(a)",v={nome,premio:String(prize||"Prêmio").trim()};
+  return (String(template||"").trim()||ROLETA_WA_TEXT).replace(/\{(nome|premio)\}/g,(_,k)=>v[k]);
+}
+function roletaWaConfig(config){const w=config?.wa||{};return {enabled:w.enabled!==false,mode:["text","both","flow"].includes(w.mode)?w.mode:"text",text:String(w.text||"").trim()||ROLETA_WA_TEXT,flow:Number(w.flow)>0?Number(w.flow):null,flowName:String(w.flowName||"")}}
+async function roletaSavedConfig(env){try{return JSON.parse((await env.DB.prepare("SELECT config_json FROM roleta_prize_config WHERE id=1").first())?.config_json||"{}")||{}}catch{return {}}}
+async function roletaAdminWhatsapp(env,request){
+  if(request.method==="POST"){
+    const b=await request.json().catch(()=>({})),mode=String(b.mode||""),flow=Number(b.flow)||0;
+    if(!["text","both","flow"].includes(mode))return {status:400,body:{ok:false,error:"MODO_INVALIDO"}};
+    if(mode!=="text"&&(!Number.isSafeInteger(flow)||flow<1))return {status:400,body:{ok:false,error:"ESCOLHA_O_FLUXO"}};
+    const wa=JSON.stringify({enabled:b.enabled!==false,mode,text:String(b.text||"").trim().slice(0,1000),flow:flow>0?flow:null,flowName:String(b.flowName||"").slice(0,120)});
+    await env.DB.prepare("INSERT INTO roleta_prize_config(id,config_json,updated_at) VALUES(1,json_object('wa',json(?)),CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET config_json=json_set(config_json,'$.wa',json(?)),updated_at=CURRENT_TIMESTAMP").bind(wa,wa).run();
+  }
+  return {status:200,body:{ok:true,defaultText:ROLETA_WA_TEXT,whatsapp:roletaWaConfig(await roletaSavedConfig(env))}};
+}
+async function roletaAdminFlows(env){
+  try{return {status:200,body:{ok:true,flows:(await demandChatproOptions(env)).flows}}}catch(e){return {status:502,body:{ok:false,error:String(e.message||"CHATPRO_INDISPONIVEL").slice(0,120)}}}
+}
+// Nunca lança erro: o prêmio já está confirmado e o envio (ou a falha) fica registrado na Central do WhatsApp.
+async function roletaPrizeWhatsapp(env,redemptionId,unit,actor){
+  let textSent=false;
+  try{
+    const w=roletaWaConfig(await roletaSavedConfig(env));if(!w.enabled)return "off";
+    const m=await env.DB.prepare("SELECT m.id,m.evo_member_id,m.gym_client_id,m.first_name,m.last_name,r.title FROM redemptions r JOIN members m ON m.id=r.member_id WHERE r.id=?").bind(redemptionId).first();if(!m)return "failed";
+    const name=[m.first_name,m.last_name].filter(Boolean).join(" "),tag={source:"roleta",unit:unit==="gym"?"gym":"bike",member:m.id,label:"Prêmio da Roleta: "+String(m.title||"").trim(),actor};
+    const phone=await memberMobile(env,m,m.gym_client_id);
+    if(!phone){await logWhatsapp(env.DB,{...tag,name,status:"skipped",error:"SEM_CELULAR"});return "no_phone"}
+    if(w.mode!=="flow"){await chatproSendText(env,phone,roletaWaMessage(w.text,m.first_name,m.title),name,undefined,tag);textSent=true}
+    if(w.mode==="both")await new Promise(r=>setTimeout(r,DEMAND_BUTTONS_DELAY_MS));
+    if(w.mode!=="text")await chatproSendText(env,phone,"",name,w.flow,tag);
+    return "sent";
+  }catch(e){console.error("ROLETA_WHATSAPP",redemptionId,String(e?.message||e));return textSent?"flow_failed":"failed"}
+}
+async function roletaAdminProducts(env,request,admin,ctx){
   // Todos os prêmios lançados à mão: Roleta (produto, Fitcoins, voucher, personalizado) e Missões pendentes.
   const units=(admin.units||[]).filter(u=>u==="bike"||u==="gym"),mine=u=>u==="bike"||u==="gym"?units.includes(u):units.length>0;
   if(request.method==="POST"){
     const b=await request.json().catch(()=>({})),id=Number(b.redemptionId);if(!Number.isSafeInteger(id)||b.action!=="deliver")return {status:400,body:{ok:false,error:"PARAMETROS_INVALIDOS"}};
-    const row=await env.DB.prepare("SELECT unit FROM redemptions WHERE id=? AND source_type IN ('ROLETA','MISSION') AND status='PENDING'").bind(id).first();
+    const row=await env.DB.prepare("SELECT unit,source_type FROM redemptions WHERE id=? AND source_type IN ('ROLETA','MISSION') AND status='PENDING'").bind(id).first();
     if(!row)return {status:409,body:{ok:false,error:"JA_ENTREGUE_OU_INEXISTENTE"}};
     if(!mine(row.unit))return {status:403,body:{ok:false,error:"UNIDADE_NAO_AUTORIZADA"}};
     const who=String(admin.name||admin.email||(admin.role==="admin"?"Administrador":"Recepção")).slice(0,80);
     const r=await env.DB.prepare("UPDATE redemptions SET status='COMPLETED',completed_at=CURRENT_TIMESTAMP,handled_by=?,handled_at=CURRENT_TIMESTAMP WHERE id=? AND source_type IN ('ROLETA','MISSION') AND status='PENDING'").bind(who,id).run();
     if(!r.meta?.changes)return {status:409,body:{ok:false,error:"JA_ENTREGUE_OU_INEXISTENTE"}};
     await env.DB.prepare("UPDATE club_tasks SET status='closed',completed_name=?,completed_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE source='redemption' AND source_key=? AND status!='closed'").bind(who,"d1:"+id).run().catch(()=>{});
-    return {status:200,body:{ok:true,completedBy:who}};
+    if(row.source_type!=="ROLETA")return {status:200,body:{ok:true,completedBy:who}};
+    // Só quem mudou o prêmio para concluído chega aqui, então a mensagem sai uma única vez.
+    const send=roletaPrizeWhatsapp(env,id,row.unit,who);ctx?.waitUntil?.(send);
+    let timer;const whatsapp=await Promise.race([send,new Promise(r=>{timer=setTimeout(()=>r("sending"),7000)})]);clearTimeout(timer);
+    return {status:200,body:{ok:true,completedBy:who,whatsapp}};
   }
   const rows=(await env.DB.prepare("SELECT r.id,r.title,r.status,r.redemption_type type,r.source_type source,r.requested_at requestedAt,r.unit,r.handled_by handledBy,m.first_name,m.last_name,m.evo_member_id evoMemberId,m.gym_client_id gymId FROM redemptions r JOIN members m ON m.id=r.member_id WHERE r.source_type='ROLETA' OR (r.source_type='MISSION' AND (r.status='PENDING' OR r.handled_by IS NOT NULL)) ORDER BY CASE r.status WHEN 'PENDING' THEN 0 ELSE 1 END,r.id DESC LIMIT 300").all()).results||[];
   return {status:200,body:{ok:true,redemptions:rows.filter(x=>mine(x.unit)).map(x=>({id:x.id,title:x.title,type:String(x.type||"").toUpperCase(),source:x.source,status:x.status,requestedAt:x.requestedAt,unit:x.unit||"club",handledBy:x.handledBy||null,memberName:[x.first_name,x.last_name].filter(Boolean).join(" "),evoMemberId:(x.unit==="gym"?x.gymId:x.evoMemberId)||x.evoMemberId||x.gymId||null}))}};
