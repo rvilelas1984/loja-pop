@@ -2358,6 +2358,11 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         for(const row of peers){let p={};try{p=JSON.parse(row.personal_json||"{}")}catch{}const pc=String(p.document||p.cpf||"").replace(/\D/g,""),pn=String(p.name||[p.firstName,p.lastName].filter(Boolean).join(" ")).trim(),sameCpf=/^\d{11}$/.test(cpf)&&pc===cpf,sameName=currentName&&norm(pn)===currentName;if(sameCpf||sameName)matches.push({evoMemberId:String(row.evo_member_id),name:pn||"Aluno",cpf:pc||null,isCurrent:Number(row.is_current)===1,reasons:[sameCpf?"CPF":"",sameName?"nome":""].filter(Boolean)})}
         return json({ok:true,unit,idMember:evoId,memberId,name:[first,last].filter(Boolean).join(" "),cpf:cpf||null,hasCpf:/^\d{11}$/.test(cpf),createdInMaster:!master,before:{email:before?.email||null,birthDate:before?.birth_date||null},after:{email,birthDate:birth,cpfUpdated:/^\d{11}$/.test(cpf)},matches:matches.slice(0,10),updatedAt:now,source:localOnly?"d1":"evo"});
       }
+      if(url.pathname==="/admin/student-manual-edit"&&request.method==="POST"){
+        const ck=request.headers.get("x-clubpop-admin-cookie")||"";if(!ck)return json({ok:false,error:"NAO_AUTORIZADO"},401);
+        const vr=await fetch("https://loja-pop-green.vercel.app/api/admin-auth?route=me",{headers:{Cookie:ck},cache:"no-store"}),vd=await vr.json().catch(()=>({}));if(!vr.ok||vd.role!=="admin")return json({ok:false,error:"NAO_AUTORIZADO"},403);
+        const b=await request.json().catch(()=>({}));const out=await manualStudentEdit(env,b,vd);return json(out.body,out.status);
+      }
       if(url.pathname==="/admin/member-conflict-resolve"&&request.method==="POST"){
         const ck=request.headers.get("x-clubpop-admin-cookie")||"";if(!ck)return json({ok:false,error:"NAO_AUTORIZADO"},401);
         const vr=await fetch("https://loja-pop-green.vercel.app/api/admin-auth?route=me",{headers:{Cookie:ck},cache:"no-store"}),vd=await vr.json().catch(()=>({}));if(!vr.ok||vd.role!=="admin")return json({ok:false,error:"NAO_AUTORIZADO"},401);
@@ -8152,6 +8157,52 @@ async function mcResolve(env,b,admin){
     try{await env.DB.batch(st)}catch(e){return {status:409,body:{ok:false,error:"MESCLA_BLOQUEADA",detail:String(e.message||e).slice(0,200)}}}
     return {status:200,body:{ok:true,action,keepId,dropId}}}
   return {status:400,body:{ok:false,error:"ACAO_INVALIDA"}};
+}
+// ---- Edição manual de cadastro (central do aluno): grava só no D1, sem usar a EVO ----
+function cpfValido(c){c=String(c||"").replace(/\D/g,"");if(!/^\d{11}$/.test(c)||/^(\d)\1{10}$/.test(c))return false;const d=n=>{let s=0;for(let i=0;i<n;i++)s+=Number(c[i])*(n+1-i);const r=(s*10)%11;return r===10?0:r};return d(9)===Number(c[9])&&d(10)===Number(c[10])}
+async function manualStudentEdit(env,b,admin){
+  const unit=String(b.unit||""),evoId=String(b.evoId||"").replace(/\D/g,""),f=b.fields&&typeof b.fields==="object"?b.fields:{},who=String(admin?.email||admin?.name||"admin"),reason=String(b.reason||"").trim().slice(0,300);
+  if(!["bike","gym"].includes(unit)||!evoId)return {status:400,body:{ok:false,error:"PARAMETROS_INVALIDOS"}};
+  if(!(admin.units||[]).includes(unit))return {status:403,body:{ok:false,error:"UNIDADE_NAO_PERMITIDA"}};
+  const col=unit==="gym"?"gym_client_id":"evo_member_id";
+  const mrow=await env.DB.prepare("SELECT personal_json,contacts_json FROM evo_member_master WHERE unit=? AND CAST(evo_member_id AS TEXT)=? LIMIT 1").bind(unit,evoId).first();
+  const member=await env.DB.prepare("SELECT * FROM members WHERE CAST("+col+" AS TEXT)=? LIMIT 1").bind(evoId).first();
+  if(!mrow&&!member)return {status:404,body:{ok:false,error:"ALUNO_NAO_ENCONTRADO"}};
+  const errors={},v={},t=x=>String(x??"").trim();
+  if(t(f.name)){const parts=t(f.name).replace(/\s+/g," ").split(" ");v.firstName=parts.shift();v.lastName=parts.join(" ");if(!v.lastName)errors.name="Informe nome e sobrenome."}
+  if(t(f.cpf)){const c=t(f.cpf).replace(/\D/g,"");if(!cpfValido(c))errors.cpf="CPF inválido.";else v.cpf=c}
+  if(t(f.birthDate)){const d=t(f.birthDate);if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||Number(d.slice(0,4))<1900||d>new Date().toISOString().slice(0,10)||Number.isNaN(Date.parse(d)))errors.birthDate="Data de nascimento inválida.";else v.birthDate=d}
+  if(t(f.sex)){const s=t(f.sex).toLowerCase();if(!["f","m"].includes(s))errors.sex="Sexo deve ser feminino ou masculino.";else v.sex=s}
+  if(t(f.email)){const e=t(f.email).toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))errors.email="E-mail inválido.";else v.email=e}
+  if(t(f.phone)){let p=t(f.phone).replace(/\D/g,"");if(p.length>11&&p.startsWith("55"))p=p.slice(2);if(!/^\d{10,11}$/.test(p))errors.phone="Celular deve ter DDD + número.";else v.phone=p}
+  if(Object.keys(errors).length)return {status:400,body:{ok:false,error:"DADOS_INVALIDOS",fields:errors}};
+  if(!Object.keys(v).length)return {status:400,body:{ok:false,error:"NADA_PARA_ALTERAR"}};
+  let hash=null;
+  if(v.cpf){hash=await sha256(v.cpf);const other=await env.DB.prepare("SELECT id,first_name,last_name FROM members WHERE cpf_hash=? AND id<>?").bind(hash,member?.id||0).first();
+    if(other)return {status:409,body:{ok:false,error:"CPF_JA_USADO_EM_OUTRO_CADASTRO",otherId:other.id,otherName:[other.first_name,other.last_name].filter(Boolean).join(" ")}};
+    if(member&&member.cpf_hash&&!String(member.cpf_hash).startsWith("evo-placeholder:")&&member.cpf_hash!==hash&&!b.confirmCpfChange)return {status:409,body:{ok:false,error:"CPF_DIFERENTE_CONFIRMAR"}}}
+  let personal={};try{personal=JSON.parse(mrow?.personal_json||"{}")}catch{}
+  let contacts=null;try{contacts=mrow?.contacts_json?JSON.parse(mrow.contacts_json):null}catch{}
+  const before={personal:{firstName:personal.firstName,lastName:personal.lastName,document_last4:String(personal.document||"").slice(-4),birthDate:personal.birthDate,gender:personal.gender},contacts,member:member?{first_name:member.first_name,last_name:member.last_name,email:member.email,birth_date:member.birth_date,cpf_last4:member.cpf_last4}:null};
+  const manual={...(personal.manualEdit||{}),at:new Date().toISOString(),by:who,fields:Object.keys(v)};
+  const np={...personal,manualEdit:manual};
+  if(v.firstName){np.firstName=v.firstName;np.lastName=v.lastName;np.registerName=v.firstName;np.registerLastName=v.lastName}
+  if(v.cpf)np.document=v.cpf;if(v.birthDate)np.birthDate=v.birthDate;if(v.sex)np.gender=v.sex==="f"?"Female":"Male";
+  let nc=contacts;
+  if(v.email||v.phone){
+    if(Array.isArray(contacts)){nc=contacts.map(c=>({...c}));const set=(re,type,val)=>{const c=nc.find(x=>re.test(String(x.contactType||"")));if(c)c.description=val;else nc.push({contactType:type,description:val})};if(v.email)set(/mail/i,"E-mail",v.email);if(v.phone)set(/cell|phone|mobile/i,"Cellphone",v.phone)}
+    else{nc={...(contacts&&typeof contacts==="object"?contacts:{})};if(v.email)nc.email=v.email;if(v.phone)nc.phone=v.phone}
+  }
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS member_manual_edits(id INTEGER PRIMARY KEY AUTOINCREMENT,member_id INTEGER,unit TEXT,evo_member_id TEXT,fields TEXT,before_json TEXT,reason TEXT,done_by TEXT,done_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+  const tables=await mcTables(env),st=[];
+  if(mrow)st.push(env.DB.prepare("UPDATE evo_member_master SET personal_json=?,contacts_json=? WHERE unit=? AND CAST(evo_member_id AS TEXT)=?").bind(JSON.stringify(np),nc?JSON.stringify(nc):mrow.contacts_json??null,unit,evoId));
+  if(member){
+    st.push(env.DB.prepare("UPDATE members SET first_name=COALESCE(?,first_name),last_name=COALESCE(?,last_name),email=COALESCE(?,email),birth_date=COALESCE(?,birth_date),cpf_hash=COALESCE(?,cpf_hash),cpf_last4=COALESCE(?,cpf_last4),updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(v.firstName??null,v.firstName?v.lastName:null,v.email??null,v.birthDate??null,hash,v.cpf?v.cpf.slice(-4):null,member.id));
+    if(v.sex&&tables.has("pop_live_health_overrides"))st.push(env.DB.prepare("INSERT INTO pop_live_health_overrides(member_id,sex,updated_at) VALUES(?,?,CURRENT_TIMESTAMP) ON CONFLICT(member_id) DO UPDATE SET sex=excluded.sex,updated_at=CURRENT_TIMESTAMP").bind(member.id,v.sex));
+  }
+  st.push(env.DB.prepare("INSERT INTO member_manual_edits(member_id,unit,evo_member_id,fields,before_json,reason,done_by) VALUES(?,?,?,?,?,?,?)").bind(member?.id??null,unit,evoId,Object.keys(v).join(","),JSON.stringify(before),reason||null,who));
+  try{await env.DB.batch(st)}catch(e){return {status:409,body:{ok:false,error:"NAO_FOI_POSSIVEL_SALVAR",detail:String(e.message||e).slice(0,200)}}}
+  return {status:200,body:{ok:true,changed:Object.keys(v),evoRequests:0}};
 }
 async function autoResolveAggregatorBatch(env,unit,month,batch){
   // Quando uma sincronização encontra o cliente, ele ganha ✅ (foundAt) e volta sozinho para "Prontos para envio".
