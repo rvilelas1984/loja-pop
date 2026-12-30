@@ -64,3 +64,11 @@ test('set_cpf and relink fix the other conflict kinds',()=>run(async()=>{
  r=await resolve(e,{action:'relink',memberId:1,unit:'bike',evoId:200});assert.equal(r.status,409);
  r=await resolve(e,{action:'relink',memberId:1,unit:'bike',evoId:300});assert.equal(r.status,200);assert.equal(sql.prepare('SELECT evo_member_id FROM members WHERE id=1').get().evo_member_id,300);
 }));
+
+test('merging two cadastros with different EVO ids records the legacy alias used by the aggregator screen',()=>run(async()=>{
+ const {sql,env:e}=mk();sql.exec("CREATE TABLE aggregator_member_links(unit TEXT,origin TEXT,aggregator_id TEXT,evo_member_id TEXT,updated_at TEXT);INSERT INTO members(id,evo_member_id,cpf_hash) VALUES(1,985262,'a'),(2,2430853,'b');INSERT INTO evo_member_master(unit,evo_member_id,is_current) VALUES('bike','985262',1),('bike','2430853',1);INSERT INTO aggregator_member_links VALUES('bike','Wellhub','351','2430853',NULL)");
+ const r=await resolve(e,{action:'merge',keepId:1,dropId:2,allowTwoEvoIds:true});assert.equal(r.status,200,await r.clone().text());
+ const al=sql.prepare('SELECT * FROM evo_member_identity_aliases').get();assert.equal(al.legacy_evo_member_id,'2430853');assert.equal(al.principal_evo_member_id,'985262');
+ assert.equal(sql.prepare("SELECT is_current c FROM evo_member_master WHERE evo_member_id='2430853'").get().c,0);
+ assert.equal(sql.prepare('SELECT evo_member_id e FROM aggregator_member_links').get().e,'985262');
+}));
