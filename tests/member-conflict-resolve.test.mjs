@@ -72,3 +72,13 @@ test('merging two cadastros with different EVO ids records the legacy alias used
  assert.equal(sql.prepare("SELECT is_current c FROM evo_member_master WHERE evo_member_id='2430853'").get().c,0);
  assert.equal(sql.prepare('SELECT evo_member_id e FROM aggregator_member_links').get().e,'985262');
 }));
+
+test('sync-one in D1 mode reads the mirror, makes no EVO request and does not touch is_current',()=>run(async()=>{
+ const {sql,env:e}=mk();
+ sql.exec(`INSERT INTO evo_member_master(unit,evo_member_id,is_current,personal_json,raw_json,synced_at) VALUES('gym','2326735',0,'{"firstName":"Gabriela Penaforte","lastName":null,"document":""}','{}','2026-10-13'),('gym','2330246',1,'{"firstName":"Gabriela ","lastName":"Penaforte ","document":"32270986873"}','{}','2026-12-30')`);
+ const call=id=>worker.fetch(new Request('https://w/admin/evo-student-sync-one',{method:'POST',headers:{'x-clubpop-admin-cookie':'c','Content-Type':'application/json'},body:JSON.stringify({unit:'gym',idMember:id,fromD1:true})}),e);
+ let r=await call(2326735);const d=await r.json();assert.equal(r.status,200,JSON.stringify(d));assert.equal(d.source,'d1');
+ assert.ok(d.matches.some(m=>String(m.evoMemberId)==='2330246'),'suggests the duplicate with CPF');
+ const row=sql.prepare("SELECT is_current,synced_at FROM evo_member_master WHERE evo_member_id='2326735'").get();assert.equal(row.is_current,0);assert.equal(row.synced_at,'2026-10-13');
+ r=await call(999);assert.equal(r.status,404);assert.equal((await r.json()).error,'NAO_ESTA_NO_D1');
+}));
