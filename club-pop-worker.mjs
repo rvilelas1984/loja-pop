@@ -1471,8 +1471,9 @@ const staffRows=async()=>{const r=await db.prepare("SELECT id,name,role,units_js
 if(request.method==="GET"){
 const lookup=String(url.searchParams.get("studentId")||"").trim();
 if(lookup){if(actor.role!=="admin")return json({ok:false,error:"SEM_PERMISSAO"},403);if(!/^\d{1,15}$/.test(lookup))return json({ok:false,error:"ID_INVALIDO"},400);const student=await db.prepare("SELECT evo_member_id id,display_name name FROM evo_students WHERE unit=? AND evo_member_id=? ORDER BY is_current DESC LIMIT 1").bind(unit,lookup).first();return json({ok:true,student:student||null})}
-let sql="SELECT * FROM club_tasks WHERE unit=?",args=[unit];
-if(actor.role==="reception"){if(!actor.id)return json({ok:true,tasks:[],role:actor.role,name:actor.name});sql+=" AND assigned_staff_id=?";args.push(Number(actor.id))}
+await syncRedemptionTasks(db);
+let sql="SELECT * FROM club_tasks WHERE (unit=? OR (source='redemption' AND ?='club'))",args=[unit,unit];
+if(actor.role==="reception"){if(!actor.id)return json({ok:true,tasks:[],role:actor.role,name:actor.name});sql+=" AND (assigned_staff_id=? OR source='redemption')";args.push(Number(actor.id))}
 sql+=" ORDER BY updated_at DESC";const q=await db.prepare(sql).bind(...args).all();
 const missing=(q.results||[]).filter(t=>t.source==="aggregator_sales"&&!t.student_cpf);
 if(missing.length){
@@ -1496,6 +1497,21 @@ const templates=actor.role==="admin"?(await db.prepare("SELECT title FROM club_t
 return json({ok:true,role:actor.role,name:actor.name,tasks:q.results||[],staff,templates});
 }
 const body=await readJson(request),action=String(body.action||""),keys=Array.isArray(body.sourceKeys)?body.sourceKeys.map(String).slice(0,500):[];
+if(action==="redemption_sync"){
+const items=(Array.isArray(body.items)?body.items:[]).slice(0,300);let created=0;
+for(const it of items){const key=String(it.key||"");if(!/^store:[A-Za-z0-9_.:-]{1,80}$/.test(key))continue;const u=["bike","gym"].includes(String(it.unit))?String(it.unit):(unit==="gym"?"gym":"bike");if(!(actor.units||[]).includes(u))continue;
+const r=await db.prepare("INSERT OR IGNORE INTO club_tasks(unit,source,source_key,category,title,problem,evo_member_id,student_name,status,priority) VALUES(?,'redemption',?,'resgate',?,?,?,?,'pending','normal')").bind(u,key,String("Lançar prêmio: "+(it.title||"Resgate")).slice(0,150),String(it.problem||"Resgate da loja aguardando entrega ou uso.").slice(0,400),it.evoId?String(it.evoId).slice(0,20):null,String(it.studentName||"").slice(0,120)).run();created+=r.meta?.changes||0}
+const done=(Array.isArray(body.doneKeys)?body.doneKeys:[]).filter(k=>/^store:[A-Za-z0-9_.:-]{1,80}$/.test(String(k))).slice(0,300);let closed=0;
+for(const k of done){const r=await db.prepare("UPDATE club_tasks SET status='closed',completed_name=?,completed_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE source='redemption' AND source_key=? AND status!='closed'").bind("Central de resgates",String(k)).run();closed+=r.meta?.changes||0}
+return json({ok:true,created,closed});
+}
+if(action==="redemption_done"){
+const key=String(body.key||"");if(!/^(store|d1|gym):[A-Za-z0-9_.:-]{1,80}$/.test(key))return json({ok:false,error:"CHAVE_INVALIDA"},400);
+const who=String(actor.name||actor.email||actor.role||"recepção").slice(0,80);
+const r=await db.prepare("UPDATE club_tasks SET status='closed',completed_name=?,completed_at=CURRENT_TIMESTAMP,last_action_by=?,last_action_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE source='redemption' AND source_key=? AND status!='closed'").bind(who,who,key).run();
+if(r.meta?.changes)await db.prepare("INSERT INTO club_task_history(task_id,unit,actor_name,old_status,new_status) SELECT id,unit,?,'pending','closed' FROM club_tasks WHERE source='redemption' AND source_key=?").bind(who,key).run();
+return json({ok:true,changed:r.meta?.changes||0,completedBy:who});
+}
 if(action==="create"){
 if(actor.role!=="admin")return json({ok:false,error:"SEM_PERMISSAO"},403);
 const title=String(body.title||"").trim().slice(0,150),notes=String(body.notes||"").trim().slice(0,2000),priority=String(body.priority||"normal"),id=String(body.studentId||"").trim(),staffId=Number(body.staffId);
@@ -8295,8 +8311,9 @@ async function roletaAdminPrizes(env,request){
 async function roletaAdminProducts(env,request,admin){
   if(request.method==="POST"){
     const b=await request.json().catch(()=>({})),id=Number(b.redemptionId);if(!Number.isSafeInteger(id)||b.action!=="deliver")return {status:400,body:{ok:false,error:"PARAMETROS_INVALIDOS"}};
-    const r=await env.DB.prepare("UPDATE redemptions SET status='COMPLETED',completed_at=CURRENT_TIMESTAMP,handled_by=?,handled_at=CURRENT_TIMESTAMP WHERE id=? AND source_type='ROLETA' AND redemption_type='PRODUCT' AND status='PENDING'").bind(String(admin.email||admin.name||"admin"),id).run();
+    const r=await env.DB.prepare("UPDATE redemptions SET status='COMPLETED',completed_at=CURRENT_TIMESTAMP,handled_by=?,handled_at=CURRENT_TIMESTAMP WHERE id=? AND source_type='ROLETA' AND redemption_type='PRODUCT' AND status='PENDING'").bind(String(admin.name||admin.email||"admin"),id).run();
     if(!r.meta?.changes)return {status:409,body:{ok:false,error:"JA_ENTREGUE_OU_INEXISTENTE"}};
+    const who=String(admin.name||admin.email||"admin");await env.DB.prepare("UPDATE club_tasks SET status='closed',completed_name=?,completed_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE source='redemption' AND source_key=? AND status!='closed'").bind(who,"d1:"+id).run().catch(()=>{});
     return {status:200,body:{ok:true}};
   }
   const rows=(await env.DB.prepare("SELECT r.id,r.title,r.status,r.requested_at requestedAt,r.unit,m.first_name,m.last_name,m.evo_member_id evoMemberId,m.gym_client_id gymId FROM redemptions r JOIN members m ON m.id=r.member_id WHERE r.source_type='ROLETA' AND r.redemption_type='PRODUCT' ORDER BY r.id DESC LIMIT 300").all()).results||[];
@@ -8308,6 +8325,17 @@ async function roletaAdminAnalytics(env,url){
   const byPrize=(await env.DB.prepare("SELECT prize_name name,COUNT(*) n FROM roleta_spins WHERE spin_day BETWEEN ? AND ? GROUP BY prize_name ORDER BY n DESC").bind(from,to).all()).results||[];
   const ful=(await env.DB.prepare("SELECT f.prize_type type,f.status,COUNT(*) n FROM roleta_prize_fulfillment f JOIN roleta_spins s ON s.id=f.spin_id WHERE s.spin_day BETWEEN ? AND ? GROUP BY f.prize_type,f.status").bind(from,to).all()).results||[];
   return {status:200,body:{ok:true,from,to,spins:tot?.spins||0,members:tot?.members||0,byPrize,fulfillment:ful}};
+}
+// Resgates que dependem da recepção viram tarefa compartilhada (fila única da unidade).
+async function syncRedemptionTasks(db){
+  try{
+    await db.prepare("INSERT OR IGNORE INTO club_tasks(unit,source,source_key,category,title,problem,evo_member_id,student_name,status,priority) SELECT CASE WHEN r.unit IN ('bike','gym') THEN r.unit WHEN m.evo_member_id IS NULL AND m.gym_client_id IS NOT NULL THEN 'gym' ELSE 'bike' END,'redemption','d1:'||r.id,'resgate','Lançar prêmio: '||COALESCE(NULLIF(r.title,''),r.redemption_type),'Resgate #'||r.id||' · '||COALESCE(NULLIF(r.details,''),r.redemption_type),CASE WHEN r.unit='gym' OR (r.unit NOT IN ('bike') AND m.evo_member_id IS NULL) THEN m.gym_client_id ELSE m.evo_member_id END,TRIM(COALESCE(m.first_name,'')||' '||COALESCE(m.last_name,'')),'pending','normal' FROM redemptions r JOIN members m ON m.id=r.member_id WHERE r.status='PENDING' AND r.source_type IN ('ROLETA','MISSION')").run();
+    await db.prepare("UPDATE club_tasks SET status='closed',completed_name=COALESCE((SELECT NULLIF(r.handled_by,'') FROM redemptions r WHERE 'd1:'||r.id=club_tasks.source_key),'Central de resgates'),completed_at=COALESCE((SELECT COALESCE(r.handled_at,r.completed_at) FROM redemptions r WHERE 'd1:'||r.id=club_tasks.source_key),CURRENT_TIMESTAMP),updated_at=CURRENT_TIMESTAMP WHERE source='redemption' AND status!='closed' AND source_key LIKE 'd1:%' AND EXISTS(SELECT 1 FROM redemptions r WHERE 'd1:'||r.id=club_tasks.source_key AND r.status IN ('COMPLETED','CANCELLED','REFUNDED'))").run();
+  }catch(e){console.error("REDEMPTION_TASKS_D1",String(e.message||e))}
+  try{
+    await db.prepare("INSERT OR IGNORE INTO club_tasks(unit,source,source_key,category,title,problem,evo_member_id,student_name,status,priority) SELECT 'gym','redemption','gym:'||g.id,'resgate','Lançar Pop Crédito: '||g.credits||' crédito(s)','Cartão Fidelidade Gym Pop ('||COALESCE(g.mission_name,'fidelidade')||'). Lance na EVO do Gym Pop e confirme na central de resgates.',m.gym_client_id,TRIM(COALESCE(m.first_name,'')||' '||COALESCE(m.last_name,'')),'pending','normal' FROM gym_loyalty_redeems g JOIN members m ON m.id=g.member_id WHERE g.state='requested'").run();
+    await db.prepare("UPDATE club_tasks SET status='closed',completed_name=COALESCE((SELECT NULLIF(g.delivered_by,'') FROM gym_loyalty_redeems g WHERE 'gym:'||g.id=club_tasks.source_key),'Central de resgates'),completed_at=COALESCE((SELECT g.delivered_at FROM gym_loyalty_redeems g WHERE 'gym:'||g.id=club_tasks.source_key),CURRENT_TIMESTAMP),updated_at=CURRENT_TIMESTAMP WHERE source='redemption' AND status!='closed' AND source_key LIKE 'gym:%' AND EXISTS(SELECT 1 FROM gym_loyalty_redeems g WHERE 'gym:'||g.id=club_tasks.source_key AND g.state='delivered')").run();
+  }catch(e){console.error("REDEMPTION_TASKS_GYM",String(e.message||e))}
 }
 async function autoResolveAggregatorBatch(env,unit,month,batch){
   // Quando uma sincronização encontra o cliente, ele ganha ✅ (foundAt) e volta sozinho para "Prontos para envio".
