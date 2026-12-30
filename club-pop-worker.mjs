@@ -2321,11 +2321,12 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         const byCpf=hash?await env.DB.prepare("SELECT id,cpf_hash,evo_member_id,gym_client_id,email,birth_date FROM members WHERE cpf_hash=? LIMIT 1").bind(hash).first():null;
         // A member created from an EVO id alone carries a provisional "evo-placeholder:" hash: it is not a CPF, so it never conflicts.
         const placeholderId=!!(byId&&String(byId.cpf_hash||"").startsWith("evo-placeholder:"));
-        if(byId&&hash&&!placeholderId&&byId.cpf_hash!==hash)return json({ok:false,error:"CONFLITO_CPF_ID_EVO"},409);
-        if(byId&&byCpf&&byId.id!==byCpf.id)return json({ok:false,error:"CADASTROS_CONFLITANTES"},409);
+        const cInfo={unit,evoId,name:full||[first,last].filter(Boolean).join(" "),cpf};
+        if(byId&&hash&&!placeholderId&&byId.cpf_hash!==hash)return json({ok:false,error:"CONFLITO_CPF_ID_EVO",conflict:await mcConflict(env,"CONFLITO_CPF_ID_EVO",[byId.id,byCpf?.id],cInfo)},409);
+        if(byId&&byCpf&&byId.id!==byCpf.id)return json({ok:false,error:"CADASTROS_CONFLITANTES",conflict:await mcConflict(env,"CADASTROS_CONFLITANTES",[byId.id,byCpf.id],cInfo)},409);
         const existing=byId||byCpf;
         const linkedId=existing&&(unit==="gym"?existing.gym_client_id:existing.evo_member_id);
-        if(linkedId&&String(linkedId)!==String(evoId))return json({ok:false,error:"CPF_VINCULADO_A_OUTRO_EVO"},409);
+        if(linkedId&&String(linkedId)!==String(evoId))return json({ok:false,error:"CPF_VINCULADO_A_OUTRO_EVO",conflict:{...await mcConflict(env,"CPF_VINCULADO_A_OUTRO_EVO",[existing.id],cInfo),linkedEvoId:String(linkedId)}},409);
         let memberId=existing?.id||null;
         if(existing){
           if(placeholderId&&hash)await env.DB.prepare("UPDATE members SET cpf_hash=?,cpf_last4=? WHERE id=? AND cpf_hash LIKE 'evo-placeholder:%'").bind(hash,cpf.slice(-4),existing.id).run();
@@ -2336,7 +2337,7 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         }
         if(memberId&&unit==="gym"){
           const prior=await env.DB.prepare("SELECT member_id FROM gym_member_links WHERE gym_client_id=?").bind(String(evoId)).first();
-          if(prior&&Number(prior.member_id)!==Number(memberId))return json({ok:false,error:"CONFLITO_VINCULO_GYM"},409);
+          if(prior&&Number(prior.member_id)!==Number(memberId))return json({ok:false,error:"CONFLITO_VINCULO_GYM",conflict:await mcConflict(env,"CONFLITO_VINCULO_GYM",[memberId,prior.member_id],cInfo)},409);
           await env.DB.prepare("INSERT INTO gym_member_links(gym_client_id,member_id,link_source,status) VALUES(?,?,'AUTO_SYNC_CPF','ACTIVE') ON CONFLICT(gym_client_id) DO UPDATE SET status='ACTIVE'").bind(String(evoId),memberId).run();
         }
         const before=existing||null;
@@ -2353,6 +2354,11 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         const currentName=norm([first,last].filter(Boolean).join(" ")),matches=[];
         for(const row of peers){let p={};try{p=JSON.parse(row.personal_json||"{}")}catch{}const pc=String(p.document||p.cpf||"").replace(/\D/g,""),pn=String(p.name||[p.firstName,p.lastName].filter(Boolean).join(" ")).trim(),sameCpf=/^\d{11}$/.test(cpf)&&pc===cpf,sameName=currentName&&norm(pn)===currentName;if(sameCpf||sameName)matches.push({evoMemberId:String(row.evo_member_id),name:pn||"Aluno",cpf:pc||null,isCurrent:Number(row.is_current)===1,reasons:[sameCpf?"CPF":"",sameName?"nome":""].filter(Boolean)})}
         return json({ok:true,unit,idMember:evoId,memberId,name:[first,last].filter(Boolean).join(" "),cpf:cpf||null,hasCpf:/^\d{11}$/.test(cpf),createdInMaster:!master,before:{email:before?.email||null,birthDate:before?.birth_date||null},after:{email,birthDate:birth,cpfUpdated:/^\d{11}$/.test(cpf)},matches:matches.slice(0,10),updatedAt:now});
+      }
+      if(url.pathname==="/admin/member-conflict-resolve"&&request.method==="POST"){
+        const ck=request.headers.get("x-clubpop-admin-cookie")||"";if(!ck)return json({ok:false,error:"NAO_AUTORIZADO"},401);
+        const vr=await fetch("https://loja-pop-green.vercel.app/api/admin-auth?route=me",{headers:{Cookie:ck},cache:"no-store"}),vd=await vr.json().catch(()=>({}));if(!vr.ok||vd.role!=="admin")return json({ok:false,error:"NAO_AUTORIZADO"},401);
+        const b=await request.json().catch(()=>({}));const out=await mcResolve(env,b,vd);return json(out.body,out.status);
       }
       if(url.pathname==="/admin/evo-student-merge"&&request.method==="POST"){
         const ck=request.headers.get("x-clubpop-admin-cookie")||"";if(!ck)return json({ok:false,error:"NAO_AUTORIZADO"},401);
@@ -8075,6 +8081,66 @@ const atts=await drawAttendance(env.DB,promo,x);if(!atts.length)continue;const m
 for(const a of atts){const keyA=[promoUnit,member.id,a.attendance_date,a.id_activity_session||a.activity_name||"attendance"].join(":");await env.DB.prepare("INSERT OR IGNORE INTO attendance_history(member_id,evo_member_id,unit,attendance_key,attendance_date,activity_id,activity_name,raw_json) VALUES(?,?,?,?,?,?,?,?)").bind(member.id,Number(x.evo_member_id),promoUnit,keyA,a.attendance_date,null,a.activity_name||null,JSON.stringify(a)).run()}const dp=await ensurePromotion(env,promo);const oldPt=await env.DB.prepare("SELECT id FROM promotion_participants WHERE promotion_id=? AND member_id=?").bind(dp.id,member.id).first(),before=oldPt?Number((await env.DB.prepare("SELECT COUNT(*) n FROM lucky_numbers WHERE promotion_id=? AND participant_id=? AND status='ACTIVE'").bind(dp.id,oldPt.id).first())?.n||0):0;existingNumbers+=before;await syncLuckyMember(env,{...member,evo_member_id:Number(x.evo_member_id)},promo,atts,x);const pt=await env.DB.prepare("SELECT id FROM promotion_participants WHERE promotion_id=? AND member_id=?").bind(dp.id,member.id).first(),after=Number((await env.DB.prepare("SELECT COUNT(*) n FROM lucky_numbers WHERE promotion_id=? AND participant_id=? AND status='ACTIVE'").bind(dp.id,pt.id).first())?.n||0),added=Math.max(0,after-before);if(added)participantsUpdated++;generated+=added;finalNumbers+=after}catch(e){errors.push({idMember:x.evo_member_id,error:String(e.message||e).slice(0,160)})}}for(const er of errors){const src=rows.find(r=>String(r.evo_member_id)===String(er.idMember));await env.DB.prepare("INSERT INTO promotion_number_update_errors(promotion_slug,evo_member_id,student_name,error,checkpoint,status) VALUES(?,?,?,?,?,'PENDING')").bind(key,String(er.idMember||""),String(src?.display_name||""),String(er.error||"Erro não identificado"),skip+checked).run()}const nextSkip=isSingle?null:(rows.length===take?skip+take:null);if(isSingle){await env.DB.prepare("INSERT INTO promotion_number_update_log(promotion_slug,unit,mode,status,checked,eligible,with_attendance,participants_updated,generated,errors,checkpoint,evo_member_id) VALUES(?,?,'SINGLE','COMPLETE',?,?,?,?,?,?,0,?)").bind(key,promoUnit,checked,eligible,withAttendance,participantsUpdated,generated,errors.length,singleId).run()}else{const prev=skip>0&&state&&state.status==="IN_PROGRESS"?state:null,tc=Number(prev?.checked||0)+checked,te=Number(prev?.eligible||0)+eligible,tw=Number(prev?.with_attendance||0)+withAttendance,tp=Number(prev?.participants_updated||0)+participantsUpdated,tg=Number(prev?.generated||0)+generated,terr=Number(prev?.errors||0)+errors.length,cp=nextSkip==null?skip+rows.length:nextSkip,st=nextSkip==null?"COMPLETE":"IN_PROGRESS";await env.DB.prepare("INSERT INTO promotion_number_update_state(promotion_slug,unit,next_skip,status,checked,eligible,with_attendance,participants_updated,generated,errors,started_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP) ON CONFLICT(promotion_slug) DO UPDATE SET unit=excluded.unit,next_skip=excluded.next_skip,status=excluded.status,checked=excluded.checked,eligible=excluded.eligible,with_attendance=excluded.with_attendance,participants_updated=excluded.participants_updated,generated=excluded.generated,errors=excluded.errors,updated_at=CURRENT_TIMESTAMP").bind(key,promoUnit,st==="COMPLETE"?0:cp,st,tc,te,tw,tp,tg,terr).run();if(st==="COMPLETE"){await env.DB.prepare("INSERT INTO promotion_number_update_log(promotion_slug,unit,mode,status,checked,eligible,with_attendance,participants_updated,generated,errors,checkpoint) VALUES(?,?,'FULL','COMPLETE',?,?,?,?,?,?,0)").bind(key,promoUnit,tc,te,tw,tp,tg,terr).run()}}const progress=isSingle?null:await env.DB.prepare("SELECT * FROM promotion_number_update_state WHERE promotion_slug=?").bind(key).first();return json({ok:true,source:"d1",evoRequestsMade:0,totalBase:candidateTotal,fullStudentBase:totalBase,promotion:{id:key,name:promo.name},batch:{skip,checked,eligible,withAttendance,participantsUpdated,existingNumbers,generated,finalNumbers,errors},progress:progress||null,nextSkip,done:nextSkip==null})}finally{await releaseDrawLease(env.DB,'numbers:'+key,lease)}}
 
 
+// ---- Resolução de cadastros conflitantes (members) ----
+const MC_DEDUP=["mission_progress","promotion_participants","attendance_sync_ranges","pop_fit_entries","pop_fit_profile","pop_live_health_overrides","pop_live_profile_sex","checkin_stars_privacy","club_profile_photos","pm_votes","pop_live_accounts","community_challenge_participants","pop_fit_live_overrides","club_whatsapp_mission_dispatch","club_whatsapp_birthday_dispatch","pop_live_event_tickets","pop_live_event_enrollments","trial_progress","pop_live_member_performance","roleta_spin_bonus"];
+const MC_MOVE=["auth_sessions","vouchers","redemptions","attendance_history","promotion_review_requests","pop_fit_images","pop_fit_manual_activities","club_voucher_requests","club_pix_orders","club_pix_fulfillment","club_currency_orders","benefit_voucher_claims","pop_credit_grants","pop_credit_adjustments","pop_bike_bookings","pop_bike_evo_sales","pop_fit_weight_history","pop_fit_weight_manual_controls","pop_free_rides","pop_free_access","pop_live_selected_members","pop_live_event_purchases","demand_interests","trial_holds","gym_loyalty_redeems","roleta_spins","roleta_prize_fulfillment","pop_live_calorie_repair_audit","lucky_number_reconciliations"];
+async function mcTables(env){const rows=(await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table'").all()).results||[];return new Set(rows.map(r=>r.name))}
+async function mcCounts(env,tables,id){const out={};for(const t of [...MC_MOVE,...MC_DEDUP]){if(!tables.has(t)||t==="auth_sessions")continue;try{const r=await env.DB.prepare("SELECT COUNT(*) n FROM "+t+" WHERE member_id=?").bind(id).first();if(Number(r?.n))out[t]=Number(r.n)}catch{}}
+  if(tables.has("club_currency_wallets")){try{const r=await env.DB.prepare("SELECT COUNT(*) n,COALESCE(SUM(balance),0) b FROM club_currency_wallets WHERE member_id=?").bind(id).first();if(Number(r?.n)&&(Number(r.b)>0))out.club_currency_wallets=Number(r.b)}catch{}}
+  return out}
+async function mcSummary(env,id){
+  const m=await env.DB.prepare("SELECT * FROM members WHERE id=?").bind(id).first();if(!m)return null;
+  const tables=await mcTables(env),counts=await mcCounts(env,tables,id),total=Object.values(counts).reduce((a,b)=>a+b,0);
+  return {id:m.id,name:[m.first_name,m.last_name].filter(Boolean).join(" ")||"(sem nome)",email:m.email||null,cpfLast4:m.cpf_last4||null,provisional:String(m.cpf_hash||"").startsWith("evo-placeholder:"),evoBike:m.evo_member_id||null,evoGym:m.gym_client_id||null,birthDate:m.birth_date||null,hasPin:!!m.pin_hash,status:m.status,createdAt:m.created_at,dataCounts:counts,dataTotal:total,empty:total===0};
+}
+async function mcConflict(env,kind,ids,info){const members=[];for(const id of [...new Set(ids.filter(Boolean))]){const s=await mcSummary(env,id);if(s)members.push(s)}return {kind,unit:info.unit,evoId:info.evoId,evoName:info.name||"",evoCpf:info.cpf||"",members}}
+async function mcResolve(env,b,admin){
+  const action=String(b.action||""),tables=await mcTables(env),who=String(admin?.email||admin?.name||"admin");
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS member_merge_log(id INTEGER PRIMARY KEY AUTOINCREMENT,action TEXT NOT NULL,keep_id INTEGER,drop_id INTEGER,snapshot_json TEXT,done_by TEXT,done_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+  const getM=id=>env.DB.prepare("SELECT * FROM members WHERE id=?").bind(id).first();
+  if(action==="set_cpf"){const id=Number(b.memberId),cpf=String(b.cpf||"").replace(/\D/g,"");if(!id||!/^\d{11}$/.test(cpf))return {status:400,body:{ok:false,error:"PARAMETROS_INVALIDOS"}};
+    const m=await getM(id);if(!m)return {status:404,body:{ok:false,error:"CADASTRO_NAO_ENCONTRADO"}};const hash=await sha256(cpf),other=await env.DB.prepare("SELECT id FROM members WHERE cpf_hash=? AND id<>?").bind(hash,id).first();
+    if(other)return {status:409,body:{ok:false,error:"CPF_JA_USADO_EM_OUTRO_CADASTRO",otherId:other.id}};
+    await env.DB.batch([env.DB.prepare("INSERT INTO member_merge_log(action,keep_id,drop_id,snapshot_json,done_by) VALUES('set_cpf',?,NULL,?,?)").bind(id,JSON.stringify({before:{cpf_last4:m.cpf_last4,cpf_hash_prefix:String(m.cpf_hash||"").slice(0,12)}}),who),env.DB.prepare("UPDATE members SET cpf_hash=?,cpf_last4=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(hash,cpf.slice(-4),id)]);
+    return {status:200,body:{ok:true,action}}}
+  if(action==="relink"){const id=Number(b.memberId),unit=String(b.unit||""),evoId=Number(b.evoId);if(!id||!["bike","gym"].includes(unit)||!Number.isSafeInteger(evoId)||evoId<=0)return {status:400,body:{ok:false,error:"PARAMETROS_INVALIDOS"}};
+    const col=unit==="gym"?"gym_client_id":"evo_member_id",val=unit==="gym"?String(evoId):evoId,m=await getM(id);if(!m)return {status:404,body:{ok:false,error:"CADASTRO_NAO_ENCONTRADO"}};
+    const other=await env.DB.prepare("SELECT id FROM members WHERE "+col+"=? AND id<>?").bind(val,id).first();if(other)return {status:409,body:{ok:false,error:"ID_EVO_JA_USADO_EM_OUTRO_CADASTRO",otherId:other.id}};
+    const st=[env.DB.prepare("INSERT INTO member_merge_log(action,keep_id,drop_id,snapshot_json,done_by) VALUES('relink',?,NULL,?,?)").bind(id,JSON.stringify({unit,before:m[col],after:val}),who),env.DB.prepare("UPDATE members SET "+col+"=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(val,id)];
+    if(unit==="gym"&&tables.has("gym_member_links")){st.push(env.DB.prepare("DELETE FROM gym_member_links WHERE gym_client_id=? AND member_id<>?").bind(String(evoId),id));st.push(env.DB.prepare("INSERT INTO gym_member_links(gym_client_id,member_id,link_source,status) VALUES(?,?,'ADMIN_RELINK','ACTIVE') ON CONFLICT(gym_client_id) DO UPDATE SET member_id=excluded.member_id,status='ACTIVE'").bind(String(evoId),id))}
+    await env.DB.batch(st);return {status:200,body:{ok:true,action}}}
+  const dropId=Number(b.dropId),keepId=Number(b.keepId);
+  if(action==="delete"){if(!dropId)return {status:400,body:{ok:false,error:"PARAMETROS_INVALIDOS"}};const m=await getM(dropId);if(!m)return {status:404,body:{ok:false,error:"CADASTRO_NAO_ENCONTRADO"}};
+    const counts=await mcCounts(env,tables,dropId),total=Object.values(counts).reduce((a,c)=>a+c,0);if(total>0)return {status:409,body:{ok:false,error:"TEM_DADOS_VINCULADOS",counts}};
+    const st=[env.DB.prepare("INSERT INTO member_merge_log(action,keep_id,drop_id,snapshot_json,done_by) VALUES('delete',NULL,?,?,?)").bind(dropId,JSON.stringify(m),who)];
+    for(const t of ["auth_sessions","gym_member_links","club_currency_wallets"])if(tables.has(t))st.push(env.DB.prepare("DELETE FROM "+t+" WHERE member_id=?").bind(dropId));
+    st.push(env.DB.prepare("DELETE FROM members WHERE id=?").bind(dropId));await env.DB.batch(st);return {status:200,body:{ok:true,action,dropId}}}
+  if(action==="merge"){if(!dropId||!keepId||dropId===keepId)return {status:400,body:{ok:false,error:"PARAMETROS_INVALIDOS"}};
+    const keep=await getM(keepId),drop=await getM(dropId);if(!keep||!drop)return {status:404,body:{ok:false,error:"CADASTRO_NAO_ENCONTRADO"}};
+    // Conflitos reais que não podem ser unidos sozinhos: mesmo ID EVO ligado nos dois ao mesmo tempo para a mesma unidade.
+    if(keep.evo_member_id&&drop.evo_member_id&&Number(keep.evo_member_id)!==Number(drop.evo_member_id)&&!b.allowTwoEvoIds)return {status:409,body:{ok:false,error:"DOIS_IDS_EVO_BIKE",keep:keep.evo_member_id,drop:drop.evo_member_id}};
+    if(keep.gym_client_id&&drop.gym_client_id&&String(keep.gym_client_id)!==String(drop.gym_client_id)&&!b.allowTwoEvoIds)return {status:409,body:{ok:false,error:"DOIS_IDS_EVO_GYM",keep:keep.gym_client_id,drop:drop.gym_client_id}};
+    if(tables.has("roleta_spins")){const c=await env.DB.prepare("SELECT COUNT(*) n FROM roleta_spins a JOIN roleta_spins b ON a.spin_day=b.spin_day AND a.spin_index=b.spin_index WHERE a.member_id=? AND b.member_id=?").bind(dropId,keepId).first();if(Number(c?.n))return {status:409,body:{ok:false,error:"GIROS_DA_ROLETA_REPETIDOS"}}}
+    const realCpf=h=>h&&!String(h).startsWith("evo-placeholder:");
+    const take=(a,c)=>a??c;
+    const st=[];
+    st.push(env.DB.prepare("INSERT INTO member_merge_log(action,keep_id,drop_id,snapshot_json,done_by) VALUES('merge',?,?,?,?)").bind(keepId,dropId,JSON.stringify({keep,drop}),who));
+    st.push(env.DB.prepare("UPDATE members SET evo_member_id=NULL,gym_client_id=NULL,cpf_hash='merged:'||id,status='MERGED' WHERE id=?").bind(dropId));
+    const useDropCpf=!realCpf(keep.cpf_hash)&&realCpf(drop.cpf_hash);
+    st.push(env.DB.prepare("UPDATE members SET evo_member_id=COALESCE(evo_member_id,?),gym_client_id=COALESCE(gym_client_id,?),first_name=COALESCE(NULLIF(first_name,''),?),last_name=COALESCE(NULLIF(last_name,''),?),email=COALESCE(email,?),birth_date=COALESCE(birth_date,?),pin_hash=COALESCE(pin_hash,?),pin_salt=COALESCE(pin_salt,?),pin_created_at=COALESCE(pin_created_at,?),presencas_legadas_bike=MAX(presencas_legadas_bike,?),presencas_legadas_gym=MAX(presencas_legadas_gym,?),updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(drop.evo_member_id??null,drop.gym_client_id??null,drop.first_name??null,drop.last_name??null,drop.email??null,drop.birth_date??null,drop.pin_hash??null,drop.pin_salt??null,drop.pin_created_at??null,Number(drop.presencas_legadas_bike||0),Number(drop.presencas_legadas_gym||0),keepId));
+    if(useDropCpf)st.push(env.DB.prepare("UPDATE members SET cpf_hash=?,cpf_last4=? WHERE id=?").bind(drop.cpf_hash,drop.cpf_last4??null,keepId));
+    if(tables.has("gym_member_links"))st.push(env.DB.prepare("UPDATE OR IGNORE gym_member_links SET member_id=? WHERE member_id=?").bind(keepId,dropId));
+    if(tables.has("club_currency_wallets")){const ws=(await env.DB.prepare("SELECT id,currency_id,unit,balance FROM club_currency_wallets WHERE member_id=?").bind(dropId).all()).results||[];
+      for(const w of ws){const kw=await env.DB.prepare("SELECT id FROM club_currency_wallets WHERE member_id=? AND currency_id=? AND unit=?").bind(keepId,w.currency_id,w.unit).first();
+        if(kw){st.push(env.DB.prepare("UPDATE club_currency_wallets SET balance=balance+?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(Number(w.balance||0),kw.id));if(tables.has("club_currency_transactions"))st.push(env.DB.prepare("UPDATE club_currency_transactions SET wallet_id=?,member_id=? WHERE wallet_id=?").bind(kw.id,keepId,w.id));st.push(env.DB.prepare("DELETE FROM club_currency_wallets WHERE id=?").bind(w.id))}
+        else{st.push(env.DB.prepare("UPDATE club_currency_wallets SET member_id=? WHERE id=?").bind(keepId,w.id));if(tables.has("club_currency_transactions"))st.push(env.DB.prepare("UPDATE club_currency_transactions SET member_id=? WHERE wallet_id=?").bind(keepId,w.id))}}}
+    for(const t of MC_MOVE)if(tables.has(t))st.push(env.DB.prepare("UPDATE OR IGNORE "+t+" SET member_id=? WHERE member_id=?").bind(keepId,dropId));
+    for(const t of MC_DEDUP)if(tables.has(t)){st.push(env.DB.prepare("UPDATE OR IGNORE "+t+" SET member_id=? WHERE member_id=?").bind(keepId,dropId));st.push(env.DB.prepare("DELETE FROM "+t+" WHERE member_id=?").bind(dropId))}
+    st.push(env.DB.prepare("DELETE FROM members WHERE id=?").bind(dropId));
+    try{await env.DB.batch(st)}catch(e){return {status:409,body:{ok:false,error:"MESCLA_BLOQUEADA",detail:String(e.message||e).slice(0,200)}}}
+    return {status:200,body:{ok:true,action,keepId,dropId}}}
+  return {status:400,body:{ok:false,error:"ACAO_INVALIDA"}};
+}
 async function autoResolveAggregatorBatch(env,unit,month,batch){
   // Quando uma sincronização encontra o cliente, ele ganha ✅ (foundAt) e volta sozinho para "Prontos para envio".
   const out={found:0,retried:0};if(!batch||!batch.audit_json)return out;
