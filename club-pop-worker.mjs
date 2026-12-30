@@ -33,6 +33,7 @@ import {flashClasses} from './lib/flash-mission-classes.mjs';
 import {journeyAutomationAdmin} from './lib/journey-automations.mjs';
 import {cleanupWhatsappImages} from './lib/whatsapp-image-cleanup.mjs';
 import {loadLoyaltyWaKit,renderLoyaltyWaImage} from './lib/loyalty-wa-image.mjs';
+import {loadRoletaWaKit,renderRoletaWaImage} from './lib/roleta-wa-image.mjs';
 import {queueMissionWhatsapp} from './lib/mission-whatsapp-queue.mjs';
 import {journeyAutomationTick} from './lib/journey-engine.mjs';
 import {switchBike} from './lib/pop-live-switch.mjs';
@@ -8341,19 +8342,19 @@ async function roletaAdminPrizes(env,request){
   return {status:200,body:{ok:true,config,updatedAt:r?.updated_at||null}};
 }
 // Parabéns por WhatsApp quando a recepção confirma o prêmio da Roleta. Texto e liga/desliga na configuração da Roleta.
-const ROLETA_WA_TEXT="🎉 *Parabéns, {nome}!*\n\nVocê girou a nossa *Roleta Pop* e ganhou:\n🎁 *{premio}*\n\nSeu prêmio já foi adicionado à sua conta. Se tiver alguma dúvida, é só falar com a recepção.\n\nContinue treinando: cada aula confirmada libera um novo giro no dia seguinte. Boa sorte na próxima! 🍀";
+const ROLETA_WA_TEXT="🎉 *Parabéns, {nome}!*\n\nVocê girou a nossa *Roleta Pop* e ganhou:\n🎁 *{premio}*\n\nSeu prêmio já foi adicionado à sua conta. Se tiver alguma dúvida, é só falar com a recepção.\n\n📸 Compartilhe sua conquista nos stories e marque a gente!\n\nContinue treinando: cada aula confirmada libera um novo giro no dia seguinte. Boa sorte na próxima! 🍀";
 function roletaWaMessage(template,name,prize){
   const first=String(name||"").trim().split(/\s+/)[0]||"",nome=first?first.charAt(0).toLocaleUpperCase("pt-BR")+first.slice(1).toLocaleLowerCase("pt-BR"):"aluno(a)",v={nome,premio:String(prize||"Prêmio").trim()};
   return (String(template||"").trim()||ROLETA_WA_TEXT).replace(/\{(nome|premio)\}/g,(_,k)=>v[k]);
 }
-function roletaWaConfig(config){const w=config?.wa||{};return {enabled:w.enabled!==false,mode:["text","both","flow"].includes(w.mode)?w.mode:"text",text:String(w.text||"").trim()||ROLETA_WA_TEXT,flow:Number(w.flow)>0?Number(w.flow):null,flowName:String(w.flowName||"")}}
+function roletaWaConfig(config){const w=config?.wa||{};return {enabled:w.enabled!==false,image:w.image!==false,mode:["text","both","flow"].includes(w.mode)?w.mode:"text",text:String(w.text||"").trim()||ROLETA_WA_TEXT,flow:Number(w.flow)>0?Number(w.flow):null,flowName:String(w.flowName||"")}}
 async function roletaSavedConfig(env){try{return JSON.parse((await env.DB.prepare("SELECT config_json FROM roleta_prize_config WHERE id=1").first())?.config_json||"{}")||{}}catch{return {}}}
 async function roletaAdminWhatsapp(env,request){
   if(request.method==="POST"){
     const b=await request.json().catch(()=>({})),mode=String(b.mode||""),flow=Number(b.flow)||0;
     if(!["text","both","flow"].includes(mode))return {status:400,body:{ok:false,error:"MODO_INVALIDO"}};
     if(mode!=="text"&&(!Number.isSafeInteger(flow)||flow<1))return {status:400,body:{ok:false,error:"ESCOLHA_O_FLUXO"}};
-    const wa=JSON.stringify({enabled:b.enabled!==false,mode,text:String(b.text||"").trim().slice(0,1000),flow:flow>0?flow:null,flowName:String(b.flowName||"").slice(0,120)});
+    const wa=JSON.stringify({enabled:b.enabled!==false,image:b.image!==false,mode,text:String(b.text||"").trim().slice(0,1000),flow:flow>0?flow:null,flowName:String(b.flowName||"").slice(0,120)});
     await env.DB.prepare("INSERT INTO roleta_prize_config(id,config_json,updated_at) VALUES(1,json_object('wa',json(?)),CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET config_json=json_set(config_json,'$.wa',json(?)),updated_at=CURRENT_TIMESTAMP").bind(wa,wa).run();
   }
   return {status:200,body:{ok:true,defaultText:ROLETA_WA_TEXT,whatsapp:roletaWaConfig(await roletaSavedConfig(env))}};
@@ -8361,19 +8362,35 @@ async function roletaAdminWhatsapp(env,request){
 async function roletaAdminFlows(env){
   try{return {status:200,body:{ok:true,flows:(await demandChatproOptions(env)).flows}}}catch(e){return {status:502,body:{ok:false,error:String(e.message||"CHATPRO_INDISPONIVEL").slice(0,120)}}}
 }
+// Imagem do prêmio para o aluno compartilhar. Usa a mesma pasta, rota pública e limpeza de 7 dias das imagens da Missão Fidelidade.
+const ROLETA_WA_KIT_BASE="https://clubpopfit.com.br/roleta-wa/";
+async function roletaPrizeImage(env,phone,name,data,tag){
+  try{
+    await trackWhatsapp(env.DB,{...tag,name,phone,kind:"image",label:"Imagem do prêmio: "+data.prize},async()=>{
+      if(!env.MEDIA_BUCKET)throw Error("ARMAZENAMENTO_INDISPONIVEL");
+      const kit=await loadRoletaWaKit(async f=>{const r=await fetch(ROLETA_WA_KIT_BASE+f+"?v=1",{signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error("KIT_IMAGEM_"+r.status);return new Uint8Array(await r.arrayBuffer())});
+      const file=crypto.randomUUID()+".jpg";await env.MEDIA_BUCKET.put("loyalty-wa/"+file,await renderRoletaWaImage(kit,data),{httpMetadata:{contentType:"image/jpeg",cacheControl:"public, max-age=604800"}});
+      const value=LOYALTY_WA_IMG_BASE+file;
+      try{await chatproSendTextRaw(env,phone,{type:"image",value},name)}catch(e){if(!/^CHATPRO_HTTP_4/.test(String(e?.message)))throw e;await chatproSendTextRaw(env,phone,{type:"file",value},name)}
+    });return true;
+  }catch(e){console.error("ROLETA_IMAGEM",String(e?.message||e));return false}
+}
 // Nunca lança erro: o prêmio já está confirmado e o envio (ou a falha) fica registrado na Central do WhatsApp.
 async function roletaPrizeWhatsapp(env,redemptionId,unit,actor){
   let textSent=false;
   try{
-    const w=roletaWaConfig(await roletaSavedConfig(env));if(!w.enabled)return "off";
+    const cfg=await roletaSavedConfig(env),w=roletaWaConfig(cfg);if(!w.enabled)return "off";
     const m=await env.DB.prepare("SELECT m.id,m.evo_member_id,m.gym_client_id,m.first_name,m.last_name,r.title FROM redemptions r JOIN members m ON m.id=r.member_id WHERE r.id=?").bind(redemptionId).first();if(!m)return "failed";
     const name=[m.first_name,m.last_name].filter(Boolean).join(" "),tag={source:"roleta",unit:unit==="gym"?"gym":"bike",member:m.id,label:"Prêmio da Roleta: "+String(m.title||"").trim(),actor};
     const phone=await memberMobile(env,m,m.gym_client_id);
     if(!phone){await logWhatsapp(env.DB,{...tag,name,status:"skipped",error:"SEM_CELULAR"});return "no_phone"}
+    // Primeiro a imagem, depois o texto. Se a imagem falhar, o texto sai do mesmo jeito.
+    const emoji=(Array.isArray(cfg.prizes)?cfg.prizes:[]).find(p=>roletaKey(p?.name)===roletaKey(m.title))?.emoji;
+    const imageOk=!w.image||await roletaPrizeImage(env,phone,name,{name:m.first_name,prize:String(m.title||"").trim(),emoji,unit:tag.unit},tag);
     if(w.mode!=="flow"){await chatproSendText(env,phone,roletaWaMessage(w.text,m.first_name,m.title),name,undefined,tag);textSent=true}
     if(w.mode==="both")await new Promise(r=>setTimeout(r,DEMAND_BUTTONS_DELAY_MS));
     if(w.mode!=="text")await chatproSendText(env,phone,"",name,w.flow,tag);
-    return "sent";
+    return imageOk?"sent":"image_failed";
   }catch(e){console.error("ROLETA_WHATSAPP",redemptionId,String(e?.message||e));return textSent?"flow_failed":"failed"}
 }
 async function roletaAdminProducts(env,request,admin,ctx){
