@@ -103,3 +103,10 @@ test('gym attendance counts; voucher and custom prizes become a pending redempti
   actor.role='admin';const a=await (await req('GET','/admin/roleta-analytics?period=day')).json();assert.equal(a.spins,1);assert.equal(a.rows[0].student_name,'Ana Souza');
  }finally{globalThis.fetch=saved}
 });
+
+test('status sends the wheel drawing without odds, keeping the index used by the spin',async()=>{
+ const {sql,env}=await mk([{name:'Off',type:'prize',pct:50,enabled:false},{name:'Zero',type:'prize',pct:0},{name:'Vale',type:'prize',pct:100,category:'custom',emoji:'🎁',color:'#112233'}]);
+ sql.prepare("INSERT INTO evo_member_attendance(unit,evo_member_id,attendance_key,attendance_date) VALUES('bike','10','k1',?)").run(day(-1));
+ const s=await (await call(env,'GET','/member/roleta-status')).json();assert.deepEqual(s.wheel,[{i:2,name:'Vale',emoji:'🎁',color:'#112233'}]);
+ assert.equal((await (await call(env,'POST','/member/roleta-spin')).json()).prizeIndex,2);
+});
