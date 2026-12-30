@@ -2381,7 +2381,7 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
       }
       if(url.pathname==="/member/roleta-status"&&request.method==="GET"){
         const member=await authenticatedMember(request,env);if(!member)return json({ok:false,error:"NAO_AUTORIZADO"},401);
-        const s=await roletaState(env,member);return json({ok:true,enabled:s.enabled,spinsReady:s.spinsReady,confirmedAttendances:s.confirmedAttendances,spinsAvailable:s.spinsAvailable,spinsUsedToday:s.spinsUsed});
+        const s=await roletaState(env,member);return json({ok:true,enabled:s.enabled,spinsReady:s.spinsReady,confirmedAttendances:s.confirmedAttendances,spinsAvailable:s.spinsAvailable,spinsUsedToday:s.spinsUsed,subtitle:String(s.config?.subtitle||""),wheel:roletaWheel(s.config)});
       }
       if(url.pathname==="/member/roleta-spin"&&request.method==="POST"){
         const member=await authenticatedMember(request,env);if(!member)return json({ok:false,error:"NAO_AUTORIZADO"},401);
@@ -8262,6 +8262,8 @@ async function roletaState(env,member){
   let config=null;try{config=JSON.parse(cfg?.config_json||"null")}catch{}
   return {enabled:!!st?.enabled,spinsReady:!!rel?.released,confirmedAttendances:confirmed,spinsTotal:total,spinsUsed:usedN,spinsAvailable:Math.max(0,total-usedN),unit:byUnit.bike>0||!byUnit.gym?"bike":"gym",today,config};
 }
+// Desenho da roda para o aluno: sem percentuais. "i" é o índice original, o mesmo de prizeIndex no giro.
+function roletaWheel(config){return (Array.isArray(config?.prizes)?config.prizes:[]).map((p,i)=>({p,i})).filter(x=>x.p&&x.p.enabled!==false&&Number(x.p.pct)>0).map(({p,i})=>({i,name:String(p.name||"Prêmio").trim(),emoji:String(p.emoji||"🎁"),color:String(p.color||"")}))}
 function roletaPick(prizes){
   const list=prizes.filter(p=>p&&p.enabled!==false&&Number(p.pct)>0),sum=list.reduce((a,p)=>a+Number(p.pct),0);if(!list.length||sum<=0)return null;
   const r=crypto.getRandomValues(new Uint32Array(1))[0]/4294967296*sum;let acc=0;for(const p of list){acc+=Number(p.pct);if(r<acc)return p}return list[list.length-1];
