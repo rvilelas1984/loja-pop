@@ -10,7 +10,10 @@ async function mk(prizes){
  sql.exec(`CREATE TABLE members(id INTEGER PRIMARY KEY,evo_member_id INTEGER,gym_client_id TEXT,cpf_hash TEXT,first_name TEXT,last_name TEXT,status TEXT DEFAULT 'ACTIVE');
  CREATE TABLE auth_sessions(token_hash TEXT,member_id INTEGER,expires_at TEXT,revoked_at TEXT,created_at TEXT);
  CREATE TABLE auth_session_scopes(token_hash TEXT,scope TEXT);
- CREATE TABLE attendance_history(id INTEGER PRIMARY KEY AUTOINCREMENT,member_id INTEGER,evo_member_id INTEGER,unit TEXT DEFAULT 'bike',attendance_key TEXT UNIQUE,attendance_date TEXT);
+ CREATE TABLE evo_member_attendance(unit TEXT NOT NULL,evo_member_id TEXT NOT NULL,attendance_key TEXT NOT NULL,attendance_date TEXT NOT NULL,start_time TEXT,activity_name TEXT,id_activity_session TEXT,raw_json TEXT NOT NULL DEFAULT '{}',PRIMARY KEY(unit,evo_member_id,attendance_key));
+ CREATE TABLE evo_member_master(unit TEXT,evo_member_id TEXT,is_current INTEGER,personal_json TEXT,contacts_json TEXT);
+ CREATE TABLE evo_member_identity_aliases(unit TEXT,legacy_evo_member_id TEXT,principal_evo_member_id TEXT);
+ CREATE TABLE gym_member_links(gym_client_id TEXT,member_id INTEGER,status TEXT);
  CREATE TABLE redemptions(id INTEGER PRIMARY KEY AUTOINCREMENT,member_id INTEGER NOT NULL,redemption_type TEXT NOT NULL,reference_id TEXT,fitcoins INTEGER NOT NULL DEFAULT 0,status TEXT NOT NULL DEFAULT 'PENDING',requested_at TEXT DEFAULT CURRENT_TIMESTAMP,completed_at TEXT,source_type TEXT,source_id TEXT,title TEXT,details TEXT,unit TEXT,dedupe_key TEXT,handled_by TEXT,handled_at TEXT);
  CREATE TABLE roleta_settings(id INTEGER PRIMARY KEY CHECK(id=1),enabled INTEGER NOT NULL DEFAULT 0,spins_per_attendance INTEGER NOT NULL DEFAULT 1,updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
  CREATE TABLE roleta_spins(id INTEGER PRIMARY KEY AUTOINCREMENT,member_id INTEGER NOT NULL,spin_day TEXT NOT NULL,spin_index INTEGER NOT NULL,prize_id TEXT,prize_name TEXT,status TEXT NOT NULL DEFAULT 'completed',created_at TEXT DEFAULT CURRENT_TIMESTAMP,UNIQUE(member_id,spin_day,spin_index));
@@ -20,7 +23,7 @@ async function mk(prizes){
  CREATE TABLE roleta_spin_bonus(id INTEGER PRIMARY KEY AUTOINCREMENT,member_id INTEGER NOT NULL,spin_day TEXT NOT NULL,source_spin_id INTEGER NOT NULL UNIQUE,bonus_spins INTEGER NOT NULL DEFAULT 1,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
  CREATE TRIGGER roleta_retry_bonus AFTER INSERT ON roleta_prize_fulfillment WHEN NEW.prize_type='RETRY' AND NEW.status='PENDING' BEGIN INSERT OR IGNORE INTO roleta_spin_bonus(member_id,spin_day,source_spin_id) SELECT NEW.member_id,s.spin_day,NEW.spin_id FROM roleta_spins s WHERE s.id=NEW.spin_id; UPDATE roleta_prize_fulfillment SET status='COMPLETED',completed_at=CURRENT_TIMESTAMP WHERE id=NEW.id; END;
  CREATE TRIGGER roleta_fitcoins_to_redemption AFTER INSERT ON roleta_prize_fulfillment WHEN NEW.prize_type='FITCOINS' AND NEW.status='PENDING' BEGIN INSERT INTO redemptions(member_id,redemption_type,reference_id,fitcoins,status,source_type,source_id,title,details,unit,dedupe_key) SELECT NEW.member_id,'FITCOINS',CAST(NEW.fitcoins_amount AS TEXT),NEW.fitcoins_amount,'PENDING','ROLETA',CAST(NEW.spin_id AS TEXT),NEW.prize_name,'x','club','roleta-fitcoins-spin:'||NEW.spin_id WHERE NEW.fitcoins_amount>0; UPDATE roleta_prize_fulfillment SET redemption_id=(SELECT id FROM redemptions WHERE dedupe_key='roleta-fitcoins-spin:'||NEW.spin_id),status='QUEUED' WHERE id=NEW.id AND NEW.fitcoins_amount>0; END;
- INSERT INTO members(id,first_name,last_name,cpf_hash) VALUES(1,'Ana','Souza','a'),(2,'Bia','Lima','b');
+ INSERT INTO members(id,evo_member_id,gym_client_id,first_name,last_name,cpf_hash) VALUES(1,10,'90','Ana','Souza','a'),(2,20,NULL,'Bia','Lima','b');
  INSERT INTO roleta_settings(id,enabled,spins_per_attendance) VALUES(1,1,1);INSERT INTO roleta_spin_release(id,released) VALUES(1,1);`);
  sql.prepare('INSERT INTO roleta_prize_config(id,config_json) VALUES(1,?)').run(JSON.stringify({prizes}));
  sql.prepare('INSERT INTO auth_sessions(token_hash,member_id,expires_at) VALUES(?,?,?)').run(await sha('tok1'),1,'2999-01-01T00:00:00.000Z');
@@ -36,8 +39,8 @@ test('no attendance yesterday means no spins; attendance yesterday gives spins_p
  const {sql,env}=await mk([{name:'25 Fitcoins',type:'prize',pct:100,category:'custom'},{name:'x',type:'no_prize',pct:0}]);
  let d=await (await call(env,'GET','/member/roleta-status')).json();assert.equal(d.spinsAvailable,0);
  assert.equal((await call(env,'POST','/member/roleta-spin')).status,409);
- sql.prepare("INSERT INTO attendance_history(member_id,evo_member_id,attendance_key,attendance_date) VALUES(1,10,'k1',?)").run(day(-1)+'T18:00:00');
- sql.prepare("INSERT INTO attendance_history(member_id,evo_member_id,attendance_key,attendance_date) VALUES(1,10,'k0',?)").run(day(-2)+'T18:00:00');
+ sql.prepare("INSERT INTO evo_member_attendance(unit,evo_member_id,attendance_key,attendance_date) VALUES('bike','10','k1',?)").run(day(-1));
+ sql.prepare("INSERT INTO evo_member_attendance(unit,evo_member_id,attendance_key,attendance_date) VALUES('bike','10','k0',?)").run(day(-2));
  sql.exec('UPDATE roleta_settings SET spins_per_attendance=2');
  d=await (await call(env,'GET','/member/roleta-status')).json();assert.equal(d.confirmedAttendances,1);assert.equal(d.spinsAvailable,2);
  let r=await call(env,'POST','/member/roleta-spin');d=await r.json();assert.equal(r.status,200,JSON.stringify(d));assert.equal(d.prizeName,'25 Fitcoins');assert.equal(d.fulfillmentStatus,'QUEUED');
@@ -50,7 +53,7 @@ test('no attendance yesterday means no spins; attendance yesterday gives spins_p
 
 test('retry prize gives one extra spin; disabled or unreleased campaign blocks',async()=>{
  const {sql,env}=await mk([{name:'Tente outra vez',type:'retry',pct:100,category:'custom'},{name:'n',type:'no_prize',pct:0}]);
- sql.prepare("INSERT INTO attendance_history(member_id,evo_member_id,attendance_key,attendance_date) VALUES(1,10,'k1',?)").run(day(-1));
+ sql.prepare("INSERT INTO evo_member_attendance(unit,evo_member_id,attendance_key,attendance_date) VALUES('bike','10','k1',?)").run(day(-1));
  let d=await (await call(env,'POST','/member/roleta-spin')).json();assert.equal(d.retry,true);
  let s=await (await call(env,'GET','/member/roleta-status')).json();assert.equal(s.spinsAvailable,1);
  sql.exec('UPDATE roleta_spin_release SET released=0');assert.equal((await call(env,'POST','/member/roleta-spin')).status,403);
@@ -60,7 +63,7 @@ test('retry prize gives one extra spin; disabled or unreleased campaign blocks',
 test('no_prize records the spin without fulfillment, and the draw follows the percentages',async()=>{
  const {sql,env}=await mk([{name:'Não foi dessa vez',type:'no_prize',pct:100,category:'custom'},{name:'A',type:'prize',pct:0,category:'custom'}]);
  sql.exec("UPDATE roleta_settings SET spins_per_attendance=50");
- sql.prepare("INSERT INTO attendance_history(member_id,evo_member_id,attendance_key,attendance_date) VALUES(1,10,'k1',?)").run(day(-1));
+ sql.prepare("INSERT INTO evo_member_attendance(unit,evo_member_id,attendance_key,attendance_date) VALUES('bike','10','k1',?)").run(day(-1));
  for(let i=0;i<20;i++)assert.equal((await call(env,'POST','/member/roleta-spin')).status,200);
  assert.equal(sql.prepare("SELECT COUNT(*) n FROM roleta_spins WHERE prize_name='Não foi dessa vez'").get().n,20);
  assert.equal(sql.prepare('SELECT COUNT(*) n FROM roleta_prize_fulfillment').get().n,0);
@@ -68,7 +71,7 @@ test('no_prize records the spin without fulfillment, and the draw follows the pe
 
 test('admin prizes: percentages must add to 100, and settings/products/analytics answer',async()=>{
  const {sql,env}=await mk([{name:'A',type:'prize',pct:100,category:'custom'},{name:'n',type:'no_prize',pct:0}]);
- const saved=globalThis.fetch;globalThis.fetch=async()=>Response.json({role:'admin',name:'t'});
+ const saved=globalThis.fetch;globalThis.fetch=async()=>Response.json({role:'admin',name:'t',units:['bike','gym','club']});
  try{
   const adm=(m,p,b)=>worker.fetch(new Request('https://w'+p,{method:m,headers:{'x-clubpop-admin-cookie':'c','Content-Type':'application/json'},body:b?JSON.stringify(b):undefined}),env);
   let r=await adm('POST','/admin/roleta-prizes',{prizes:[{name:'A',type:'prize',pct:60},{name:'B',type:'no_prize',pct:30}]});assert.equal(r.status,400);assert.equal((await r.json()).error,'PERCENTUAL_DEVE_SOMAR_100');
@@ -79,5 +82,24 @@ test('admin prizes: percentages must add to 100, and settings/products/analytics
   assert.equal((await adm('POST','/admin/roleta-settings',{enabled:true,spinsPerAttendance:0})).status,400);
   assert.equal((await (await adm('GET','/admin/roleta-product-redemptions')).json()).ok,true);
   assert.equal((await (await adm('GET','/admin/roleta-analytics')).json()).spins,0);
+ }finally{globalThis.fetch=saved}
+});
+
+test('gym attendance counts; voucher and custom prizes become a pending redemption any receptionist of that unit can confirm',async()=>{
+ const {sql,env}=await mk([{name:'Massagem 10 minutos',type:'prize',pct:100,category:'voucher',catalogId:'8'},{name:'n',type:'no_prize',pct:0}]);
+ sql.exec("CREATE TABLE club_tasks(source TEXT,source_key TEXT,status TEXT,completed_name TEXT,completed_at TEXT,updated_at TEXT);INSERT INTO club_tasks(source,source_key,status) VALUES('redemption','d1:1','pending')");
+ sql.prepare("INSERT INTO evo_member_attendance(unit,evo_member_id,attendance_key,attendance_date) VALUES('gym','90','g1',?)").run(day(-1));
+ const d=await (await call(env,'POST','/member/roleta-spin')).json();assert.equal(d.fulfillmentStatus,'QUEUED',JSON.stringify(d));
+ const red=sql.prepare('SELECT * FROM redemptions').get();assert.equal(red.unit,'gym');assert.equal(red.redemption_type,'VOUCHER');assert.equal(red.status,'PENDING');
+ assert.equal(sql.prepare('SELECT redemption_id r FROM roleta_prize_fulfillment').get().r,red.id);
+ const saved=globalThis.fetch;let actor={role:'reception',name:'Paula',units:['bike']};globalThis.fetch=async()=>Response.json(actor);
+ try{
+  const req=(m,p,b)=>worker.fetch(new Request('https://w'+p,{method:m,headers:{'x-clubpop-admin-cookie':'c'},body:b?JSON.stringify(b):undefined}),env),P='/admin/roleta-product-redemptions',b={redemptionId:red.id,action:'deliver'};
+  assert.equal((await (await req('GET',P)).json()).redemptions.length,0);assert.equal((await req('POST',P,b)).status,403);
+  actor.units=['gym'];assert.equal((await (await req('GET',P)).json()).redemptions[0].type,'VOUCHER');
+  assert.equal((await (await req('POST',P,b)).json()).completedBy,'Paula');assert.equal((await req('POST',P,b)).status,409);
+  assert.equal(sql.prepare('SELECT completed_name c FROM club_tasks').get().c,'Paula');
+  assert.equal((await req('GET','/admin/roleta-settings')).status,401);
+  actor.role='admin';const a=await (await req('GET','/admin/roleta-analytics?period=day')).json();assert.equal(a.spins,1);assert.equal(a.rows[0].student_name,'Ana Souza');
  }finally{globalThis.fetch=saved}
 });
