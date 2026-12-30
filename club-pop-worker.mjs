@@ -2381,14 +2381,14 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
       }
       if(url.pathname==="/member/roleta-status"&&request.method==="GET"){
         const member=await authenticatedMember(request,env);if(!member)return json({ok:false,error:"NAO_AUTORIZADO"},401);
-        const s=await roletaState(env,member.id);return json({ok:true,enabled:s.enabled,spinsReady:s.spinsReady,confirmedAttendances:s.confirmedAttendances,spinsAvailable:s.spinsAvailable,spinsUsedToday:s.spinsUsed});
+        const s=await roletaState(env,member);return json({ok:true,enabled:s.enabled,spinsReady:s.spinsReady,confirmedAttendances:s.confirmedAttendances,spinsAvailable:s.spinsAvailable,spinsUsedToday:s.spinsUsed});
       }
       if(url.pathname==="/member/roleta-spin"&&request.method==="POST"){
         const member=await authenticatedMember(request,env);if(!member)return json({ok:false,error:"NAO_AUTORIZADO"},401);
         const o=await roletaMemberSpin(env,member);return json(o.body,o.status);
       }
       if(url.pathname.startsWith("/admin/roleta-")){
-        const admin=await roletaAdmin(request);if(!admin)return json({ok:false,error:"NAO_AUTORIZADO"},401);
+        const admin=await roletaAdmin(request,url.pathname==="/admin/roleta-product-redemptions");if(!admin)return json({ok:false,error:"NAO_AUTORIZADO"},401);
         let o=null;
         if(url.pathname==="/admin/roleta-settings"&&["GET","POST"].includes(request.method))o=await roletaAdminSettings(env,request,admin);
         else if(url.pathname==="/admin/roleta-prizes"&&["GET","POST"].includes(request.method))o=await roletaAdminPrizes(env,request);
@@ -8240,20 +8240,27 @@ async function manualStudentEdit(env,b,admin){
 }
 // ---- Roleta Pop: status/giro do aluno e painel admin. Entrega dos prêmios feita pelos gatilhos do D1 (roleta_prize_fulfillment). ----
 const spDay=(off=0)=>new Date(Date.now()-3*3600e3+off*86400e3).toISOString().slice(0,10);
-async function roletaAdmin(request){
+async function roletaAdmin(request,allowReception=false){
   const ck=request.headers.get("x-clubpop-admin-cookie")||"";if(!ck)return null;
   const vr=await fetch("https://loja-pop-green.vercel.app/api/admin-auth?route=me",{headers:{Cookie:ck},cache:"no-store"}),vd=await vr.json().catch(()=>({}));
-  return vr.ok&&vd.role==="admin"?vd:null;
+  return vr.ok&&(vd.role==="admin"||allowReception&&vd.role==="reception")?vd:null;
 }
-async function roletaState(env,memberId){
+async function roletaState(env,member){
+  const memberId=member.id;
   const [st,rel,cfg]=await Promise.all([env.DB.prepare("SELECT enabled,spins_per_attendance spp FROM roleta_settings WHERE id=1").first(),env.DB.prepare("SELECT released FROM roleta_spin_release WHERE id=1").first(),env.DB.prepare("SELECT config_json FROM roleta_prize_config WHERE id=1").first()]);
   const today=spDay(0),yesterday=spDay(-1);
-  const att=await env.DB.prepare("SELECT COUNT(*) n FROM attendance_history WHERE member_id=? AND substr(attendance_date,1,10)=?").bind(memberId,yesterday).first();
+  // Presenças confirmadas: evo_member_attendance (sincronizada da EVO), com os IDs verificados do aluno em cada unidade.
+  const byUnit={};let confirmed=0;
+  for(const unit of ["bike","gym"]){
+    const ids=(await memberAttendanceIds(env.DB,member,unit)).ids.map(String);byUnit[unit]=0;if(!ids.length)continue;
+    const r=await env.DB.prepare("SELECT COUNT(DISTINCT COALESCE(NULLIF(id_activity_session,''),attendance_key)) n FROM evo_member_attendance WHERE unit=? AND evo_member_id IN ("+ids.map(()=>"?").join(",")+") AND attendance_date>=? AND attendance_date<?").bind(unit,...ids,yesterday,today).first();
+    byUnit[unit]=Number(r?.n||0);confirmed+=byUnit[unit];
+  }
   const used=await env.DB.prepare("SELECT COUNT(*) n FROM roleta_spins WHERE member_id=? AND spin_day=?").bind(memberId,today).first();
   const bonus=await env.DB.prepare("SELECT COUNT(*) n FROM roleta_spin_bonus WHERE member_id=? AND spin_day=?").bind(memberId,today).first();
-  const confirmed=Number(att?.n||0),spp=Math.max(1,Number(st?.spp||1)),total=confirmed*spp+Number(bonus?.n||0),usedN=Number(used?.n||0);
+  const spp=Math.max(1,Number(st?.spp||1)),total=confirmed*spp+Number(bonus?.n||0),usedN=Number(used?.n||0);
   let config=null;try{config=JSON.parse(cfg?.config_json||"null")}catch{}
-  return {enabled:!!st?.enabled,spinsReady:!!rel?.released,confirmedAttendances:confirmed,spinsTotal:total,spinsUsed:usedN,spinsAvailable:Math.max(0,total-usedN),today,config};
+  return {enabled:!!st?.enabled,spinsReady:!!rel?.released,confirmedAttendances:confirmed,spinsTotal:total,spinsUsed:usedN,spinsAvailable:Math.max(0,total-usedN),unit:byUnit.bike>0||!byUnit.gym?"bike":"gym",today,config};
 }
 function roletaPick(prizes){
   const list=prizes.filter(p=>p&&p.enabled!==false&&Number(p.pct)>0),sum=list.reduce((a,p)=>a+Number(p.pct),0);if(!list.length||sum<=0)return null;
@@ -8269,15 +8276,22 @@ function roletaFulfillment(p){
   return {type:"CUSTOM",catalogId:null,fitcoins:0};
 }
 async function roletaMemberSpin(env,member){
-  const s=await roletaState(env,member.id);
+  const s=await roletaState(env,member);
   if(!s.enabled)return {status:403,body:{ok:false,error:"ROLETA_DESATIVADA",message:"Campanha ainda não ativada pelo Club Pop."}};
   if(!s.spinsReady)return {status:403,body:{ok:false,error:"GIROS_NAO_LIBERADOS",message:"Giros reais ainda não estão liberados."}};
   if(s.spinsAvailable<1)return {status:409,body:{ok:false,error:"SEM_GIROS",message:"Você não tem giros disponíveis hoje. Volte no dia seguinte à sua próxima aula confirmada!"}};
   const prizes=Array.isArray(s.config?.prizes)?s.config.prizes:[],p=roletaPick(prizes);
   if(!p)return {status:503,body:{ok:false,error:"PREMIOS_NAO_CONFIGURADOS",message:"A roleta está sem prêmios configurados."}};
-  const idx=prizes.indexOf(p),token="p"+idx+"-"+crypto.randomUUID().slice(0,8),f=roletaFulfillment(p);
+  const idx=prizes.indexOf(p),token="p"+idx+"-"+crypto.randomUUID().slice(0,8),f=roletaFulfillment(p),manual=!!f&&["VOUCHER","CUSTOM"].includes(f.type);
   const st=[env.DB.prepare("INSERT INTO roleta_spins(member_id,spin_day,spin_index,prize_id,prize_name,status) SELECT ?,?,COALESCE((SELECT MAX(spin_index) FROM roleta_spins WHERE member_id=? AND spin_day=?),0)+1,?,?,'completed' WHERE (SELECT COUNT(*) FROM roleta_spins WHERE member_id=? AND spin_day=?)<?").bind(member.id,s.today,member.id,s.today,token,String(p.name||"Prêmio"),member.id,s.today,s.spinsTotal)];
-  if(f)st.push(env.DB.prepare("INSERT INTO roleta_prize_fulfillment(spin_id,member_id,prize_type,prize_catalog_id,prize_name,status,fitcoins_amount) SELECT id,member_id,?,?,?,'PENDING',? FROM roleta_spins WHERE prize_id=?").bind(f.type,f.catalogId,String(p.name||"Prêmio"),f.fitcoins,token));
+  if(f)st.push(env.DB.prepare("INSERT INTO roleta_prize_fulfillment(spin_id,member_id,prize_type,prize_catalog_id,prize_name,status,fitcoins_amount) SELECT id,member_id,?,?,?,?,? FROM roleta_spins WHERE prize_id=?").bind(f.type,f.catalogId,String(p.name||"Prêmio"),manual?"QUEUED":"PENDING",f.fitcoins,token));
+  // Voucher e prêmio personalizado: entrega manual pela Central de Resgates (sem emissão automática na EVO).
+  if(manual){
+    st.push(env.DB.prepare("INSERT INTO redemptions(member_id,redemption_type,reference_id,fitcoins,status,source_type,source_id,title,details,unit,dedupe_key) SELECT member_id,?,?,0,'PENDING','ROLETA',CAST(id AS TEXT),?,'Prêmio da Roleta Pop - entrega manual','club','roleta-manual-spin:'||id FROM roleta_spins WHERE prize_id=?").bind(f.type,f.catalogId,String(p.name||"Prêmio"),token));
+    st.push(env.DB.prepare("UPDATE roleta_prize_fulfillment SET redemption_id=(SELECT r.id FROM redemptions r WHERE r.dedupe_key='roleta-manual-spin:'||roleta_prize_fulfillment.spin_id) WHERE spin_id=(SELECT id FROM roleta_spins WHERE prize_id=?)").bind(token));
+  }
+  // A tarefa da recepção nasce na unidade em que o aluno treinou.
+  if(f&&f.type!=="RETRY")st.push(env.DB.prepare("UPDATE redemptions SET unit=? WHERE source_type='ROLETA' AND source_id=(SELECT CAST(id AS TEXT) FROM roleta_spins WHERE prize_id=?)").bind(s.unit,token));
   let res;try{res=await env.DB.batch(st)}catch(e){return {status:409,body:{ok:false,error:"GIRO_NAO_REGISTRADO",message:"Não foi possível registrar o giro. Tente de novo."}}}
   if(!res[0]?.meta?.changes)return {status:409,body:{ok:false,error:"SEM_GIROS",message:"Você não tem giros disponíveis hoje."}};
   const ful=f?await env.DB.prepare("SELECT status FROM roleta_prize_fulfillment WHERE spin_id=(SELECT id FROM roleta_spins WHERE prize_id=?)").bind(token).first():null;
@@ -8309,22 +8323,28 @@ async function roletaAdminPrizes(env,request){
   return {status:200,body:{ok:true,config,updatedAt:r?.updated_at||null}};
 }
 async function roletaAdminProducts(env,request,admin){
+  // Todos os prêmios lançados à mão: Roleta (produto, Fitcoins, voucher, personalizado) e Missões pendentes.
+  const units=(admin.units||[]).filter(u=>u==="bike"||u==="gym"),mine=u=>u==="bike"||u==="gym"?units.includes(u):units.length>0;
   if(request.method==="POST"){
     const b=await request.json().catch(()=>({})),id=Number(b.redemptionId);if(!Number.isSafeInteger(id)||b.action!=="deliver")return {status:400,body:{ok:false,error:"PARAMETROS_INVALIDOS"}};
-    const r=await env.DB.prepare("UPDATE redemptions SET status='COMPLETED',completed_at=CURRENT_TIMESTAMP,handled_by=?,handled_at=CURRENT_TIMESTAMP WHERE id=? AND source_type='ROLETA' AND redemption_type='PRODUCT' AND status='PENDING'").bind(String(admin.name||admin.email||"admin"),id).run();
+    const row=await env.DB.prepare("SELECT unit FROM redemptions WHERE id=? AND source_type IN ('ROLETA','MISSION') AND status='PENDING'").bind(id).first();
+    if(!row)return {status:409,body:{ok:false,error:"JA_ENTREGUE_OU_INEXISTENTE"}};
+    if(!mine(row.unit))return {status:403,body:{ok:false,error:"UNIDADE_NAO_AUTORIZADA"}};
+    const who=String(admin.name||admin.email||(admin.role==="admin"?"Administrador":"Recepção")).slice(0,80);
+    const r=await env.DB.prepare("UPDATE redemptions SET status='COMPLETED',completed_at=CURRENT_TIMESTAMP,handled_by=?,handled_at=CURRENT_TIMESTAMP WHERE id=? AND source_type IN ('ROLETA','MISSION') AND status='PENDING'").bind(who,id).run();
     if(!r.meta?.changes)return {status:409,body:{ok:false,error:"JA_ENTREGUE_OU_INEXISTENTE"}};
-    const who=String(admin.name||admin.email||"admin");await env.DB.prepare("UPDATE club_tasks SET status='closed',completed_name=?,completed_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE source='redemption' AND source_key=? AND status!='closed'").bind(who,"d1:"+id).run().catch(()=>{});
-    return {status:200,body:{ok:true}};
+    await env.DB.prepare("UPDATE club_tasks SET status='closed',completed_name=?,completed_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE source='redemption' AND source_key=? AND status!='closed'").bind(who,"d1:"+id).run().catch(()=>{});
+    return {status:200,body:{ok:true,completedBy:who}};
   }
-  const rows=(await env.DB.prepare("SELECT r.id,r.title,r.status,r.requested_at requestedAt,r.unit,m.first_name,m.last_name,m.evo_member_id evoMemberId,m.gym_client_id gymId FROM redemptions r JOIN members m ON m.id=r.member_id WHERE r.source_type='ROLETA' AND r.redemption_type='PRODUCT' ORDER BY r.id DESC LIMIT 300").all()).results||[];
-  return {status:200,body:{ok:true,redemptions:rows.map(x=>({id:x.id,title:x.title,status:x.status,requestedAt:x.requestedAt,unit:x.unit||"club",memberName:[x.first_name,x.last_name].filter(Boolean).join(" "),evoMemberId:x.evoMemberId||x.gymId||null}))}};
+  const rows=(await env.DB.prepare("SELECT r.id,r.title,r.status,r.redemption_type type,r.source_type source,r.requested_at requestedAt,r.unit,r.handled_by handledBy,m.first_name,m.last_name,m.evo_member_id evoMemberId,m.gym_client_id gymId FROM redemptions r JOIN members m ON m.id=r.member_id WHERE r.source_type='ROLETA' OR (r.source_type='MISSION' AND (r.status='PENDING' OR r.handled_by IS NOT NULL)) ORDER BY CASE r.status WHEN 'PENDING' THEN 0 ELSE 1 END,r.id DESC LIMIT 300").all()).results||[];
+  return {status:200,body:{ok:true,redemptions:rows.filter(x=>mine(x.unit)).map(x=>({id:x.id,title:x.title,type:String(x.type||"").toUpperCase(),source:x.source,status:x.status,requestedAt:x.requestedAt,unit:x.unit||"club",handledBy:x.handledBy||null,memberName:[x.first_name,x.last_name].filter(Boolean).join(" "),evoMemberId:(x.unit==="gym"?x.gymId:x.evoMemberId)||x.evoMemberId||x.gymId||null}))}};
 }
 async function roletaAdminAnalytics(env,url){
-  const from=/^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get("from")||"")?url.searchParams.get("from"):spDay(-30),to=/^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get("to")||"")?url.searchParams.get("to"):spDay(0);
+  const ok=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||""),period=url.searchParams.get("period")||"month",to=period==="custom"&&ok(url.searchParams.get("end"))?url.searchParams.get("end"):spDay(0),from=period==="custom"&&ok(url.searchParams.get("start"))?url.searchParams.get("start"):period==="day"?spDay(0):period==="week"?spDay(-6):spDay(0).slice(0,8)+"01";
   const tot=await env.DB.prepare("SELECT COUNT(*) spins,COUNT(DISTINCT member_id) members FROM roleta_spins WHERE spin_day BETWEEN ? AND ?").bind(from,to).first();
-  const byPrize=(await env.DB.prepare("SELECT prize_name name,COUNT(*) n FROM roleta_spins WHERE spin_day BETWEEN ? AND ? GROUP BY prize_name ORDER BY n DESC").bind(from,to).all()).results||[];
-  const ful=(await env.DB.prepare("SELECT f.prize_type type,f.status,COUNT(*) n FROM roleta_prize_fulfillment f JOIN roleta_spins s ON s.id=f.spin_id WHERE s.spin_day BETWEEN ? AND ? GROUP BY f.prize_type,f.status").bind(from,to).all()).results||[];
-  return {status:200,body:{ok:true,from,to,spins:tot?.spins||0,members:tot?.members||0,byPrize,fulfillment:ful}};
+  const rows=(await env.DB.prepare("SELECT s.created_at,s.prize_name,TRIM(COALESCE(m.first_name,'')||' '||COALESCE(m.last_name,'')) student_name,COALESCE(m.evo_member_id,m.gym_client_id) evo_id,f.prize_type,f.status fulfillment FROM roleta_spins s JOIN members m ON m.id=s.member_id LEFT JOIN roleta_prize_fulfillment f ON f.spin_id=s.id WHERE s.spin_day BETWEEN ? AND ? ORDER BY s.id DESC LIMIT 500").bind(from,to).all()).results||[];
+  const pend=await env.DB.prepare("SELECT COUNT(*) n FROM redemptions WHERE source_type='ROLETA' AND status='PENDING'").first();
+  return {status:200,body:{ok:true,from,to,views:null,spins:Number(tot?.spins||0),members:Number(tot?.members||0),pendingPrizes:Number(pend?.n||0),rows:rows.map(x=>({student_name:x.student_name,evo_id:x.evo_id,spin_date:String(x.created_at||"").replace(" ","T")+"Z",prize_name:x.prize_name,prize_type:x.prize_type||null,fulfillment:x.fulfillment||null}))}};
 }
 // Resgates que dependem da recepção viram tarefa compartilhada (fila única da unidade).
 async function syncRedemptionTasks(db){
