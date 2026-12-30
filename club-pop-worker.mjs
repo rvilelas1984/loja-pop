@@ -2310,8 +2310,11 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
       if(url.pathname==="/admin/evo-student-sync-one"&&request.method==="POST"){
         const ck=request.headers.get("x-clubpop-admin-cookie")||"";if(!ck)return json({ok:false,error:"NAO_AUTORIZADO"},401);
         const vr=await fetch("https://loja-pop-green.vercel.app/api/admin-auth?route=me",{headers:{Cookie:ck},cache:"no-store"}),vd=await vr.json().catch(()=>({}));if(!vr.ok||vd.role!=="admin")return json({ok:false,error:"NAO_AUTORIZADO"},401);
-        const b=await request.json().catch(()=>({})),unit=String(b.unit||""),x=b.member||{},evoId=Number(x.idMember||x.id||b.idMember);
+        const b=await request.json().catch(()=>({})),unit=String(b.unit||"");let x=b.member||{};const evoId=Number(x.idMember||x.id||b.idMember);
         if(!["bike","gym"].includes(unit)||!Number.isSafeInteger(evoId)||evoId<=0)return json({ok:false,error:"PARAMETROS_INVALIDOS"},400);
+        // Modo D1: o aluno já está no espelho D1 desta unidade -> usa esses dados, sem consultar a EVO e sem mexer em is_current/synced_at.
+        const localOnly=b.fromD1===true&&!b.member;
+        if(localOnly){const row=await env.DB.prepare("SELECT personal_json,raw_json FROM evo_member_master WHERE unit=? AND CAST(evo_member_id AS TEXT)=? LIMIT 1").bind(unit,String(evoId)).first();if(!row)return json({ok:false,error:"NAO_ESTA_NO_D1"},404);let rj={},pj={};try{rj=JSON.parse(row.raw_json||"{}")}catch{}try{pj=JSON.parse(row.personal_json||"{}")}catch{}x={...rj,...pj,idMember:evoId}}
         const email=String(x.email||x.emailAddress||x.mail||"").trim().toLowerCase()||null,birth=String(x.birthDate||x.dateBirth||x.birthdate||x.birthday||"").slice(0,10)||null,full=String(x.name||"").trim(),first=String(x.firstName||full).trim(),last=String(x.lastName||"").trim(),cpf=String(x.document||x.cpf||"").replace(/\D/g,""),now=new Date().toISOString();
         // Consolidate identity on every individual EVO synchronization, for either unit.
         // Never identify a person using only the last four CPF digits.
@@ -2344,7 +2347,7 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         const master=await env.DB.prepare("SELECT personal_json FROM evo_member_master WHERE unit=? AND CAST(evo_member_id AS TEXT)=? LIMIT 1").bind(unit,String(evoId)).first();
         let personal={};try{personal=JSON.parse(master?.personal_json||"{}")}catch{}
         personal={...personal,...x,idMember:evoId,document:cpf||personal.document||null};
-        if(master){
+        if(localOnly){/* D1 já tem o perfil: não reescreve o espelho */}else if(master){
           await env.DB.prepare("UPDATE evo_member_master SET personal_json=?,raw_json=?,synced_at=?,is_current=1 WHERE unit=? AND CAST(evo_member_id AS TEXT)=?").bind(JSON.stringify(personal),JSON.stringify(x),now,unit,String(evoId)).run();
         }else{
           await env.DB.prepare("INSERT INTO evo_member_master(unit,evo_member_id,is_current,personal_json,raw_json,synced_at) VALUES(?,?,1,?,?,?)").bind(unit,String(evoId),JSON.stringify(personal),JSON.stringify(x),now).run();
@@ -2353,7 +2356,7 @@ return json({ok:false,error:"ACAO_INVALIDA"},400);
         const peers=(await env.DB.prepare("SELECT evo_member_id,is_current,personal_json FROM evo_member_master WHERE unit=? AND CAST(evo_member_id AS TEXT)<>?").bind(unit,String(evoId)).all()).results||[];
         const currentName=norm([first,last].filter(Boolean).join(" ")),matches=[];
         for(const row of peers){let p={};try{p=JSON.parse(row.personal_json||"{}")}catch{}const pc=String(p.document||p.cpf||"").replace(/\D/g,""),pn=String(p.name||[p.firstName,p.lastName].filter(Boolean).join(" ")).trim(),sameCpf=/^\d{11}$/.test(cpf)&&pc===cpf,sameName=currentName&&norm(pn)===currentName;if(sameCpf||sameName)matches.push({evoMemberId:String(row.evo_member_id),name:pn||"Aluno",cpf:pc||null,isCurrent:Number(row.is_current)===1,reasons:[sameCpf?"CPF":"",sameName?"nome":""].filter(Boolean)})}
-        return json({ok:true,unit,idMember:evoId,memberId,name:[first,last].filter(Boolean).join(" "),cpf:cpf||null,hasCpf:/^\d{11}$/.test(cpf),createdInMaster:!master,before:{email:before?.email||null,birthDate:before?.birth_date||null},after:{email,birthDate:birth,cpfUpdated:/^\d{11}$/.test(cpf)},matches:matches.slice(0,10),updatedAt:now});
+        return json({ok:true,unit,idMember:evoId,memberId,name:[first,last].filter(Boolean).join(" "),cpf:cpf||null,hasCpf:/^\d{11}$/.test(cpf),createdInMaster:!master,before:{email:before?.email||null,birthDate:before?.birth_date||null},after:{email,birthDate:birth,cpfUpdated:/^\d{11}$/.test(cpf)},matches:matches.slice(0,10),updatedAt:now,source:localOnly?"d1":"evo"});
       }
       if(url.pathname==="/admin/member-conflict-resolve"&&request.method==="POST"){
         const ck=request.headers.get("x-clubpop-admin-cookie")||"";if(!ck)return json({ok:false,error:"NAO_AUTORIZADO"},401);

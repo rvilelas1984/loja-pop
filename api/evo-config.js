@@ -314,6 +314,13 @@ if(String(req.query.route||"")==="tasks"){const unit=String(req.query.unit||"bik
    try{const pr=await fetch(WORKER+"/admin/evo-prospect-check",{method:"POST",headers:{"Content-Type":"application/json","x-clubpop-admin-cookie":cookie},body:JSON.stringify({unit,idMember:id}),cache:"no-store"}),pd=await pr.json().catch(()=>({}));
     if(pr.ok&&pd.ok&&pd.prospect)return res.status(409).json({ok:false,error:"ID_DE_VISITANTE",requests:0,unit,idMember:id,visitor:{name:pd.name||"",date:pd.date||null,time:pd.time||null,activity:pd.activity||null}});
    }catch{}
+   // D1 primeiro: se o aluno já está no espelho D1 desta unidade, não gasta requisição EVO (a menos que peçam "Atualizar na EVO").
+   if(!req.body?.forceEvo){
+    try{const lr=await fetch(WORKER+"/admin/evo-student-sync-one",{method:"POST",headers:{"Content-Type":"application/json","x-clubpop-admin-cookie":cookie},body:JSON.stringify({unit,idMember:Number(id),fromD1:true}),cache:"no-store"}),ld=await lr.json().catch(()=>({}));
+     if(lr.ok&&ld.ok)return res.json({...ld,ok:true,requests:0,source:"d1",missing:[...(ld.hasCpf?[]:["cpf"]),...(ld.after?.birthDate?[]:["birth_date"]),...(String(ld.name||"").trim().includes(" ")?[]:["last_name"])]});
+     if(lr.status===409||(lr.status>=400&&ld.error&&ld.error!=="NAO_ESTA_NO_D1"))return res.status(lr.status).json({ok:false,error:ld.error,requests:0,unit,idMember:id,conflict:ld.conflict||null,source:"d1"});
+    }catch{}
+   }
    const evo=getEvoTransport(unit),got=await fetchEvoMemberDetail(evo,id);
    if(!got.ok)return res.status(got.status).json({ok:false,error:got.error,requests:got.requests,unit,idMember:id,diagnostic:got.diagnostic||"",stage:got.stage||"consulta_detalhe_evo"});
    const x=got.member,requests=got.requests,missing=missingEvoFields(x);
