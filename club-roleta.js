@@ -80,12 +80,12 @@ function draw(){
 const turn=a=>{angle=a;$(".crl-wheel").style.setProperty("--a",a+"deg")};
 function lock(on){busy=on;root.querySelectorAll(".crl-go,.crl-x,[data-spin]").forEach(b=>b.disabled=on)}
 function ready(){
- const n=state.spinsAvailable;$(".crl-win").hidden=true;lock(false);
+ draw();const n=state.spinsAvailable;$(".crl-win").hidden=true;lock(false);
  $(".crl-msg").textContent=n>0?(n===1?"Você tem 1 giro. Ele vale só hoje!":"Você tem "+n+" giros. Eles valem só hoje!"):"Você já usou seus giros de hoje.";
  root.querySelectorAll(".crl-go,[data-spin]").forEach(b=>b.disabled=n<1);
 }
 function open(){
- if(!state)return;lastFocus=document.activeElement;draw();ready();fab.hidden=true;root.hidden=false;overflow=document.body.style.overflow;document.body.style.overflow="hidden";$("[data-spin]").focus({preventScroll:true});
+ if(!state)return;lastFocus=document.activeElement;ready();fab.hidden=true;root.hidden=false;overflow=document.body.style.overflow;document.body.style.overflow="hidden";$("[data-spin]").focus({preventScroll:true});
 }
 function close(){
  if(busy||root.hidden)return;root.hidden=true;document.body.style.overflow=overflow;store.set();badge();lastFocus?.focus?.({preventScroll:true});
@@ -109,10 +109,10 @@ async function spin(){
   cancelAnimationFrame(raf);let ok=false;try{state={...state,...await api("roleta-status")};ok=true}catch{}
   ready();$(".crl-msg").textContent=e.refused?e.message:ok&&state.spinsAvailable>0?"A conexão falhou. Confira seus giros e tente de novo.":"A conexão falhou no meio do giro. Se ele foi registrado, a recepção verá o seu prêmio.";return;
  }
- const i=state.wheel.findIndex(p=>p.i===d.prizeIndex),step=360/state.wheel.length;
+ const same=p=>p.name===String(d.prizeName||"").trim();let i=state.wheel.findIndex(p=>p.i===d.prizeIndex&&same(p));if(i<0)i=state.wheel.findIndex(same);const step=360/state.wheel.length;
  await land(i<0?Math.random()*360:360-(i+.5)*step+(Math.random()-.5)*step*.6);
  let left=Math.max(0,state.spinsAvailable-1+(d.retry?1:0));
- try{left=Number((await api("roleta-status")).spinsAvailable)}catch{}
+ try{const n=await api("roleta-status");left=Number(n.spinsAvailable);if(n.wheel?.length>1)state.wheel=n.wheel}catch{}
  state.spinsAvailable=left;await new Promise(r=>setTimeout(r,500));result(d);
 }
 function result(d){

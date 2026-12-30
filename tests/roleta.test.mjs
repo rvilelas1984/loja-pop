@@ -110,3 +110,16 @@ test('status sends the wheel drawing without odds, keeping the index used by the
  const s=await (await call(env,'GET','/member/roleta-status')).json();assert.deepEqual(s.wheel,[{i:2,name:'Vale',emoji:'🎁',color:'#112233'}]);
  assert.equal((await (await call(env,'POST','/member/roleta-spin')).json()).prizeIndex,2);
 });
+
+test('a monthly prize is won once per calendar month per student, then leaves the wheel',async()=>{
+ const {sql,env}=await mk([{name:'Massagem',type:'prize',pct:100,category:'custom',monthly:true},{name:'Não foi',type:'no_prize',pct:0.0000001},{name:'25 Fitcoins',type:'prize',pct:0.0000001}]);
+ sql.exec('UPDATE roleta_settings SET spins_per_attendance=6');
+ for(const id of ['10','20'])sql.prepare("INSERT INTO evo_member_attendance(unit,evo_member_id,attendance_key,attendance_date) VALUES('bike',?,'k1',?)").run(id,day(-1));
+ const first=day(0).slice(0,7)+'-01',prev=new Date(Date.parse(first)-86400e3).toISOString().slice(0,10);
+ sql.prepare("INSERT INTO roleta_spins(member_id,spin_day,spin_index,prize_name) VALUES(1,?,1,'Massagem')").run(prev);
+ const spin=async t=>(await (await call(env,'POST','/member/roleta-spin',t)).json()).prizeName;
+ assert.equal(await spin(),'Massagem');
+ for(let i=0;i<5;i++)assert.notEqual(await spin(),'Massagem');
+ const s=await (await call(env,'GET','/member/roleta-status')).json();assert.deepEqual(s.wheel.map(x=>x.i),[1,2]);
+ assert.equal(await spin('tok2'),'Massagem');
+});
