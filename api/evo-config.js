@@ -299,6 +299,11 @@ if(String(req.query.route||"")==="tasks"){const unit=String(req.query.unit||"bik
   const cookie=String(req.headers.cookie||"");if(!cookie)return res.status(401).json({ok:false,error:"SESSAO_NECESSARIA"});
   try{const r=await fetch(WORKER+"/admin/evo-student-merge",{method:"POST",headers:{"Content-Type":"application/json","x-clubpop-admin-cookie":cookie},body:JSON.stringify(req.body||{}),cache:"no-store"}),d=await r.json().catch(()=>({}));return res.status(r.status).json(d)}catch{return res.status(502).json({ok:false,error:"FALHA_CONEXAO_WORKER"})}
  }
+ if(req.query.route==="member-conflict-resolve"){
+  res.setHeader("Cache-Control","no-store");if(req.method!=="POST")return res.status(405).json({ok:false,error:"METODO_INVALIDO"});
+  const cookie=String(req.headers.cookie||"");if(!cookie)return res.status(401).json({ok:false,error:"SESSAO_NECESSARIA"});
+  try{const r=await fetch(WORKER+"/admin/member-conflict-resolve",{method:"POST",headers:{"Content-Type":"application/json","x-clubpop-admin-cookie":cookie},body:JSON.stringify(req.body||{}),cache:"no-store"}),d=await r.json().catch(()=>({}));return res.status(r.status).json(d)}catch{return res.status(502).json({ok:false,error:"FALHA_CONEXAO_WORKER"})}
+ }
  if(req.query.route==="student-sync-one"){
   res.setHeader("Cache-Control","no-store");if(req.method!=="POST")return res.status(405).json({ok:false,error:"METODO_INVALIDO"});
   const cookie=String(req.headers.cookie||""),unit=String(req.body?.unit||"bike").toLowerCase()==="gym"?"gym":"bike",id=String(req.body?.idMember||"").replace(/\D/g,"");
@@ -313,7 +318,7 @@ if(String(req.query.route||"")==="tasks"){const unit=String(req.query.unit||"bik
    if(!got.ok)return res.status(got.status).json({ok:false,error:got.error,requests:got.requests,unit,idMember:id,diagnostic:got.diagnostic||"",stage:got.stage||"consulta_detalhe_evo"});
    const x=got.member,requests=got.requests,missing=missingEvoFields(x);
    const payload={unit,idMember:Number(x.idMember||id),member:x};
-   const wr=await fetch(WORKER+"/admin/evo-student-sync-one",{method:"POST",headers:{"Content-Type":"application/json","x-clubpop-admin-cookie":cookie},body:JSON.stringify(payload),cache:"no-store"}),wd=await wr.json().catch(()=>({}));if(!wr.ok||!wd.ok)return res.status(wr.status||502).json({ok:false,error:wd.error||"FALHA_ATUALIZAR_D1",requests});
+   const wr=await fetch(WORKER+"/admin/evo-student-sync-one",{method:"POST",headers:{"Content-Type":"application/json","x-clubpop-admin-cookie":cookie},body:JSON.stringify(payload),cache:"no-store"}),wd=await wr.json().catch(()=>({}));if(!wr.ok||!wd.ok)return res.status(wr.status||502).json({ok:false,error:wd.error||"FALHA_ATUALIZAR_D1",requests,unit,idMember:id,conflict:wd.conflict||null});
    return res.json({...wd,ok:true,requests,source:got.source,missing});
   }catch(e){return res.status(502).json({ok:false,error:e.message||"FALHA_SINCRONIZAR_ALUNO"});}
  }
