@@ -9,6 +9,9 @@ const db={prepare:q=>stmt(q),batch:async list=>{for(const s of list)await s.run(
 sql.exec(`CREATE TABLE evo_member_contracts(unit TEXT,evo_member_id TEXT,contract_key TEXT,membership_name TEXT,membership_status TEXT,start_date TEXT,end_date TEXT,cancel_date TEXT,sale_date TEXT,raw_json TEXT NOT NULL DEFAULT '{}');
 CREATE TABLE evo_member_master(unit TEXT,evo_member_id TEXT,is_current INTEGER,personal_json TEXT,contacts_json TEXT);
 CREATE TABLE evo_member_attendance(unit TEXT,evo_member_id TEXT,attendance_key TEXT,attendance_date TEXT,start_time TEXT,activity_name TEXT,id_activity_session TEXT,raw_json TEXT,PRIMARY KEY(unit,evo_member_id,attendance_key));
+CREATE TABLE members(id INTEGER,evo_member_id INTEGER,gym_client_id TEXT,presencas_legadas_bike INTEGER,first_name TEXT,last_name TEXT);
+CREATE TABLE bike_evo_historical_baseline(evo_member_id TEXT,baseline_count INTEGER);
+CREATE TABLE club_settings(key TEXT PRIMARY KEY,value TEXT);
 CREATE TABLE evo_member_identity_aliases(unit TEXT,legacy_evo_member_id TEXT,principal_evo_member_id TEXT);`);
 const C=(id,key,name,status,start,end,cancel=null,raw={})=>sql.prepare('INSERT INTO evo_member_contracts VALUES(?,?,?,?,?,?,?,?,?,?)').run('bike',id,key,name,status,start,end,cancel,start,JSON.stringify(raw));
 const M=(id,first,phone)=>sql.prepare('INSERT INTO evo_member_master VALUES(?,?,0,?,?)').run('bike',id,JSON.stringify({firstName:first,lastName:'Teste'}),JSON.stringify(phone?[{contactType:'Cellphone',description:phone}]:[]));
@@ -57,10 +60,11 @@ assert.equal(mobileOf(JSON.stringify({phone:'21988881111, 55 21977772222'})),nul
 assert.equal(mobileOf(JSON.stringify({email:'x',phone:''})),null);
 assert.equal(fillText('Oi {nome}, volta!','Ana Maria Teste'),'Oi Ana, volta!');
 
-// Presenças: histórico do D1 (aula repetida conta uma vez) + último acesso do cadastro EVO.
+// Presenças = estrelas do Hall: legado + presenças (ou histórico da EVO) + ajuste manual. Última presença = último acesso do cadastro EVO.
 sql.exec('ALTER TABLE evo_member_master ADD COLUMN access_json TEXT');
 const A=(id,key,date,sess)=>sql.prepare("INSERT INTO evo_member_attendance VALUES('bike',?,?,?,'07:00','Bike',?,'{}')").run(id,key,date,sess);
-A('1','k1','2026-08-02','s1');A('1','k2','2026-08-02','s1');A('1','k3','2026-09-05','s2');A('1','k4','2026-10-01','');A('3','k5','2026-08-20','s9');A('99','k6','2026-07-03','s7');
+A('1','k1','2026-08-02','s1');A('1','k2','2026-08-09','s3');A('1','k3','2026-09-05','s2');A('1','k4','2026-10-01','');A('3','k5','2026-08-20','s9');A('99','k6','2026-07-03','s7');
+sql.exec("INSERT INTO members VALUES(501,1,NULL,10,'Ana','Teste');INSERT INTO bike_evo_historical_baseline VALUES('3',20);INSERT INTO club_settings VALUES('manual_stars:bike:4','{\"stars\":7}')");
 sql.prepare("UPDATE evo_member_master SET access_json=? WHERE unit='bike' AND evo_member_id='1'").run(JSON.stringify({lastAccessDate:'2026-09-30T17:24:56'}));
 sql.prepare("UPDATE evo_member_master SET access_json=? WHERE unit='bike' AND evo_member_id='4'").run(JSON.stringify({lastAccessDate:'2025-05-20T08:00:00'}));
 let v=await exStudentsView(db,'bike',{},NOW);
@@ -71,11 +75,10 @@ assert.equal(by['3'].end,'2026-09-10','cancelado: vale a data do cancelamento');
 assert.equal(by['4'].end,'2025-05-30','datas do registro EVO');assert.equal(by['4'].contract,'Pacote 12 Aulas');
 assert.equal(by['6'].hasPhone,false);assert.equal(by['13'].phoneEnd,'1313','celular do formato antigo');
 assert.equal(JSON.stringify(v).includes('988881111'),false,'celular completo não vai para a tela');
-assert.equal(by['1'].visits,3,'aula repetida conta uma vez; sem sessão conta pela chave');assert.equal(by['1'].lastSeen,'2026-10-01','última presença do D1 mais nova que o acesso EVO');
-assert.equal(by['3'].visits,1);assert.equal(by['3'].lastSeen,'2026-08-20');
-assert.equal(by['4'].visits,0);assert.equal(by['4'].lastSeen,'2025-05-20','sem histórico no D1: último acesso do cadastro EVO');
-assert.equal(by['6'].visits,0);assert.equal(by['6'].lastSeen,null);
-assert.equal(v.attendanceSince,'2026-07-03');
+assert.equal(by['1'].visits,14,'legado 10 + 4 presenças, igual às estrelas');assert.equal(by['1'].lastSeen,'2026-09-30');
+assert.equal(by['3'].visits,20,'histórico da EVO (baseline)');assert.equal(by['3'].lastSeen,null);
+assert.equal(by['4'].visits,7,'ajuste manual das estrelas');assert.equal(by['4'].lastSeen,'2025-05-20');
+assert.equal(by['6'].visits,0);
 
 // Cache: abrir de novo não relê os contratos.
 sql.exec("INSERT INTO evo_member_contracts VALUES('bike','7','a','Plano Mensal','expired','2026-01-01','2026-02-01',NULL,NULL,'{}')");

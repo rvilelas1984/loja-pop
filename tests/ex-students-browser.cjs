@@ -12,7 +12,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:
  await page.route('**/api/admin-auth**',async route=>{const req=route.request();const b=req.postData()?JSON.parse(req.postData()):null;
   if(b?.action==='chatpro-options')return route.fulfill({json:{ok:true,flows:[{id:55,name:'Volta Pop'}]}});
   if(b?.action==='send'){globalThis.lastSend=b;return route.fulfill({json:{ok:true,queued:b.ids.length,skipped:0}})}
-  route.fulfill({json:{ok:true,unit:new URL(req.url()).searchParams.get('unit'),today:'2026-12-22',builtAt:Date.now()-120000,attendanceSince:'2026-07-01',students,queue:{queued:0,sending:0},sends}})});
+  route.fulfill({json:{ok:true,unit:new URL(req.url()).searchParams.get('unit'),today:'2026-12-22',builtAt:Date.now()-120000,students,queue:{queued:0,sending:0},sends}})});
  let sent=null;page.on('request',r=>{if(r.method()==='POST'&&r.postData()?.includes('"send"'))sent=JSON.parse(r.postData())});
  await page.route('http://club.test/admin-ex-alunos.html',r=>r.fulfill({contentType:'text/html',body:html}));await page.goto('http://club.test/admin-ex-alunos.html');
  await page.waitForFunction(()=>document.querySelectorAll('#rows tr').length===4);
@@ -23,7 +23,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:
  await page.click('#clearF');await page.selectOption('#fContract','Plano Mensal');assert.equal(await page.locator('#rows tr').count(),2);
  await page.click('#clearF');
  // Presenças e última presença: colunas, filtros digitados e ordenação.
- assert.match(await page.textContent('#visHead'),/desde 07\/2026/);
+ assert.match(await page.textContent('#visHead'),/Presenças/);
  assert.deepEqual(await page.$$eval('#rows tr td:nth-child(6)',t=>t.map(x=>x.textContent)),['42','8','15','0']);
  assert.deepEqual(await page.$$eval('#rows tr td:nth-child(7)',t=>t.map(x=>x.textContent)),['28/11/2026','08/09/2026','—','20/05/2025']);
  await page.fill('#fVisMin','10');assert.equal(await page.locator('#rows tr').count(),2);
