@@ -95,10 +95,14 @@ details>summary{cursor:pointer;font-weight:800;min-height:40px;display:flex;alig
   <label>Situação<select id="fSit"><option value="">Vencidos e cancelados</option><option value="exp">Só vencidos</option><option value="can">Só cancelados</option></select></label>
   <label>WhatsApp por esta página<select id="fContact"><option value="">Todos</option><option value="never">Nunca recebeu</option><option value="sent">Já recebeu</option><option value="queued">Na fila</option></select></label>
   <label>Celular<select id="fPhone"><option value="">Todos</option><option value="yes">Com celular</option><option value="no">Sem celular</option></select></label>
-  <label>Ordenar<select id="fSort"><option value="end-desc">Vencimento: mais recente primeiro</option><option value="end-asc">Vencimento: mais antigo primeiro</option><option value="name">Nome (A–Z)</option></select></label>
+  <label>Presenças: no mínimo<input id="fVisMin" type="number" min="0" inputmode="numeric" placeholder="ex.: 10"></label>
+  <label>Presenças: no máximo<input id="fVisMax" type="number" min="0" inputmode="numeric" placeholder="sem limite"></label>
+  <label>Última presença a partir de<input id="fSeenFrom" type="date"></label>
+  <label>Última presença até<input id="fSeenTo" type="date"></label>
+  <label>Ordenar<select id="fSort"><option value="end-desc">Vencimento: mais recente primeiro</option><option value="end-asc">Vencimento: mais antigo primeiro</option><option value="vis-desc">Presenças: mais primeiro</option><option value="vis-asc">Presenças: menos primeiro</option><option value="seen-desc">Última presença: mais recente primeiro</option><option value="seen-asc">Última presença: mais antiga primeiro</option><option value="name">Nome (A–Z)</option></select></label>
  </div>
  <div class="row" style="justify-content:space-between;margin-bottom:6px"><b id="count">0 ex-alunos</b><button type="button" class="btn light" id="clearF">Limpar filtros</button></div>
- <div class="scroll"><table class="tbl"><thead><tr><th><input type="checkbox" id="selAll" aria-label="Selecionar todos os ex-alunos do filtro"></th><th><button type="button" data-sort="name">Nome</button></th><th class="hide-sm">Último contrato</th><th><button type="button" data-sort="end">Vencimento</button></th><th class="hide-sm">Situação</th><th>Último WhatsApp</th><th class="hide-sm">Celular</th></tr></thead><tbody id="rows"><tr><td colspan="7" class="muted">Carregando…</td></tr></tbody></table></div>
+ <div class="scroll"><table class="tbl"><thead><tr><th><input type="checkbox" id="selAll" aria-label="Selecionar todos os ex-alunos do filtro"></th><th><button type="button" data-sort="name">Nome</button></th><th class="hide-sm">Último contrato</th><th><button type="button" data-sort="end">Vencimento</button></th><th class="hide-sm">Situação</th><th><button type="button" data-sort="vis" id="visHead" title="Presenças no histórico do Club Pop">Presenças</button></th><th><button type="button" data-sort="seen">Última presença</button></th><th>Último WhatsApp</th><th class="hide-sm">Celular</th></tr></thead><tbody id="rows"><tr><td colspan="9" class="muted">Carregando…</td></tr></tbody></table></div>
  <div class="row" style="justify-content:center;margin-top:10px"><button type="button" class="btn light" id="more" hidden>Mostrar mais</button></div>
 </section>
 
@@ -144,21 +148,26 @@ async function load(refresh){
  try{const want=S.unit,d=await api(null,refresh);if(want!==S.unit||d.unit!==want)return;S.data=d;const names=[...new Set(S.data.students.map(s=>s.contract))].sort((a,b)=>a.localeCompare(b,"pt-BR"));
   const cur=$("fContract").value;$("fContract").innerHTML='<option value="">Todos os contratos</option>'+names.map(n=>'<option'+(n===cur?" selected":"")+'>'+E(n)+'</option>').join("");
   for(const id of [...S.sel])if(!S.data.students.some(s=>s.id===id&&s.hasPhone))S.sel.delete(id);
-  render()}catch(e){$("rows").innerHTML='<tr><td colspan="7" class="muted">'+E(e.message)+'</td></tr>';$("builtInfo").textContent=""}
+  render()}catch(e){$("rows").innerHTML='<tr><td colspan="9" class="muted">'+E(e.message)+'</td></tr>';$("builtInfo").textContent=""}
  finally{$("refresh").disabled=false}
 }
 function filtered(){
- const q=$("fQ").value.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""),from=$("fFrom").value,to=$("fTo").value,ct=$("fContract").value,sit=$("fSit").value,cn=$("fContact").value,ph=$("fPhone").value,sort=$("fSort").value;
+ const q=$("fQ").value.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""),from=$("fFrom").value,to=$("fTo").value,ct=$("fContract").value,sit=$("fSit").value,cn=$("fContact").value,ph=$("fPhone").value,sort=$("fSort").value,num=id=>$(id).value===""?null:Number($(id).value),vMin=num("fVisMin"),vMax=num("fVisMax"),sFrom=$("fSeenFrom").value,sTo=$("fSeenTo").value;
  const z=S.data.students.filter(s=>(!q||s.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").includes(q))&&(!from||s.end>=from)&&(!to||s.end<=to)&&(!ct||s.contract===ct)&&(!sit||(sit==="can")===!!s.cancelled)
-  &&(!cn||(cn==="never"?!s.lastSent&&!s.queued:cn==="sent"?!!s.lastSent:s.queued))&&(!ph||(ph==="yes")===s.hasPhone));
- return z.sort(sort==="name"?(a,b)=>a.name.localeCompare(b.name,"pt-BR"):sort==="end-asc"?(a,b)=>a.end.localeCompare(b.end)||a.name.localeCompare(b.name):(a,b)=>b.end.localeCompare(a.end)||a.name.localeCompare(b.name));
+  &&(!cn||(cn==="never"?!s.lastSent&&!s.queued:cn==="sent"?!!s.lastSent:s.queued))&&(!ph||(ph==="yes")===s.hasPhone)
+  &&(vMin===null||s.visits>=vMin)&&(vMax===null||s.visits<=vMax)&&(!sFrom||(s.lastSeen&&s.lastSeen>=sFrom))&&(!sTo||(s.lastSeen&&s.lastSeen<=sTo)));
+ const seen=s=>s.lastSeen||"";
+ return z.sort(sort==="vis-desc"?(a,b)=>b.visits-a.visits||a.name.localeCompare(b.name):sort==="vis-asc"?(a,b)=>a.visits-b.visits||a.name.localeCompare(b.name)
+  :sort==="seen-desc"?(a,b)=>seen(b).localeCompare(seen(a))||a.name.localeCompare(b.name):sort==="seen-asc"?(a,b)=>(seen(a)||"9999").localeCompare(seen(b)||"9999")||a.name.localeCompare(b.name)
+  :sort==="name"?(a,b)=>a.name.localeCompare(b.name,"pt-BR"):sort==="end-asc"?(a,b)=>a.end.localeCompare(b.end)||a.name.localeCompare(b.name):(a,b)=>b.end.localeCompare(a.end)||a.name.localeCompare(b.name));
 }
 function render(){
  const d=S.data;if(!d)return;
  const ago=Math.round((Date.now()-d.builtAt)/6e4);$("builtInfo").textContent=d.students.length+" ex-alunos na "+(S.unit==="gym"?"Gym Pop":"Bike Pop")+" · lista atualizada "+(ago<1?"agora":ago<60?"há "+ago+" min":"há "+Math.round(ago/60)+" h")+" (atualiza sozinha a cada 6 h).";
+ if(d.attendanceSince){$("visHead").textContent="Presenças (desde "+br(d.attendanceSince).slice(3)+")";$("visHead").title="Presenças no histórico da EVO guardado no Club Pop, desde "+br(d.attendanceSince)+". A última presença também usa o último acesso que a EVO guarda no cadastro."}
  const z=filtered(),eligible=z.filter(s=>s.hasPhone);
  $("count").textContent=z.length+" ex-aluno"+(z.length===1?"":"s")+" no filtro"+(z.length!==eligible.length?" · "+eligible.length+" com celular":"");
- $("rows").innerHTML=z.slice(0,S.shown).map(s=>'<tr><td><input type="checkbox" data-id="'+E(s.id)+'"'+(S.sel.has(s.id)?" checked":"")+(s.hasPhone?"":" disabled title=\"Sem celular único no cadastro EVO\"")+' aria-label="Selecionar '+E(s.name)+'"></td><td><b>'+E(s.name)+'</b><div class="muted">ID EVO '+E(s.id)+'</div></td><td class="hide-sm">'+E(s.contract)+'</td><td>'+br(s.end)+'</td><td class="hide-sm">'+(s.cancelled?'<span class="pill p-red">Cancelado</span>':'<span class="pill p-amber">Vencido</span>')+'</td><td>'+(s.queued?'<span class="pill p-gray">Na fila</span>':s.lastSent?br(s.lastSent.slice(0,10)):'<span class="muted">Nunca</span>')+'</td><td class="hide-sm">'+(s.hasPhone?"📱 final "+E(s.phoneEnd):'<span class="muted">sem celular</span>')+'</td></tr>').join("")||'<tr><td colspan="7" class="muted">Nenhum ex-aluno neste filtro.</td></tr>';
+ $("rows").innerHTML=z.slice(0,S.shown).map(s=>'<tr><td><input type="checkbox" data-id="'+E(s.id)+'"'+(S.sel.has(s.id)?" checked":"")+(s.hasPhone?"":" disabled title=\"Sem celular único no cadastro EVO\"")+' aria-label="Selecionar '+E(s.name)+'"></td><td><b>'+E(s.name)+'</b><div class="muted">ID EVO '+E(s.id)+'</div></td><td class="hide-sm">'+E(s.contract)+'</td><td>'+br(s.end)+'</td><td class="hide-sm">'+(s.cancelled?'<span class="pill p-red">Cancelado</span>':'<span class="pill p-amber">Vencido</span>')+'</td><td><b>'+s.visits+'</b></td><td>'+(s.lastSeen?br(s.lastSeen):'<span class="muted">—</span>')+'</td><td>'+(s.queued?'<span class="pill p-gray">Na fila</span>':s.lastSent?br(s.lastSent.slice(0,10)):'<span class="muted">Nunca</span>')+'</td><td class="hide-sm">'+(s.hasPhone?"📱 final "+E(s.phoneEnd):'<span class="muted">sem celular</span>')+'</td></tr>').join("")||'<tr><td colspan="9" class="muted">Nenhum ex-aluno neste filtro.</td></tr>';
  $("more").hidden=z.length<=S.shown;$("more").textContent="Mostrar mais ("+(z.length-S.shown)+" restantes)";
  $("selAll").checked=eligible.length>0&&eligible.every(s=>S.sel.has(s.id));$("selAll").indeterminate=!$("selAll").checked&&eligible.some(s=>S.sel.has(s.id));
  renderSel();renderConv();renderQueue();
@@ -207,16 +216,16 @@ function setUnit(u,fromScope){
  $("unitName").textContent=$("unitName2").textContent=u==="gym"?"Gym Pop":"Bike Pop";
  // Trocar aqui também troca a unidade atual do admin, para as duas nunca ficarem diferentes.
  if(!fromScope&&scopeUnit()&&scopeUnit()!==u)window.cpAdminScope.set(u);
- if(changed){S.data=null;S.sel.clear();S.shown=100;$("fContract").value="";$("sendPanel").hidden=true;$("rows").innerHTML='<tr><td colspan="7" class="muted">Carregando…</td></tr>';load()}
+ if(changed){S.data=null;S.sel.clear();S.shown=100;$("fContract").value="";$("sendPanel").hidden=true;$("rows").innerHTML='<tr><td colspan="9" class="muted">Carregando…</td></tr>';load()}
 }
 document.querySelectorAll("#unitSeg button").forEach(b=>b.onclick=()=>setUnit(b.dataset.u));
 window.addEventListener("cp:scopechange",e=>setUnit(e.detail?.scope,true));
 $("unitName").textContent=$("unitName2").textContent=S.unit==="gym"?"Gym Pop":"Bike Pop";document.querySelectorAll("#unitSeg button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.u===S.unit));
 document.querySelectorAll("#perSeg button").forEach(b=>b.onclick=()=>{S.per=b.dataset.p;renderConv()});
 $("winSel").onchange=renderConv;
-for(const id of ["fQ","fFrom","fTo","fContract","fSit","fContact","fPhone","fSort"])$(id).addEventListener(id==="fQ"?"input":"change",()=>{S.shown=100;render()});
-document.querySelectorAll("[data-sort]").forEach(b=>b.onclick=()=>{$("fSort").value=b.dataset.sort==="name"?"name":$("fSort").value==="end-desc"?"end-asc":"end-desc";render()});
-$("clearF").onclick=()=>{for(const id of ["fQ","fFrom","fTo","fContract","fSit","fContact","fPhone"])$(id).value="";$("fSort").value="end-desc";S.shown=100;render()};
+for(const id of ["fQ","fFrom","fTo","fContract","fSit","fContact","fPhone","fSort","fVisMin","fVisMax","fSeenFrom","fSeenTo"])$(id).addEventListener(["fQ","fVisMin","fVisMax"].includes(id)?"input":"change",()=>{S.shown=100;render()});
+document.querySelectorAll("[data-sort]").forEach(b=>b.onclick=()=>{const k=b.dataset.sort,cur=$("fSort").value;$("fSort").value=k==="name"?"name":cur===k+"-desc"?k+"-asc":k+"-desc";render()});
+$("clearF").onclick=()=>{for(const id of ["fQ","fFrom","fTo","fContract","fSit","fContact","fPhone","fVisMin","fVisMax","fSeenFrom","fSeenTo"])$(id).value="";$("fSort").value="end-desc";S.shown=100;render()};
 $("more").onclick=()=>{S.shown+=100;render()};
 $("rows").addEventListener("change",e=>{const id=e.target.dataset?.id;if(!id)return;e.target.checked?S.sel.add(id):S.sel.delete(id);render()});
 $("selAll").onchange=()=>{const el=filtered().filter(s=>s.hasPhone);if($("selAll").checked)el.forEach(s=>S.sel.add(s.id));else el.forEach(s=>S.sel.delete(s.id));render()};

@@ -4,15 +4,15 @@ const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:
  const html=fs.readFileSync(path.resolve('admin-ex-alunos.html'),'utf8').replace('<script src="/admin-common.js"></script>','');
  const browser=await chromium.launch(),page=await browser.newPage({viewport:{width:1200,height:1400}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- const students=[{id:'1',name:'Ana Teste',contract:'Plano Mensal',end:'2026-11-30',cancelled:false,hasPhone:true,phoneEnd:'1111',lastSent:null,queued:false},
-  {id:'3',name:'Caio Teste',contract:'Plano Trimestral',end:'2026-09-10',cancelled:true,hasPhone:true,phoneEnd:'3333',lastSent:'2026-12-01T10:00:00Z',queued:false},
-  {id:'4',name:'Davi Teste',contract:'Pacote 12 Aulas',end:'2025-05-30',cancelled:false,hasPhone:true,phoneEnd:'4444',lastSent:null,queued:false},
-  {id:'6',name:'Fabi Teste',contract:'Plano Mensal',end:'2026-09-01',cancelled:false,hasPhone:false,phoneEnd:null,lastSent:null,queued:false}];
+ const students=[{id:'1',name:'Ana Teste',contract:'Plano Mensal',end:'2026-11-30',cancelled:false,hasPhone:true,phoneEnd:'1111',lastSent:null,queued:false,visits:42,lastSeen:'2026-11-28'},
+  {id:'3',name:'Caio Teste',contract:'Plano Trimestral',end:'2026-09-10',cancelled:true,hasPhone:true,phoneEnd:'3333',lastSent:'2026-12-01T10:00:00Z',queued:false,visits:8,lastSeen:'2026-09-08'},
+  {id:'4',name:'Davi Teste',contract:'Pacote 12 Aulas',end:'2025-05-30',cancelled:false,hasPhone:true,phoneEnd:'4444',lastSent:null,queued:false,visits:0,lastSeen:'2025-05-20'},
+  {id:'6',name:'Fabi Teste',contract:'Plano Mensal',end:'2026-09-01',cancelled:false,hasPhone:false,phoneEnd:null,lastSent:null,queued:false,visits:15,lastSeen:null}];
  const sends=[];for(let i=0;i<10;i++)sends.push({id:i+1,member:'m'+i,name:'Contato '+i,mode:'text',status:'sent',createdAt:'2026-'+(i<6?'11':'12')+'-0'+(i%9+1)+'T10:00:00Z',sentAt:'2026-'+(i<6?'11':'12')+'-0'+(i%9+1)+'T10:00:00Z',convertedAt:i%3===0?'2026-12-15':null,convertedContract:i%3===0?'Plano Mensal':null});
  await page.route('**/api/admin-auth**',async route=>{const req=route.request();const b=req.postData()?JSON.parse(req.postData()):null;
   if(b?.action==='chatpro-options')return route.fulfill({json:{ok:true,flows:[{id:55,name:'Volta Pop'}]}});
   if(b?.action==='send'){globalThis.lastSend=b;return route.fulfill({json:{ok:true,queued:b.ids.length,skipped:0}})}
-  route.fulfill({json:{ok:true,unit:new URL(req.url()).searchParams.get('unit'),today:'2026-12-22',builtAt:Date.now()-120000,students,queue:{queued:0,sending:0},sends}})});
+  route.fulfill({json:{ok:true,unit:new URL(req.url()).searchParams.get('unit'),today:'2026-12-22',builtAt:Date.now()-120000,attendanceSince:'2026-07-01',students,queue:{queued:0,sending:0},sends}})});
  let sent=null;page.on('request',r=>{if(r.method()==='POST'&&r.postData()?.includes('"send"'))sent=JSON.parse(r.postData())});
  await page.route('http://club.test/admin-ex-alunos.html',r=>r.fulfill({contentType:'text/html',body:html}));await page.goto('http://club.test/admin-ex-alunos.html');
  await page.waitForFunction(()=>document.querySelectorAll('#rows tr').length===4);
@@ -21,6 +21,17 @@ const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:
  await page.selectOption('#fSit','');await page.selectOption('#fContact','never');assert.equal(await page.locator('#rows tr').count(),3);
  await page.selectOption('#fContact','');await page.fill('#fFrom','2026-09-05');assert.equal(await page.locator('#rows tr').count(),2);
  await page.click('#clearF');await page.selectOption('#fContract','Plano Mensal');assert.equal(await page.locator('#rows tr').count(),2);
+ await page.click('#clearF');
+ // Presenças e última presença: colunas, filtros digitados e ordenação.
+ assert.match(await page.textContent('#visHead'),/desde 07\/2026/);
+ assert.deepEqual(await page.$$eval('#rows tr td:nth-child(6)',t=>t.map(x=>x.textContent)),['42','8','15','0']);
+ assert.deepEqual(await page.$$eval('#rows tr td:nth-child(7)',t=>t.map(x=>x.textContent)),['28/11/2026','08/09/2026','—','20/05/2025']);
+ await page.fill('#fVisMin','10');assert.equal(await page.locator('#rows tr').count(),2);
+ await page.fill('#fVisMax','20');assert.equal(await page.locator('#rows tr').count(),1);
+ await page.click('#clearF');await page.fill('#fSeenTo','2026-10-01');assert.equal(await page.locator('#rows tr').count(),2,'sem presença fica fora do filtro de data');
+ await page.click('#clearF');await page.selectOption('#fSort','vis-desc');
+ assert.deepEqual(await page.$$eval('#rows tr td:nth-child(6)',t=>t.map(x=>x.textContent)),['42','15','8','0']);
+ await page.click('#visHead');assert.equal(await page.inputValue('#fSort'),'vis-asc');
  await page.click('#clearF');
  // Conversão: período "Tudo", janela 30 dias.
  await page.click('#perSeg [data-p="0"]');
