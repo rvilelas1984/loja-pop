@@ -2,76 +2,154 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>Club Pop · Instagram Direct</title>
 <link rel="stylesheet" href="/admin-common.css">
 <style>
-:root{color-scheme:light;--bg:#f4f6f8;--panel:#fff;--ink:#111318;--muted:#5d6570;--line:#e4e8ec;--green:#11603f;--green-soft:#e7f6ee;--red:#a61d24;--red-soft:#fdeaea;--amber:#7a4b00;--amber-soft:#fdf1d8}
+:root{color-scheme:light;--ink:#111b21;--muted:#5b6770;--line:#e3e7ea;--me:#d9f7d3;--green:#0b7a5b;--green-soft:#e3f5ee;--red:#a61d24;--red-soft:#fdeaea;--amber:#7a4b00;--amber-soft:#fdf1d8}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip}
-button,textarea{font:inherit;color:inherit}:focus-visible{outline:3px solid #0790c2;outline-offset:2px}
-main{max-width:760px;margin:0 auto;padding:16px 14px 80px}
-h1{margin:0;font-size:28px;line-height:1.05;font-weight:900;letter-spacing:-.02em}h2{margin:0 0 4px;font-size:18px}p{margin:4px 0}
-.muted{color:var(--muted);font-size:13px}
-.step{display:flex;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:14px}
-.step.now{border:2px solid #257de0}.step>.b{flex:1}
-.n{flex:0 0 32px;height:32px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:900}
-.step.done .n{background:var(--green)}
-.btn{min-height:44px;border:0;border-radius:10px;padding:0 16px;font-weight:800;cursor:pointer;background:var(--ink);color:#fff;margin-top:8px}.btn:disabled{opacity:.45;cursor:not-allowed}.btn.light{background:#fff;color:var(--ink);border:1px solid var(--line)}
-.msg{border-radius:10px;padding:10px 12px;margin-top:10px;font-size:14px;overflow-wrap:anywhere}.msg.ok{background:var(--green-soft);color:var(--green)}.msg.err{background:var(--red-soft);color:var(--red)}.msg.warn{background:var(--amber-soft);color:var(--amber)}
-ul.keys{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px}code{background:#eef1f3;border-radius:6px;padding:2px 6px;overflow-wrap:anywhere}
-.talk{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:12px}.bub{max-width:85%;width:fit-content;border-radius:12px;padding:8px 12px;margin-top:8px;background:#eef1f3;white-space:pre-wrap;overflow-wrap:anywhere}.bub.out{margin-left:auto;background:#dcebff}.bub small{display:block;color:var(--muted)}
-textarea{width:100%;min-height:70px;border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:10px;font-size:16px}
+body{margin:0;color:var(--ink);font:15px/1.4 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:3px solid #0790c2;outline-offset:1px}
+body main.ig{max-width:1240px!important;margin:0 auto!important;padding:14px!important}
+.ig h1{font-size:24px!important;margin:0;font-weight:900;letter-spacing:-.02em}.ig button{font-size:14px!important}
+.top{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-bottom:10px}
+.tabs{display:flex;gap:4px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:4px;overflow-x:auto;max-width:100%}
+.tabs button{border:0;background:none;border-radius:9px;min-height:40px;padding:0 12px;font-weight:800;color:var(--muted);white-space:nowrap}.tabs [aria-selected=true]{background:var(--ink);color:#fff}
+.box{display:grid;grid-template-columns:340px 1fr;height:calc(100dvh - 190px);min-height:460px;background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.left{display:flex;flex-direction:column;border-right:1px solid var(--line);min-height:0}
+.filters{display:flex;gap:8px;padding:10px;border-bottom:1px solid var(--line);align-items:center}
+.chip{border:0;border-radius:99px;min-height:36px;padding:0 14px;background:#eef1f3;font-weight:700;color:var(--muted)}.chip[aria-pressed=true]{background:var(--green-soft);color:var(--green)}
+.robot{margin-left:auto;font-size:12px;font-weight:800;color:var(--muted)}.robot.on{color:var(--green)}
+.list{overflow-y:auto;flex:1}.conv{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid #f0f2f4;background:#fff;padding:11px 12px;min-height:70px}.conv:hover{background:#f6f8f9}.conv[aria-current=true]{background:#e9eef1}
+.av{flex:0 0 46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:900;font-size:18px;background:linear-gradient(135deg,#7b4fd0,#0a8a9b)}
+.mid{flex:1}.mid b,.mid span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mid span{color:var(--muted);font-size:13px}.conv.new .mid span{color:var(--ink);font-weight:700}
+.end{text-align:right;font-size:12px;color:var(--muted);display:grid;gap:5px;justify-items:end}.badge{background:#0b8f4d;color:#fff;border-radius:99px;min-width:22px;height:22px;padding:0 6px;display:grid;place-items:center;font-weight:800}.dot{color:var(--amber);font-weight:800}
+.right{display:flex;flex-direction:column;min-height:0;background:#efe9e1}.empty{margin:auto;padding:30px;text-align:center;color:var(--muted)}
+.chat{display:flex;flex-direction:column;min-height:0;height:100%}
+.head{display:flex;gap:10px;align-items:center;background:#fff;border-bottom:1px solid var(--line);padding:9px 12px}.head .av{flex-basis:40px;height:40px}.head b,.head small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.head small{color:var(--muted)}.head div.who{flex:1}
+.back{display:none;border:0;background:none;width:44px;height:44px;font-size:24px!important}
+.msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:4px}
+.day{align-self:center;background:#fff;color:var(--muted);border-radius:8px;padding:3px 10px;font-size:12px;margin:8px 0}
+.bub{max-width:min(78%,560px);width:fit-content;background:#fff;border-radius:4px 12px 12px 12px;padding:7px 10px 5px;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 1px 1px #0001}.bub.out{align-self:flex-end;background:var(--me);border-radius:12px 4px 12px 12px}.bub small{display:block;text-align:right;color:#56636b;font-size:11px;margin-top:2px}.bub a{color:#04608a}
+.note{padding:8px 12px;font-size:13px;background:#fff;border-top:1px solid var(--line);color:var(--muted)}
+.write{display:flex;gap:8px;background:#f5f6f6;padding:10px;align-items:flex-end}.ig .write textarea{flex:1;resize:none;border:0;border-radius:20px;padding:11px 15px!important;min-height:44px!important;max-height:140px;background:#fff;font-size:16px!important}
+.btn{min-height:44px;border:0;border-radius:11px;padding:0 16px;font-weight:800;background:var(--ink);color:#fff}.btn.light{background:#fff;color:var(--ink);border:1px solid #ccd3d8}.btn.green{background:var(--green)}.btn.del{background:#fff;color:var(--red);border:1px solid #eec9cb}.btn:disabled{opacity:.45;cursor:not-allowed}.write .btn{border-radius:22px}
+.msg{border-radius:10px;padding:10px 12px;margin-top:10px;font-size:14px;overflow-wrap:anywhere}.msg.ok{background:var(--green-soft);color:var(--green)}.msg.err{background:var(--red-soft);color:var(--red)}.msg.warn{background:var(--amber-soft);color:var(--amber)}.chat .msg{margin:0;border-radius:0}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}.card h2{font-size:18px!important;margin:0 0 4px}.card p{margin:4px 0}.muted{color:var(--muted);font-size:13px}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.grow{flex:1 1 200px}
+.sw{position:relative;width:54px;height:32px;border:0;border-radius:99px;background:#b9c1c7;flex:none}.sw::after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:.15s}.sw[aria-checked=true]{background:#0b8f4d}.sw[aria-checked=true]::after{left:25px}
+.kw{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}.kw span{background:#eef1f3;border-radius:99px;padding:3px 10px;font-size:13px}
+.card label{display:block;font-weight:800;font-size:13px!important;margin-top:12px}.ig .card input,.ig .card textarea{width:100%;border:1px solid #ccd3d8;border-radius:10px;padding:10px 12px!important;font-size:16px!important;margin-top:4px;min-height:44px!important}.ig .card textarea.big{min-height:220px!important}
+.prev{background:#efe9e1;border-radius:12px;padding:10px;margin-top:10px;display:grid;gap:6px}.prev .bub{max-width:100%;justify-self:end}
+code{background:#eef1f3;border-radius:6px;padding:2px 6px;overflow-wrap:anywhere}
+@media(min-width:851px){body main.ig{padding-top:72px!important}.box{height:calc(100dvh - 150px)}}
+@media(max-width:850px){.box{grid-template-columns:1fr;height:auto;min-height:0}.left{border:0}.list{overflow:visible}.right{display:none}body.open .right{display:flex;position:fixed;inset:0;height:100dvh;z-index:900}body.open{overflow:hidden}.back{display:block}body main.ig{padding-bottom:40px!important}}
 </style>
 </head>
 <body>
-<main>
-<h1>Instagram Direct</h1>
-<p class="muted">Teste de conexão da Bike Pop. Siga os passos na ordem.</p>
-<div id="load" class="msg warn" role="status">Carregando…</div>
-<div id="steps" hidden>
-<section class="step" id="s1"><div class="n">1</div><div class="b"><h2>Segredos no Cloudflare</h2><p class="muted">Guardados no Worker club-pop-api. Esta tela só mostra se existem, nunca o valor.</p><ul class="keys" id="keys"></ul></div></section>
-<section class="step" id="s2"><div class="n">2</div><div class="b"><h2>Testar o token</h2><p class="muted">Pergunta à Meta qual é a conta conectada.</p><button class="btn" id="check">Testar conexão</button><div id="r2" role="status"></div></div></section>
-<section class="step" id="s3"><div class="n">3</div><div class="b"><h2>Ligar o recebimento</h2><p class="muted">Antes, cadastre este endereço em “Configurar webhooks”, no painel da Meta, e assine o campo <b>messages</b>:</p><p><code id="url">https://club-pop-api.renato-vilelas-personal.workers.dev/instagram/webhook</code></p><button class="btn" id="subscribe">Ligar recebimento</button><div id="r3" role="status"></div></div></section>
-<section class="step" id="s4"><div class="n">4</div><div class="b"><h2>Receber e responder</h2><p class="muted">Mande um Direct para a Bike Pop a partir de outra conta e toque em Atualizar.</p><button class="btn light" id="refresh">Atualizar</button><div id="last"></div><div id="talks"></div></div></section>
-</div>
+<main class="ig" data-cp-plain>
+<div class="top"><h1>Instagram Direct</h1><div class="tabs" role="tablist"><button role="tab" data-tab="inbox" aria-selected="true">Conversas</button><button role="tab" data-tab="rules" aria-selected="false">Respostas automáticas</button><button role="tab" data-tab="setup" aria-selected="false" hidden>Conexão</button></div></div>
+<div id="err" class="msg err" role="alert" hidden></div>
+<section id="inbox"><div class="box">
+ <div class="left"><div class="filters"><button class="chip" data-f="" aria-pressed="true">Todas</button><button class="chip" data-f="waiting" aria-pressed="false">Não respondidas</button><span class="robot" id="robot"></span></div><div class="list" id="list"><p class="empty">Carregando…</p></div></div>
+ <div class="right" id="right"><p class="empty">Escolha uma conversa.</p></div>
+</div></section>
+<section id="rules" hidden></section>
+<section id="setup" hidden>
+ <div class="card"><h2>Situação da conexão</h2><div id="keys"></div></div>
+ <div class="card"><h2>Testar e religar</h2><p class="muted">Use se as mensagens pararem de chegar.</p><div class="row"><button class="btn" id="check">Testar conexão</button><button class="btn light" id="subscribe">Ligar recebimento</button></div><div id="conn" role="status"></div></div>
+</section>
 </main>
 <script src="/admin-common.js"></script>
 <script>
 (()=>{
-const $=id=>document.getElementById(id),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-const ERR={NAO_AUTORIZADO:'Entre como administrador com acesso à Bike Pop.',FALTA_TOKEN:'Falta o segredo IG_BIKE_TOKEN no Cloudflare.',META_RECUSOU:'A Meta recusou o pedido.',META_SEM_RESPOSTA:'A Meta não respondeu. Tente de novo.',ENVIO_INCERTO:'A Meta não respondeu a tempo. Confira no Instagram se a mensagem chegou antes de enviar de novo.',
- PRAZO_24H:'Passaram 24 horas da última mensagem da pessoa. Responda pelo app do Instagram.',SEM_MENSAGEM_RECEBIDA:'Esta pessoa ainda não mandou mensagem.',MENSAGEM_VAZIA:'Escreva a resposta.',MENSAGEM_LONGA:'Mensagem longa demais. Divida em duas.',WORKER_INDISPONIVEL:'O servidor não respondeu. Se estava enviando, confira no Instagram antes de repetir.'};
-const why=e=>(ERR[e.code]||'Não foi possível concluir.')+(e.detail?' Detalhe: '+e.detail:'');
-async function api(body){let r,d;try{r=await fetch('/api/evo-config?route=instagram',body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});d=await r.json()}catch{throw {code:'WORKER_INDISPONIVEL'}}if(!d.ok)throw {code:d.error,detail:d.detail};return d}
-const say=(box,kind,text)=>box.replaceChildren(el('div','msg '+kind,text));
-const when=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-const done={2:false,3:false},drafts={};let state=null;
-function paint(){
- const s=state.secrets,ok1=s.token&&s.app&&s.verify,ok4=state.messages.some(m=>m.direction==='out'&&m.actor),flags=[ok1,done[2],done[3]||!!state.receivedAt,ok4],now=flags.indexOf(false);
- flags.forEach((f,i)=>{const e=$('s'+(i+1));e.classList.toggle('done',f);e.classList.toggle('now',i===now);e.querySelector('.n').textContent=f?'✓':i+1});
- $('keys').replaceChildren(...[['IG_BIKE_TOKEN','token da Bike Pop',s.token],['IG_APP_SECRET','chave secreta do app',s.app],['IG_VERIFY_TOKEN','senha do webhook, criada por você',s.verify]].map(([k,l,v])=>{const li=el('li');li.append((v?'✅ ':'⬜ '),el('code','',k),' '+l+(v?'':' (falta)'));return li}));
- $('check').disabled=!s.token;$('subscribe').disabled=!ok1;
- const last=$('last');last.replaceChildren();
- if(state.rejectedAt&&state.rejectedAt>(state.receivedAt||0))last.append(el('div','msg err','Uma entrega foi recusada em '+when(state.rejectedAt)+'. Se foi o seu teste, confira se IG_APP_SECRET é a chave secreta certa.'));
- last.append(el('div','msg '+(state.receivedAt?'ok':'warn'),state.receivedAt?'Última entrega da Meta: '+when(state.receivedAt):'Nenhuma entrega da Meta ainda.'));
- const by=new Map();for(const m of state.messages){if(!by.has(m.contact_id))by.set(m.contact_id,[]);by.get(m.contact_id).unshift(m)}
- $('talks').replaceChildren(...[...by].map(([id,list])=>{
-  const box=el('div','talk');box.append(el('b','','Contato …'+id.slice(-4)));
-  for(const m of list){const b=el('div','bub '+(m.direction==='out'?'out':''),m.body||(m.attachment?'[anexo: '+m.attachment+']':'[sem texto]'));b.append(el('small','',when(m.created_at)+(m.direction==='out'?' · '+(m.actor||'pelo Instagram'):'')));box.append(b)}
-  const inn=list.filter(m=>m.direction==='in').at(-1),left=inn?inn.created_at+state.windowMs-state.now:0;
-  if(left<=0){box.append(el('div','msg warn',ERR.PRAZO_24H));return box}
-  const h=Math.floor(left/3600000);box.append(el('p','muted','Prazo para responder: '+(h?h+' h':'menos de 1 h')));
-  const t=el('textarea');t.placeholder='Escreva a resposta';t.setAttribute('aria-label','Resposta');t.value=drafts[id]||'';t.oninput=()=>drafts[id]=t.value;
-  const b=el('button','btn','Responder'),r=el('div');r.setAttribute('role','status');
-  b.onclick=async()=>{b.disabled=true;try{const d=await api({action:'send',contact:id,text:t.value});drafts[id]='';t.value='';say(r,'ok',d.saved?'Enviada ✓':'Enviada ✓ (não ficou no histórico)');load().catch(()=>{})}catch(e){say(r,'err',why(e))}b.disabled=false};
-  box.append(t,b,r);return box}));
+const $=id=>document.getElementById(id),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},btn=(c,x,f)=>{const b=el('button',c,x);b.type='button';b.onclick=f;return b};
+const ERR={NAO_AUTORIZADO:'Seu usuário não tem acesso a esta tela na Bike Pop.',FALTA_TOKEN:'Falta o segredo IG_BIKE_TOKEN no Cloudflare.',META_RECUSOU:'A Meta recusou o pedido.',META_SEM_RESPOSTA:'A Meta não respondeu. Tente de novo.',ENVIO_INCERTO:'A Meta não respondeu a tempo. Confira no Instagram se a mensagem chegou antes de enviar de novo.',PRAZO_24H:'Passaram 24 horas da última mensagem da pessoa. A Meta não deixa responder por aqui; use o app do Instagram.',SEM_MENSAGEM_RECEBIDA:'Esta pessoa ainda não mandou mensagem.',MENSAGEM_LONGA:'Mensagem longa demais. Divida em duas.',WORKER_INDISPONIVEL:'Sem resposta do servidor. Se estava enviando, confira no Instagram antes de repetir.',FALTA_TITULO:'Dê um nome para a resposta.',PALAVRAS_INVALIDAS:'Escreva de 1 a 40 palavras-chave, separadas por vírgula.',RESPOSTA_INVALIDA:'Escreva a resposta, com até 3000 letras.',MUITAS_REGRAS:'O limite é de 40 respostas automáticas.'};
+const why=e=>(ERR[e.code]||'Não foi possível concluir. Tente de novo.')+(e.detail?' Detalhe: '+e.detail:'');
+const say=(box,kind,text)=>box.replaceChildren(el('div','msg '+kind,text)),oops=e=>{$('err').hidden=!e;$('err').textContent=e?why(e):''};
+async function call(q,body){let r,d;try{r=await fetch('/api/evo-config?'+new URLSearchParams({route:'instagram',...q}),body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});d=await r.json()}catch{throw {code:'WORKER_INDISPONIVEL'}}if(!d.ok)throw {code:d.error,detail:d.detail};return d}
+const get=q=>call(q),post=b=>call({},b);
+const hm=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),dayKey=t=>new Date(t).toLocaleDateString('pt-BR'),dayName=t=>{const k=dayKey(t);return k===dayKey(Date.now())?'Hoje':k===dayKey(Date.now()-864e5)?'Ontem':k};
+const who=c=>c.name||(c.username?'@'+c.username:'Contato …'+c.contact_id.slice(-4)),avatar=c=>el('div','av',(c.name||c.username||'?').trim().charAt(0).toUpperCase());
+const FILE={image:'📷 Foto',video:'🎬 Vídeo',audio:'🎤 Áudio',share:'🔗 Publicação compartilhada',ig_reel:'🎬 Reel',reel:'🎬 Reel',story_mention:'⭐ Marcou vocês no story'};
+let items=[],more=false,version=0,filter='',openId=null,admin=false,sending=false;const drafts={};
+function linkify(box,text){let i=0;for(const m of text.matchAll(/https?:\/\/[^\s]+/g)){box.append(text.slice(i,m.index));const a=el('a','',m[0]);a.href=m[0];a.target='_blank';a.rel='noopener noreferrer';box.append(a);i=m.index+m[0].length}box.append(text.slice(i))}
+
+function paintList(){
+ const n=items.filter(c=>c.unread).length;document.title=(n?'('+n+') ':'')+'Club Pop · Instagram Direct';
+ const rows=items.map(c=>{
+  const b=btn('conv'+(c.unread?' new':''),null,()=>openChat(c.contact_id));if(c.contact_id===openId)b.setAttribute('aria-current','true');
+  const mid=el('div','mid');mid.append(el('b','',who(c)),el('span','',(c.last_dir==='out'?'↩ ':'')+(c.last_text||'')));
+  const end=el('div','end');end.append(el('span','',dayName(c.last_at)==='Hoje'?hm(c.last_at):dayName(c.last_at)));
+  if(c.unread)end.append(el('span','badge',c.unread));else if(c.auto_error)end.append(el('span','dot','⚠ falhou'));else if(c.waiting)end.append(el('span','dot',c.last_dir==='out'?'🤖 respondeu':'● esperando'));
+  b.append(avatar(c),mid,end);return b});
+ if(more)rows.push(btn('btn light','Ver mais antigas',()=>loadList(true).catch(oops)));
+ $('list').replaceChildren(...(rows.length?rows:[el('p','empty',filter?'Tudo respondido! 🎉':'Nenhuma conversa ainda.')]));
 }
-async function load(){try{state=await api()}catch(e){$('load').hidden=false;$('load').className='msg err';$('load').textContent=why(e);throw e}$('load').hidden=true;$('steps').hidden=false;paint()}
-async function run(btn,box,action,n,text){btn.disabled=true;say(box,'warn','Aguarde…');try{const d=await api({action});done[n]=true;say(box,'ok',text(d))}catch(e){done[n]=false;say(box,'err',why(e))}btn.disabled=false;paint()}
-$('check').onclick=()=>run($('check'),$('r2'),'check',2,d=>'Conectado'+(d.username?' a @'+d.username:'')+' ✓');
-$('subscribe').onclick=()=>run($('subscribe'),$('r3'),'subscribe',3,()=>'Recebimento ligado ✓');
-$('refresh').onclick=()=>load().catch(()=>{});load().catch(()=>{});
+async function loadList(older){
+ const f=filter,d=await get({view:'list',filter:f,...(older?{before:items.at(-1).last_at}:{})});if(f!==filter)return;
+ items=older?items.concat(d.contacts):d.contacts;more=d.more;if(!older)version=d.version;admin=d.admin;oops();
+ document.querySelector('[data-tab=setup]').hidden=!admin;robot(d.auto);paintList();
+}
+function robot(on){$('robot').textContent=on?'🤖 Robô ligado':'🤖 Robô desligado';$('robot').classList.toggle('on',on)}
+function closeChat(){openId=null;document.body.classList.remove('open');$('right').replaceChildren(el('p','empty','Escolha uma conversa.'));paintList()}
+async function openChat(id,quiet){
+ if(!quiet){openId=id;document.body.classList.add('open');$('right').replaceChildren(el('p','empty','Abrindo…'));paintList()}
+ let d;try{d=await get({view:'chat',contact:id})}catch(e){if(!quiet){const b=el('div','empty');b.append(el('p','',why(e)),btn('btn','Voltar',closeChat));$('right').replaceChildren(b)}return}
+ if(openId!==id)return;const c=d.contact,old=$('right').querySelector('textarea'),focus=old&&document.activeElement===old&&[old.selectionStart,old.selectionEnd],oldBox=$('right').querySelector('.msgs'),stick=!quiet||!oldBox||oldBox.scrollHeight-oldBox.scrollTop-oldBox.clientHeight<80,keep=oldBox?.scrollTop;
+ const chat=el('div','chat'),head=el('div','head'),name=el('div','who'),back=btn('back','←',closeChat);back.setAttribute('aria-label','Voltar para as conversas');
+ name.append(el('b','',who(c)),el('small','',c.username?'@'+c.username:'Instagram'));head.append(back,avatar(c),name);
+ if(c.waiting)head.append(btn('btn light','✓ Resolvido',async e=>{e.target.disabled=true;try{await post({action:'done',contact:id});await loadList();await openChat(id,true)}catch(x){e.target.disabled=false;say(out,'err',why(x))}}));
+ const msgs=el('div','msgs');let day='';
+ for(const m of d.messages){const k=dayName(m.created_at);if(k!==day)msgs.append(el('div','day',day=k));const b=el('div','bub '+m.direction);linkify(b,m.body||FILE[m.attachment]||'📎 Anexo');if(m.attachment)b.append(el('small','','Abra no app do Instagram para ver'));b.append(el('small','',(m.direction==='out'?(m.actor||'Pelo Instagram')+' · ':'')+hm(m.created_at)));msgs.append(b)}
+ const out=el('div');out.setAttribute('role','status');if(c.auto_error)say(out,'err','A resposta automática falhou. '+c.auto_error);
+ chat.append(head,msgs,out);
+ const left=c.last_in_at+d.windowMs-d.now;
+ if(left<=0)chat.append(el('div','msg warn',ERR.PRAZO_24H));else{
+  const h=Math.floor(left/36e5),pause=c.human_at+d.humanPauseMs-d.now;
+  chat.append(el('div','note','⏱ '+(h?h+' h':'Menos de 1 h')+' para responder'+(pause>0?' · robô em pausa nesta conversa':'')));
+  const w=el('div','write'),t=el('textarea');t.rows=1;t.placeholder='Mensagem';t.setAttribute('aria-label','Mensagem');t.value=drafts[id]||'';
+  const grow=()=>{t.style.height='auto';t.style.height=Math.min(t.scrollHeight,140)+'px'};t.oninput=()=>{drafts[id]=t.value;grow()};
+  const send=btn('btn green','Enviar',async()=>{const text=t.value.trim();if(!text||sending)return;sending=true;send.disabled=true;say(out,'warn','Enviando…');
+   try{const r=await post({action:'send',contact:id,text});drafts[id]='';t.value='';if(r.saved)out.replaceChildren();else say(out,'warn','Enviada, mas não ficou no histórico.');await loadList().catch(oops);if(openId===id)await openChat(id,true)}catch(e){say(out,'err',why(e))}sending=false;send.disabled=false});
+  t.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&matchMedia('(min-width:851px)').matches){e.preventDefault();send.click()}};
+  w.append(t,send);chat.append(w);setTimeout(grow,0);
+ }
+ $('right').replaceChildren(chat);if(focus){const t=chat.querySelector('textarea');if(t){t.focus();t.setSelectionRange(...focus)}}msgs.scrollTop=stick?msgs.scrollHeight:keep;
+ if(c.unread){post({action:'read',contact:id}).catch(()=>{});const i=items.find(x=>x.contact_id===id);if(i)i.unread=0;paintList()}
+}
+// Looks for news every 12 s, only with the inbox visible (1 database row when nothing changed).
+async function tick(){if(document.hidden||$('inbox').hidden||sending||!version)return;try{const d=await get({view:'list',filter,since:version});if(d.unchanged||sending)return;items=d.contacts;more=d.more;version=d.version;robot(d.auto);paintList();if(openId)await openChat(openId,true)}catch{}}
+setInterval(tick,12000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;document.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x===b));loadList().catch(oops)});
+
+const sw=(on,label,f)=>{const b=btn('sw',null,f);b.setAttribute('role','switch');b.setAttribute('aria-checked',!!on);b.setAttribute('aria-label',label);return b};
+async function loadRules(){
+ let d;try{d=await get({view:'rules'});oops()}catch(e){oops(e);return}
+ const box=$('rules'),act=async b=>{try{await post(b);await loadRules()}catch(e){oops(e);scrollTo(0,0)}};
+ const main=el('div','card'),r=el('div','row'),tx=el('div','grow');tx.append(el('h2','','🤖 Robô '+(d.auto?'ligado':'desligado')),el('p','muted','Responde sozinho quando a mensagem tem uma palavra-chave. Fica quieto por 12 h depois que alguém da equipe responde e não repete a mesma resposta para a pessoa em 24 h.'));
+ r.append(tx);if(d.admin)r.append(sw(d.auto,'Ligar o robô',()=>{if(d.auto||confirm('Ligar o robô? Ele passa a responder clientes de verdade na hora.'))act({action:'auto',on:!d.auto})}));main.append(r);
+ const sim=el('div','card'),inp=el('input'),res=el('div');inp.placeholder='Ex.: quero mais informações';inp.setAttribute('aria-label','Mensagem de teste');res.setAttribute('role','status');
+ const test=async()=>{if(!inp.value.trim())return;try{const s=await post({action:'simulate',text:inp.value});if(!s.title)return say(res,'warn','Nenhuma palavra-chave encontrada. O robô não responderia e a conversa ficaria para a equipe.');say(res,'ok','Responderia com: '+s.title+(s.parts.length>1?' ('+s.parts.length+' mensagens)':''));const p=el('div','prev');for(const x of s.parts){const b=el('div','bub out');linkify(b,x);p.append(b)}res.append(p)}catch(e){say(res,'err',why(e))}};
+ inp.onkeydown=e=>{if(e.key==='Enter')test()};const sr=el('div','row'),g=el('div','grow');g.append(inp);sr.append(g,btn('btn','Testar',test));sim.append(el('h2','','Testar sem enviar'),el('p','muted','Escreva como um cliente escreveria.'),sr,res);
+ const cards=d.rules.map((x,i)=>{
+  const c=el('div','card'),h=el('div','row'),t=el('div','grow');t.append(el('h2','',(i+1)+'. '+x.title),el('p','muted',(x.enabled?'Ativa':'Desativada')+' · usada '+x.uses+(x.uses===1?' vez':' vezes')));h.append(t);if(d.admin)h.append(sw(x.enabled,'Ativar '+x.title,()=>act({action:'rule_save',...x,enabled:!x.enabled})));
+  const k=el('div','kw');x.keywords.split(', ').forEach(w=>k.append(el('span','',w)));const p=el('details');p.append(el('summary','','Ver resposta'));const pv=el('div','prev'),b=el('div','bub out');linkify(b,x.reply);pv.append(b);p.append(pv);c.append(h,k,p);
+  if(d.admin){const a=el('div','row');a.style.marginTop='10px';a.append(btn('btn light','Editar',()=>c.replaceWith(form(x))));if(i)a.append(btn('btn light','↑ Subir',()=>act({action:'rule_up',id:x.id})));a.append(btn('btn del','Excluir',()=>{if(confirm('Excluir a resposta “'+x.title+'”?'))act({action:'rule_delete',id:x.id})}));c.append(a)}
+  return c});
+ box.replaceChildren(main,sim,el('p','muted','Se a mensagem tiver palavras de mais de uma resposta, vale a que está mais acima.'),...cards);
+ if(d.admin){const add=btn('btn green','+ Nova resposta',()=>{const f=form({title:'',keywords:'',reply:'',enabled:1});add.replaceWith(f);f.querySelector('input').focus()});box.append(add)}
+}
+function form(x){
+ const c=el('div','card'),f=(l,n,ph,cls)=>{const w=el('label','',l),i=el(n);i.placeholder=ph;if(cls)i.className=cls;w.append(i);c.append(w);return i};c.append(el('h2','',x.id?'Editar resposta':'Nova resposta automática'));
+ const t=f('1. Nome (só a equipe vê)','input','Ex.: Horários'),k=f('2. Palavras-chave, separadas por vírgula','textarea','Ex.: horário, grade, que horas'),r=f('3. Resposta que o cliente recebe','textarea','Escreva a mensagem','big');t.value=x.title;k.value=x.keywords;r.value=x.reply;
+ const s=el('p','muted'),size=()=>{const n=new TextEncoder().encode(r.value).length;s.textContent=n>1000?'Texto longo: vai em mais de uma mensagem.':'Cabe em uma mensagem.'};r.oninput=size;size();
+ const out=el('div'),a=el('div','row'),save=btn('btn green','Salvar',async()=>{save.disabled=true;try{await post({action:'rule_save',id:x.id,title:t.value,keywords:k.value,reply:r.value,enabled:!!x.enabled});await loadRules()}catch(e){say(out,'err',why(e));save.disabled=false}});
+ a.style.marginTop='10px';a.append(save,btn('btn light','Cancelar',loadRules));c.append(s,el('p','muted','Acentos e maiúsculas não fazem diferença. “aula” também vale para “aulas”.'),out,a);return c;
+}
+async function loadSetup(){try{const d=await get({view:'setup'}),b=[];for(const [k,v] of [['IG_BIKE_TOKEN',d.secrets.token],['IG_APP_SECRET',d.secrets.app],['IG_VERIFY_TOKEN',d.secrets.verify]]){const p=el('p');p.append((v?'✅ ':'⬜ '),el('code','',k));b.push(p)}const f=t=>dayName(t)+', '+hm(t);b.push(el('div','msg '+(d.receivedAt?'ok':'warn'),d.receivedAt?'Última entrega da Meta: '+f(d.receivedAt):'Nenhuma entrega da Meta ainda.'));if(d.rejectedAt>(d.receivedAt||0))b.push(el('div','msg err','Entrega recusada: '+f(d.rejectedAt)+'. Confira a chave secreta do app.'));$('keys').replaceChildren(...b);oops()}catch(e){oops(e)}}
+for(const [id,ok] of [['check',d=>'Conectado a @'+d.username+' ✓'],['subscribe',()=>'Recebimento ligado ✓']])$(id).onclick=async()=>{$(id).disabled=true;say($('conn'),'warn','Aguarde…');try{say($('conn'),'ok',ok(await post({action:id})))}catch(e){say($('conn'),'err',why(e))}$(id).disabled=false};
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>{x.setAttribute('aria-selected',x===b);$(x.dataset.tab).hidden=x!==b});({inbox:()=>loadList().catch(oops),rules:loadRules,setup:loadSetup})[b.dataset.tab]()});
+loadList().catch(e=>{oops(e);$('list').replaceChildren(el('p','empty','Não foi possível carregar.'))});
 })();
 </script>
 </body>

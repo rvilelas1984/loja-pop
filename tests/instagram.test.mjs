@@ -2,51 +2,110 @@
 import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
 import {instagramWebhook,instagramAdmin,signBody,resetInstagramForTests,BIKE_ID,GRAPH} from '../lib/instagram.mjs';
+import {matchRule,splitReply,keywordList,SEED_RULES} from '../lib/instagram-rules.mjs';
 const sql=new DatabaseSync(':memory:');
-const stmt=(q,a=[])=>({bind:(...v)=>stmt(q,v),first:async()=>sql.prepare(q).get(...a)||null,all:async()=>({results:sql.prepare(q).all(...a)}),run:async()=>sql.prepare(q).run(...a)});
+const stmt=(q,a=[])=>({bind:(...v)=>stmt(q,v),first:async()=>sql.prepare(q).get(...a)||null,all:async()=>({results:sql.prepare(q).all(...a)}),run:async()=>({meta:{changes:Number(sql.prepare(q).run(...a).changes)}})});
 const env={DB:{prepare:q=>stmt(q)},IG_BIKE_TOKEN:'TOKEN-X',IG_APP_SECRET:'app',IG_VERIFY_TOKEN:'verify'};
 resetInstagramForTests();
 const U='https://w.test/instagram/webhook',now=Date.parse('2027-01-01T15:00:00Z'),H=3600000;
-const count=()=>sql.prepare('SELECT COUNT(*) n FROM club_instagram_messages').get().n;
-const post=async(data,secret='app',t=now)=>{const b=new TextEncoder().encode(JSON.stringify(data));return instagramWebhook(env,new Request(U,{method:'POST',body:b,headers:{'x-hub-signature-256':await signBody(secret,b)}}),t)};
+const ADM={role:'admin',name:'Ana'},REC={role:'reception',name:'Bia'};
+const one=(q,...a)=>{const r=sql.prepare(q).get(...a);return r&&{...r}},count=()=>one('SELECT COUNT(*) n FROM club_instagram_messages').n;
+let calls=[],reply=null,seq=0;
+const meta=async(u,o)=>{calls.push([u,o]);if(reply)return reply(u,o);return Response.json(u.endsWith('/messages')?{message_id:'api'+(++seq)}:u.includes('name,username')?{name:'Maria Souza',username:'maria.s'}:u.includes('fields')?{username:'studiobikepop'}:{success:true})};
+const sends=()=>calls.filter(c=>c[0].endsWith('/messages')).map(c=>JSON.parse(c[1].body).message.text);
+const post=async(data,t=now,secret='app')=>{const b=new TextEncoder().encode(JSON.stringify(data)),wait=[];
+ const r=await instagramWebhook(env,new Request(U,{method:'POST',body:b,headers:{'x-hub-signature-256':await signBody(secret,b)}}),{waitUntil:p=>wait.push(p)},t,meta);await Promise.all(wait);return r};
 const event=(mid,from,to,at,message)=>({object:'instagram',entry:[{id:BIKE_ID,messaging:[{sender:{id:from},recipient:{id:to},timestamp:at,message:{mid,...message}}]}]});
+const say=(mid,from,text,t=now)=>post(event(mid,from,BIKE_ID,t,{text}),t),echo=(mid,to,text,t=now)=>post(event(mid,BIKE_ID,to,t,{text,is_echo:true}),t);
+const get=(q={},who=ADM,t=now)=>instagramAdmin(env,'GET',q,who,t,meta),act=(i,who=ADM,t=now)=>instagramAdmin(env,'POST',i,who,t,meta);
 
-let r=await instagramWebhook(env,new Request(U+'?hub.mode=subscribe&hub.verify_token=verify&hub.challenge=123'));
+// Keywords and splitting.
+const R=[{id:1,keywords:'experimental, mais informações'},{id:2,keywords:'oi, aula'}];
+assert.equal(matchRule('Quero MAIS INFORMACOES!!',R).id,1);assert.equal(matchRule('tem aulas amanhã?',R).id,2);
+assert.equal(matchRule('a oitava',R),null);assert.equal(matchRule('Oi, aula experimental',R).id,1,'the first rule wins');
+assert.equal(matchRule('🔥',R),null);assert.deepEqual(keywordList('Aula, aulá ;x\n Plano'),['Aula','Plano']);
+assert.equal(splitReply(SEED_RULES[0].reply,1000).length,1,'the first answer fits one message');
+const long=SEED_RULES[0].reply+'\n\n'+SEED_RULES[0].reply,parts=splitReply(long,1000);
+assert.ok(parts.length===2&&parts.every(p=>new TextEncoder().encode(p).length<=1000));
+assert.equal(parts.join('').replace(/\s/g,''),long.replace(/\s/g,''),'nothing is lost');
+assert.ok(splitReply('é'.repeat(1700),1000).every(p=>new TextEncoder().encode(p).length<=1000));
+
+// Upgrade from the connection test: existing messages become conversations and the doubled reply is removed.
+sql.exec(`CREATE TABLE club_instagram_messages(mid TEXT PRIMARY KEY,contact_id TEXT NOT NULL,direction TEXT NOT NULL,body TEXT,attachment TEXT,actor TEXT,created_at INTEGER NOT NULL);
+ INSERT INTO club_instagram_messages VALUES('o1','11','in','Bom dia',NULL,NULL,${now-5000}),('o2','11','out','Bem',NULL,'Administrador',${now-4000}),('o3','11','out','Bem',NULL,NULL,${now-3000}),('o4','12','in','Tem aula amanhã',NULL,NULL,${now-2000})`);
+let r=await get();
+assert.deepEqual(r.body.contacts.map(c=>[c.contact_id,c.last_text,c.waiting,c.unread]),[['12','Tem aula amanhã',1,1],['11','Bem',0,0]]);
+assert.equal(count(),3);assert.equal(r.body.auto,false,'auto-replies start switched off');
+
+// Webhook check and signature.
+r=await instagramWebhook(env,new Request(U+'?hub.mode=subscribe&hub.verify_token=verify&hub.challenge=123'));
 assert.deepEqual([r.status,await r.text()],[200,'123']);
 assert.equal((await instagramWebhook(env,new Request(U+'?hub.mode=subscribe&hub.verify_token=no&hub.challenge=1'))).status,403);
-assert.equal((await instagramWebhook({...env,IG_VERIFY_TOKEN:undefined},new Request(U+'?hub.mode=subscribe&hub.verify_token=&hub.challenge=1'))).status,403,'missing secret never verifies');
+assert.equal((await instagramWebhook({...env,IG_VERIFY_TOKEN:undefined},new Request(U+'?hub.mode=subscribe&hub.verify_token=&hub.challenge=1'))).status,403);
+assert.equal((await post(event('x','55',BIKE_ID,now,{text:'oi'}),now,'wrong')).status,401);assert.equal(count(),3);
+assert.equal((await get({view:'setup'})).body.rejectedAt,now);
 
-assert.equal((await post(event('a','55',BIKE_ID,now,{text:'oi'}),'wrong')).status,401);
-assert.equal(count(),0);
-assert.equal((await instagramAdmin(env,'GET',{},'',now)).body.rejectedAt,now);
-assert.equal((await post(event('a','55',BIKE_ID,now-H,{text:'Quanto custa?'}))).status,200);
-await post(event('a','55',BIKE_ID,now-H,{text:'Quanto custa?'}));assert.equal(count(),1,'a repeated delivery is stored once');
-await post(event('b','66',BIKE_ID,now-25*H,{text:'antiga'}));
-await post(event('c','66','999',now,{text:'outra conta'}));assert.equal(count(),2,'another account is ignored');
+// Receiving: once per message, other accounts ignored, unsent messages removed, name loaded.
+await say('a','55','aula experimental');assert.equal(sends().length,0,'switched off: no reply');
+assert.equal(one("SELECT username FROM club_instagram_contacts WHERE contact_id='55'").username,'maria.s');
+await say('a','55','aula experimental');assert.equal(one("SELECT unread FROM club_instagram_contacts WHERE contact_id='55'").unread,1);
+await post(event('c','66','999',now,{text:'outra conta'}));assert.equal(count(),4);
 await post({object:'instagram',entry:[{changes:[{field:'messages',value:{sender:{id:'77'},recipient:{id:BIKE_ID},timestamp:String(now/1000),message:{mid:'d',attachments:[{type:'image'}]}}}]}]});
-assert.deepEqual({...sql.prepare("SELECT attachment,created_at FROM club_instagram_messages WHERE mid='d'").get()},{attachment:'image',created_at:now});
-await post(event('d','77',BIKE_ID,now,{is_deleted:true}));assert.equal(count(),2,'an unsent message is removed');
+assert.equal(one("SELECT last_text FROM club_instagram_contacts WHERE contact_id='77'").last_text,'📷 Foto');
+await post(event('d','77',BIKE_ID,now,{is_deleted:true}));assert.equal(one("SELECT last_text FROM club_instagram_contacts WHERE contact_id='77'").last_text,'Mensagem apagada');
 
-const calls=[],good=async(u,o)=>{calls.push([u,o]);return Response.json(u.endsWith('/messages')?{message_id:'out1'}:u.includes('fields')?{username:'studiobikepop'}:{success:true})};
-const act=(i,f=good,t=now)=>instagramAdmin(env,'POST',i,'Ana',t,f);
-assert.equal((await act({action:'check'})).body.username,'studiobikepop');
-assert.equal((await act({action:'subscribe'})).status,200);
-assert.equal(calls[1][0],`${GRAPH}/${BIKE_ID}/subscribed_apps`);
-calls.length=0;
-assert.equal((await act({action:'send',contact:'66',text:'oi'})).body.error,'PRAZO_24H');
+// Idle inbox check is cheap; list filter.
+const v=(await get()).body.version;assert.equal((await get({since:String(v)})).body.unchanged,true);
+assert.deepEqual((await get({filter:'waiting'})).body.contacts.map(c=>c.contact_id).sort(),['12','55','77']);
+
+// Auto-reply.
+await act({action:'auto',on:true});calls=[];
+await say('b1','80','Quero mais informações',now+1000);
+assert.equal(sends().length,1);assert.deepEqual(one("SELECT waiting,last_dir,human_at FROM club_instagram_contacts WHERE contact_id='80'"),{waiting:1,last_dir:'out',human_at:0});
+await echo('meta-id','80',sends()[0],now+2000);
+assert.equal(one("SELECT COUNT(*) n FROM club_instagram_messages WHERE contact_id='80'").n,2,'the echo is not stored twice');
+assert.equal(one("SELECT human_at FROM club_instagram_contacts WHERE contact_id='80'").human_at,0,'our own echo is not a person');
+calls=[];await say('b1','80','Quero mais informações',now+1000);await say('b2','80','experimental',now+3000);assert.equal(sends().length,0,'no repeat in 24 h');
+await say('b3','80','experimental',now+25*H);assert.equal(sends().length,1,'again after 24 h');
+calls=[];await say('b4','81','bom dia');assert.equal(sends().length,0,'no keyword');
+await post(event('b5','82',BIKE_ID,now-2*H,{text:'experimental'}));assert.equal(sends().length,0,'late delivery');
+// A person replying from the Instagram app pauses the robot for 12 h.
+await echo('h1','83','Oi, sou a Bia',now);await say('b6','83','experimental',now+H);assert.equal(sends().length,0);
+await say('b7','83','experimental',now+13*H);assert.equal(sends().length,1);
+// Echo arriving before the send returns is still ours.
+calls=[];reply=async(u,o)=>{if(u.endsWith('/messages')){await echo('early'+(++seq),'84',JSON.parse(o.body).message.text,now);return Response.json({message_id:'api'+seq})}return Response.json({})};
+await say('b8','84','experimental');
+assert.deepEqual(one("SELECT (SELECT COUNT(*) FROM club_instagram_messages WHERE contact_id='84') n,human_at h FROM club_instagram_contacts WHERE contact_id='84'"),{n:2,h:0});
+// Refused by Meta: shown in the conversation, and a next message may try again.
+reply=async()=>Response.json({error:{message:'Sem permissão',code:10}},{status:400});
+await say('b9','85','experimental');assert.match((await get({view:'chat',contact:'85'})).body.contact.auto_error,/Sem permissão \(código 10\)/);
+reply=null;calls=[];await say('b10','85','experimental');assert.equal(sends().length,1);
+
+// Manual reply.
+calls=[];
 assert.equal((await act({action:'send',contact:'88',text:'oi'})).body.error,'SEM_MENSAGEM_RECEBIDA');
+assert.equal((await act({action:'send',contact:'55',text:'oi'},ADM,now+25*H)).body.error,'PRAZO_24H');
 assert.equal((await act({action:'send',contact:'55/x',text:'oi'})).body.error,'CONTATO_INVALIDO');
 assert.equal((await act({action:'send',contact:'55',text:'é'.repeat(501)})).body.error,'MENSAGEM_LONGA');
 assert.equal(calls.length,0,'nothing blocked reaches Meta');
-assert.equal((await act({action:'send',contact:'55',text:' Olá! '})).body.saved,true);
-assert.deepEqual(JSON.parse(calls[0][1].body),{recipient:{id:'55'},message:{text:'Olá!'}});
-await post(event('out1',BIKE_ID,'55',now,{text:'Olá!',is_echo:true}));
-assert.equal(count(),3);assert.equal(sql.prepare("SELECT actor FROM club_instagram_messages WHERE mid='out1'").get().actor,'Ana','the echo keeps who replied');
-r=await act({action:'send',contact:'55',text:'x'},async()=>Response.json({error:{message:'Sem permissão',code:10}},{status:400}));
-assert.deepEqual([r.status,r.body.error,r.body.detail],[502,'META_RECUSOU','Sem permissão (código 10)']);
-assert.equal((await act({action:'send',contact:'55',text:'x'},async()=>{throw new Error('timeout')})).body.error,'ENVIO_INCERTO');
-const page=await instagramAdmin(env,'GET',{},'',now);
-assert.ok(!JSON.stringify(page).includes('TOKEN-X'));assert.equal(page.body.messages.length,3);
-assert.equal((await instagramAdmin({...env,IG_BIKE_TOKEN:''},'POST',{action:'check'},'',now,good)).body.error,'FALTA_TOKEN');
-await instagramAdmin(env,'GET',{},'',now+91*24*H);assert.equal(count(),0,'old messages are purged');
+assert.equal((await act({action:'send',contact:'55',text:' Olá! '},REC)).body.saved,true);assert.deepEqual(sends(),['Olá!']);
+assert.deepEqual(one("SELECT waiting,unread FROM club_instagram_contacts WHERE contact_id='55'"),{waiting:0,unread:0});
+assert.equal((await get({view:'chat',contact:'55'},REC)).body.messages.at(-1).actor,'Bia');
+reply=async()=>{throw new Error('timeout')};assert.equal((await act({action:'send',contact:'55',text:'x'})).body.error,'ENVIO_INCERTO');reply=null;
+await act({action:'done',contact:'12'});assert.equal(one("SELECT waiting FROM club_instagram_contacts WHERE contact_id='12'").waiting,0);
+
+// Rules: only the admin changes them.
+assert.equal((await act({action:'auto',on:true},REC)).status,403);assert.equal((await act({action:'rule_save',title:'x',keywords:'aa',reply:'y'},REC)).status,403);assert.equal((await get({view:'setup'},REC)).status,403);
+assert.equal((await act({action:'rule_save',title:'Horários',keywords:' , ',reply:'y'})).body.error,'PALAVRAS_INVALIDAS');
+await act({action:'rule_save',title:'Horários',keywords:'horário, grade',reply:'Veja a grade',enabled:true});
+const rules=(await get({view:'rules'})).body.rules;assert.equal(rules.length,4);
+await act({action:'rule_up',id:rules[3].id});assert.equal((await get({view:'rules'})).body.rules[2].title,'Horários');
+assert.equal((await act({action:'simulate',text:'quais os horarios?'})).body.title,'Horários');
+await act({action:'rule_delete',id:rules[3].id});assert.equal((await act({action:'simulate',text:'quais os horarios?'})).body.title,null);
+calls=[];assert.equal((await act({action:'check'})).body.username,'studiobikepop');assert.equal((await act({action:'subscribe'})).status,200);assert.equal(calls[1][0],`${GRAPH}/${BIKE_ID}/subscribed_apps`);
+assert.equal((await instagramAdmin({...env,IG_BIKE_TOKEN:''},'POST',{action:'check'},ADM,now,meta)).body.error,'FALTA_TOKEN');
+await get({},ADM,now+95*24*H);assert.equal(count(),0,'old messages are purged');
+// Every list and conversation query uses an index.
+for(const q of ["SELECT * FROM club_instagram_contacts WHERE waiting=1 AND last_at<9 ORDER BY last_at DESC LIMIT 40","SELECT * FROM club_instagram_contacts WHERE last_at<9 ORDER BY last_at DESC LIMIT 40","SELECT * FROM club_instagram_messages WHERE contact_id='1' ORDER BY created_at DESC LIMIT 60"])
+ assert.ok(sql.prepare('EXPLAIN QUERY PLAN '+q).all().every(x=>/SEARCH .*INDEX/.test(x.detail)),q);
 console.log('instagram ok');
