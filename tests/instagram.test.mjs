@@ -222,6 +222,7 @@ reply=u=>u.endsWith('/messages')?Response.json({recipient_id:'705',message_id:'c
 calls=[];await cm('k11','706','eu quero',now,{parent_id:'k4'});assert.equal(posts().length,1,'no public answer inside a thread');
 reply=u=>u.includes('fields=text')?Response.json({text:'eu quero'}):Response.json({recipient_id:'707',message_id:'cm7'});await cm('k12','707',undefined);assert.equal(cst('k12').status,'sent');reply=null;
 // Rules, test without sending, expiry and connection.
+for(const [t,hit] of [['AULA EXPERIMENTAL',1],['Aula experimental 🔥',1],['experimental',1],['quero fazer aula experimental!',1],['Eu quero',1],['#aulaexperimental',1],['que aula top!',0],['🔥🔥',0]])assert.equal(!!(await act({action:'comment_simulate',text:t})).body.rule,!!hit,t);
 const cr=(await get({view:'comments'})).body.rules[0];for(const [x,e] of [[{title:''},'FALTA_TITULO'],[{keywords:''},'PALAVRAS_INVALIDAS'],[{reply:'é'.repeat(500)},'DIRECT_INVALIDO'],[{buttons:'x'.repeat(21)},'BOTOES_INVALIDOS'],[{public_reply:'x'.repeat(301)},'PUBLICA_INVALIDA']])assert.equal((await act({action:'comment_save',...cr,...x})).body.error,e);
 assert.equal((await act({action:'comment_simulate',text:'quero experimentar'})).body.rule.title,'Aula experimental');assert.equal((await act({action:'comment_simulate',text:'eu quero'},ADM,Date.parse('2027-02-01T12:00:00Z'))).body.rule,null);
 await act({action:'comment_save',...cr,id:0,title:'Outra',keywords:'bike'});assert.equal((await get({view:'comments'})).body.rules.length,2);
