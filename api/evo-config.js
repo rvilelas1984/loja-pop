@@ -24,7 +24,7 @@ export default async function handler(req,res){
  const user=adminSession(req),perms=user?.permissions||[];if(!user||!user.units?.includes("bike")||user.role!=="admin"&&!(user.role==="reception"&&(perms.includes("*")||perms.includes("/admin-instagram.html"))))return res.status(403).json({ok:false,error:"NAO_AUTORIZADO"});
  const qs=new URLSearchParams();for(const k of ["view","contact","filter","before","since"])if(req.query[k])qs.set(k,String(req.query[k]).slice(0,40));
  const signed=proxyAuth(req,"bike","instagram");if(!signed)return res.status(503).json({ok:false,error:"ASSINATURA_INDISPONIVEL"});
- try{const r=await fetch(WORKER+"/admin/instagram?"+qs,{method:req.method,headers:{"x-clubpop-proxy-auth":signed,"Content-Type":"application/json"},...(req.method==="POST"?{body:JSON.stringify(req.body||{})}:{}),cache:"no-store",signal:AbortSignal.timeout(20000)});res.setHeader("Cache-Control","no-store");return res.status(r.status).send(await r.text())}catch{return res.status(502).json({ok:false,error:"WORKER_INDISPONIVEL"})}
+ try{const r=await fetch(WORKER+"/admin/instagram?"+qs,{method:req.method,headers:{"x-clubpop-proxy-auth":signed,"Content-Type":"application/json"},...(req.method==="POST"?{body:JSON.stringify(req.body||{})}:{}),cache:"no-store",signal:AbortSignal.timeout(50000)});res.setHeader("Cache-Control","no-store");return res.status(r.status).send(await r.text())}catch{return res.status(502).json({ok:false,error:"WORKER_INDISPONIVEL"})}
  }
  if(req.query.route==="checkin-stars"){
  const unit=String(req.query.unit||"");const user=adminSession(req);

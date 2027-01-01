@@ -5705,7 +5705,7 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
         const actor=await verifyProxyAuth(request,env,"bike","instagram"),perms=Array.isArray(actor?.permissions)?actor.permissions:[];
         if(!(actor?.role==="admin"||actor?.role==="reception"&&(perms.includes("*")||perms.includes("/admin-instagram.html"))))return json({ok:false,error:"NAO_AUTORIZADO"},403);
         const name=new TextDecoder().decode(Uint8Array.from(String(actor.name||""),c=>c.charCodeAt(0)));
-        const r=await instagramAdmin(env,request.method,request.method==="POST"?await request.json().catch(()=>({})):Object.fromEntries(url.searchParams),{role:actor.role,name});return json(r.body,r.status);
+        const job=instagramAdmin(env,request.method,request.method==="POST"?await request.json().catch(()=>({})):Object.fromEntries(url.searchParams),{role:actor.role,name});ctx.waitUntil(job.catch(()=>{}));const r=await job;return json(r.body,r.status);
       }
       // EVO webhook (test phase): only stores what EVO sends; no EVO request is made here.
       { const m=url.pathname.match(/^\/evo\/webhook\/(bike|gym)$/); if(m&&request.method==="POST"){const r=await handleEvoWebhook(env.DB,m[1],request);return json(r.body,r.status);} }

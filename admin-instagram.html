@@ -18,8 +18,8 @@ body main.ig{max-width:1240px!important;margin:0 auto!important;padding:14px!imp
 .box{display:grid;grid-template-columns:340px 1fr;height:calc(100dvh - 190px);min-height:460px;background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .left{display:flex;flex-direction:column;border-right:1px solid var(--line);min-height:0}
 .filters{display:flex;gap:8px;padding:10px;border-bottom:1px solid var(--line);align-items:center}
-.chip{border:0;border-radius:99px;min-height:36px;padding:0 14px;background:#eef1f3;font-weight:700;color:var(--muted)}.chip[aria-pressed=true]{background:var(--green-soft);color:var(--green)}
-.robot{margin-left:auto;font-size:12px;font-weight:800;color:var(--muted)}.robot.on{color:var(--green)}
+.chip{white-space:nowrap;border:0;border-radius:99px;min-height:36px;padding:0 14px;background:#eef1f3;font-weight:700;color:var(--muted)}.chip[aria-pressed=true]{background:var(--green-soft);color:var(--green)}
+.robot{margin-left:auto;text-align:right;line-height:1.2;font-size:11px;font-weight:800;color:var(--muted)}.robot.on{color:var(--green)}
 .list{overflow-y:auto;flex:1}.conv{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid #f0f2f4;background:#fff;padding:11px 12px;min-height:70px}.conv:hover{background:#f6f8f9}.conv[aria-current=true]{background:#e9eef1}
 .av{flex:0 0 46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:900;font-size:18px;background:linear-gradient(135deg,#7b4fd0,#0a8a9b)}
 .mid{flex:1}.mid b,.mid span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mid span{color:var(--muted);font-size:13px}.conv.new .mid span{color:var(--ink);font-weight:700}
@@ -41,18 +41,29 @@ body main.ig{max-width:1240px!important;margin:0 auto!important;padding:14px!imp
 .card label{display:block;font-weight:800;font-size:13px!important;margin-top:12px}.ig .card input,.ig .card textarea{width:100%;border:1px solid #ccd3d8;border-radius:10px;padding:10px 12px!important;font-size:16px!important;margin-top:4px;min-height:44px!important}.ig .card textarea.big{min-height:220px!important}
 .prev{background:#efe9e1;border-radius:12px;padding:10px;margin-top:10px;display:grid;gap:6px}.prev .bub{max-width:100%;justify-self:end}
 code{background:#eef1f3;border-radius:6px;padding:2px 6px;overflow-wrap:anywhere}
-@media(min-width:851px){body main.ig{padding-top:72px!important}.box{height:calc(100dvh - 150px)}}
-@media(max-width:850px){.box{grid-template-columns:1fr;height:auto;min-height:0}.left{border:0}.list{overflow:visible}.right{display:none}body.open .right{display:flex;position:fixed;inset:0;height:100dvh;z-index:900}body.open{overflow:hidden}.back{display:block}body main.ig{padding-bottom:40px!important}}
+body .cp-unit-context{display:none!important}
+.find{padding:8px 10px 0}.ig .find input{width:100%;border:0;background:#eef1f3;border-radius:99px;min-height:42px!important;padding:0 16px!important;font-size:16px!important}
+.tabs button{position:relative}.n{display:inline-grid;place-items:center;min-width:19px;height:19px;border-radius:99px;background:#c2410c;color:#fff;font-size:11px;padding:0 5px;margin-left:5px}.ti{display:none}
+.popy{background:#f6f0ff;border-top:1px solid #e0d2f7;padding:10px 12px;color:#3d2466;max-height:42%;overflow-y:auto;flex:none}.popy p{margin:4px 0 8px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}.popy .muted{white-space:pre-wrap}.popy .btn{min-height:40px}.btn.pop{background:#6b3fc4;color:#fff}
+.sendb{width:46px;height:46px;border-radius:50%!important;padding:0;font-size:19px!important;flex:none}
+.card.ask{border-left:5px solid #c2410c}.card.teach{border-left:5px solid #6b3fc4}.card.old{background:var(--amber-soft)}.know p{white-space:pre-wrap;overflow-wrap:anywhere}.bar{height:8px;border-radius:9px;background:#eef1f3;overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;background:#6b3fc4}
+@media(min-width:851px){.box{height:calc(100dvh - 92px)}}
+@media(max-width:850px){.box{grid-template-columns:1fr;height:auto;min-height:0;border:0;border-radius:0;margin:0 -14px}.left{border:0}.list{overflow:visible}.right{display:none}body.open .right{display:flex;position:fixed;left:0;right:0;top:var(--top,0px);height:var(--vh,100dvh);z-index:900}body.open{overflow:hidden}.back{display:block}
+body.cp-admin-ready{padding-top:68px!important;background:#fff}body main.ig{padding:10px 14px calc(84px + env(safe-area-inset-bottom))!important}body .ig .card{box-shadow:0 1px 3px #0001}
+.top{margin:2px 0 6px}.tabs{position:fixed;left:0;right:0;bottom:0;z-index:500;max-width:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:6px 6px calc(6px + env(safe-area-inset-bottom));display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
+.ig .tabs button{font-size:12px!important;min-height:52px;padding:0 2px}.tabs .ti{display:block;font-size:20px;line-height:1.2}.tabs [aria-selected=true]{background:var(--green-soft);color:var(--green)}.tabs .n{position:absolute;top:2px;left:calc(50% + 6px)}
+.conv{padding:12px 16px;min-height:76px}.av{flex-basis:52px;height:52px}.head{background:#0b5f4b;color:#fff;border:0;padding:6px 10px 6px 2px}.head small{color:#d3eee5}.back{color:#fff}.head .btn.light{border:0}.bub{max-width:84%}}
 </style>
 </head>
 <body>
 <main class="ig" data-cp-plain>
-<div class="top"><h1>Instagram Direct</h1><div class="tabs" role="tablist"><button role="tab" data-tab="inbox" aria-selected="true">Conversas</button><button role="tab" data-tab="rules" aria-selected="false">Respostas automáticas</button><button role="tab" data-tab="setup" aria-selected="false" hidden>Conexão</button></div></div>
+<div class="top"><h1>Instagram Direct</h1><div class="tabs" role="tablist"><button role="tab" data-tab="inbox" aria-selected="true"><span class="ti" aria-hidden="true">💬</span>Conversas</button><button role="tab" data-tab="popy" aria-selected="false" hidden><span class="ti" aria-hidden="true">🧠</span>Popy<span class="n" id="asks" hidden></span></button><button role="tab" data-tab="rules" aria-selected="false"><span class="ti" aria-hidden="true">🤖</span>Automáticas</button><button role="tab" data-tab="setup" aria-selected="false" hidden><span class="ti" aria-hidden="true">🔌</span>Conexão</button></div></div>
 <div id="err" class="msg err" role="alert" hidden></div>
 <section id="inbox"><div class="box">
- <div class="left"><div class="filters"><button class="chip" data-f="" aria-pressed="true">Todas</button><button class="chip" data-f="waiting" aria-pressed="false">Não respondidas</button><span class="robot" id="robot"></span></div><div class="list" id="list"><p class="empty">Carregando…</p></div></div>
+ <div class="left"><div class="find"><input type="search" id="find" placeholder="Buscar por nome ou mensagem" aria-label="Buscar conversa"></div><div class="filters"><button class="chip" data-f="" aria-pressed="true">Todas</button><button class="chip" data-f="waiting" aria-pressed="false">Não respondidas</button><span class="robot" id="robot"></span></div><div class="list" id="list"><p class="empty">Carregando…</p></div></div>
  <div class="right" id="right"><p class="empty">Escolha uma conversa.</p></div>
 </div></section>
+<section id="popy" hidden></section>
 <section id="rules" hidden></section>
 <section id="setup" hidden>
  <div class="card"><h2>Situação da conexão</h2><div id="keys"></div></div>
@@ -63,7 +74,7 @@ code{background:#eef1f3;border-radius:6px;padding:2px 6px;overflow-wrap:anywhere
 <script>
 (()=>{
 const $=id=>document.getElementById(id),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},btn=(c,x,f)=>{const b=el('button',c,x);b.type='button';b.onclick=f;return b};
-const ERR={NAO_AUTORIZADO:'Seu usuário não tem acesso a esta tela na Bike Pop.',FALTA_TOKEN:'Falta o segredo IG_BIKE_TOKEN no Cloudflare.',META_RECUSOU:'A Meta recusou o pedido.',META_SEM_RESPOSTA:'A Meta não respondeu. Tente de novo.',ENVIO_INCERTO:'A Meta não respondeu a tempo. Confira no Instagram se a mensagem chegou antes de enviar de novo.',PRAZO_24H:'Passaram 24 horas da última mensagem da pessoa. A Meta não deixa responder por aqui; use o app do Instagram.',SEM_MENSAGEM_RECEBIDA:'Esta pessoa ainda não mandou mensagem.',MENSAGEM_LONGA:'Mensagem longa demais. Divida em duas.',WORKER_INDISPONIVEL:'Sem resposta do servidor. Se estava enviando, confira no Instagram antes de repetir.',FALTA_TITULO:'Dê um nome para a resposta.',PALAVRAS_INVALIDAS:'Escreva de 1 a 40 palavras-chave, separadas por vírgula.',RESPOSTA_INVALIDA:'Escreva a resposta, com até 3000 letras.',MUITAS_REGRAS:'O limite é de 40 respostas automáticas.'};
+const ERR={NAO_AUTORIZADO:'Seu usuário não tem acesso a esta tela na Bike Pop.',FALTA_TOKEN:'Falta o segredo IG_BIKE_TOKEN no Cloudflare.',META_RECUSOU:'A Meta recusou o pedido.',META_SEM_RESPOSTA:'A Meta não respondeu. Tente de novo.',ENVIO_INCERTO:'A Meta não respondeu a tempo. Confira no Instagram se a mensagem chegou antes de enviar de novo.',PRAZO_24H:'Passaram 24 horas da última mensagem da pessoa. A Meta não deixa responder por aqui; use o app do Instagram.',SEM_MENSAGEM_RECEBIDA:'Esta pessoa ainda não mandou mensagem.',MENSAGEM_LONGA:'Mensagem longa demais. Divida em duas.',WORKER_INDISPONIVEL:'Sem resposta do servidor. Se estava enviando, confira no Instagram antes de repetir.',FALTA_TITULO:'Dê um nome para a resposta.',PALAVRAS_INVALIDAS:'Escreva de 1 a 40 palavras-chave, separadas por vírgula.',RESPOSTA_INVALIDA:'Escreva a resposta, com até 3000 letras.',MUITAS_REGRAS:'O limite é de 40 respostas automáticas.',POPY_SEM_CHAVE:'Falta cadastrar a chave da IA (ANTHROPIC_API_KEY) no Cloudflare.',POPY_DESLIGADA:'A Popy está desligada.',POPY_LIMITE:'A Popy chegou ao limite de gasto do mês.',POPY_CHAVE_RECUSADA:'A chave da IA foi recusada. Confira o segredo ANTHROPIC_API_KEY no Cloudflare.',POPY_OCUPADA:'A IA está ocupada agora. Tente de novo em um minuto.',POPY_SEM_RESPOSTA:'A Popy não conseguiu responder. Tente de novo.',POPY_RECUSOU:'A Popy preferiu não responder a esta conversa. Responda você.',POPY_ERRO:'A IA devolveu um erro.',PERGUNTA_RESOLVIDA:'Esta pergunta já foi resolvida.',CONHECIMENTO_INVALIDO:'Preencha o assunto e a informação, com até 3000 letras.',DATA_INVALIDA:'Data inválida.',LIMITE_INVALIDO:'Escolha um limite de 0 a 500 dólares.',MUITO_CONHECIMENTO:'O limite é de 150 informações. Junte ou apague algumas.',MENSAGEM_VAZIA:'Escreva uma mensagem.'};
 const why=e=>(ERR[e.code]||'Não foi possível concluir. Tente de novo.')+(e.detail?' Detalhe: '+e.detail:'');
 const say=(box,kind,text)=>box.replaceChildren(el('div','msg '+kind,text)),oops=e=>{$('err').hidden=!e;$('err').textContent=e?why(e):''};
 async function call(q,body){let r,d;try{r=await fetch('/api/evo-config?'+new URLSearchParams({route:'instagram',...q}),body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});d=await r.json()}catch{throw {code:'WORKER_INDISPONIVEL'}}if(!d.ok)throw {code:d.error,detail:d.detail};return d}
@@ -71,29 +82,34 @@ const get=q=>call(q),post=b=>call({},b);
 const hm=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),dayKey=t=>new Date(t).toLocaleDateString('pt-BR'),dayName=t=>{const k=dayKey(t);return k===dayKey(Date.now())?'Hoje':k===dayKey(Date.now()-864e5)?'Ontem':k};
 const who=c=>c.name||(c.username?'@'+c.username:'Contato …'+c.contact_id.slice(-4)),avatar=c=>el('div','av',(c.name||c.username||'?').trim().charAt(0).toUpperCase());
 const FILE={image:'📷 Foto',video:'🎬 Vídeo',audio:'🎤 Áudio',share:'🔗 Publicação compartilhada',ig_reel:'🎬 Reel',reel:'🎬 Reel',story_mention:'⭐ Marcou vocês no story'};
-let items=[],more=false,version=0,filter='',openId=null,admin=false,sending=false;const drafts={};
+let items=[],more=false,version=0,filter='',term='',openId=null,admin=false,sending=false;const drafts={},fromPopy={},askedFor={};let thinking=null;
 function linkify(box,text){let i=0;for(const m of text.matchAll(/https?:\/\/[^\s]+/g)){box.append(text.slice(i,m.index));const a=el('a','',m[0]);a.href=m[0];a.target='_blank';a.rel='noopener noreferrer';box.append(a);i=m.index+m[0].length}box.append(text.slice(i))}
 
 function paintList(){
  const n=items.filter(c=>c.unread).length;document.title=(n?'('+n+') ':'')+'Club Pop · Instagram Direct';
- const rows=items.map(c=>{
+ const shown=items.filter(c=>!term||(who(c)+' '+(c.username||'')+' '+(c.last_text||'')).toLowerCase().includes(term));
+ const rows=shown.map(c=>{
   const b=btn('conv'+(c.unread?' new':''),null,()=>openChat(c.contact_id));if(c.contact_id===openId)b.setAttribute('aria-current','true');
   const mid=el('div','mid');mid.append(el('b','',who(c)),el('span','',(c.last_dir==='out'?'↩ ':'')+(c.last_text||'')));
   const end=el('div','end');end.append(el('span','',dayName(c.last_at)==='Hoje'?hm(c.last_at):dayName(c.last_at)));
   if(c.unread)end.append(el('span','badge',c.unread));else if(c.auto_error)end.append(el('span','dot','⚠ falhou'));else if(c.waiting)end.append(el('span','dot',c.last_dir==='out'?'🤖 respondeu':'● esperando'));
   b.append(avatar(c),mid,end);return b});
  if(more)rows.push(btn('btn light','Ver mais antigas',()=>loadList(true).catch(oops)));
- $('list').replaceChildren(...(rows.length?rows:[el('p','empty',filter?'Tudo respondido! 🎉':'Nenhuma conversa ainda.')]));
+ $('list').replaceChildren(...(rows.length?rows:[el('p','empty',term?'Nada encontrado nas conversas carregadas.':filter?'Tudo respondido! 🎉':'Nenhuma conversa ainda.')]));
 }
 async function loadList(older){
  const f=filter,d=await get({view:'list',filter:f,...(older?{before:items.at(-1).last_at}:{})});if(f!==filter)return;
- items=older?items.concat(d.contacts):d.contacts;more=d.more;if(!older)version=d.version;admin=d.admin;oops();
- document.querySelector('[data-tab=setup]').hidden=!admin;robot(d.auto);paintList();
+ items=older?items.concat(d.contacts):d.contacts;more=d.more;if(!older)version=d.version;admin=d.admin;oops();badge(d.asks);
+ for(const t of ['setup','popy'])document.querySelector('[data-tab='+t+']').hidden=!admin;robot(d.auto);paintList();
 }
+const badge=n=>{$('asks').hidden=!n;$('asks').textContent=n||''};
 function robot(on){$('robot').textContent=on?'🤖 Robô ligado':'🤖 Robô desligado';$('robot').classList.toggle('on',on)}
-function closeChat(){openId=null;document.body.classList.remove('open');$('right').replaceChildren(el('p','empty','Escolha uma conversa.'));paintList()}
+function closeChat(){if(history.state?.chat)return history.back();shut()}
+addEventListener('popstate',()=>{if(openId&&!history.state?.chat)shut()});
+const fit=()=>{const v=visualViewport;if(v){const d=document.documentElement.style;d.setProperty('--vh',v.height+'px');d.setProperty('--top',v.offsetTop+'px')}};if(window.visualViewport){visualViewport.addEventListener('resize',fit);visualViewport.addEventListener('scroll',fit);fit()}
+function shut(){openId=null;document.body.classList.remove('open');$('right').replaceChildren(el('p','empty','Escolha uma conversa.'));paintList()}
 async function openChat(id,quiet){
- if(!quiet){openId=id;document.body.classList.add('open');$('right').replaceChildren(el('p','empty','Abrindo…'));paintList()}
+ if(!quiet){if(!history.state?.chat)history.pushState({chat:1},'');openId=id;document.body.classList.add('open');$('right').replaceChildren(el('p','empty','Abrindo…'));paintList()}
  let d;try{d=await get({view:'chat',contact:id})}catch(e){if(!quiet){const b=el('div','empty');b.append(el('p','',why(e)),btn('btn','Voltar',closeChat));$('right').replaceChildren(b)}return}
  if(openId!==id)return;const c=d.contact,old=$('right').querySelector('textarea'),focus=old&&document.activeElement===old&&[old.selectionStart,old.selectionEnd],oldBox=$('right').querySelector('.msgs'),stick=!quiet||!oldBox||oldBox.scrollHeight-oldBox.scrollTop-oldBox.clientHeight<80,keep=oldBox?.scrollTop;
  const chat=el('div','chat'),head=el('div','head'),name=el('div','who'),back=btn('back','←',closeChat);back.setAttribute('aria-label','Voltar para as conversas');
@@ -109,17 +125,35 @@ async function openChat(id,quiet){
   chat.append(el('div','note','⏱ '+(h?h+' h':'Menos de 1 h')+' para responder'+(pause>0?' · robô em pausa nesta conversa':'')));
   const w=el('div','write'),t=el('textarea');t.rows=1;t.placeholder='Mensagem';t.setAttribute('aria-label','Mensagem');t.value=drafts[id]||'';
   const grow=()=>{t.style.height='auto';t.style.height=Math.min(t.scrollHeight,140)+'px'};t.oninput=()=>{drafts[id]=t.value;grow()};
-  const send=btn('btn green','Enviar',async()=>{const text=t.value.trim();if(!text||sending)return;sending=true;send.disabled=true;say(out,'warn','Enviando…');
-   try{const r=await post({action:'send',contact:id,text});drafts[id]='';t.value='';if(r.saved)out.replaceChildren();else say(out,'warn','Enviada, mas não ficou no histórico.');await loadList().catch(oops);if(openId===id)await openChat(id,true)}catch(e){say(out,'err',why(e))}sending=false;send.disabled=false});
-  t.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&matchMedia('(min-width:851px)').matches){e.preventDefault();send.click()}};
-  w.append(t,send);chat.append(w);setTimeout(grow,0);
+  const send=btn('btn green sendb','➤',async()=>{const text=t.value.trim();if(!text||sending)return;sending=true;send.disabled=true;say(out,'warn','Enviando…');
+   try{const r=await post({action:'send',contact:id,text,popy:!!fromPopy[id]});drafts[id]='';fromPopy[id]=false;t.value='';if(r.saved)out.replaceChildren();else say(out,'warn','Enviada, mas não ficou no histórico.');await loadList().catch(oops);if(openId===id)await openChat(id,true)}catch(e){say(out,'err',why(e))}sending=false;send.disabled=false});
+  send.setAttribute('aria-label','Enviar');t.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&matchMedia('(min-width:851px)').matches){e.preventDefault();send.click()}};
+  w.append(t,send);if(d.popy.on)chat.append(popyBox(d,id,t,grow,c));chat.append(w);setTimeout(grow,0);
  }
  $('right').replaceChildren(chat);if(focus){const t=chat.querySelector('textarea');if(t){t.focus();t.setSelectionRange(...focus)}}msgs.scrollTop=stick?msgs.scrollHeight:keep;
  if(c.unread){post({action:'read',contact:id}).catch(()=>{});const i=items.find(x=>x.contact_id===id);if(i)i.unread=0;paintList()}
 }
+// Popy's suggestion: asked once per new message of the customer, when the conversation is opened. Never sent by itself.
+function popyBox(d,id,t,grow,c){
+ const b=el('div','popy'),s=d.popy.suggestion,title=x=>el('b','','🧠 '+x);b.setAttribute('role','status');
+ const ask=async force=>{if(thinking===id)return;thinking=id;b.replaceChildren(title('Popy está pensando…'));
+  let wait=0;try{const r=await post({action:'suggest',contact:id,force});if(r.suggestion?.status==='busy')wait=5000}catch(e){if(e.code==='WORKER_INDISPONIVEL')wait=8000;else{thinking=null;if(openId===id)b.replaceChildren(el('p','',why(e)),again('Tentar de novo'));return}}
+  setTimeout(()=>{thinking=null;if(openId===id)openChat(id,true)},wait)};
+ const again=x=>btn('btn light',x,()=>ask(true));
+ if(thinking===id){b.append(title('Popy está pensando…'));return b}
+ if(!s||s.status==='busy'){
+  const first=!s&&c.last_dir==='in'&&askedFor[id]!==d.lastIn;
+  if(first||s){askedFor[id]=d.lastIn;b.append(title('Popy está pensando…'));setTimeout(()=>ask(false),0)}else b.append(again('🧠 Sugerir resposta'));
+  return b}
+ if(s.status==='error'){b.append(el('p','',ERR[s.note]||ERR.POPY_ERRO),again('Tentar de novo'));return b}
+ if(!c.waiting){b.append(again('🧠 Sugerir resposta'));return b}
+ b.append(title('Sugestão da Popy'));if(s.reply)b.append(el('p','',s.reply));if(s.note)b.append(el('p','muted',s.note));
+ const row=el('div','row');if(s.reply)row.append(btn('btn pop','Usar resposta',()=>{if(t.value.trim()&&t.value.trim()!==s.reply&&!confirm('Trocar o que você já escreveu pela sugestão?'))return;t.value=drafts[id]=s.reply;fromPopy[id]=true;grow();t.focus()}));row.append(again('↻ Outra'));b.append(row);return b;
+}
 // Looks for news every 12 s, only with the inbox visible (1 database row when nothing changed).
 async function tick(){if(document.hidden||$('inbox').hidden||sending||!version)return;try{const d=await get({view:'list',filter,since:version});if(d.unchanged||sending)return;items=d.contacts;more=d.more;version=d.version;robot(d.auto);paintList();if(openId)await openChat(openId,true)}catch{}}
 setInterval(tick,12000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+$('find').oninput=()=>{term=$('find').value.trim().toLowerCase();paintList()};
 document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;document.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x===b));loadList().catch(oops)});
 
 const sw=(on,label,f)=>{const b=btn('sw',null,f);b.setAttribute('role','switch');b.setAttribute('aria-checked',!!on);b.setAttribute('aria-label',label);return b};
@@ -146,9 +180,39 @@ function form(x){
  const out=el('div'),a=el('div','row'),save=btn('btn green','Salvar',async()=>{save.disabled=true;try{await post({action:'rule_save',id:x.id,title:t.value,keywords:k.value,reply:r.value,enabled:!!x.enabled});await loadRules()}catch(e){say(out,'err',why(e));save.disabled=false}});
  a.style.marginTop='10px';a.append(save,btn('btn light','Cancelar',loadRules));c.append(s,el('p','muted','Acentos e maiúsculas não fazem diferença. “aula” também vale para “aulas”.'),out,a);return c;
 }
+const br=d=>d.split('-').reverse().join('/');
+function teach(x,cancel){
+ const c=el('div','card teach'),f=(l,n,v,cls)=>{const w=el('label','',l),i=el(n);if(cls)i.className=cls;i.value=v||'';w.append(i);c.append(w);return i};
+ const a=f('1. Assunto ou pergunta','input',x.topic),k=f('2. O que a Popy deve saber','textarea',x.content,'big'),u=f('3. Vale até (deixe vazio se não tem prazo)','input',x.valid_until);u.type='date';u.value=x.valid_until||'';
+ k.placeholder='Ex.: O aluno precisa levar o próprio cadeado.';
+ const out=el('div'),row=el('div','row'),save=btn('btn green',x.question?'Ensinar a Popy':'Salvar',async()=>{save.disabled=true;try{await post({action:'popy_save',id:x.id,question:x.question,topic:a.value,content:k.value,until:u.value});await loadPopy()}catch(e){say(out,'err',why(e));save.disabled=false}});
+ row.style.marginTop='10px';row.append(save,btn('btn light','Cancelar',cancel||loadPopy));c.append(el('p','muted','Escreva como fato, sem nome nem dado de cliente. Ela passa a usar na hora.'),out,row);return c;
+}
+async function loadPopy(){
+ let d;try{d=await get({view:'popy'});oops()}catch(e){oops(e);return}
+ const act=async b=>{try{await post(b);await loadPopy()}catch(e){oops(e);scrollTo(0,0)}};badge(d.questions.length);
+ const main=el('div','card'),r=el('div','row'),tx=el('div','grow'),total=d.same+d.edited;
+ tx.append(el('h2','','🧠 Popy '+(d.on?'ligada':'desligada')),el('p','muted','Ela sugere a resposta dentro da conversa. Quem envia é sempre a equipe.'));
+ r.append(tx,sw(d.on,'Ligar a Popy',()=>act({action:'popy_on',on:!d.on})));main.append(r);
+ if(!d.hasKey)main.append(el('div','msg warn',ERR.POPY_SEM_CHAVE));
+ if(total)main.append(el('p','','✅ '+Math.round(d.same/total*100)+'% das sugestões usadas foram enviadas sem editar ('+d.same+' de '+total+').'));
+ const usd=v=>'US$ '+v.toFixed(2).replace('.',','),bar=el('div','bar'),fill=el('i');fill.style.width=Math.min(100,d.limitUsd?d.spentUsd/d.limitUsd*100:100)+'%';bar.append(fill);
+ const lim=el('div','row');lim.append(el('span','grow muted','Gasto estimado no mês: '+usd(d.spentUsd)+' de '+usd(d.limitUsd)+'. Ao chegar no limite, ela para.'),btn('btn light','Mudar limite',()=>{const v=prompt('Limite por mês, em dólares:',d.limitUsd);if(v!==null)act({action:'popy_limit',usd:Number(v.replace(',','.'))})}));main.append(bar,lim);
+ const qs=d.questions.map(q=>{const learn=q.kind==='edit',c=el('div','card '+(learn?'teach':'ask'));
+  c.append(el('h2','',q.question),el('p','muted',learn?'A equipe mudou a sugestão da Popy nesta pergunta. Quer ensinar a resposta?':q.asks>1?q.asks+' pessoas perguntaram':'1 pessoa perguntou'));if(q.draft)c.append(el('p','','Resposta da equipe: “'+q.draft+'”'));
+  const row=el('div','row');row.append(btn('btn pop','Responder',()=>{const f=teach({question:q.id,topic:q.question,content:q.draft});c.replaceWith(f);f.querySelector('textarea').focus()}),btn('btn light','Ignorar',()=>act({action:'popy_ignore',question:q.id})));c.append(row);return c});
+ const sim=el('div','card'),inp=el('input'),res=el('div');inp.placeholder='Ex.: tem aula no sábado?';inp.setAttribute('aria-label','Pergunta de teste para a Popy');res.setAttribute('role','status');
+ const go=btn('btn','Perguntar',async()=>{if(!inp.value.trim())return;go.disabled=true;say(res,'warn','Popy está pensando…');try{const s=await post({action:'popy_test',text:inp.value});res.replaceChildren();if(s.reply){const p=el('div','prev'),b=el('div','bub out');linkify(b,s.reply);p.append(b);res.append(p)}if(s.note)res.append(el('div','msg warn',s.note))}catch(e){say(res,'err',why(e))}go.disabled=false});
+ inp.onkeydown=e=>{if(e.key==='Enter')go.click()};const sr=el('div','row'),g=el('div','grow');g.append(inp);sr.append(g,go);sim.append(el('h2','','Testar a Popy'),el('p','muted','Nada é enviado a clientes. Cada teste conta no gasto do mês.'),sr,res);
+ const know=d.knowledge.map(k=>{const old=k.valid_until&&k.valid_until<d.today,c=el('details','card know'+(old?' old':'')),h=el('summary');h.append(el('b','',k.topic),k.valid_until?el('small','muted',old?'  ⚠ venceu em '+br(k.valid_until)+', a Popy não usa mais':'  até '+br(k.valid_until)):'');
+  const row=el('div','row');row.append(btn('btn light','Editar',()=>c.replaceWith(teach(k))),btn('btn del','Excluir',()=>{if(confirm('Excluir “'+k.topic+'”?'))act({action:'popy_delete',id:k.id})}));c.append(h,el('p','',k.content),row);return c});
+ const add=btn('btn green','+ Ensinar algo novo',()=>{const f=teach({});add.replaceWith(f);f.querySelector('input').focus()});
+ $('popy').replaceChildren(main,el('h2','','❓ Perguntas da Popy'),...(qs.length?qs:[el('p','muted','Nenhuma dúvida agora. Quando ela não souber algo, a pergunta aparece aqui.')]),sim,el('h2','','📚 O que a Popy sabe'),add,...know);
+ add.style.marginBottom='12px';
+}
 async function loadSetup(){try{const d=await get({view:'setup'}),b=[];for(const [k,v] of [['IG_BIKE_TOKEN',d.secrets.token],['IG_APP_SECRET',d.secrets.app],['IG_VERIFY_TOKEN',d.secrets.verify]]){const p=el('p');p.append((v?'✅ ':'⬜ '),el('code','',k));b.push(p)}const f=t=>dayName(t)+', '+hm(t);b.push(el('div','msg '+(d.receivedAt?'ok':'warn'),d.receivedAt?'Última entrega da Meta: '+f(d.receivedAt):'Nenhuma entrega da Meta ainda.'));if(d.rejectedAt>(d.receivedAt||0))b.push(el('div','msg err','Entrega recusada: '+f(d.rejectedAt)+'. Confira a chave secreta do app.'));$('keys').replaceChildren(...b);oops()}catch(e){oops(e)}}
 for(const [id,ok] of [['check',d=>'Conectado a @'+d.username+' ✓'],['subscribe',()=>'Recebimento ligado ✓']])$(id).onclick=async()=>{$(id).disabled=true;say($('conn'),'warn','Aguarde…');try{say($('conn'),'ok',ok(await post({action:id})))}catch(e){say($('conn'),'err',why(e))}$(id).disabled=false};
-document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>{x.setAttribute('aria-selected',x===b);$(x.dataset.tab).hidden=x!==b});({inbox:()=>loadList().catch(oops),rules:loadRules,setup:loadSetup})[b.dataset.tab]()});
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>{x.setAttribute('aria-selected',x===b);scrollTo(0,0);$(x.dataset.tab).hidden=x!==b});({inbox:()=>loadList().catch(oops),popy:loadPopy,rules:loadRules,setup:loadSetup})[b.dataset.tab]()});
 loadList().catch(e=>{oops(e);$('list').replaceChildren(el('p','empty','Não foi possível carregar.'))});
 })();
 </script>

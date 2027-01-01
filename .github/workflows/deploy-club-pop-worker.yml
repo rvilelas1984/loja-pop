@@ -9,6 +9,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+      - run: npm ci --prefix lib --ignore-scripts
       - name: Deploy Cloudflare Worker
         run: npx --yes wrangler@4 deploy --config wrangler.jsonc
         env:

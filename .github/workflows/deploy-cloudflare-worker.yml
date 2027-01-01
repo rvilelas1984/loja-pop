@@ -18,6 +18,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Install Worker dependencies
+        run: npm ci --prefix lib --ignore-scripts
+
       - name: Deploy club-pop-api
         uses: cloudflare/wrangler-action@v3
         with:
