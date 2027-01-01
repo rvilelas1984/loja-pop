@@ -107,6 +107,18 @@ assert.equal((await act({action:'rule_save',...flow('Horários'),buttons:'a,b,c,
 await act({action:'rule_delete',id:wid});assert.ok(flow('Boas-vindas'),'the welcome can only be switched off');
 let sm=(await act({action:'simulate',text:'oi',first:true})).body;assert.equal(sm.title,'Boas-vindas');assert.equal(sm.steps.at(-1).buttons.length,6);
 
+// Robot of one conversation: works with the general switch off, answers what is waiting, and a person's reply ends it.
+await act({action:'auto',on:false});await say('r1','95','E o valor?');calls=[];
+r=await act({action:'robot',contact:'95',on:true},REC);assert.equal(r.body.sent,1);assert.match(sends()[0],/169,90/,'no welcome in the middle of a conversation');
+assert.equal((await get({view:'chat',contact:'95'},REC)).body.robotOn,true);await say('r2','95','onde fica?',now+1000);assert.equal(sends().length,2);
+await act({action:'send',contact:'95',text:'Oi, é a Bia'},REC,now+2000);assert.equal((await get({view:'chat',contact:'95'},REC)).body.robotOn,false);await say('r3','95','horários',now+3000);assert.equal(sends().length,3);
+r=await act({action:'robot',contact:'95',on:true},REC,now+4000);assert.equal(r.body.sent,1,'switching on overrides the pause');
+await echo('r4','95','pelo app',now+20000);assert.equal(one("SELECT robot FROM club_instagram_contacts WHERE contact_id='95'").robot,0);
+await say('r5','96','xyz');r=await act({action:'robot',contact:'96',on:true});assert.deepEqual([r.body.sent,r.body.tried],[0,true]);
+await act({action:'auto',on:true});await act({action:'robot',contact:'96',on:false});calls=[];await say('r6','96','onde fica?',now+1000);assert.equal(sends().length,0,'switched off here only');
+await act({action:'send',contact:'96',text:'oi'},REC);assert.equal(one("SELECT robot FROM club_instagram_contacts WHERE contact_id='96'").robot,-1);
+assert.equal((await act({action:'robot',contact:'999',on:true})).status,404);assert.ok((await get({view:'rules'},REC)).body.greeting);
+
 // Manual reply.
 calls=[];
 assert.equal((await act({action:'send',contact:'88',text:'oi'})).body.error,'SEM_MENSAGEM_RECEBIDA');
