@@ -1,0 +1,52 @@
+// Instagram Direct: webhook check, signature, parsing, 24 h window, reply and no token leak.
+import {DatabaseSync} from 'node:sqlite';
+import assert from 'node:assert/strict';
+import {instagramWebhook,instagramAdmin,signBody,resetInstagramForTests,BIKE_ID,GRAPH} from '../lib/instagram.mjs';
+const sql=new DatabaseSync(':memory:');
+const stmt=(q,a=[])=>({bind:(...v)=>stmt(q,v),first:async()=>sql.prepare(q).get(...a)||null,all:async()=>({results:sql.prepare(q).all(...a)}),run:async()=>sql.prepare(q).run(...a)});
+const env={DB:{prepare:q=>stmt(q)},IG_BIKE_TOKEN:'TOKEN-X',IG_APP_SECRET:'app',IG_VERIFY_TOKEN:'verify'};
+resetInstagramForTests();
+const U='https://w.test/instagram/webhook',now=Date.parse('2027-01-01T15:00:00Z'),H=3600000;
+const count=()=>sql.prepare('SELECT COUNT(*) n FROM club_instagram_messages').get().n;
+const post=async(data,secret='app',t=now)=>{const b=new TextEncoder().encode(JSON.stringify(data));return instagramWebhook(env,new Request(U,{method:'POST',body:b,headers:{'x-hub-signature-256':await signBody(secret,b)}}),t)};
+const event=(mid,from,to,at,message)=>({object:'instagram',entry:[{id:BIKE_ID,messaging:[{sender:{id:from},recipient:{id:to},timestamp:at,message:{mid,...message}}]}]});
+
+let r=await instagramWebhook(env,new Request(U+'?hub.mode=subscribe&hub.verify_token=verify&hub.challenge=123'));
+assert.deepEqual([r.status,await r.text()],[200,'123']);
+assert.equal((await instagramWebhook(env,new Request(U+'?hub.mode=subscribe&hub.verify_token=no&hub.challenge=1'))).status,403);
+assert.equal((await instagramWebhook({...env,IG_VERIFY_TOKEN:undefined},new Request(U+'?hub.mode=subscribe&hub.verify_token=&hub.challenge=1'))).status,403,'missing secret never verifies');
+
+assert.equal((await post(event('a','55',BIKE_ID,now,{text:'oi'}),'wrong')).status,401);
+assert.equal(count(),0);
+assert.equal((await instagramAdmin(env,'GET',{},'',now)).body.rejectedAt,now);
+assert.equal((await post(event('a','55',BIKE_ID,now-H,{text:'Quanto custa?'}))).status,200);
+await post(event('a','55',BIKE_ID,now-H,{text:'Quanto custa?'}));assert.equal(count(),1,'a repeated delivery is stored once');
+await post(event('b','66',BIKE_ID,now-25*H,{text:'antiga'}));
+await post(event('c','66','999',now,{text:'outra conta'}));assert.equal(count(),2,'another account is ignored');
+await post({object:'instagram',entry:[{changes:[{field:'messages',value:{sender:{id:'77'},recipient:{id:BIKE_ID},timestamp:String(now/1000),message:{mid:'d',attachments:[{type:'image'}]}}}]}]});
+assert.deepEqual({...sql.prepare("SELECT attachment,created_at FROM club_instagram_messages WHERE mid='d'").get()},{attachment:'image',created_at:now});
+await post(event('d','77',BIKE_ID,now,{is_deleted:true}));assert.equal(count(),2,'an unsent message is removed');
+
+const calls=[],good=async(u,o)=>{calls.push([u,o]);return Response.json(u.endsWith('/messages')?{message_id:'out1'}:u.includes('fields')?{username:'studiobikepop'}:{success:true})};
+const act=(i,f=good,t=now)=>instagramAdmin(env,'POST',i,'Ana',t,f);
+assert.equal((await act({action:'check'})).body.username,'studiobikepop');
+assert.equal((await act({action:'subscribe'})).status,200);
+assert.equal(calls[1][0],`${GRAPH}/${BIKE_ID}/subscribed_apps`);
+calls.length=0;
+assert.equal((await act({action:'send',contact:'66',text:'oi'})).body.error,'PRAZO_24H');
+assert.equal((await act({action:'send',contact:'88',text:'oi'})).body.error,'SEM_MENSAGEM_RECEBIDA');
+assert.equal((await act({action:'send',contact:'55/x',text:'oi'})).body.error,'CONTATO_INVALIDO');
+assert.equal((await act({action:'send',contact:'55',text:'é'.repeat(501)})).body.error,'MENSAGEM_LONGA');
+assert.equal(calls.length,0,'nothing blocked reaches Meta');
+assert.equal((await act({action:'send',contact:'55',text:' Olá! '})).body.saved,true);
+assert.deepEqual(JSON.parse(calls[0][1].body),{recipient:{id:'55'},message:{text:'Olá!'}});
+await post(event('out1',BIKE_ID,'55',now,{text:'Olá!',is_echo:true}));
+assert.equal(count(),3);assert.equal(sql.prepare("SELECT actor FROM club_instagram_messages WHERE mid='out1'").get().actor,'Ana','the echo keeps who replied');
+r=await act({action:'send',contact:'55',text:'x'},async()=>Response.json({error:{message:'Sem permissão',code:10}},{status:400}));
+assert.deepEqual([r.status,r.body.error,r.body.detail],[502,'META_RECUSOU','Sem permissão (código 10)']);
+assert.equal((await act({action:'send',contact:'55',text:'x'},async()=>{throw new Error('timeout')})).body.error,'ENVIO_INCERTO');
+const page=await instagramAdmin(env,'GET',{},'',now);
+assert.ok(!JSON.stringify(page).includes('TOKEN-X'));assert.equal(page.body.messages.length,3);
+assert.equal((await instagramAdmin({...env,IG_BIKE_TOKEN:''},'POST',{action:'check'},'',now,good)).body.error,'FALTA_TOKEN');
+await instagramAdmin(env,'GET',{},'',now+91*24*H);assert.equal(count(),0,'old messages are purged');
+console.log('instagram ok');

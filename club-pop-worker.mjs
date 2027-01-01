@@ -48,6 +48,7 @@ import {trialFunnel,trialFunnelSend,trialFollowupSendNow,recordRescueClick,ensur
 import {rescueList,rescueAction} from './lib/rescue.mjs';
 import {evoContacts} from './lib/evo-contacts.mjs';
 import {exStudentsView,exStudentsAction,exStudentsTick} from './lib/ex-students.mjs';
+import {instagramWebhook,instagramAdmin} from './lib/instagram.mjs';
 import {logWhatsapp,trackWhatsapp,whatsappLogList,whatsappLogSummary,purgeWhatsappLog} from './lib/whatsapp-log.mjs';
 import {absencesView,absenceAction} from './lib/absences.mjs';
 import {equipmentMaintenance} from './lib/equipment-maintenance.mjs';
@@ -5698,6 +5699,12 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
         return json({ok:true,orderId:id,status:customerOrderStatus(order),externalState:order.external_state});
       }
 
+      // Instagram Direct da Bike Pop: entrega da Meta (assinada) e tela de teste do admin.
+      if(url.pathname==="/instagram/webhook")return instagramWebhook(env,request);
+      if(url.pathname==="/admin/instagram"&&["GET","POST"].includes(request.method)){
+        const actor=await verifyProxyAuth(request,env,"bike","instagram");if(actor?.role!=="admin")return json({ok:false,error:"NAO_AUTORIZADO"},403);
+        const r=await instagramAdmin(env,request.method,request.method==="POST"?await request.json().catch(()=>({})):{},new TextDecoder().decode(Uint8Array.from(String(actor.name||""),c=>c.charCodeAt(0))));return json(r.body,r.status);
+      }
       // EVO webhook (test phase): only stores what EVO sends; no EVO request is made here.
       { const m=url.pathname.match(/^\/evo\/webhook\/(bike|gym)$/); if(m&&request.method==="POST"){const r=await handleEvoWebhook(env.DB,m[1],request);return json(r.body,r.status);} }
 

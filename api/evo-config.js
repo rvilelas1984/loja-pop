@@ -19,6 +19,12 @@ export default async function handler(req,res){
  try{const r=await fetch(WORKER+"/admin/star-adjust?"+query,{method:req.method,headers:{"x-clubpop-proxy-auth":signed,"Content-Type":"application/json"},...(req.method==="POST"?{body:JSON.stringify(req.body||{})}:{}),cache:"no-store"});res.setHeader("Cache-Control","no-store");return res.status(r.status).send(await r.text())}catch{return res.status(502).json({ok:false,error:"WORKER_INDISPONIVEL"})}
  }
  if(req.query.route==="links-uteis") return linksUteisHandler(req,res);
+ if(req.query.route==="instagram"){
+ if(!["GET","POST"].includes(req.method))return res.status(405).json({ok:false,error:"METODO_INVALIDO"});
+ const user=adminSession(req);if(!user||user.role!=="admin"||!user.units?.includes("bike"))return res.status(403).json({ok:false,error:"NAO_AUTORIZADO"});
+ const signed=proxyAuth(req,"bike","instagram");if(!signed)return res.status(503).json({ok:false,error:"ASSINATURA_INDISPONIVEL"});
+ try{const r=await fetch(WORKER+"/admin/instagram",{method:req.method,headers:{"x-clubpop-proxy-auth":signed,"Content-Type":"application/json"},...(req.method==="POST"?{body:JSON.stringify(req.body||{})}:{}),cache:"no-store",signal:AbortSignal.timeout(20000)});res.setHeader("Cache-Control","no-store");return res.status(r.status).send(await r.text())}catch{return res.status(502).json({ok:false,error:"WORKER_INDISPONIVEL"})}
+ }
  if(req.query.route==="checkin-stars"){
  const unit=String(req.query.unit||"");const user=adminSession(req);
  if(req.method!=="POST")return res.status(405).json({ok:false,error:"METODO_INVALIDO"});
