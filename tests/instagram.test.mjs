@@ -3,7 +3,7 @@ import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
 import {awake,dueAt,nextFollow} from '../lib/instagram-follow.mjs';
 import {instagramFollowTick,instagramWebhook,instagramAdmin,signBody,resetInstagramForTests,BIKE_ID,GRAPH} from '../lib/instagram.mjs';
-import {matchRule,splitReply,keywordList,buttonList,greeting,SEED_RULES,FLOW_SEED} from '../lib/instagram-rules.mjs';
+import {closingText,onlyThanks,CLOSING,matchRule,splitReply,keywordList,buttonList,greeting,SEED_RULES,FLOW_SEED} from '../lib/instagram-rules.mjs';
 const sql=new DatabaseSync(':memory:');
 const stmt=(q,a=[])=>({bind:(...v)=>stmt(q,v),first:async()=>sql.prepare(q).get(...a)||null,all:async()=>({results:sql.prepare(q).all(...a)}),run:async()=>({meta:{changes:Number(sql.prepare(q).run(...a).changes)}})});
 const env={DB:{prepare:q=>stmt(q)},IG_BIKE_TOKEN:'TOKEN-X',IG_APP_SECRET:'app',IG_VERIFY_TOKEN:'verify'};
@@ -148,6 +148,17 @@ assert.equal((await act({action:'simulate',text:'precisa de sapatilhas?'})).body
 await act({action:'rule_delete',id:rules[8].id});assert.equal((await act({action:'simulate',text:'precisa de sapatilhas?'})).body.title,null);
 calls=[];assert.equal((await act({action:'check'})).body.username,'studiobikepop');assert.equal((await act({action:'subscribe'})).status,200);assert.equal(calls[1][0],`${GRAPH}/${BIKE_ID}/subscribed_apps`);
 assert.equal((await instagramAdmin({...env,IG_BIKE_TOKEN:''},'POST',{action:'check'},ADM,now,meta)).body.error,'FALTA_TOKEN');
+// Goodbye when resolving.
+assert.match(closingText(CLOSING,'renato Vilelas',now),/^Renato, muito obrigado/);assert.match(closingText(CLOSING,'🔥',now),/^Muito obrigado/);assert.equal(closingText('Obrigado, {nome}! Até',null,now),'Obrigado! Até');assert.equal(closingText('Oi {nome}','$& ana',now),'Oi Ana');
+for(const t of ['Obrigada!!','muito obrigado 💜','👍','ok, valeu','Tá bom'])assert.ok(onlyThanks(t),t);for(const t of ['obrigada, e o valor','ok?','','quero','às 18','Отлично',null])assert.ok(!onlyThanks(t),String(t));
+await say('c1','400','oi');const bye=(await get({view:'chat',contact:'400'},REC)).body.closing;assert.match(bye,/^Maria, muito obrigado/);
+calls=[];reply=()=>Response.json({error:{message:'Bloqueado',code:10}},{status:400});assert.equal((await act({action:'done',contact:'400',text:bye},REC)).body.error,'META_RECUSOU');assert.equal(one("SELECT resolved FROM club_instagram_contacts WHERE contact_id='400'").resolved,0,'not resolved when it was not sent');reply=null;
+calls=[];assert.equal((await act({action:'done',contact:'400',text:bye},REC)).status,200);assert.deepEqual(sends(),[bye]);assert.ok((await ids('resolved')).includes('400'));
+await say('c2','400','Obrigada! 💜',now+1000);assert.ok((await ids('resolved')).includes('400'));assert.equal((await get({view:'chat',contact:'400'},REC)).body.messages.at(-1).body,'Obrigada! 💜');
+await say('c3','400','obrigada, e o valor',now+2000);assert.ok((await ids('waiting')).includes('400'));
+assert.equal((await act({action:'done',contact:'400',text:bye},REC,now+25*H)).body.error,'PRAZO_24H');await act({action:'done',contact:'400'},REC,now+25*H);assert.ok((await ids('resolved')).includes('400'));
+assert.equal((await act({action:'closing_save',text:'x'},REC)).status,403);assert.equal((await act({action:'closing_save',text:'é'.repeat(500)})).body.error,'ENCERRAMENTO_LONGO');await act({action:'closing_save',text:'Tchau, {nome}'});assert.equal((await get({view:'chat',contact:'400'},REC)).body.closing,'Tchau, Maria');
+
 // Follow-up of who stopped answering. 15:00Z = 12h in São Paulo.
 const M=60000,tick=t=>instagramFollowTick(env,t,meta),fc=id=>one('SELECT follow_at,follow_step FROM club_instagram_contacts WHERE contact_id=?',id),cfg=(await get({view:'rules'})).body.follow;
 assert.equal(cfg.enabled,0,'starts switched off');await act({action:'auto',on:true});
@@ -159,6 +170,10 @@ await tick(now+29*M);assert.equal(sends().length,0);await Promise.all([tick(now+
 assert.equal(sends().length,1,'never twice');assert.match(sends()[0],/conseguiu agendar a sua aula experimental/);assert.equal(JSON.parse(calls[0][1].body).message.quick_replies[0].title,'Já agendei');
 assert.deepEqual(fc('301'),{follow_at:now+20*H,follow_step:2},'12 h later is midnight: waits for 8h');
 await tick(now+19*H);assert.equal(sends().length,1);await tick(now+20*H);assert.equal(sends().length,2);assert.match(sends()[1],/^Bom dia! .*[^]*whatsapp-pop/);assert.equal(fc('301').follow_at,0);await tick(now+21*H);assert.equal(sends().length,2,'stops after the second');
+// The list shows who the robot is following.
+await say('bt1','330','horários');const bot=async(id,t=now)=>{const c=(await get({},REC,t)).body.contacts.find(x=>x.contact_id===id);return [c.bot,c.follow_at>0]};
+assert.deepEqual(await bot('330'),[true,true]);await act({action:'send',contact:'330',text:'oi'},REC);assert.deepEqual(await bot('330'),[false,false],'the team took over');
+await act({action:'robot',contact:'330',on:true},REC);assert.equal((await bot('330'))[0],true);await act({action:'done',contact:'330'},REC);assert.equal((await get({filter:'resolved'},REC)).body.contacts.find(x=>x.contact_id==='330').bot,false);
 // An answer cancels; "já agendei a aula experimental" is a thank-you without a new follow-up.
 await say('f2','302','aula experimental');await say('f3','302','já agendei a aula experimental',now+5*M);assert.equal(one("SELECT actor FROM club_instagram_messages WHERE contact_id='302' ORDER BY created_at DESC LIMIT 1").actor,'🤖 Já agendei');assert.equal(fc('302').follow_at,0);
 await say('f4','303','quanto custa');await say('f5','303','entendi, obrigada',now+M);assert.equal(fc('303').follow_at,0,'waiting for the team, not for the customer');
