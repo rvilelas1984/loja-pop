@@ -73,6 +73,12 @@ next=()=>Response.json({type:'error',error:{type:'x',message:'x'}},{status:529})
 await act({action:'popy_limit',usd:0});clear();await say('17','Dá pra ir de bermuda?',now+40*M);assert.equal(ai.length,0);assert.equal(row('17').popy_note,'POPY_LIMITE');await act({action:'popy_limit',usd:50});
 clear();let tries=0;meta=()=>{tries++;throw new Error('timeout')};await say('18','Dá pra ir de bermuda?',now+40*M);meta=null;await instagramFollowTick(env,now+45*M,net);assert.equal(tries,1);assert.equal(out.filter(x=>x[0]==='18').length,0);
 
+// Introduction written by the admin; it must say that she is not a person.
+assert.equal((await act({action:'popy_intro',text:'x'},REC)).status,403);assert.equal((await act({action:'popy_intro',text:''})).body.error,'APRESENTACAO_INVALIDA');
+for(const t of ['Oi! Meu nome é Renato e hoje vou te ajudar','Sou da academia, e quero te ajudar'])assert.equal((await act({action:'popy_intro',text:t})).body.error,'APRESENTACAO_SEM_AVISO');
+await act({action:'popy_intro',text:'{saudação}! Sou a Lia, assistente virtual do Renato.'});assert.match((await get({view:'popy'})).body.intro,/Lia/);
+clear();await say('30','Dá pra ir de bermuda?',now+50*M);assert.match(out[0][1],/^Boa noite! Sou a Lia, assistente virtual do Renato\.\n\n/);assert.match(ai[0],/Sou a Lia/);
+
 // Daily cap, end time, and switching Popy off ends everything.
 clear();for(let i=0;i<MAX_A_DAY+2;i++)await say('19','Pergunta '+String.fromCharCode(97+i)+' sobre bermuda',now+60*M+i*1000);assert.equal(out.length,MAX_A_DAY);assert.equal(row('19').popy,-2);
 clear();await say('20','Dá pra ir de bermuda?',now+10*H+M);assert.equal(out.filter(x=>x[0]==='20'&&/45 minutos/.test(x[1])).length,0,'past the end time');
