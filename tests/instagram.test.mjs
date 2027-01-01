@@ -2,7 +2,7 @@
 import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
 import {instagramWebhook,instagramAdmin,signBody,resetInstagramForTests,BIKE_ID,GRAPH} from '../lib/instagram.mjs';
-import {matchRule,splitReply,keywordList,SEED_RULES} from '../lib/instagram-rules.mjs';
+import {matchRule,splitReply,keywordList,buttonList,greeting,SEED_RULES,FLOW_SEED} from '../lib/instagram-rules.mjs';
 const sql=new DatabaseSync(':memory:');
 const stmt=(q,a=[])=>({bind:(...v)=>stmt(q,v),first:async()=>sql.prepare(q).get(...a)||null,all:async()=>({results:sql.prepare(q).all(...a)}),run:async()=>({meta:{changes:Number(sql.prepare(q).run(...a).changes)}})});
 const env={DB:{prepare:q=>stmt(q)},IG_BIKE_TOKEN:'TOKEN-X',IG_APP_SECRET:'app',IG_VERIFY_TOKEN:'verify'};
@@ -58,6 +58,12 @@ await post(event('d','77',BIKE_ID,now,{is_deleted:true}));assert.equal(one("SELE
 const v=(await get()).body.version;assert.equal((await get({since:String(v)})).body.unchanged,true);
 assert.deepEqual((await get({filter:'waiting'})).body.contacts.map(c=>c.contact_id).sort(),['12','55','77']);
 
+// Flows: the untouched drafts are upgraded; welcome is switched off here so the keyword checks below stand alone.
+const flow=t=>one('SELECT * FROM club_instagram_rules WHERE title=?',t);
+assert.ok(!flow('Endereço'));assert.equal(flow('Onde fica').enabled,1);assert.equal(one('SELECT COUNT(*) n FROM club_instagram_rules').n,7);
+for(const f of FLOW_SEED){for(const b of buttonList(f.buttons)){assert.ok([...b].length<=20,b);assert.ok(one('SELECT 1 x FROM club_instagram_rules WHERE title=? AND enabled=1',b),'button without a flow: '+b)}assert.equal(splitReply(f.reply,1000).length,1,f.title)}
+resetInstagramForTests();sql.exec("DELETE FROM club_instagram_state WHERE name='flows'");await get();assert.equal(one('SELECT COUNT(*) n FROM club_instagram_rules').n,7,'an interrupted upgrade can run again');
+const wid=flow('Boas-vindas').id;await act({action:'rule_save',...flow('Boas-vindas'),enabled:false});
 // Auto-reply.
 await act({action:'auto',on:true});calls=[];
 await say('b1','80','Quero mais informações',now+1000);
@@ -81,6 +87,26 @@ reply=async()=>Response.json({error:{message:'Sem permissão',code:10}},{status:
 await say('b9','85','experimental');assert.match((await get({view:'chat',contact:'85'})).body.contact.auto_error,/Sem permissão \(código 10\)/);
 reply=null;calls=[];await say('b10','85','experimental');assert.equal(sends().length,1);
 
+// Welcome: first message only, greeting by the hour in São Paulo, then the keyword flow or the question with buttons.
+await act({action:'rule_save',...flow('Boas-vindas'),enabled:true});calls=[];
+const last=()=>JSON.parse(calls.filter(c=>c[0].endsWith('/messages')).at(-1)[1].body).message;
+await say('w1','90','oi');assert.equal(sends().length,2);assert.match(sends()[0],/^Boa tarde! Seja bem-vindo/);assert.equal(last().quick_replies.length,6);assert.deepEqual(last().quick_replies[1],{content_type:'text',title:'Planos e valores',payload:'Planos e valores'});
+calls=[];await say('w2','90','oi de novo',now+60000);assert.equal(sends().length,0,'not greeted twice');
+await say('w3','90','Planos e valores',now+120000);assert.match(sends()[0],/169,90/);
+calls=[];await say('w4','91','Onde fica?',now+12*H);assert.equal(sends().length,2);assert.match(sends()[0],/^Boa noite!/);assert.match(sends()[1],/Teixeira Lott/);
+assert.deepEqual([9,15,21,3].map(h=>greeting(Date.parse('2027-01-05T00:00:00Z')+(h+3)*H)),['Bom dia','Boa tarde','Boa noite','Boa noite']);
+// Someone the team talked to recently is not new; after 30 days without talking, greeted again.
+await echo('w5','92','Oi, tudo bem?',now-20*24*H);calls=[];await say('w6','92','bom dia');assert.equal(sends().length,0);
+await say('w7','92','bom dia',now+31*24*H);assert.equal(sends().length,2);
+// A flow past its date stays quiet; asking for the team pauses the robot; refused buttons go without them.
+calls=[];await say('w8','90','quanto custa?',now+32*24*H);assert.equal(sends().filter(t=>/169,90/.test(t)).length,0);
+calls=[];await say('w9','93','atendente');assert.match(sends()[1],/Nossa equipe/);await say('w10','93','horários',now+H);assert.equal(sends().length,2);
+calls=[];reply=async(u,o)=>u.endsWith('/messages')&&JSON.parse(o.body).message.quick_replies?Response.json({error:{message:'x',code:100}},{status:400}):Response.json({message_id:'z'+(++seq)});await say('w11','94','oi');reply=null;
+assert.equal(last().quick_replies,undefined);assert.equal(one("SELECT auto_error FROM club_instagram_contacts WHERE contact_id='94'").auto_error,null);
+assert.equal((await act({action:'rule_save',...flow('Horários'),buttons:'a,b,c,d,e,f,g'})).body.error,'BOTOES_INVALIDOS');
+await act({action:'rule_delete',id:wid});assert.ok(flow('Boas-vindas'),'the welcome can only be switched off');
+let sm=(await act({action:'simulate',text:'oi',first:true})).body;assert.equal(sm.title,'Boas-vindas');assert.equal(sm.steps.at(-1).buttons.length,6);
+
 // Manual reply.
 calls=[];
 assert.equal((await act({action:'send',contact:'88',text:'oi'})).body.error,'SEM_MENSAGEM_RECEBIDA');
@@ -97,14 +123,14 @@ await act({action:'done',contact:'12'});assert.equal(one("SELECT waiting FROM cl
 // Rules: only the admin changes them.
 assert.equal((await act({action:'auto',on:true},REC)).status,403);assert.equal((await act({action:'rule_save',title:'x',keywords:'aa',reply:'y'},REC)).status,403);assert.equal((await get({view:'setup'},REC)).status,403);
 assert.equal((await act({action:'rule_save',title:'Horários',keywords:' , ',reply:'y'})).body.error,'PALAVRAS_INVALIDAS');
-await act({action:'rule_save',title:'Horários',keywords:'horário, grade',reply:'Veja a grade',enabled:true});
-const rules=(await get({view:'rules'})).body.rules;assert.equal(rules.length,4);
-await act({action:'rule_up',id:rules[3].id});assert.equal((await get({view:'rules'})).body.rules[2].title,'Horários');
-assert.equal((await act({action:'simulate',text:'quais os horarios?'})).body.title,'Horários');
-await act({action:'rule_delete',id:rules[3].id});assert.equal((await act({action:'simulate',text:'quais os horarios?'})).body.title,null);
+await act({action:'rule_save',title:'Sapatilha',keywords:'sapatilha, pedal',reply:'Tênis comum',enabled:true});
+const rules=(await get({view:'rules'})).body.rules;assert.equal(rules.length,8);assert.equal(rules[0].kind,'welcome');
+await act({action:'rule_up',id:rules[7].id});assert.equal((await get({view:'rules'})).body.rules[6].title,'Sapatilha');await act({action:'rule_up',id:rules[1].id});assert.equal((await get({view:'rules'})).body.rules[1].id,rules[1].id);
+assert.equal((await act({action:'simulate',text:'precisa de sapatilhas?'})).body.title,'Sapatilha');
+await act({action:'rule_delete',id:rules[7].id});assert.equal((await act({action:'simulate',text:'precisa de sapatilhas?'})).body.title,null);
 calls=[];assert.equal((await act({action:'check'})).body.username,'studiobikepop');assert.equal((await act({action:'subscribe'})).status,200);assert.equal(calls[1][0],`${GRAPH}/${BIKE_ID}/subscribed_apps`);
 assert.equal((await instagramAdmin({...env,IG_BIKE_TOKEN:''},'POST',{action:'check'},ADM,now,meta)).body.error,'FALTA_TOKEN');
-await get({},ADM,now+95*24*H);assert.equal(count(),0,'old messages are purged');
+await get({},ADM,now+130*24*H);assert.equal(count(),0,'old messages are purged');
 // Every list and conversation query uses an index.
 for(const q of ["SELECT * FROM club_instagram_contacts WHERE waiting=1 AND last_at<9 ORDER BY last_at DESC LIMIT 40","SELECT * FROM club_instagram_contacts WHERE last_at<9 ORDER BY last_at DESC LIMIT 40","SELECT * FROM club_instagram_messages WHERE contact_id='1' ORDER BY created_at DESC LIMIT 60"])
  assert.ok(sql.prepare('EXPLAIN QUERY PLAN '+q).all().every(x=>/SEARCH .*INDEX/.test(x.detail)),q);
