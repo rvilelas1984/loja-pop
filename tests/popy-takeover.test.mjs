@@ -1,0 +1,82 @@
+// Popy takes over: general switch with an end time, one conversation, flows first, handing to the team, no double answers.
+import {DatabaseSync} from 'node:sqlite';
+import assert from 'node:assert/strict';
+import {instagramAdmin,instagramWebhook,instagramFollowTick,signBody,resetInstagramForTests,BIKE_ID} from '../lib/instagram.mjs';
+import {resetPopyForTests,MODEL} from '../lib/popy.mjs';
+import {INTRO,MAX_A_DAY,onlyHello} from '../lib/popy-takeover.mjs';
+const sql=new DatabaseSync(':memory:');
+const stmt=(q,a=[])=>({bind:(...v)=>stmt(q,v),first:async()=>sql.prepare(q).get(...a)||null,all:async()=>({results:sql.prepare(q).all(...a)}),run:async()=>({meta:{changes:Number(sql.prepare(q).run(...a).changes)}})});
+const env={DB:{prepare:q=>stmt(q)},IG_BIKE_TOKEN:'T',IG_APP_SECRET:'app',ANTHROPIC_API_KEY:'K',POPY_WAIT_MS:0};resetInstagramForTests();resetPopyForTests();
+const now=Date.parse('2027-01-04T22:00:00Z'),M=60000,H=3600000,ADM={role:'admin',name:'Ana'},REC={role:'reception',name:'Bia'};
+let ai=[],out=[],next=null,meta=null,seq=0,mid=0;
+const answer=(o={})=>Response.json({id:'m',type:'message',role:'assistant',model:MODEL,stop_reason:'end_turn',usage:{input_tokens:1000,output_tokens:200},content:[{type:'text',text:JSON.stringify({resposta:'A aula dura 45 minutos. Quer experimentar?',chamar_equipe:false,motivo:'',duvidas:[],...o})}]});
+const net=async(u,o)=>{u=String(u);if(u.includes('anthropic')){ai.push(JSON.parse(o.body).messages[0].content);return next?next():answer()}if(u.endsWith('/messages')){if(meta)return meta();const b=JSON.parse(o.body);out.push([b.recipient.id,b.message.text]);return Response.json({message_id:'o'+(++seq)})}return Response.json({})};
+const event=async(x,t)=>{const b=new TextEncoder().encode(JSON.stringify({object:'instagram',entry:[{messaging:[x]}]})),w=[];const r=await instagramWebhook(env,new Request('https://w.test/',{method:'POST',body:b,headers:{'x-hub-signature-256':await signBody('app',b)}}),{waitUntil:p=>w.push(p)},t,net);assert.equal(r.status,200);return Promise.all(w)};
+const say=(from,text,t=now,x={})=>event({sender:{id:from},recipient:{id:BIKE_ID},timestamp:t,message:{mid:'i'+(++mid),text,...x}},t);
+const echo=(to,text,t)=>event({sender:{id:BIKE_ID},recipient:{id:to},timestamp:t,message:{mid:'e'+(++mid),text,is_echo:true}},t);
+const act=(i,who=ADM,t=now)=>instagramAdmin(env,'POST',i,who,t,net),get=(q,who=ADM,t=now)=>instagramAdmin(env,'GET',q,who,t,net);
+const row=id=>({...sql.prepare('SELECT popy,popy_at,popy_note,waiting,robot,follow_at FROM club_instagram_contacts WHERE contact_id=?').get(id)}),clear=()=>{ai=[];out=[]};
+assert.ok(onlyHello('Oi, boa noite!! Tudo bem?'));assert.ok(!onlyHello('Oi, tem ducha?'));
+
+// Off: nobody is answered. Only the admin takes all; the reception may put her in one conversation.
+await say('1','Quanto dura a aula?');assert.equal(ai.length+out.length,0);
+assert.equal((await act({action:'popy_take',on:true},REC)).status,403);assert.equal((await act({action:'brain',contact:'1',on:true},REC)).body.error,'POPY_DESLIGADA');
+assert.equal((await act({action:'popy_take',on:true,until:now-1})).body.error,'HORARIO_INVALIDO');
+await act({action:'popy_on',on:true});await say('1','Quanto dura?',now+1);assert.equal(out.length,0,'suggesting is not taking over');
+
+// One conversation: answers the waiting message now, introduces herself once, and nobody else is touched.
+let r=await act({action:'brain',contact:'1',on:true},REC,now+M);assert.equal(r.body.sent,1);assert.deepEqual(out,[['1',INTRO+'\n\nA aula dura 45 minutos. Quer experimentar?']]);
+assert.match(ai[0],/vai direto para o cliente/);assert.equal(row('1').waiting,0);assert.equal((await get({view:'chat',contact:'1'},REC,now+M)).body.brain,true);
+assert.equal((await get({view:'chat',contact:'1'},REC,now+M)).body.messages.at(-1).actor,'🧠 Popy');
+await say('2','Tem ducha?',now+M);assert.equal(out.length,1);
+await say('1','E serve para iniciante?',now+2*M);assert.equal(out.length,2);assert.ok(!out[1][1].includes(INTRO));
+// A person of the team answers, in the Club or in the Instagram app: she leaves.
+await act({action:'send',contact:'1',text:'Oi, sou a Bia!'},REC,now+3*M);await say('1','Legal, e agora?',now+4*M);assert.equal(out.length,3);assert.equal(row('1').popy,0);
+await act({action:'brain',contact:'1',on:true},REC,now+5*M);assert.equal(out.length,4);await echo('1','respondi pelo celular',now+6*M);await say('1','Certo, obrigada! E amanhã?',now+7*M);assert.equal(out.length,4);
+
+// General switch: takes who was waiting (by the cron), also where the team wrote before, and new messages right away.
+clear();r=await act({action:'popy_take',on:true,until:now+10*H,pending:true},ADM,now+10*M);assert.equal(r.body.pending,2);assert.equal(out.length,0);
+await instagramFollowTick(env,now+11*M,net);assert.deepEqual(out.map(x=>x[0]).sort(),['1','2']);await instagramFollowTick(env,now+12*M,net);assert.equal(out.length,2,'once');
+let l=(await get({view:'list'},REC,now+12*M)).body;assert.ok(l.take.on&&l.contacts.every(c=>c.brain));
+await act({action:'send',contact:'2',text:'Oi, aqui é a Bia'},REC,now+13*M);clear();await say('2','ok, e o preço do tênis?',now+14*M);assert.equal(out.length,0,'the team took this one');
+await act({action:'popy_take',on:true,until:now+11*H},ADM,now+15*M);await say('2','alguém?',now+16*M);assert.equal(out.length,0,'a new end time does not take it back');
+await act({action:'brain',contact:'1',on:false},REC,now+16*M);await say('1','oi?',now+17*M);assert.equal(out.length,0);assert.equal(row('1').popy,-1);
+
+sql.exec('UPDATE club_instagram_follow SET enabled=1');
+// Flows first and for free. A question in the first message goes to her, a plain greeting to the welcome.
+await act({action:'auto',on:true});clear();await say('3','Onde fica?',now+20*M);assert.equal(ai.length,0);assert.ok(out.some(x=>/Teixeira Lott/.test(x[1])));
+await say('3','E posso levar meu filho pra assistir?',now+21*M);assert.equal(ai.length,1);
+clear();await say('4','Boa noite!',now+20*M);assert.equal(ai.length,0);assert.ok(out.length);clear();await say('5','Oi, dá pra ir de bermuda?',now+20*M);assert.equal(ai.length,1);assert.equal(out.length,1);assert.ok(out[0][1].startsWith(INTRO));
+assert.ok(row('5').follow_at>0,'follow-up scheduled');
+
+// Does not know, made-up fact, delicate subject, asked for a person, file.
+clear();next=()=>answer({resposta:'Oi! 💜 vou confirmar com a equipe!',duvidas:['Pode levar cachorro?']});await say('6','Pode levar cachorro?',now+20*M);assert.equal(out[0][1],INTRO+'\n\nVou confirmar com a equipe!');assert.match(row('6').popy_note,/cachorro/);assert.equal(row('6').waiting,1);assert.equal(row('6').follow_at,0);
+next=null;await say('6','E tem água?',now+22*M);assert.match(row('6').popy_note,/cachorro/,'still waits for the team');assert.equal(row('6').waiting,1);
+clear();next=()=>answer({resposta:'Custa R$ 7,00'});await say('7','Quanto custa a toalha?'.replace('Quanto custa','Vocês alugam'),now+20*M);assert.equal(out.length,1);assert.ok(!out[0][1].includes('7,00')&&/confirmar/.test(out[0][1]));assert.match(row('7').popy_note,/7/);
+clear();next=()=>answer({resposta:'Sinto muito! A equipe vai te ajudar.',chamar_equipe:true,motivo:'reclamação'});await say('8','Fui mal atendida',now+20*M);assert.equal(out.length,1);assert.equal(row('8').popy,-2);assert.match(row('8').popy_note,/reclamação/);
+await say('8','Cadê?',now+21*M);assert.equal(out.length,1,'the team has it');next=null;
+await act({action:'send',contact:'8',text:'Oi, vamos resolver'},REC,now+22*M);assert.deepEqual([row('8').popy,row('8').popy_note],[0,null]);
+clear();await say('9','Quero falar com uma pessoa',now+20*M);assert.equal(ai.length,0);assert.equal(row('9').popy,-2);
+await say('10','Oi',now+20*M);clear();await say('10',undefined,now+21*M,{attachments:[{type:'audio'}]});assert.equal(ai.length,0);assert.match(out[0][1],/áudios/);assert.ok(row('10').popy_note);
+
+// Changes while she thinks: a newer message, the team or the switch. Never two answers.
+clear();next=async()=>{next=null;await say('11','Ah, e tem estepe?',now+31*M);return answer({resposta:'Resposta velha'})};await say('11','Dá pra ir de bermuda?',now+30*M);assert.equal(out.length,1);assert.ok(!/velha/.test(out[0][1]));
+clear();next=async()=>{next=null;await act({action:'send',contact:'12',text:'Oi!'},REC,now+30*M);return answer()};await say('12','Dá pra ir de bermuda?',now+30*M);assert.deepEqual(out,[['12','Oi!']]);
+clear();next=async()=>{next=null;await act({action:'popy_take',on:false});return answer()};await say('13','Dá pra ir de bermuda?',now+30*M);assert.equal(out.length,0);
+await act({action:'popy_take',on:true,until:now+10*H},ADM,now+32*M);
+clear();const a=say('14','Dá pra ir de bermuda?',now+33*M),b=instagramFollowTick(env,now+33*M,net);await Promise.all([a,b]);assert.equal(out.filter(x=>x[0]==='14').length,1);
+
+// API down: tried again by the cron, then left to the team. Limit: left to the team at once. Meta did not answer: not repeated.
+clear();next=()=>Response.json({type:'error',error:{type:'x',message:'x'}},{status:529});await say('15','Dá pra ir de bermuda?',now+40*M);assert.ok(row('15').popy_at>0);
+next=null;await instagramFollowTick(env,now+45*M,net);assert.equal(out.filter(x=>x[0]==='15').length,1);
+next=()=>Response.json({type:'error',error:{type:'x',message:'x'}},{status:529});await say('16','Dá pra ir de bermuda?',now+40*M);await instagramFollowTick(env,now+45*M,net);await instagramFollowTick(env,now+50*M,net);assert.deepEqual([row('16').popy_at,row('16').popy_note],[0,'POPY_OCUPADA']);next=null;
+await act({action:'popy_limit',usd:0});clear();await say('17','Dá pra ir de bermuda?',now+40*M);assert.equal(ai.length,0);assert.equal(row('17').popy_note,'POPY_LIMITE');await act({action:'popy_limit',usd:50});
+clear();let tries=0;meta=()=>{tries++;throw new Error('timeout')};await say('18','Dá pra ir de bermuda?',now+40*M);meta=null;await instagramFollowTick(env,now+45*M,net);assert.equal(tries,1);assert.equal(out.filter(x=>x[0]==='18').length,0);
+
+// Daily cap, end time, and switching Popy off ends everything.
+clear();for(let i=0;i<MAX_A_DAY+2;i++)await say('19','Pergunta '+String.fromCharCode(97+i)+' sobre bermuda',now+60*M+i*1000);assert.equal(out.length,MAX_A_DAY);assert.equal(row('19').popy,-2);
+clear();await say('20','Dá pra ir de bermuda?',now+10*H+M);assert.equal(out.filter(x=>x[0]==='20'&&/45 minutos/.test(x[1])).length,0,'past the end time');
+await act({action:'popy_take',on:true,until:0},ADM,now+11*H);await say('21','Dá pra ir de bermuda?',now+100*H);assert.ok(out.some(x=>x[0]==='21'));
+await act({action:'popy_on',on:false});await act({action:'popy_on',on:true});clear();await say('22','Dá pra ir de bermuda?',now+101*H);assert.equal(ai.length,0,'does not come back by itself');
+assert.match(JSON.stringify(sql.prepare('EXPLAIN QUERY PLAN SELECT contact_id FROM club_instagram_contacts WHERE popy_at>0 AND popy_at<=1 ORDER BY popy_at LIMIT 10').all()),/idx_instagram_popy/);
+console.log('popy-takeover ok');

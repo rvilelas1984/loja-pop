@@ -2,9 +2,9 @@ name: Validate Instagram Direct
 on:
   push:
     branches: [main]
-    paths: [lib/instagram.mjs, lib/instagram-rules.mjs, lib/popy.mjs, lib/popy-knowledge.mjs, lib/package-lock.json, tests/popy.test.mjs, tests/instagram.test.mjs, club-pop-worker.mjs, .github/workflows/instagram-check.yml]
+    paths: [lib/instagram.mjs, lib/instagram-rules.mjs, lib/instagram-follow.mjs, lib/instagram-comments.mjs, lib/popy-takeover.mjs, lib/popy.mjs, lib/popy-knowledge.mjs, lib/package-lock.json, tests/popy.test.mjs, tests/popy-takeover.test.mjs, tests/instagram.test.mjs, club-pop-worker.mjs, .github/workflows/instagram-check.yml]
   pull_request:
-    paths: [lib/instagram.mjs, lib/instagram-rules.mjs, lib/popy.mjs, lib/popy-knowledge.mjs, lib/package-lock.json, tests/popy.test.mjs, tests/instagram.test.mjs, club-pop-worker.mjs, .github/workflows/instagram-check.yml]
+    paths: [lib/instagram.mjs, lib/instagram-rules.mjs, lib/instagram-follow.mjs, lib/instagram-comments.mjs, lib/popy-takeover.mjs, lib/popy.mjs, lib/popy-knowledge.mjs, lib/package-lock.json, tests/popy.test.mjs, tests/popy-takeover.test.mjs, tests/instagram.test.mjs, club-pop-worker.mjs, .github/workflows/instagram-check.yml]
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -16,3 +16,4 @@ jobs:
       - run: npm ci --prefix lib --ignore-scripts
       - run: node tests/instagram.test.mjs
       - run: node tests/popy.test.mjs
+      - run: node tests/popy-takeover.test.mjs
