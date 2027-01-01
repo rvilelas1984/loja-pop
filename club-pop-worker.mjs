@@ -48,6 +48,7 @@ import {trialFunnel,trialFunnelSend,trialFollowupSendNow,recordRescueClick,ensur
 import {rescueList,rescueAction} from './lib/rescue.mjs';
 import {evoContacts} from './lib/evo-contacts.mjs';
 import {exStudentsView,exStudentsAction,exStudentsTick} from './lib/ex-students.mjs';
+import {syncInstagramTasks,instagramAlert,instagramTaskDone,TASK_KEY} from './lib/instagram-tasks.mjs';
 import {instagramWebhook,instagramAdmin,instagramFollowTick} from './lib/instagram.mjs';
 import {logWhatsapp,trackWhatsapp,whatsappLogList,whatsappLogSummary,purgeWhatsappLog} from './lib/whatsapp-log.mjs';
 import {absencesView,absenceAction} from './lib/absences.mjs';
@@ -1479,6 +1480,7 @@ if(!["admin","reception"].includes(actor.role))return json({ok:false,error:"NAO_
 const unit=String(url.searchParams.get("unit")||"bike");
 if(!["bike","gym","club"].includes(unit)||!(actor.units||[]).includes(unit))return json({ok:false,error:"UNIDADE_NAO_PERMITIDA"},403);
 const db=env.DB;
+if(request.method==="GET"&&url.searchParams.get("alert"))return json({ok:true,instagram:unit==="gym"?{open:0,urgent:0}:await instagramAlert(db)});
 await db.prepare("CREATE TABLE IF NOT EXISTS club_tasks(id INTEGER PRIMARY KEY AUTOINCREMENT,unit TEXT NOT NULL,source TEXT NOT NULL,source_key TEXT NOT NULL,category TEXT NOT NULL,title TEXT NOT NULL,problem TEXT NOT NULL,evo_member_id TEXT,aggregator_origin TEXT,aggregator_id TEXT,assigned_staff_id INTEGER,assigned_name TEXT,status TEXT NOT NULL DEFAULT 'pending',completed_by INTEGER,completed_name TEXT,completed_at TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE(unit,source,source_key))").run();
 for(const col of ["notes TEXT","priority TEXT DEFAULT 'normal'","student_name TEXT","student_cpf TEXT","last_action_by TEXT","last_action_at TEXT"]){try{await db.prepare("ALTER TABLE club_tasks ADD COLUMN "+col).run()}catch(e){if(!/duplicate column/i.test(String(e)))throw e}}
 await db.prepare("CREATE TABLE IF NOT EXISTS club_task_templates(id INTEGER PRIMARY KEY AUTOINCREMENT,unit TEXT NOT NULL,title TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP,UNIQUE(unit,title))").run();
@@ -1487,9 +1489,9 @@ const staffRows=async()=>{const r=await db.prepare("SELECT id,name,role,units_js
 if(request.method==="GET"){
 const lookup=String(url.searchParams.get("studentId")||"").trim();
 if(lookup){if(actor.role!=="admin")return json({ok:false,error:"SEM_PERMISSAO"},403);if(!/^\d{1,15}$/.test(lookup))return json({ok:false,error:"ID_INVALIDO"},400);const student=await db.prepare("SELECT evo_member_id id,display_name name FROM evo_students WHERE unit=? AND evo_member_id=? ORDER BY is_current DESC LIMIT 1").bind(unit,lookup).first();return json({ok:true,student:student||null})}
-await syncRedemptionTasks(db);
-let sql="SELECT * FROM club_tasks WHERE (unit=? OR (source='redemption' AND ?='club'))",args=[unit,unit];
-if(actor.role==="reception"){if(!actor.id)return json({ok:true,tasks:[],role:actor.role,name:actor.name});sql+=" AND (assigned_staff_id=? OR source='redemption')";args.push(Number(actor.id))}
+await syncRedemptionTasks(db);if(unit!=="gym")await syncInstagramTasks(db);
+let sql="SELECT * FROM club_tasks WHERE (unit=? OR (source IN ('redemption','instagram') AND ?='club'))",args=[unit,unit];
+if(actor.role==="reception"){if(!actor.id)return json({ok:true,tasks:[],role:actor.role,name:actor.name});sql+=" AND (assigned_staff_id=? OR source IN ('redemption','instagram'))";args.push(Number(actor.id))}
 sql+=" ORDER BY updated_at DESC";const q=await db.prepare(sql).bind(...args).all();
 const missing=(q.results||[]).filter(t=>t.source==="aggregator_sales"&&!t.student_cpf);
 if(missing.length){
@@ -1510,7 +1512,8 @@ if(missing.length){
 }
 const staff=actor.role==="admin"?await staffRows():[];
 const templates=actor.role==="admin"?(await db.prepare("SELECT title FROM club_task_templates WHERE unit=? ORDER BY title").bind(unit).all()).results.map(x=>x.title):[];
-return json({ok:true,role:actor.role,name:actor.name,tasks:q.results||[],staff,templates});
+const perms=Array.isArray(actor.permissions)?actor.permissions:[];
+return json({ok:true,role:actor.role,name:actor.name,instagram:actor.role==="admin"||perms.includes("*")||perms.includes("/admin-instagram.html"),tasks:q.results||[],staff,templates});
 }
 const body=await readJson(request),action=String(body.action||""),keys=Array.isArray(body.sourceKeys)?body.sourceKeys.map(String).slice(0,500):[];
 if(action==="redemption_sync"){
@@ -1520,6 +1523,10 @@ const r=await db.prepare("INSERT OR IGNORE INTO club_tasks(unit,source,source_ke
 const done=(Array.isArray(body.doneKeys)?body.doneKeys:[]).filter(k=>/^store:[A-Za-z0-9_.:-]{1,80}$/.test(String(k))).slice(0,300);let closed=0;
 for(const k of done){const r=await db.prepare("UPDATE club_tasks SET status='closed',completed_name=?,completed_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE source='redemption' AND source_key=? AND status!='closed'").bind("Central de resgates",String(k)).run();closed+=r.meta?.changes||0}
 return json({ok:true,created,closed});
+}
+if(action==="instagram_done"){
+const key=String(body.key||"");if(!TASK_KEY.test(key))return json({ok:false,error:"CHAVE_INVALIDA"},400);if(unit==="gym")return json({ok:false,error:"UNIDADE_NAO_PERMITIDA"},403);
+return json({ok:true,changed:await instagramTaskDone(db,key,String(actor.name||actor.email||"Recepção").slice(0,80),Date.now())});
 }
 if(action==="redemption_done"){
 const key=String(body.key||"");if(!/^(store|d1|gym):[A-Za-z0-9_.:-]{1,80}$/.test(key))return json({ok:false,error:"CHAVE_INVALIDA"},400);

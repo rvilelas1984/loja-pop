@@ -347,7 +347,8 @@ async function loadPopy(){
 async function loadSetup(){try{const d=await get({view:'setup'}),b=[];for(const [k,v] of [['IG_BIKE_TOKEN',d.secrets.token],['IG_APP_SECRET',d.secrets.app],['IG_VERIFY_TOKEN',d.secrets.verify]]){const p=el('p');p.append((v?'✅ ':'⬜ '),el('code','',k));b.push(p)}const f=t=>dayName(t)+', '+hm(t);b.push(el('div','msg '+(d.receivedAt?'ok':'warn'),d.receivedAt?'Última entrega da Meta: '+f(d.receivedAt):'Nenhuma entrega da Meta ainda.'));if(d.rejectedAt>(d.receivedAt||0))b.push(el('div','msg err','Entrega recusada: '+f(d.rejectedAt)+'. Confira a chave secreta do app.'));$('keys').replaceChildren(...b);oops()}catch(e){oops(e)}}
 for(const [id,ok] of [['check',d=>'Conectado a @'+d.username+' ✓'],['subscribe',()=>'Recebimento ligado ✓']])$(id).onclick=async()=>{$(id).disabled=true;say($('conn'),'warn','Aguarde…');try{say($('conn'),'ok',ok(await post({action:id})))}catch(e){say($('conn'),'err',why(e))}$(id).disabled=false};
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>{x.setAttribute('aria-selected',x===b);scrollTo(0,0);$(x.dataset.tab).hidden=x!==b});({inbox:()=>loadList().catch(oops),popy:loadPopy,rules:loadRules,comments:loadComments,setup:loadSetup})[b.dataset.tab]()});
-loadList().catch(e=>{oops(e);$('list').replaceChildren(el('p','empty','Não foi possível carregar.'))});
+const asked=new URLSearchParams(location.search).get('contact');
+loadList().then(()=>{if(/^\d{1,30}$/.test(asked||''))return openChat(asked)}).catch(e=>{oops(e);$('list').replaceChildren(el('p','empty','Não foi possível carregar.'))});
 })();
 </script>
 </body>
