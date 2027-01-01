@@ -79,6 +79,19 @@ for(const t of ['Oi! Meu nome é Renato e hoje vou te ajudar','Sou da academia, 
 await act({action:'popy_intro',text:'{saudação}! Sou a Lia, assistente virtual do Renato.'});assert.match((await get({view:'popy'})).body.intro,/Lia/);
 clear();await say('30','Dá pra ir de bermuda?',now+50*M);assert.match(out[0][1],/^Boa noite! Sou a Lia, assistente virtual do Renato\.\n\n/);assert.match(ai[0],/Sou a Lia/);
 
+// Button that starts the discovery script in a conversation already started, even when the last message was ours.
+const go=(id,at,who=REC)=>act({action:'script',contact:id},who,at),T=now+55*M;
+await act({action:'popy_take',on:false});clear();await say('40','Queria voltar a treinar',T);await act({action:'send',contact:'40',text:'Que bom!'},REC,T+M);clear();
+assert.equal((await go('40',T+2*M)).body.error,'SEM_ROTEIRO');assert.equal((await get({view:'chat',contact:'40'},REC,T)).body.popy.script,false);
+await act({action:'popy_save',topic:'Roteiro: descobrir o objetivo',content:'1. Permissão. 2. De 1 a 10, que nota?'});assert.equal((await get({view:'chat',contact:'40'},REC,T)).body.popy.script,true);
+next=()=>answer({resposta:'Motivo delicado',chamar_equipe:true,motivo:'falou de doença'});let g=await go('40',T+2*M);assert.equal(g.body.error,'ROTEIRO_NAO_COMBINA');assert.match(JSON.stringify(g.body),/doença/);assert.equal(out.length,0);assert.deepEqual([row('40').popy,row('40').popy_at],[0,0]);
+next=()=>answer({resposta:'Aula por R$ 1,00'});assert.equal((await go('40',T+2*M)).body.error,'POPY_ERRO');assert.equal(out.length,0);
+next=async()=>{next=null;await act({action:'send',contact:'40',text:'Oi de novo'},REC,T+2*M);return answer()};assert.equal((await go('40',T+2*M)).body.error,'CONVERSA_MUDOU');assert.equal(out.length,1);assert.equal(row('40').popy,0);
+clear();next=()=>answer({resposta:'Posso te fazer umas perguntinhas?'});const two=await Promise.all([go('40',T+3*M),go('40',T+3*M)]);assert.equal(two.filter(x=>x.body.ok).length,1);assert.equal(out.length,1);assert.match(out[0][1],/Posso te fazer/);assert.match(ai[0],/mensagem de abertura/);assert.equal(row('40').popy,1);assert.equal(row('40').popy_at,0);
+clear();next=()=>answer({resposta:'De 1 a 10, que nota você dá?'});await say('40','Pode sim',T+4*M);assert.match(out[0][1],/De 1 a 10/);assert.ok(!/mensagem de abertura/.test(ai[0]));
+clear();meta=()=>Response.json({error:{message:'fora',code:10}},{status:400});await say('41','Oi, tem bermuda?',T);clear();assert.equal((await go('41',T+M)).body.error,'META_RECUSOU');assert.equal(row('41').popy,0);meta=null;
+assert.equal((await go('41',T+25*H)).body.error,'PRAZO_24H');next=null;await act({action:'popy_take',on:true,until:now+10*H},ADM,now+59*M);
+
 // Daily cap, end time, and switching Popy off ends everything.
 clear();for(let i=0;i<MAX_A_DAY+2;i++)await say('19','Pergunta '+String.fromCharCode(97+i)+' sobre bermuda',now+60*M+i*1000);assert.equal(out.length,MAX_A_DAY);assert.equal(row('19').popy,-2);
 clear();await say('20','Dá pra ir de bermuda?',now+10*H+M);assert.equal(out.filter(x=>x[0]==='20'&&/45 minutos/.test(x[1])).length,0,'past the end time');
