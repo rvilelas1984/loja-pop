@@ -197,6 +197,38 @@ assert.equal(dueAt(2,sp('2027-01-03T08:00:00'),sp('2027-01-02T20:40:00'),cfg),sp
 assert.deepEqual(nextFollow(1,now+23.9*H,now,cfg),{step:0,at:0});
 assert.ok(sql.prepare('EXPLAIN QUERY PLAN SELECT * FROM club_instagram_contacts WHERE follow_at>0 AND follow_at<=? ORDER BY follow_at LIMIT 10').all(1).every(x=>/SEARCH .*idx_instagram_follow/.test(x.detail)));
 
+// Comments on posts and reels.
+const cm=(id,user,text,t=now,x={},seen=t)=>post({object:'instagram',entry:[{id:BIKE_ID,time:Math.floor(t/1000),changes:[{field:'comments',value:{id,from:{id:user,username:'u'+user},text,media:{id:'m1',media_product_type:'REELS'},...x}}]}]},seen);
+const cst=id=>one('SELECT status,detail,username FROM club_instagram_comments WHERE comment_id=?',id),posts=()=>calls.filter(c=>c[1]?.method==='POST').map(c=>[c[0].replace(GRAPH,''),JSON.parse(c[1].body)]);
+calls=[];await cm('k0','700','eu quero');assert.equal(posts().length,0,'starts switched off');assert.ok((await get({view:'comments'})).body.seenAt);
+assert.equal((await get({view:'comments'},REC)).status,403);assert.equal((await act({action:'comment_on',on:true},REC)).status,403);await act({action:'comment_on',on:true});
+assert.equal(splitReply((await get({view:'comments'})).body.rules[0].reply,950).length,1);
+await cm('k1','700','lindo demais 🔥');await cm('k2',BIKE_ID,'eu quero');await cm('k3','700','eu quero',now-2*24*H,{},now);assert.equal(posts().length,0);
+reply=u=>Response.json(u.endsWith('/messages')?{recipient_id:'700',message_id:'cm1'}:{id:'pub'});await cm('k4','700','EU QUERO!!');reply=null;
+assert.equal(posts().length,2);assert.deepEqual([posts()[0][0],posts()[0][1].recipient],[`/${BIKE_ID}/messages`,{comment_id:'k4'}]);assert.equal(posts()[0][1].message.quick_replies.length,3);assert.equal(posts()[1][0],'/k4/replies');assert.match(posts()[1][1].message,/Direct/);
+assert.equal(cst('k4').status,'sent');r=await get({view:'chat',contact:'700'},REC);assert.equal(r.body.messages[0].actor,'📣 Comentou “EU QUERO!!”');assert.equal(r.body.contact.last_in_at,0);assert.equal((await act({action:'send',contact:'700',text:'oi'},REC)).body.error,'SEM_MENSAGEM_RECEBIDA');
+calls=[];await cm('k4','700','EU QUERO!!');await cm('k5','700','eu quero de novo',now+H);assert.equal(posts().length,0,'one a day for each person');
+// The echo is ours, and the answer continues in the flows without a second welcome.
+await post(event('cmx',BIKE_ID,'700',now+500,{text:r.body.messages[0].body,is_echo:true}),now+500);assert.equal(one("SELECT human_at FROM club_instagram_contacts WHERE contact_id='700'").human_at,0);
+await act({action:'rule_save',...flow('Boas-vindas'),enabled:true});calls=[];await say('cma','700','Horários',now+M);assert.equal(sends().length,1);assert.match(sends()[0],/grade de aulas/);
+// Echo that arrives before Meta's answer, on a person unknown until now.
+reply=async u=>{if(!u.endsWith('/messages'))return Response.json({id:'p'});const body=JSON.parse(calls.at(-1)[1].body).message.text;reply=null;await echo('ce1','701',body,now);return Response.json({recipient_id:'701',message_id:'cm2'})};
+await cm('k6','701','eu quero');assert.deepEqual(one("SELECT human_at,(SELECT COUNT(*) FROM club_instagram_messages WHERE contact_id='701') n FROM club_instagram_contacts WHERE contact_id='701'"),{human_at:0,n:1});
+// Buttons refused: goes as text. Everything refused, no answer, and a public answer refused.
+reply=(u,o)=>JSON.parse(o.body).message?.quick_replies?Response.json({error:{message:'no',code:100}},{status:400}):Response.json({recipient_id:'702',message_id:'cm3'});calls=[];await cm('k7','702','eu quero');assert.match(posts()[1][1].message.text,/▪️ Horários/);assert.equal(cst('k7').status,'sent');
+reply=()=>Response.json({error:{message:'Sem permissão',code:10}},{status:400});await cm('k8','703','eu quero');assert.deepEqual([cst('k8').status,cst('k8').detail],['failed','Sem permissão (código 10)']);assert.equal(one("SELECT 1 x FROM club_instagram_contacts WHERE contact_id='703'"),undefined);
+reply=async()=>{throw new Error('timeout')};await cm('k9','704','eu quero');assert.equal(cst('k9').status,'unknown');calls=[];reply=null;await cm('k9b','704','eu quero',now+M);assert.equal(posts().length,0,'not repeated when it may have arrived');
+reply=u=>u.endsWith('/messages')?Response.json({recipient_id:'705',message_id:'cm5'}):Response.json({error:{message:'x',code:1}},{status:400});await cm('k10','705','eu quero');assert.match(cst('k10').detail,/resposta pública falhou/);reply=null;
+calls=[];await cm('k11','706','eu quero',now,{parent_id:'k4'});assert.equal(posts().length,1,'no public answer inside a thread');
+reply=u=>u.includes('fields=text')?Response.json({text:'eu quero'}):Response.json({recipient_id:'707',message_id:'cm7'});await cm('k12','707',undefined);assert.equal(cst('k12').status,'sent');reply=null;
+// Rules, test without sending, expiry and connection.
+const cr=(await get({view:'comments'})).body.rules[0];for(const [x,e] of [[{title:''},'FALTA_TITULO'],[{keywords:''},'PALAVRAS_INVALIDAS'],[{reply:'é'.repeat(500)},'DIRECT_INVALIDO'],[{buttons:'x'.repeat(21)},'BOTOES_INVALIDOS'],[{public_reply:'x'.repeat(301)},'PUBLICA_INVALIDA']])assert.equal((await act({action:'comment_save',...cr,...x})).body.error,e);
+assert.equal((await act({action:'comment_simulate',text:'quero experimentar'})).body.rule.title,'Aula experimental');assert.equal((await act({action:'comment_simulate',text:'eu quero'},ADM,Date.parse('2027-02-01T12:00:00Z'))).body.rule,null);
+await act({action:'comment_save',...cr,id:0,title:'Outra',keywords:'bike'});assert.equal((await get({view:'comments'})).body.rules.length,2);
+calls=[];assert.equal((await act({action:'comment_connect'})).status,200);assert.equal(posts()[0][1].subscribed_fields,'messages,comments');
+reply=()=>Response.json({error:{message:'Sem permissão',code:10}},{status:400});calls=[];assert.equal((await act({action:'comment_connect'})).body.error,'META_RECUSOU');assert.equal(posts().length,0);reply=null;
+assert.ok(sql.prepare("EXPLAIN QUERY PLAN SELECT 1 FROM club_instagram_comments WHERE user_id='1' AND rule_id=1 AND at>1").all().every(x=>/SEARCH .*INDEX/.test(x.detail)));
+
 await get({},ADM,now+130*24*H);assert.equal(count(),0,'old messages are purged');
 // Every list and conversation query uses an index.
 for(const q of ["SELECT * FROM club_instagram_contacts WHERE waiting=1 AND last_at<9 ORDER BY last_at DESC LIMIT 40","SELECT * FROM club_instagram_contacts WHERE resolved=0 AND last_at<9 ORDER BY last_at DESC LIMIT 40","SELECT * FROM club_instagram_messages WHERE contact_id='1' ORDER BY created_at DESC LIMIT 60"])
