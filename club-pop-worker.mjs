@@ -48,6 +48,7 @@ import {trialFunnel,trialFunnelSend,trialFollowupSendNow,recordRescueClick,ensur
 import {rescueList,rescueAction} from './lib/rescue.mjs';
 import {evoContacts} from './lib/evo-contacts.mjs';
 import {exStudentsView,exStudentsAction,exStudentsTick} from './lib/ex-students.mjs';
+import {serveImage} from './lib/instagram-images.mjs';
 import {syncInstagramTasks,instagramAlert,instagramTaskDone,TASK_KEY} from './lib/instagram-tasks.mjs';
 import {instagramWebhook,instagramAdmin,instagramFollowTick} from './lib/instagram.mjs';
 import {logWhatsapp,trackWhatsapp,whatsappLogList,whatsappLogSummary,purgeWhatsappLog} from './lib/whatsapp-log.mjs';
@@ -1526,7 +1527,7 @@ return json({ok:true,created,closed});
 }
 if(action==="instagram_done"){
 const key=String(body.key||"");if(!TASK_KEY.test(key))return json({ok:false,error:"CHAVE_INVALIDA"},400);if(unit==="gym")return json({ok:false,error:"UNIDADE_NAO_PERMITIDA"},403);
-return json({ok:true,changed:await instagramTaskDone(db,key,String(actor.name||actor.email||"Recepção").slice(0,80),Date.now())});
+return json({ok:true,changed:await instagramTaskDone(db,key,(()=>{const n=String(actor.name||actor.email||"Recepção");try{return new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(n,c=>c.charCodeAt(0)))}catch{return n}})().slice(0,80),Date.now())});
 }
 if(action==="redemption_done"){
 const key=String(body.key||"");if(!/^(store|d1|gym):[A-Za-z0-9_.:-]{1,80}$/.test(key))return json({ok:false,error:"CHAVE_INVALIDA"},400);
@@ -5707,6 +5708,7 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
       }
 
       // Instagram Direct da Bike Pop: entrega da Meta (assinada) e caixa de entrada do admin.
+      if(request.method==="GET"&&url.pathname.startsWith("/instagram/image/"))return serveImage(env,url.pathname);
       if(url.pathname==="/instagram/webhook")return instagramWebhook(env,request,ctx);
       if(url.pathname==="/admin/instagram"&&["GET","POST"].includes(request.method)){
         const actor=await verifyProxyAuth(request,env,"bike","instagram"),perms=Array.isArray(actor?.permissions)?actor.permissions:[];
