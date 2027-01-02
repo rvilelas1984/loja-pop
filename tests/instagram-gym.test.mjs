@@ -44,7 +44,7 @@ const rules=(await see({view:'rules'})).body,brain=(await see({view:'popy'})).bo
 assert.equal(rules.rules.length,GYM_FLOWS.length);assert.equal(rules.auto,false);assert.ok(!rules.follow.enabled);assert.equal(brain.on,false);assert.equal(brain.limitUsd,5);assert.equal(brain.knowledge.length,GYM_KNOWLEDGE.length);assert.equal(brain.intro,GYM_INTRO);
 assert.ok(!/🚴|sapatilha|pedal|20,00|189,90[^/ ]*(?= por R)|aula-experimental/.test(texts));assert.ok(GYM_FLOWS.every(f=>f.buttons.split(', ').filter(Boolean).every(b=>[...b].length<=20&&GYM_FLOWS.some(x=>x.title===b))));
 for(const f of GYM_FLOWS)assert.ok(new TextEncoder().encode(f.reply).length<=1000,f.title);
-for(const a of ['comment_on','comment_save'])assert.equal((await gym({action:a,on:true})).body.error,'AINDA_NAO_NO_GYM');assert.equal((await see({view:'comments'})).body.error,'AINDA_NAO_NO_GYM');assert.equal((await gym({action:'popy_on',on:true},REC)).status,403);
+for(const a of ['comment_on','comment_save','comment_connect'])assert.equal((await gym({action:a,on:true},REC)).status,403);assert.equal((await see({view:'comments'},REC)).status,403);assert.equal((await gym({action:'popy_on',on:true},REC)).status,403);
 // A text changed or deleted by the admin does not come back.
 await gym({action:'rule_delete',id:rules.rules.find(x=>x.title==='Nossas aulas').id});resetInstagramForTests();resetPopyForTests();assert.equal((await see({view:'rules'})).body.rules.length,GYM_FLOWS.length-1);
 
@@ -64,9 +64,14 @@ const cost=t=>sql.prepare(`SELECT COUNT(*) n FROM ${t} WHERE name LIKE 'popy_cos
 // Popy never says a price of the other unit.
 says={resposta:'A avulsa custa R$ 20,00!'};calls=[];await hook(GYM,'23','Quanto é uma aula solta?');assert.ok(!sentTo().some(c=>/20,00/.test(c[2].message.text)));
 
-// Follow-up of the gym by its own cron; a comment on a post of the gym does not get the text of the bike.
+// Follow-up of the gym by its own cron; and comments: each post answers with the text and the token of its own unit.
 says={};await gym({action:'follow_save',enabled:true,minutes:30,hours:12,from_h:0,to_h:24,text1:'E aí?',buttons1:'',text2:'Oi?',buttons2:''});await hook(GYM,'24','Oi, tudo bem com vocês?');calls=[];assert.equal((await gymFollowTick(env,now+31*60000,net)).sent,1);assert.ok(sentTo().every(c=>c[0]===`/${GYM}/messages`));
-await instagramAdmin(env,'POST',{action:'comment_on',on:true},ADM,now,net);calls=[];await hook(GYM,'31','eu quero',{comment:true});assert.equal(sentTo().length,0);await hook(BIKE_ID,'31','eu quero',{comment:true});assert.ok(sentTo().length&&sentTo().every(c=>c[1]==='Bearer TB'));
+const cv=(await see({view:'comments'})).body;assert.equal(cv.on,true);assert.equal(cv.rules.length,1);assert.ok(cv.rules[0].enabled&&!cv.rules[0].valid_until);assert.ok(!/Bike|🚴/.test(JSON.stringify(cv.rules)));assert.ok(cv.rules[0].buttons.split(', ').every(b=>GYM_FLOWS.some(f=>f.title===b)));
+calls=[];assert.ok((await gym({action:'comment_connect'})).body.ok);assert.ok(calls.every(c=>c[1]==='Bearer TG'&&!c[0].includes(BIKE_ID)));assert.equal(calls.at(-1)[2].subscribed_fields,'messages,comments');calls=[];await gym({action:'subscribe'});assert.equal(calls.at(-1)[2].subscribed_fields,'messages,comments','keeps the comments on');
+calls=[];await hook(GYM,'31','eu quero',{comment:true});let pub=calls.filter(c=>c[0].endsWith('/replies'));assert.equal(sentTo().length,1+pub.length);assert.ok(calls.every(c=>c[1]==='Bearer TG'));assert.equal(sentTo()[0][0],`/${GYM}/messages`);assert.ok(sentTo()[0][2].recipient.comment_id&&/Gym Pop é GRÁTIS/.test(sentTo()[0][2].message.text));assert.match(pub[0][2].message,/Gym Pop é GRÁTIS/);
+calls=[];await hook(GYM,'31','eu quero',{comment:true});await hook(GYM,'32','que lindo',{comment:true});await hook(GYM,GYM,'eu quero',{comment:true});assert.equal(sentTo().length,0,'once a day, only with a keyword, never ourselves');
+await gym({action:'comment_delete',id:cv.rules[0].id});await gym({action:'comment_on',on:false});resetInstagramForTests();resetPopyForTests();const cz=(await see({view:'comments'})).body;assert.deepEqual([cz.on,cz.rules.length],[false,0],'what the admin removes stays removed');
+await instagramAdmin(env,'POST',{action:'comment_on',on:true},ADM,now,net);calls=[];await hook(BIKE_ID,'31','eu quero',{comment:true});assert.ok(sentTo().length&&sentTo().every(c=>c[1]==='Bearer TB'));
 assert.ok((await bike({view:'rules'})).body.rules.every(x=>!/Gym Pop!|sala 7/.test(x.reply)));
 env.IG_GYM_TOKEN='';assert.equal((await gym({action:'send',contact:'5',text:'x'})).body.error,'FALTA_TOKEN');
 console.log('ok: Instagram do Gym Pop');
