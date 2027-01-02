@@ -6,7 +6,7 @@ import {instagramFollowTick,instagramWebhook,instagramAdmin,signBody,resetInstag
 import {closingText,onlyThanks,CLOSING,matchRule,splitReply,keywordList,buttonList,greeting,SEED_RULES,FLOW_SEED} from '../lib/instagram-rules.mjs';
 const sql=new DatabaseSync(':memory:');
 const stmt=(q,a=[])=>({bind:(...v)=>stmt(q,v),first:async()=>sql.prepare(q).get(...a)||null,all:async()=>({results:sql.prepare(q).all(...a)}),run:async()=>({meta:{changes:Number(sql.prepare(q).run(...a).changes)}})});
-const env={DB:{prepare:q=>stmt(q)},IG_BIKE_TOKEN:'TOKEN-X',IG_APP_SECRET:'app',IG_VERIFY_TOKEN:'verify'};
+const env={POPY_WAIT_MS:0,DB:{prepare:q=>stmt(q)},IG_BIKE_TOKEN:'TOKEN-X',IG_APP_SECRET:'app',IG_VERIFY_TOKEN:'verify'};
 resetInstagramForTests();
 const U='https://w.test/instagram/webhook',now=Date.parse('2027-01-01T15:00:00Z'),H=3600000;
 const ADM={role:'admin',name:'Ana'},REC={role:'reception',name:'Bia'};
@@ -72,9 +72,9 @@ assert.equal(sends().length,1);assert.deepEqual(one("SELECT waiting,last_dir,hum
 await echo('meta-id','80',sends()[0],now+2000);
 assert.equal(one("SELECT COUNT(*) n FROM club_instagram_messages WHERE contact_id='80'").n,2,'the echo is not stored twice');
 assert.equal(one("SELECT human_at FROM club_instagram_contacts WHERE contact_id='80'").human_at,0,'our own echo is not a person');
-calls=[];await say('b1','80','Quero mais informações',now+1000);await say('b2','80','experimental',now+3000);assert.equal(sends().length,0,'no repeat in 24 h');
+calls=[];await say('b1','80','Quero mais informações',now+1000);await say('b2','80','experimental',now+3000);assert.equal(sends().length,1,'the flow does not repeat in 24 h');assert.match(sends()[0],/^Recebi a sua mensagem/);calls=[];
 await say('b3','80','experimental',now+25*H);assert.equal(sends().length,1,'again after 24 h');
-calls=[];await say('b4','81','bom dia');assert.equal(sends().length,0,'no keyword');
+calls=[];await say('b4','81','bom dia');assert.match(sends()[0],/^Recebi a sua/,'welcome switched off: never silent');assert.equal(one("SELECT popy_note n FROM club_instagram_contacts WHERE contact_id='81'").n,null,'a hello needs no task');calls=[];
 await post(event('b5','82',BIKE_ID,now-2*H,{text:'experimental'}));assert.equal(sends().length,0,'late delivery');
 // A person replying from the Instagram app pauses the robot for 12 h.
 await echo('h1','83','Oi, sou a Bia',now);await say('b6','83','experimental',now+H);assert.equal(sends().length,0);
@@ -92,12 +92,12 @@ reply=null;calls=[];await say('b10','85','experimental');assert.equal(sends().le
 await act({action:'rule_save',...flow('Boas-vindas'),enabled:true});calls=[];
 const last=()=>JSON.parse(calls.filter(c=>c[0].endsWith('/messages')).at(-1)[1].body).message;
 await say('w1','90','oi');assert.equal(sends().length,2);assert.match(sends()[0],/^Boa tarde! Seja bem-vindo/);assert.equal(last().quick_replies.length,6);assert.deepEqual(last().quick_replies[1],{content_type:'text',title:'Planos e valores',payload:'Planos e valores'});
-calls=[];await say('w2','90','oi de novo',now+60000);assert.equal(sends().length,0,'not greeted twice');
+calls=[];await say('w2','90','oi',now+60000);assert.equal(sends().length,1,'not greeted twice');assert.match(sends()[0],/^Recebi a sua/);calls=[];
 await say('w3','90','Planos e valores',now+120000);assert.match(sends()[0],/169,90/);
 calls=[];await say('w4','91','Onde fica?',now+12*H);assert.equal(sends().length,2);assert.match(sends()[0],/^Boa noite!/);assert.match(sends()[1],/Teixeira Lott/);
 assert.deepEqual([9,15,21,3].map(h=>greeting(Date.parse('2027-01-05T00:00:00Z')+(h+3)*H)),['Bom dia','Boa tarde','Boa noite','Boa noite']);
 // Someone the team talked to recently is not new; after 30 days without talking, greeted again.
-await echo('w5','92','Oi, tudo bem?',now-20*24*H);calls=[];await say('w6','92','bom dia');assert.equal(sends().length,0);
+await echo('w5','92','Oi, tudo bem?',now-20*24*H);calls=[];await say('w6','92','bom dia');assert.match(sends()[0],/Seja bem-vindo/,'who only says hello gets the menu');calls=[];
 await say('w7','92','bom dia',now+31*24*H);assert.equal(sends().length,2);
 // A flow past its date stays quiet; asking for the team pauses the robot; refused buttons go without them.
 calls=[];await say('w8','90','quanto custa?',now+32*24*H);assert.equal(sends().filter(t=>/169,90/.test(t)).length,0);
@@ -119,6 +119,24 @@ await say('r5','96','xyz');r=await act({action:'robot',contact:'96',on:true});as
 await act({action:'auto',on:true});await act({action:'robot',contact:'96',on:false});calls=[];await say('r6','96','onde fica?',now+1000);assert.equal(sends().length,0,'switched off here only');
 await act({action:'send',contact:'96',text:'oi'},REC);assert.equal(one("SELECT robot FROM club_instagram_contacts WHERE contact_id='96'").robot,-1);
 assert.equal((await act({action:'robot',contact:'999',on:true})).status,404);assert.ok((await get({view:'rules'},REC)).body.greeting);
+
+// Nobody is left without an answer (2027-01-02: "Como agendar uma aula?" matched no keyword and the robot kept quiet).
+sql.exec(`CREATE TABLE IF NOT EXISTS club_tasks(id INTEGER PRIMARY KEY AUTOINCREMENT,unit TEXT NOT NULL,source TEXT NOT NULL,source_key TEXT NOT NULL,category TEXT NOT NULL,title TEXT NOT NULL,problem TEXT NOT NULL,evo_member_id TEXT,aggregator_origin TEXT,aggregator_id TEXT,assigned_staff_id INTEGER,assigned_name TEXT,status TEXT NOT NULL DEFAULT 'pending',completed_by INTEGER,completed_name TEXT,completed_at TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,student_name TEXT,priority TEXT,last_action_by TEXT,last_action_at TEXT,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE(unit,source,source_key))`);
+{const M1=60000,ct=id=>one('SELECT popy_note,waiting FROM club_instagram_contacts WHERE contact_id=?',id),task=id=>sql.prepare("SELECT problem,priority FROM club_tasks WHERE source_key LIKE ? AND status<>'closed'").all('ig:'+id+':%').map(x=>({...x}));await act({action:'rule_save',...flow('Boas-vindas'),enabled:true});
+for(const t of ['Como agendar uma aula?','Posso experimentar antes de me inscrever?','Como posso experimentar isso na prática?','quero agendar','gostaria de marcar uma aula'])assert.equal((await act({action:'simulate',text:t})).body.title,'Aula experimental',t);
+assert.equal((await act({action:'simulate',text:'não consegui agendar'})).body.title,null,'somebody has to help');assert.equal((await act({action:'simulate',text:'já agendei a aula experimental'})).body.title,'Já agendei');
+calls=[];await say('n1','850','oi');calls=[];await say('n2','850','Posso levar um amigo?',now+M1);assert.equal(sends().length,1);assert.match(sends()[0],/equipe vai te responder/);assert.equal(JSON.parse(calls.find(c=>c[0].endsWith('/messages'))[1].body).message.quick_replies.length,5);assert.match(ct('850').popy_note,/Posso levar um amigo/);assert.equal(ct('850').waiting,1);assert.equal(task('850').length,1);
+await say('n3','850','E criança pode?',now+2*M1);assert.equal(sends().length,1,'said once a day');assert.equal(task('850').length,1,'one task');assert.match(task('850')[0].problem,/criança/);
+await say('n4','850','horários',now+3*M1);assert.match(sends().at(-1),/grade/,'the robot goes on');assert.match(ct('850').popy_note,/criança/,'still waiting for a person');
+await act({action:'send',contact:'850',text:'Pode sim!'},REC,now+4*M1);assert.equal(ct('850').popy_note,null);calls=[];await say('n5','850','e cachorro?',now+5*M1);assert.equal(sends().length,0,'the team is talking');
+// A thank-you needs no answer; photo and audio do; a shared post comes with its own text.
+await say('n6','851','oi');calls=[];await say('n7','851','obrigada!',now+M1);assert.equal(sends().length,0);assert.equal(ct('851').popy_note,null);
+await post(event('n8','851',BIKE_ID,now+2*M1,{attachments:[{type:'ig_post'}]}),now+2*M1);assert.equal(sends().length,0);await post(event('n9','851',BIKE_ID,now+3*M1,{attachments:[{type:'audio'}]}),now+3*M1);assert.equal(sends().length,1);assert.match(ct('851').popy_note,/áudio/);
+// Robot switched off: silence, as the team asked for.
+await act({action:'auto',on:false});calls=[];await say('na','852','Posso levar um amigo?');assert.equal(sends().length,0);await act({action:'auto',on:true});
+// Refused by Meta: the task is there all the same.
+await say('nb','853','oi');reply=()=>Response.json({error:{message:'Bloqueado',code:10}},{status:400});await say('nc','853','Posso levar um amigo?',now+M1);reply=null;assert.equal(task('853').length,1);
+assert.equal((await act({action:'lost_save',text:'x'},REC)).status,403);assert.equal((await act({action:'lost_save',text:' '})).body.error,'FALTA_ACOMPANHAMENTO');assert.equal((await act({action:'lost_save',text:'é'.repeat(500)})).body.error,'ENCERRAMENTO_LONGO');const was=(await get({view:'rules'})).body.lost;await act({action:'lost_save',text:'Já te respondo',buttons:'Horários'});assert.deepEqual({...(await get({view:'rules'})).body.lost},{text:'Já te respondo',buttons:'Horários'});await act({action:'lost_save',...was})}
 
 // Manual reply.
 calls=[];
