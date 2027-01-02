@@ -224,7 +224,11 @@ await say('v2b','809','quanto custa');sql.prepare('INSERT INTO club_instagram_au
 // Already answered, the team talking, robot off: nothing. Robot switched on again by the team: on the next time it is seen.
 await say('v3','801','horários');await say('v4','801','entendi, obrigada',now+M);calls=[];await saw('801',now+2*M);assert.equal(n(),0);
 await say('v5','802','horários');await act({action:'send',contact:'802',text:'oi'},REC,now+M);calls=[];await saw('802',now+2*M);assert.equal(n(),0);
-await act({action:'robot',contact:'802',on:true},REC,now+5*M);assert.equal(n(),0,'switching it on sends no hook');await act({action:'send',contact:'802',text:'Conseguiu?'},REC,now+6*M);await act({action:'robot',contact:'802',on:true},REC,now+7*M);calls=[];await saw('802',now+8*M);assert.match(sends()[0],/Encontrou um horário bom/);
+await act({action:'robot',contact:'802',on:true},REC,now+5*M);assert.equal(n(),1,'already seen: the hook goes when the robot is switched on');assert.match(sends()[0],/Encontrou um horário bom/);assert.equal(fc('802').follow_at,now+35*M);
+for(const on of [false,true,false,true])await act({action:'robot',contact:'802',on},REC,now+6*M);assert.equal(n(),1,'switching it off and on does not repeat');
+await say('v5b','814','horários');await act({action:'send',contact:'814',text:'Conseguiu?'},REC,now+M);calls=[];r=await act({action:'robot',contact:'814',on:true},REC,now+2*M);assert.deepEqual([r.body.hooked,n()],[false,0],'not seen yet');await saw('814',now+3*M);assert.match(sends()[0],/Encontrou um horário bom/);
+// The real case: the team sent the ready answer, it was seen and nobody spoke; the subject comes from the words of the customer.
+await act({action:'auto',on:false});await say('v5c','815','Como agendar uma aula?');await act({action:'send',contact:'815',text:'Olá! Agende aqui'},REC,now+M);await saw('815',now+2*M);await act({action:'auto',on:true});calls=[];r=await act({action:'robot',contact:'815',on:true},REC,now+20*M);assert.equal(r.body.hooked,true);assert.match(sends()[0],/Vamos escolher a sua aula/);
 // Nobody answered by flow: the subject comes from the words of the customer.
 await act({action:'auto',on:false});await say('v6','803','vocês aceitam totalpass?');await act({action:'auto',on:true});await act({action:'send',contact:'803',text:'Bom dia'},REC,now+M);await act({action:'robot',contact:'803',on:true},REC,now+2*M);calls=[];await saw('803',now+3*M);assert.match(sends()[0],/Você já usa TotalPass/);
 // The chat was open: the receipt arrives while the answer is still being sent.
