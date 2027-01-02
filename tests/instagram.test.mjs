@@ -226,7 +226,7 @@ for(const [t,hit] of [['AULA EXPERIMENTAL',1],['Aula experimental 🔥',1],['exp
 const cr=(await get({view:'comments'})).body.rules[0];for(const [x,e] of [[{title:''},'FALTA_TITULO'],[{keywords:''},'PALAVRAS_INVALIDAS'],[{reply:'é'.repeat(500)},'DIRECT_INVALIDO'],[{buttons:'x'.repeat(21)},'BOTOES_INVALIDOS'],[{public_reply:'x'.repeat(301)},'PUBLICA_INVALIDA']])assert.equal((await act({action:'comment_save',...cr,...x})).body.error,e);
 assert.equal((await act({action:'comment_simulate',text:'quero experimentar'})).body.rule.title,'Aula experimental');assert.equal((await act({action:'comment_simulate',text:'eu quero'},ADM,Date.parse('2027-02-01T12:00:00Z'))).body.rule,null);
 await act({action:'comment_save',...cr,id:0,title:'Outra',keywords:'bike'});assert.equal((await get({view:'comments'})).body.rules.length,2);
-calls=[];assert.equal((await act({action:'comment_connect'})).status,200);assert.equal(posts()[0][1].subscribed_fields,'messages,comments');
+calls=[];assert.equal((await act({action:'comment_connect'})).status,200);assert.equal(posts()[0][1].subscribed_fields,'messages,comments,messaging_seen');
 reply=()=>Response.json({error:{message:'Sem permissão',code:10}},{status:400});calls=[];assert.equal((await act({action:'comment_connect'})).body.error,'META_RECUSOU');assert.equal(posts().length,0);reply=null;
 assert.ok(sql.prepare("EXPLAIN QUERY PLAN SELECT 1 FROM club_instagram_comments WHERE user_id='1' AND rule_id=1 AND at>1").all().every(x=>/SEARCH .*INDEX/.test(x.detail)));
 
