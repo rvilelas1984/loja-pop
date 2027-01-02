@@ -104,7 +104,7 @@ calls=[];await say('w8','90','quanto custa?',now+32*24*H);assert.equal(sends().f
 calls=[];await say('w9','93','atendente');assert.match(sends()[1],/Nossa equipe/);await say('w10','93','horários',now+H);assert.equal(sends().length,2);
 calls=[];reply=async(u,o)=>u.endsWith('/messages')&&JSON.parse(o.body).message.quick_replies?Response.json({error:{message:'x',code:100}},{status:400}):Response.json({message_id:'z'+(++seq)});await say('w11','94','oi');reply=null;
 assert.equal(last().quick_replies,undefined);assert.equal(one("SELECT auto_error FROM club_instagram_contacts WHERE contact_id='94'").auto_error,null);
-assert.equal((await act({action:'rule_save',...flow('Horários'),buttons:'a,b,c,d,e,f,g'})).body.error,'BOTOES_INVALIDOS');
+assert.equal((await act({action:'rule_save',...flow('Horários'),buttons:'a,b,c,d,e,f,g,h,i,j,k'})).body.error,'BOTOES_INVALIDOS');
 await act({action:'rule_delete',id:wid});assert.ok(flow('Boas-vindas'),'the welcome can only be switched off');
 let sm=(await act({action:'simulate',text:'oi',first:true})).body;assert.equal(sm.title,'Boas-vindas');assert.equal(sm.steps.at(-1).buttons.length,6);
 

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {instagramAdmin,instagramWebhook,signBody,resetInstagramForTests,BIKE_ID} from '../lib/instagram.mjs';
 import {gymInstagramAdmin,gymFollowTick,unitsAlert,syncUnitTasks,unitTaskDone,gymSql} from '../lib/instagram-gym.mjs';
 import {resetPopyForTests,MODEL} from '../lib/popy.mjs';
-import {GYM_FLOWS,GYM_KNOWLEDGE,GYM_INTRO} from '../lib/gym-knowledge.mjs';
+import {GYM_CLASSES,GYM_MENU,classTimes,GYM_FLOWS,GYM_KNOWLEDGE,GYM_INTRO} from '../lib/gym-knowledge.mjs';
 const sql=new DatabaseSync(':memory:'),log=[];
 const stmt=(q,a=[])=>({bind:(...v)=>stmt(q,v),first:async()=>{log.push(q);return sql.prepare(q).get(...a)||null},all:async()=>{log.push(q);return {results:sql.prepare(q).all(...a)}},run:async()=>{log.push(q);return {meta:{changes:Number(sql.prepare(q).run(...a).changes)}}}});
 const env={DB:{prepare:q=>stmt(q),batch:async a=>{for(const x of a)await x.run()}},IG_BIKE_TOKEN:'TB',IG_GYM_TOKEN:'TG',IG_APP_SECRET:'app',IG_VERIFY_TOKEN:'v',ANTHROPIC_API_KEY:'k',POPY_WAIT_MS:0};let ai=[],says={};
@@ -41,16 +41,23 @@ assert.equal((await gym({action:'send',contact:'5',text:'x'},REC,now+25*3600000)
 
 // Its own texts, all facts of the gym, and everything switched off until the admin decides.
 const rules=(await see({view:'rules'})).body,brain=(await see({view:'popy'})).body,texts=JSON.stringify([GYM_FLOWS,GYM_KNOWLEDGE]);
-assert.equal(rules.rules.length,GYM_FLOWS.length);assert.equal(rules.auto,false);assert.ok(!rules.follow.enabled);assert.equal(brain.on,false);assert.equal(brain.limitUsd,5);assert.equal(brain.knowledge.length,GYM_KNOWLEDGE.length);assert.equal(brain.intro,GYM_INTRO);
+const ALL=[...GYM_FLOWS,...GYM_CLASSES];assert.equal(rules.rules.length,ALL.length);assert.equal(rules.auto,false);assert.ok(!rules.follow.enabled);assert.equal(brain.on,false);assert.equal(brain.limitUsd,5);assert.equal(brain.knowledge.length,GYM_KNOWLEDGE.length+1);assert.equal(brain.intro,GYM_INTRO);
 assert.ok(!/🚴|sapatilha|pedal|20,00|189,90[^/ ]*(?= por R)|aula-experimental/.test(texts));assert.ok(GYM_FLOWS.every(f=>f.buttons.split(', ').filter(Boolean).every(b=>[...b].length<=20&&GYM_FLOWS.some(x=>x.title===b))));
 for(const f of GYM_FLOWS)assert.ok(new TextEncoder().encode(f.reply).length<=1000,f.title);
 for(const a of ['comment_on','comment_save','comment_connect'])assert.equal((await gym({action:a,on:true},REC)).status,403);assert.equal((await see({view:'comments'},REC)).status,403);assert.equal((await gym({action:'popy_on',on:true},REC)).status,403);
 // A text changed or deleted by the admin does not come back.
-await gym({action:'rule_delete',id:rules.rules.find(x=>x.title==='Nossas aulas').id});resetInstagramForTests();resetPopyForTests();assert.equal((await see({view:'rules'})).body.rules.length,GYM_FLOWS.length-1);
+await gym({action:'rule_delete',id:rules.rules.find(x=>x.title==='Já agendei').id});resetInstagramForTests();resetPopyForTests();assert.equal((await see({view:'rules'})).body.rules.length,ALL.length-1);
 
 // The right flow for each question, in the gym only.
 const flow=async text=>(await gym({action:'simulate',text})).body;
-for(const [q,title] of [['Quanto custa o pilates?','Planos e valores'],['Que horas tem yoga?','Horários'],['Tem estacionamento?','Onde fica'],['aceita gympass?','TotalPass e Wellhub'],['já agendei a aula experimental','Já agendei'],['quero uma aula experimental','Aula experimental']])assert.equal((await flow(q)).title,title,q);
+for(const [q,title] of [['Quanto custa o pilates?','Planos e valores'],['Que horas tem aula?','Horários'],['Que horas tem yoga?','Yoga'],['como funciona o pilates?','Pilates Pop'],['O que é ritbox','Ritbox'],['queria dançar','FitDance'],['tem fit dance?','FitDance'],['vocês tem zumba?','Zumba'],['tem funcional?','Burn Pop'],['aula de jump','Jump Pop'],['step é difícil?','Step Pop'],['quero melhorar minha flexibilidade','Alongamento'],['Alongamento & Mobilidade','Alongamento'],['ioga','Yoga'],['qual a diferença entre yoga e pilates?','Nossas aulas'],['quais modalidades vocês tem?','Nossas aulas'],['tem yoga no totalpass?','TotalPass e Wellhub'],['aula experimental de jump','Aula experimental'],['Tem estacionamento?','Onde fica'],['aceita gympass?','TotalPass e Wellhub'],['quero uma aula experimental','Aula experimental']])assert.equal((await flow(q)).title,title,q);
+// Each class: its own times, taken from the schedule; every button opens a flow; fits in one message of Meta.
+assert.equal(classTimes('Yoga'),'Segunda: 20h15\nTerça: 18h15\nQuarta: 8h30 e 20h15\nQuinta: 18h15');assert.equal(classTimes('Burn Pop').split('\n')[0],'Segunda: 7h15, 8h30 e 21h15');
+assert.equal(GYM_CLASSES.slice(0,8).flatMap(c=>classTimes(c.title==='Alongamento'?'Alongamento & Mobilidade':c.title).match(/\d+h\d*/g)).length,GYM_KNOWLEDGE.find(k=>k.topic==='Grade de aulas').content.split('\n').slice(0,5).join().match(/\d+h\d*/g).length,'every class of the schedule is in a flow');
+for(const f of [...GYM_CLASSES,{title:'menu',...GYM_MENU}]){assert.ok(new TextEncoder().encode(f.reply).length<=1000&&!/Bike|🚴|undefined/.test(f.reply),f.title);for(const b of [f.buttons,f.follow_buttons||'Yoga'].join(', ').split(', '))assert.ok([...b].length<=20&&ALL.some(x=>x.title===b),b)}
+{const r=(await see({view:'rules'})).body.rules,pos=t=>r.findIndex(x=>x.title===t);assert.ok(pos('Planos e valores')<pos('Nossas aulas')&&pos('Nossas aulas')<pos('Burn Pop')&&pos('Zumba')<pos('Horários'));assert.equal(r.find(x=>x.title==='Nossas aulas').buttons,GYM_MENU.buttons)}
+// A list of classes rewritten by the admin stays as it is, and the flows still enter.
+{const was=sql.prepare("SELECT reply FROM club_gym_instagram_rules WHERE title='Nossas aulas'").get().reply;sql.exec("UPDATE club_gym_instagram_rules SET reply='Meu texto' WHERE title='Nossas aulas';DELETE FROM club_gym_instagram_rules WHERE title='Yoga';DELETE FROM club_gym_instagram_state WHERE name='gym_classes'");resetInstagramForTests();resetPopyForTests();const r=(await see({view:'rules'})).body.rules;assert.equal(r.find(x=>x.title==='Nossas aulas').reply,'Meu texto');assert.equal(r.filter(x=>x.title==='Yoga').length,1);assert.equal(r.length,ALL.length-1);assert.equal(new Set(r.map(x=>x.title)).size,r.length);sql.prepare("UPDATE club_gym_instagram_rules SET reply=? WHERE title='Nossas aulas'").run(was)}
 await gym({action:'auto',on:true});calls=[];await hook(GYM,'21','Qual o endereço?');const sentTo=()=>calls.filter(c=>c[2]?.message);assert.ok(sentTo().length);assert.ok(sentTo().every(c=>c[0]===`/${GYM}/messages`&&c[1]==='Bearer TG'));assert.ok(sentTo().some(c=>/760/.test(c[2].message.text))&&!sentTo().some(c=>/806|Bike Pop!/.test(c[2].message.text)));
 
 // Popy: the prompt and the knowledge of the gym, its own cost, and a task for the reception of the gym.
