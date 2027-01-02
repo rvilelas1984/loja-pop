@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {instagramAdmin,instagramWebhook,signBody,resetInstagramForTests,BIKE_ID} from '../lib/instagram.mjs';
 import {gymInstagramAdmin,gymFollowTick,unitsAlert,syncUnitTasks,unitTaskDone,gymSql} from '../lib/instagram-gym.mjs';
 import {resetPopyForTests,MODEL} from '../lib/popy.mjs';
-import {GYM_CLASSES,GYM_MENU,classTimes,GYM_FLOWS,GYM_KNOWLEDGE,GYM_INTRO} from '../lib/gym-knowledge.mjs';
+import {GYM_NUDGE,GYM_CLASSES,GYM_MENU,classTimes,GYM_FLOWS,GYM_KNOWLEDGE,GYM_INTRO} from '../lib/gym-knowledge.mjs';
 const sql=new DatabaseSync(':memory:'),log=[];
 const stmt=(q,a=[])=>({bind:(...v)=>stmt(q,v),first:async()=>{log.push(q);return sql.prepare(q).get(...a)||null},all:async()=>{log.push(q);return {results:sql.prepare(q).all(...a)}},run:async()=>{log.push(q);return {meta:{changes:Number(sql.prepare(q).run(...a).changes)}}}});
 const env={DB:{prepare:q=>stmt(q),batch:async a=>{for(const x of a)await x.run()}},IG_BIKE_TOKEN:'TB',IG_GYM_TOKEN:'TG',IG_APP_SECRET:'app',IG_VERIFY_TOKEN:'v',ANTHROPIC_API_KEY:'k',POPY_WAIT_MS:0};let ai=[],says={};
@@ -42,6 +42,8 @@ assert.equal((await gym({action:'send',contact:'5',text:'x'},REC,now+25*3600000)
 // Its own texts, all facts of the gym, and everything switched off until the admin decides.
 const rules=(await see({view:'rules'})).body,brain=(await see({view:'popy'})).body,texts=JSON.stringify([GYM_FLOWS,GYM_KNOWLEDGE]);
 const ALL=[...GYM_FLOWS,...GYM_CLASSES];assert.equal(rules.rules.length,ALL.length);assert.equal(rules.auto,false);assert.ok(!rules.follow.enabled);assert.equal(brain.on,false);assert.equal(brain.limitUsd,5);assert.equal(brain.knowledge.length,GYM_KNOWLEDGE.length+1);assert.equal(brain.intro,GYM_INTRO);
+for(const n of GYM_NUDGE){assert.ok(!/Bike|🚴/.test(n.text)&&rules.rules.find(r=>r.title===n.title)?.seen_text===n.text,n.title);for(const b of n.buttons.split(', '))assert.ok(ALL.some(r=>r.title===b),b)}
+assert.ok(rules.rules.every(r=>r.seen_text||['Já agendei','Falar com a equipe'].includes(r.title)));
 assert.ok(!/🚴|sapatilha|pedal|20,00|189,90[^/ ]*(?= por R)|aula-experimental/.test(texts));assert.ok(GYM_FLOWS.every(f=>f.buttons.split(', ').filter(Boolean).every(b=>[...b].length<=20&&GYM_FLOWS.some(x=>x.title===b))));
 for(const f of GYM_FLOWS)assert.ok(new TextEncoder().encode(f.reply).length<=1000,f.title);
 for(const a of ['comment_on','comment_save','comment_connect'])assert.equal((await gym({action:a,on:true},REC)).status,403);assert.equal((await see({view:'comments'},REC)).status,403);assert.equal((await gym({action:'popy_on',on:true},REC)).status,403);
@@ -73,6 +75,7 @@ says={resposta:'A avulsa custa R$ 20,00!'};calls=[];await hook(GYM,'23','Quanto 
 
 // Follow-up of the gym by its own cron; and comments: each post answers with the text and the token of its own unit.
 says={};await gym({action:'follow_save',enabled:true,minutes:30,hours:12,from_h:0,to_h:24,text1:'E aí?',buttons1:'',text2:'Oi?',buttons2:''});await hook(GYM,'24','Oi, tudo bem com vocês?');calls=[];assert.equal((await gymFollowTick(env,now+31*60000,net)).sent,1);assert.ok(sentTo().every(c=>c[0]===`/${GYM}/messages`));
+const ev=async(acc,e,t=now)=>{const b=new TextEncoder().encode(JSON.stringify({object:'instagram',entry:[{id:acc,messaging:[{sender:{id:'77'},recipient:{id:acc},timestamp:t,read:{mid:'outro'},...e}]}]}));const w=[],r=(await instagramWebhook(env,new Request('https://w.test/',{method:'POST',body:b,headers:{'x-hub-signature-256':await signBody('app',b)}}),{waitUntil:p=>w.push(p)},Math.max(now,t),net)).status;await Promise.all(w);return r};
 const cv=(await see({view:'comments'})).body;assert.equal(cv.on,true);assert.equal(cv.rules.length,1);assert.ok(cv.rules[0].enabled&&!cv.rules[0].valid_until);assert.ok(!/Bike|🚴/.test(JSON.stringify(cv.rules)));assert.ok(cv.rules[0].buttons.split(', ').every(b=>GYM_FLOWS.some(f=>f.title===b)));
 calls=[];assert.ok((await gym({action:'comment_connect'})).body.ok);assert.ok(calls.every(c=>c[1]==='Bearer TG'&&!c[0].includes(BIKE_ID)));assert.equal(calls.at(-1)[2].subscribed_fields,'messages,comments,messaging_seen');calls=[];await gym({action:'subscribe'});assert.equal(calls.at(-1)[2].subscribed_fields,'messages,comments,messaging_seen','keeps the comments on');
 calls=[];await hook(GYM,'31','eu quero',{comment:true});let pub=calls.filter(c=>c[0].endsWith('/replies'));assert.equal(sentTo().length,1+pub.length);assert.ok(calls.every(c=>c[1]==='Bearer TG'));assert.equal(sentTo()[0][0],`/${GYM}/messages`);assert.ok(sentTo()[0][2].recipient.comment_id&&/Gym Pop é GRÁTIS/.test(sentTo()[0][2].message.text));assert.match(pub[0][2].message,/Gym Pop é GRÁTIS/);
@@ -81,13 +84,14 @@ await gym({action:'comment_delete',id:cv.rules[0].id});await gym({action:'commen
 await instagramAdmin(env,'POST',{action:'comment_on',on:true},ADM,now,net);calls=[];await hook(BIKE_ID,'31','eu quero',{comment:true});assert.ok(sentTo().length&&sentTo().every(c=>c[1]==='Bearer TB'));
 assert.ok((await bike({view:'rules'})).body.rules.every(x=>!/Gym Pop!|sala 7/.test(x.reply)));
 // Seen: by time, in the unit of the message only, with one write for each message of ours.
-{const ev=async(acc,e,t=now)=>{const b=new TextEncoder().encode(JSON.stringify({object:'instagram',entry:[{id:acc,messaging:[{sender:{id:'77'},recipient:{id:acc},timestamp:t,read:{mid:'outro'},...e}]}]}));return (await instagramWebhook(env,new Request('https://w.test/',{method:'POST',body:b,headers:{'x-hub-signature-256':await signBody('app',b)}}),{waitUntil(){}},Math.max(now,t),net)).status};
-for(const [acc,call,t] of [[GYM,gym,'club_gym_instagram_'],[BIKE_ID,(i,w)=>instagramAdmin(env,'POST',i,w||ADM,now,net),'club_instagram_']]){const seen=()=>sql.prepare(`SELECT seen_at FROM ${t}contacts WHERE contact_id='77'`).get().seen_at,st=n=>sql.prepare(`SELECT at FROM ${t}state WHERE name=?`).get(n)?.at||0;
+{for(const [acc,call,t] of [[GYM,gym,'club_gym_instagram_'],[BIKE_ID,(i,w)=>instagramAdmin(env,'POST',i,w||ADM,now,net),'club_instagram_']]){const seen=()=>sql.prepare(`SELECT seen_at FROM ${t}contacts WHERE contact_id='77'`).get().seen_at,st=n=>sql.prepare(`SELECT at FROM ${t}state WHERE name=?`).get(n)?.at||0;
 await hook(acc,'77','Oi, pessoal, tudo certo?');await ev(acc,{},now-1);assert.equal(seen(),now-1);assert.equal(st('seen_last'),0,'nothing of ours to see yet');
 assert.ok((await call({action:'send',contact:'77',text:'Tudo! E você?'})).body.ok);const last=sql.prepare(`SELECT last_at FROM ${t}contacts WHERE contact_id='77'`).get().last_at;assert.ok(seen()<last,'a new message is not seen yet');
 assert.equal(await ev(acc,{},last+5000),200);assert.equal(seen(),last+5000);assert.equal(st('changed'),last+5000);const c=(acc===GYM?await see({view:'chat',contact:'77'}):await instagramAdmin(env,'GET',{view:'chat',contact:'77'},ADM,now,net)).body.contact;assert.ok(c.seen_at>=c.last_at);
 await ev(acc,{},last+9000);assert.equal(seen(),last+5000,'already seen: no more writes');await ev(acc,{sender:{id:acc},recipient:{id:'77'}},last+9500);await ev(acc,{sender:{id:'999'}},last+9500);assert.equal(seen(),last+5000)}
 // Meta refuses the receipts: messages and comments are switched on all the same, and the screen is told.
+// The hook of the gym: its own account and token.
+{await gym({action:'popy_take',on:false});await gym({action:'auto',on:true});await hook(GYM,'26','quanto custa');const at=sql.prepare("SELECT last_at FROM club_gym_instagram_contacts WHERE contact_id='26'").get().last_at;calls=[];await ev(GYM,{sender:{id:'26'}},at+60000);assert.equal(sentTo().length,1);assert.equal(sentTo()[0][0],`/${GYM}/messages`);assert.equal(sentTo()[0][1],'Bearer TG');assert.match(sentTo()[0][2].message.text,/Quantas vezes por semana/)}
 refuse=true;calls=[];const r=(await gym({action:'subscribe'})).body;refuse=false;assert.deepEqual([r.ok,r.seen],[true,false]);assert.match(r.detail,/Sem visto/);assert.ok(!/seen/.test(calls.at(-1)[2].subscribed_fields));assert.equal((await gym({action:'subscribe'})).body.seen,true)}
 env.IG_GYM_TOKEN='';assert.equal((await gym({action:'send',contact:'5',text:'x'})).body.error,'FALTA_TOKEN');
 console.log('ok: Instagram do Gym Pop');

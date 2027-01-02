@@ -191,6 +191,35 @@ await say('fw2','321','horários');reply=()=>Response.json({error:{message:'Bloq
 const exp=(await get({view:'rules'})).body.rules.find(x=>x.title==='Aula experimental');const {follow,follow_buttons,follow_off,...oldScreen}=exp;await act({action:'rule_save',...oldScreen});assert.deepEqual({...(await get({view:'rules'})).body.rules.find(x=>x.id===exp.id)},{...exp,buttons:''});
 await act({action:'rule_save',...exp,follow:'',follow_off:true});await say('fw3','322','aula experimental');assert.equal(fc('322').follow_at,0);
 await say('fw4','323','horários');await act({action:'follow_save',...cfg,enabled:false});assert.equal(fc('323').follow_at,0);
+// Saw the message: a hook about the subject of the conversation goes at once, and the other questions still go.
+{await act({action:'follow_save',...cfg,enabled:true});await act({action:'rule_save',...exp});
+const saw=(id,t,x={})=>post({object:'instagram',entry:[{id:BIKE_ID,messaging:[{sender:{id},recipient:{id:BIKE_ID},timestamp:t,read:{mid:'x'},...x}]}]},t),last=id=>one("SELECT body,actor FROM club_instagram_messages WHERE contact_id=? AND direction='out' ORDER BY created_at DESC LIMIT 1",id),n=()=>sends().length;
+await say('v1','800','quanto custa');calls=[];await Promise.all([saw('800',now+3*M),saw('800',now+3*M)]);
+assert.equal(n(),1,'at once and never twice');assert.match(sends()[0],/Quantas vezes por semana/);assert.equal(last('800').actor,'🤖 Viu a mensagem');assert.deepEqual(fc('800'),{follow_at:now+33*M,follow_step:1},'the 30 min question stays');
+await saw('800',now+4*M);assert.equal(n(),1,'seeing the hook does not bring another');await tick(now+33*M);assert.equal(n(),2);assert.match(sends()[1],/Conseguiu ver os planos/);await saw('800',now+34*M);assert.equal(n(),2);assert.equal(fc('800').follow_step,2);
+// The same subject again the next day: no second hook. Another subject has its own.
+await say('v1b','800','quanto custa',now+25*H);calls=[];for(let i=1;i<6;i++)await saw('800',now+25*H+i*M);assert.equal(n(),0,'only once');assert.equal(one('SELECT COUNT(*) n FROM club_instagram_messages WHERE contact_id=? AND actor=?','800','🤖 Viu a mensagem').n,1);sql.prepare("DELETE FROM club_instagram_contacts WHERE contact_id='800'").run();
+await say('v2','800','horários',now+40*M);calls=[];await saw('800',now+41*M);assert.match(sends()[0],/Encontrou um horário bom/);
+await say('v2b','809','quanto custa');sql.prepare('INSERT INTO club_instagram_auto VALUES(?,?,?)').run('809',-1000-one("SELECT id FROM club_instagram_rules WHERE title='Planos e valores'").id,now-M);calls=[];await saw('809',now+M);assert.equal(n(),0);assert.equal(fc('809').follow_at,now+30*M);
+// Already answered, the team talking, robot off: nothing. Robot switched on again by the team: on the next time it is seen.
+await say('v3','801','horários');await say('v4','801','entendi, obrigada',now+M);calls=[];await saw('801',now+2*M);assert.equal(n(),0);
+await say('v5','802','horários');await act({action:'send',contact:'802',text:'oi'},REC,now+M);calls=[];await saw('802',now+2*M);assert.equal(n(),0);
+await act({action:'robot',contact:'802',on:true},REC,now+5*M);assert.equal(n(),0,'switching it on sends no hook');await act({action:'send',contact:'802',text:'Conseguiu?'},REC,now+6*M);await act({action:'robot',contact:'802',on:true},REC,now+7*M);calls=[];await saw('802',now+8*M);assert.match(sends()[0],/Encontrou um horário bom/);
+// Nobody answered by flow: the subject comes from the words of the customer.
+await act({action:'auto',on:false});await say('v6','803','vocês aceitam totalpass?');await act({action:'auto',on:true});await act({action:'send',contact:'803',text:'Bom dia'},REC,now+M);await act({action:'robot',contact:'803',on:true},REC,now+2*M);calls=[];await saw('803',now+3*M);assert.match(sends()[0],/Você já usa TotalPass/);
+// The chat was open: the receipt arrives while the answer is still being sent.
+calls=[];let early=true;reply=(u,o)=>{if(early&&/\/messages$/.test(String(u))){early=false;sql.prepare("UPDATE club_instagram_contacts SET seen_at=? WHERE contact_id='804'").run(now+M)}return Response.json(String(u).endsWith('/messages')?{message_id:'api'+(++seq)}:{success:true})};await say('v7','804','horários');reply=null;assert.equal(n(),3,'welcome, flow and hook');assert.match(sends()[2],/Encontrou um horário bom/);
+// A flow without its own hook uses the general one; then switched off, flow without follow-up, Meta's refusal, past the window.
+await act({action:'rule_save',...(await get({view:'rules'})).body.rules.find(x=>x.title==='Onde fica'),seen_text:''});await say('v8','805','onde fica');calls=[];await saw('805',now+M);assert.match(sends()[0],/Estou por aqui/);
+await act({action:'follow_save',...cfg,enabled:true,seen_on:false});await say('v9','806','horários');calls=[];await saw('806',now+M);assert.equal(n(),0);
+const {seen_on,seen_text,seen_buttons,...old}=cfg;await act({action:'follow_save',...old,enabled:true});assert.equal((await get({view:'rules'})).body.follow.seen_on,0,'an old screen changes nothing');
+for(const [bad,e] of [[{seen_text:' '},'FALTA_ACOMPANHAMENTO'],[{seen_text:'é'.repeat(500)},'ACOMPANHAMENTO_LONGO'],[{seen_buttons:'x'.repeat(21)},'BOTOES_INVALIDOS']])assert.equal((await act({action:'follow_save',...cfg,...bad})).body.error,e);
+await act({action:'follow_save',...cfg,enabled:true});await act({action:'rule_save',...exp,follow_off:true});await say('va','807','aula experimental');calls=[];await saw('807',now+M);assert.equal(n(),0);
+await say('vb','808','horários');reply=()=>Response.json({error:{message:'Bloqueado',code:10}},{status:400});await saw('808',now+M);reply=null;assert.match(one("SELECT auto_error e FROM club_instagram_contacts WHERE contact_id='808'").e,/Gancho: Bloqueado/);
+await say('vc','810','horários');calls=[];await saw('810',now+24*H);assert.equal(n(),0);
+const {NUDGE_SEED,NUDGE_DEFAULT}=await import('../lib/instagram-follow.mjs'),all=(await get({view:'rules'})).body.rules;
+for(const x of [...NUDGE_SEED,{title:'Horários',buttons:NUDGE_DEFAULT.seen_buttons}]){assert.ok(all.some(r=>r.title===x.title),x.title);for(const b of x.buttons.split(', '))assert.ok(all.some(r=>r.title===b),b)}
+await act({action:'rule_save',...exp,follow:'',follow_off:true});await act({action:'follow_save',...cfg,enabled:false})}
 // Times: never at night, never past Meta's window.
 const sp=s=>Date.parse(s+'-03:00');assert.equal(awake(sp('2027-01-02T22:10:00'),cfg),sp('2027-01-03T08:00:00'));assert.equal(awake(sp('2027-01-02T20:59:00'),cfg),sp('2027-01-02T20:59:00'));
 assert.equal(dueAt(2,sp('2027-01-03T08:00:00'),sp('2027-01-02T20:40:00'),cfg),sp('2027-01-03T10:00:00'),'two hours between the questions');
