@@ -153,7 +153,7 @@ async function openChat(id,quiet){
  const left=c.last_in_at+d.windowMs-d.now;
  if(left<=0)chat.append(el('div','msg warn',c.last_in_at?ERR.PRAZO_24H:'Esperando a pessoa responder. A Meta só deixa mandar outra mensagem depois que ela escrever.'));else{
   const h=Math.floor(left/36e5),pause=c.human_at+d.humanPauseMs-d.now;
-  chat.append(el('div','note','⏱ '+(h?h+' h':'Menos de 1 h')+' para responder · 🤖 '+(d.robotOn?'robô ativo nesta conversa':c.robot<0?'robô desligado nesta conversa':pause>0?'robô em pausa nesta conversa':'robô desligado')+(c.follow_at?' · ⏰ '+c.follow_step+'ª pergunta de acompanhamento '+(c.follow_at<=d.now?'em instantes':(dayName(c.follow_at)===dayName(d.now)?'às ':'amanhã às ')+hm(c.follow_at)):'')));
+  chat.append(el('div','note','⏱ '+(h?h+' h':'Menos de 1 h')+' para responder · 🤖 '+(d.robotOn?'robô ativo nesta conversa':c.robot<0?'robô desligado nesta conversa':pause>0?'robô em pausa: a equipe respondeu. Toque no 🤖 para ele continuar':'robô desligado')+(c.follow_at?' · ⏰ '+c.follow_step+'ª pergunta de acompanhamento '+(c.follow_at<=d.now?'em instantes':(dayName(c.follow_at)===dayName(d.now)?'às ':'amanhã às ')+hm(c.follow_at)):'')));
   const w=el('div','write'),t=el('textarea');t.rows=1;t.placeholder='Mensagem';t.setAttribute('aria-label','Mensagem');t.value=drafts[id]||'';
   const grow=()=>{t.style.height='auto';t.style.height=Math.min(t.scrollHeight,190)+'px';t.style.overflowY=t.scrollHeight>190?'auto':'hidden'};t.oninput=()=>{drafts[id]=t.value;grow()};
   const send=btn('btn green sendb','➤',async()=>{const text=t.value.trim();if(!text||sending)return;sending=true;send.disabled=true;say(out,'warn','Enviando…');
@@ -194,7 +194,7 @@ function resolve(d,id){
 // Ready answers: the same texts of the flows, to read and edit before sending.
 async function pick(id){
  const s=el('dialog','sheet'),h=el('header'),f=el('div','find'),q=el('input'),box=el('div','opts'),close=btn('btn light','Fechar',()=>s.close());
- q.type='search';q.placeholder='Procurar: preço, horário, endereço…';q.setAttribute('aria-label','Procurar resposta pronta');h.append(el('b','','⚡ Respostas prontas'),close);f.append(q);s.append(h,f,box);s.onclose=()=>s.remove();s.onclick=e=>{if(e.target===s)s.close()};
+ q.type='search';q.placeholder='Procurar: preço, horário, endereço…';q.setAttribute('aria-label','Procurar resposta pronta');h.append(el('b','','⚡ Respostas prontas'),close);f.append(q,el('p','muted','Com uma resposta pronta, o robô continua na conversa e manda o gancho.'));s.append(h,f,box);s.onclose=()=>s.remove();s.onclick=e=>{if(e.target===s)s.close()};
  box.append(el('p','empty','Carregando…'));document.querySelector('main').append(s);s.showModal();
  let d;try{d=await get({view:'rules'})}catch(e){box.replaceChildren(el('p','empty',why(e)));return}
  const all=d.rules.filter(r=>!(r.valid_until&&r.valid_until<d.today)).map(r=>({title:r.title,text:r.reply.replace(/\{sauda[cç][aã]o\}/gi,d.greeting),find:plain(r.title+' '+r.keywords+' '+r.reply)}));
