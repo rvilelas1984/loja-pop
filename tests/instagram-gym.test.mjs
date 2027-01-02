@@ -21,8 +21,11 @@ assert.equal((await gym({action:'check'},REC)).status,403);assert.equal((await s
 const err=async i=>(await gym({action:'check',...i})).body.error;
 assert.equal(await err(),'GYM_SEM_CONTA');scopes=[BIKE_ID];assert.equal(await err(),'GYM_SEM_CONTA');scopes=['7777777','8888888'];assert.equal(await err(),'GYM_VARIAS_CONTAS');
 assert.equal(await err({account:BIKE_ID}),'GYM_NUMERO_INVALIDO');assert.equal(await err({account:'EAAB-token'}),'GYM_NUMERO_INVALIDO');assert.equal(await err({account:'5555555'}),'META_RECUSOU');
-scopes=null;pages=[BIKE_ID,GYM];assert.equal((await gym({action:'check'})).body.username,'studiogympop');pages=[];assert.equal((await gym({action:'check',account:GYM})).body.username,'studiogympop');
-scopes=[GYM];assert.equal((await gym({action:'check'})).body.username,'studiogympop');assert.ok(!JSON.stringify((await gym({action:'check'})).body).includes('TG'));
+const forget=()=>sql.exec('DELETE FROM club_gym_instagram_account');assert.equal((await see({view:'setup'})).body.account,null);
+scopes=null;pages=[BIKE_ID,GYM];assert.equal((await gym({action:'check'})).body.username,'studiogympop');forget();pages=[];assert.equal((await gym({action:'check',account:GYM})).body.username,'studiogympop');
+// The typed number stays: nothing is asked again, and a wrong one typed later does not erase it.
+calls=[];assert.equal((await gym({action:'check'})).body.username,'studiogympop');assert.equal(calls.length,1);assert.equal(await err({account:'5555555'}),'META_RECUSOU');assert.equal((await see({view:'setup'})).body.account,'studiogympop');
+forget();scopes=[GYM];assert.equal((await gym({action:'check'})).body.username,'studiogympop');assert.ok(!JSON.stringify((await gym({action:'check'})).body).includes('TG'));
 calls=[];assert.ok((await gym({action:'subscribe'})).body.ok);assert.ok(calls.some(c=>c[0]===`/${GYM}/subscribed_apps`&&c[1]==='Bearer TG'));
 
 // Received by the gym only, and nobody answers by machine, even with the words of a flow of the bike.
