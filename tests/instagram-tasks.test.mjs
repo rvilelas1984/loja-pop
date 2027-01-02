@@ -29,7 +29,7 @@ let t=await tasks();assert.equal(t.length,1);assert.equal(t[0].priority,'urgent'
 const n=sent.length;next={quer_fechar:true,motivo:'Quer o Pop Pass no Pix, CPF 123.456.789-09'};await say('1','No Pix');assert.equal(sent.length,n+1,'she still answers');
 t=await tasks();assert.equal(t.length,1,'one task per conversation');assert.match(t[0].problem,/Pix/);assert.doesNotMatch(t[0].problem,/123/);
 next={};await say('1','Obrigada');assert.equal((await tasks())[0].status,'pending','an ordinary answer does not close it');
-assert.deepEqual((await api('GET','&alert=1',RITA)).instagram,{open:1,urgent:1});assert.deepEqual((await api('GET','&alert=1',RITA,null,'gym')).instagram,{open:0,urgent:0});
+assert.deepEqual((await api('GET','&alert=1',RITA)).instagram,{open:1,urgent:1});assert.deepEqual((await api('GET','&alert=1',{...RITA,units:['gym']},null,'gym')).instagram,{open:0,urgent:0});
 assert.equal((await tasks(RITA,'gym')).length,0);assert.equal((await api('GET','',RITA)).instagram,false);assert.equal((await api('GET','',PAULA)).instagram,true);
 
 // The answer of the team closes it, with the name.
@@ -38,7 +38,7 @@ t=await tasks();assert.equal(t[0].status,'closed');assert.match(t[0].completed_n
 
 // Needs a person: normal task, Popy leaves. Closed by hand, and only once.
 next={chamar_equipe:true,motivo:'Dor no joelho'};await say('2','Estou com dor no joelho');t=(await tasks()).filter(x=>x.status!=='closed');assert.equal(t.length,1);assert.equal(t[0].priority,'normal');
-assert.equal((await api('POST','',RITA,{action:'instagram_done',key:'x'})).status,400);assert.equal((await api('POST','',RITA,{action:'instagram_done',key:t[0].source_key},'gym')).status,403);
+assert.equal((await api('POST','',RITA,{action:'instagram_done',key:'x'})).status,400);assert.equal((await api('POST','',RITA,{action:'instagram_done',key:t[0].source_key},'gym')).changed,0,'a task of one unit is not closed from the other');assert.equal((await api('POST','',{...RITA,units:['bike']},{action:'instagram_done',key:t[0].source_key},'gym')).status,403);
 assert.equal((await api('POST','',RITA,{action:'instagram_done',key:t[0].source_key})).changed,1);assert.equal((await api('POST','',RITA,{action:'instagram_done',key:t[0].source_key})).changed,0);
 assert.equal((await tasks()).find(x=>x.source_key===t[0].source_key).completed_name,'Rita');const c=sql.prepare("SELECT popy,popy_note,waiting FROM club_instagram_contacts WHERE contact_id='2'").get();assert.equal(c.popy_note,null);assert.equal(c.popy,0);assert.equal(c.waiting,1,'the conversation stays in the inbox');
 assert.equal(sql.prepare('SELECT COUNT(*) n FROM club_task_history').get().n,2);
