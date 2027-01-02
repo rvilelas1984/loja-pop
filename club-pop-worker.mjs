@@ -48,6 +48,7 @@ import {trialFunnel,trialFunnelSend,trialFollowupSendNow,recordRescueClick,ensur
 import {rescueList,rescueAction} from './lib/rescue.mjs';
 import {evoContacts} from './lib/evo-contacts.mjs';
 import {exStudentsView,exStudentsAction,exStudentsTick} from './lib/ex-students.mjs';
+import {gymInstagramAdmin} from './lib/instagram-gym.mjs';
 import {serveImage} from './lib/instagram-images.mjs';
 import {syncInstagramTasks,instagramAlert,instagramTaskDone,TASK_KEY} from './lib/instagram-tasks.mjs';
 import {instagramWebhook,instagramAdmin,instagramFollowTick} from './lib/instagram.mjs';
@@ -5711,10 +5712,10 @@ if(!/^\d{4}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(end)||start>end)return js
       if(request.method==="GET"&&url.pathname.startsWith("/instagram/image/"))return serveImage(env,url.pathname);
       if(url.pathname==="/instagram/webhook")return instagramWebhook(env,request,ctx);
       if(url.pathname==="/admin/instagram"&&["GET","POST"].includes(request.method)){
-        const actor=await verifyProxyAuth(request,env,"bike","instagram"),perms=Array.isArray(actor?.permissions)?actor.permissions:[];
+        const unit=url.searchParams.get("unit")==="gym"?"gym":"bike",actor=await verifyProxyAuth(request,env,unit,"instagram"),perms=Array.isArray(actor?.permissions)?actor.permissions:[];
         if(!(actor?.role==="admin"||actor?.role==="reception"&&(perms.includes("*")||perms.includes("/admin-instagram.html"))))return json({ok:false,error:"NAO_AUTORIZADO"},403);
         const name=new TextDecoder().decode(Uint8Array.from(String(actor.name||""),c=>c.charCodeAt(0)));
-        const job=instagramAdmin(env,request.method,request.method==="POST"?await request.json().catch(()=>({})):Object.fromEntries(url.searchParams),{role:actor.role,name});ctx.waitUntil(job.catch(()=>{}));const r=await job;return json(r.body,r.status);
+        const job=(unit==="gym"?gymInstagramAdmin:instagramAdmin)(env,request.method,request.method==="POST"?await request.json().catch(()=>({})):Object.fromEntries(url.searchParams),{role:actor.role,name});ctx.waitUntil(job.catch(()=>{}));const r=await job;return json(r.body.contacts?{...r.body,units:(actor.units||[]).filter(u=>u==="bike"||u==="gym")}:r.body,r.status);
       }
       // EVO webhook (test phase): only stores what EVO sends; no EVO request is made here.
       { const m=url.pathname.match(/^\/evo\/webhook\/(bike|gym)$/); if(m&&request.method==="POST"){const r=await handleEvoWebhook(env.DB,m[1],request);return json(r.body,r.status);} }
