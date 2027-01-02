@@ -1,7 +1,7 @@
 // Popy takes over: general switch with an end time, one conversation, flows first, handing to the team, no double answers.
 import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
-import {instagramAdmin,instagramWebhook,instagramFollowTick,signBody,resetInstagramForTests,BIKE_ID} from '../lib/instagram.mjs';
+import {instagramAdmin,instagramWebhook,instagramFollowTick,instagramHookTick,signBody,resetInstagramForTests,BIKE_ID} from '../lib/instagram.mjs';
 import {resetPopyForTests,MODEL} from '../lib/popy.mjs';
 import {INTRO,MAX_A_DAY,onlyHello} from '../lib/popy-takeover.mjs';
 const sql=new DatabaseSync(':memory:');
@@ -99,3 +99,30 @@ await act({action:'popy_take',on:true,until:0},ADM,now+11*H);await say('21','Dá
 await act({action:'popy_on',on:false});await act({action:'popy_on',on:true});clear();await say('22','Dá pra ir de bermuda?',now+101*H);assert.equal(ai.length,0,'does not come back by itself');
 assert.match(JSON.stringify(sql.prepare('EXPLAIN QUERY PLAN SELECT contact_id FROM club_instagram_contacts WHERE popy_at>0 AND popy_at<=1 ORDER BY popy_at LIMIT 10').all()),/idx_instagram_popy/);
 console.log('popy-takeover ok');
+
+// The hook of Popy: the person saw the message and went quiet.
+{const T=now+200*H;next=null;meta=null;await act({action:'auto',on:true},ADM,T);await act({action:'popy_take',on:true},ADM,T);sql.exec('UPDATE club_instagram_follow SET enabled=1,seen_on=1');
+const saw=(id,t)=>event({sender:{id},recipient:{id:BIKE_ID},timestamp:t,read:{mid:'x'}},t),tick=t=>instagramHookTick(env,t,net),actor=id=>sql.prepare("SELECT actor FROM club_instagram_messages WHERE contact_id=? AND direction='out' ORDER BY created_at DESC LIMIT 1").get(id).actor,hk=id=>sql.prepare('SELECT hook_at,follow_at FROM club_instagram_contacts WHERE contact_id=?').get(id);
+// After a message of hers: two minutes, once, in her own words.
+await say('60','Queria voltar a treinar',T);clear();await saw('60',T+M);assert.equal(ai.length,0,'the person may be typing');assert.equal(hk('60').hook_at,T+3*M);await tick(T+2*M);assert.equal(ai.length,0);
+next=()=>answer({resposta:'Você prefere treinar de manhã ou à noite? 💜'});await Promise.all([tick(T+3*M),tick(T+3*M)]);assert.equal(ai.length,1);assert.deepEqual(out,[['60','Você prefere treinar de manhã ou à noite? 💜']]);assert.match(ai[0],/gancho curto/);assert.equal(actor('60'),'🧠 Popy · viu a mensagem');assert.ok(hk('60').follow_at>=T+33*M,'the usual question stays');
+await saw('60',T+4*M);await tick(T+10*M);assert.equal(ai.length,1,'once for each message of the customer');
+// Answered in time: no hook. And her next answer does not introduce herself again.
+next=null;await say('60','De manhã',T+11*M);clear();await saw('60',T+12*M);await say('60','Às 7h15',T+13*M);assert.equal(out.length,1);assert.ok(!/Lia/.test(out[0][1]));clear();await tick(T+14*M);assert.equal(ai.length+out.length,0);
+// She finds that it would bother, or the team must help: silence.
+await saw('60',T+15*M);next=()=>answer({resposta:''});await tick(T+17*M);assert.equal(ai.length,1);assert.equal(out.length,0);
+next=null;await say('61','Dá pra parcelar?',T);clear();await saw('61',T+M);next=()=>answer({resposta:'Oi',chamar_equipe:true,motivo:'x'});await tick(T+3*M);assert.equal(out.length,0);assert.equal(row('61').popy_note,null);
+// A made-up fact never goes out.
+next=null;await say('62','Dá pra ir de bermuda?',T);clear();await saw('62',T+M);next=()=>answer({resposta:'Hoje custa R$ 7,77, quer vir?'});await tick(T+3*M);assert.equal(out.length,0);
+// After an answer of the robot she writes at once; when she cannot, one of the ready hooks goes.
+next=null;await say('63','Onde fica?',T);clear();next=()=>answer({resposta:'Você mora aqui perto? 💜'});await saw('63',T+M);assert.equal(out.length,1);assert.match(out[0][1],/Sou a Lia[^]*mora aqui perto/);
+next=null;await say('64','Onde fica?',T);clear();next=()=>Response.json({type:'error',error:{type:'x',message:'x'}},{status:529});await saw('64',T+M);assert.equal(out.length,1);assert.equal(actor('64'),'🤖 Viu a mensagem');
+// The person, the team or the switch while she writes or waits.
+next=null;await say('65','Onde fica?',T);clear();next=async()=>{next=null;await act({action:'send',contact:'65',text:'Oi, sou a Bia'},REC,T+M+1);return answer({resposta:'Você mora perto?'})};await saw('65',T+M);assert.deepEqual(out.map(x=>x[1]),['Oi, sou a Bia']);
+await say('66','Dá pra ir de chinelo?',T);await saw('66',T+M);await act({action:'send',contact:'66',text:'Oi, sou a Bia'},REC,T+2*M);clear();await saw('66',T+2*M+1);await tick(T+5*M);assert.equal(ai.length+out.length,0);
+// At most three a day.
+for(let i=0;i<5;i++){next=null;await say('67','Pergunta '+i+' sobre bermuda',T+i*10*M);await saw('67',T+i*10*M+M);next=()=>answer({resposta:'Vamos juntos '+'abcde'[i]+'?'});await tick(T+i*10*M+3*M)}
+assert.equal(sql.prepare("SELECT COUNT(*) n FROM club_instagram_messages WHERE contact_id='67' AND actor LIKE '%viu%'").get().n,3);
+// Switched off in the settings, and the reading of the cron uses the index.
+sql.exec('UPDATE club_instagram_follow SET seen_on=0');next=null;await say('68','Dá pra ir de tênis?',T);clear();await saw('68',T+M);await tick(T+5*M);assert.equal(ai.length+out.length,0);
+assert.ok(sql.prepare('EXPLAIN QUERY PLAN SELECT contact_id,hook_at FROM club_instagram_contacts WHERE hook_at>0 AND hook_at<=? ORDER BY hook_at LIMIT 10').all(1).every(x=>/SEARCH .*idx_instagram_hook/.test(x.detail)))}
